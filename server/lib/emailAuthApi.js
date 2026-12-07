@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import nodemailer from 'nodemailer'
 import { getAdminDb } from './firebaseAdmin.js'
 import { getClientIp, checkRateLimit, recordRateLimitFailure, resetRateLimit } from './rateLimit.js'
+import { issueSessionToken } from './sessionToken.js'
 
 /**
  * 이메일 로그인 — 인증 코드 보내기 · 맞춰 보기.
@@ -177,7 +178,9 @@ async function verifyCode(req, res) {
   await ref.delete()
   await resetRateLimit('emailAuthSendIp', getClientIp(req))
 
-  return res.status(200).json({ success: true, email })
+  // 클라이언트가 쓰는 id 와 같은 값으로 서명합니다 (`email:<주소>`) — 다르면
+  // 로그인한 사람과 신청한 사람이 서버에서 다른 사람이 됩니다.
+  return res.status(200).json({ success: true, email, token: issueSessionToken(`email:${email}`) })
 }
 
 export async function handleEmailAuthRequest(req, res, action) {

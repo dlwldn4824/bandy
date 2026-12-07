@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react'
+import { callJoins, hasAuthToken, NoServerError } from './bandyApi.ts'
+import { getSession } from './kakao.ts'
 
 /**
  * 내가 어느 동아리에 속해 있는지.
@@ -10,7 +12,9 @@ import { useSyncExternalStore } from 'react'
  *   참여 코드로 들어온 사람 → 부원
  *   아무 데도 안 든 사람  → 관객 (운영 화면이 아예 안 보입니다)
  *
- * MOCK: 기기에만 저장합니다. 실제로는 동아리 멤버 문서를 읽게 됩니다.
+ * 서버(`/api/club-joins`)의 부원 문서가 참입니다. 기기에 적어 두는 것은
+ * 그걸 베껴 둔 것입니다 — 화면이 처음 그려질 때 기다리지 않게. 로그인 쪽지가
+ * 없거나 서버가 안 붙은 환경에서는 베껴 둔 것만으로 돕니다.
  *
  * 가입을 한 번도 안 한 기기에서만 데모용으로 멜로딕 운영진을 보여 줍니다.
  * 가입을 거친 사람은 **실제로 든 동아리만** 따릅니다 — 관객으로 가입했는데
@@ -80,7 +84,70 @@ export function getMembership() {
   return current
 }
 
+/**
+ * 소속을 갈아 끼웁니다. 화면에는 바로 보이고, 서버에도 알립니다.
+ *
+ * 어떤 전환인지에 따라 서버에 보낼 말이 다릅니다.
+ *   null 로        → 나가기 (부원 문서를 지웁니다)
+ *   공연장으로     → 등록 (온보딩에서 적은 그 공연장이 곧 자기 것입니다)
+ *   동아리로       → 아무것도 보내지 않습니다. 동아리 소속은 **승인**에서만
+ *                    생기고, 그건 서버가 이미 만들었습니다. 여기서 보내면
+ *                    누르는 것만으로 소속이 생기는 길이 하나 더 열립니다.
+ */
 export function setMembership(next: Membership | null) {
+  const prev = current
+  write(next)
+
+  if (!hasAuthToken()) return
+
+  const tell = async () => {
+    try {
+      if (!next && prev) {
+        await callJoins('leave', { clubId: prev.clubId })
+      } else if (next?.kind === 'venue' && prev?.clubId !== next.clubId) {
+        const who = getSession()
+        const data = await callJoins<{ membership: Membership }>('claim-venue', {
+          clubName: next.clubName,
+          userName: who?.nickname ?? '',
+          userInitial: who?.initial ?? '',
+        })
+        // 서버가 정한 id 를 따릅니다 — 기기마다 다른 id 가 생기지 않게
+        if (data.membership) write(data.membership)
+      }
+    } catch (e) {
+      if (e instanceof NoServerError) return
+      console.warn('[membership] 서버 반영 실패', e)
+    }
+  }
+  void tell()
+}
+
+/* ───────────────────────── 서버 ───────────────────────── */
+
+let hydrated = false
+
+/** 서버의 부원 문서를 읽어 베껴 둔 것을 맞춥니다 */
+export async function hydrateMembership() {
+  if (hydrated || !hasAuthToken()) return
+  hydrated = true
+  try {
+    const data = await callJoins<{ membership: Membership | null }>('membership')
+    // 서버가 「없다」 고 하면 관객입니다. 기기에 남아 있던 소속은 지웁니다 —
+    // 승인받지 않은 소속이 기기에만 남아 운영 화면을 열고 있던 자리입니다.
+    write(data.membership ?? null)
+  } catch (e) {
+    // 서버가 안 붙었으면 베껴 둔 것으로 그대로 돕니다
+    if (!(e instanceof NoServerError)) console.warn('[membership] 서버 조회 실패', e)
+  }
+}
+
+/** 다시 물어봅니다 — 승인은 다른 사람의 기기에서 눌립니다 */
+export async function refreshMembership() {
+  hydrated = false
+  await hydrateMembership()
+}
+
+function write(next: Membership | null) {
   current = next
   try {
     localStorage.setItem(KEY, next ? JSON.stringify(next) : 'none')
@@ -92,6 +159,7 @@ export function setMembership(next: Membership | null) {
 
 function subscribe(fn: () => void) {
   listeners.add(fn)
+  void hydrateMembership()
   return () => {
     listeners.delete(fn)
   }
@@ -118,4 +186,11 @@ export function makeJoinCode(seed: string) {
   let tail = ''
   for (let i = 0; i < 4; i++) tail += chars[Math.floor(Math.random() * chars.length)]
   return `${letters}${tail}`
+}
+
+// 승인은 다른 사람의 기기에서 눌립니다. 탭으로 돌아올 때 다시 물어봅니다.
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void refreshMembership()
+  })
 }

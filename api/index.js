@@ -14,6 +14,7 @@ import { handleAnalyticsRequest } from '../server/lib/analyticsApi.js'
 import { handleLoginTokensRequest } from '../server/lib/loginTokensApi.js'
 import { handleClubsRequest } from '../server/lib/clubsApi.js'
 import { handleClubEventsRequest } from '../server/lib/clubEventsApi.js'
+import { handleClubJoinsRequest } from '../server/lib/clubJoinsApi.js'
 import { handleClubConnectionsRequest } from '../server/lib/clubConnectionsApi.js'
 import { handleProfileCardsRequest } from '../server/lib/profileCardsApi.js'
 import { handleOgTicketRequest } from '../server/lib/ogTicketApi.js'
@@ -89,6 +90,8 @@ export default async function handler(req, res) {
       return handleClubsRequest(req, res)
     case 'club-events':
       return handleClubEventsRequest(req, res)
+    case 'club-joins':
+      return handleClubJoinsRequest(req, res)
     case 'club-connections':
       return handleClubConnectionsRequest(req, res)
     case 'profile-cards':

@@ -1,4 +1,5 @@
 import { mockKakaoUser, type BandyUser } from '../../mocks/auth.ts'
+import { saveAuthToken, clearAuthToken } from './bandyApi.ts'
 
 /**
  * 카카오 로그인.
@@ -163,6 +164,8 @@ export function signOut() {
   } catch {
     /* 무시 */
   }
+  // 신원 쪽지도 같이 버립니다 — 로그아웃한 기기에 남아 있을 이유가 없습니다
+  clearAuthToken()
 }
 
 /**
@@ -264,6 +267,10 @@ export async function completeKakaoSignIn(code: string, state?: string | null): 
     }
     throw new KakaoSignInError('failed', '카카오 로그인에 실패했어요. 잠시 뒤 다시 시도해 주세요.')
   }
+
+  // 서버가 서명해 준 신원 쪽지. 이게 있어야 가입 신청이 서버에 쌓입니다
+  // (없으면 기기 안에서만 돕니다 — bandyApi.ts).
+  saveAuthToken(data.token)
 
   const saved = getSession()
   const user: BandyUser = {

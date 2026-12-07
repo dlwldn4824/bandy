@@ -1,7 +1,9 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { clubMembers, me, type ClubMember } from '../../mocks/bandyLight.ts'
 import { getSession } from './kakao.ts'
 import { useIsDemoClub } from '../clubs/owner.ts'
+import { useMembership } from './membership.ts'
+import { callJoins, hasAuthToken, NoServerError } from './bandyApi.ts'
 
 /**
  * 부원과 권한.
@@ -11,9 +13,11 @@ import { useIsDemoClub } from '../clubs/owner.ts'
  *
  * 올리고 내리는 데 규칙이 하나 있습니다 — **운영진은 0명이 될 수 없습니다.**
  * 대학 동아리는 집행부가 해마다 바뀌는데, 마지막 운영진이 졸업하면서 그냥
- * 나가 버리면 공연도 못 올리고 정산도 못 받는 동아리가 남습니다.
+ * 나가 버리면 공연도 못 올리고 정산도 못 받는 동아리가 남습니다. 서버도 같은
+ * 것을 막습니다(`last_manager`) — 화면에만 두면 깨집니다.
  *
- * MOCK: 기기에만 저장합니다. 실제로는 멤버 문서의 역할 필드를 고칩니다.
+ * 명단은 서버(`/api/club-joins members`)가 참입니다. 안 붙어 있으면 예전처럼
+ * 이 기기에 적어 둔 것만으로 돕니다.
  */
 
 const KEY = 'bandy.lightui.members'
@@ -73,15 +77,100 @@ function aloneRow(): ClubMember[] {
   ]
 }
 
+/* ───────────────────────── 서버 ───────────────────────── */
+
+interface ServerMember {
+  id: string
+  userId: string
+  initial: string
+  name: string
+  sub: string
+  role: 'manager' | 'member'
+  joined: string
+  me?: boolean
+}
+
+let serverRows: ClubMember[] | null = null
+let serverSnapshot: ClubMember[] | null = serverRows
+let askedFor = ''
+const serverListeners = new Set<() => void>()
+
+function publishServer(rows: ClubMember[] | null) {
+  serverRows = rows
+  serverSnapshot = rows
+  serverListeners.forEach((fn) => fn())
+}
+
+function subscribeServer(fn: () => void) {
+  serverListeners.add(fn)
+  return () => {
+    serverListeners.delete(fn)
+  }
+}
+
+async function hydrateMembers(clubId: string) {
+  if (!clubId || !hasAuthToken()) return
+  try {
+    const data = await callJoins<{ members: ServerMember[] }>('members', { clubId })
+    publishServer(
+      data.members.map((m) => ({
+        id: m.userId || m.id,
+        initial: m.initial || (m.name ? m.name.slice(0, 1) : '?'),
+        name: m.name || '이름 없음',
+        sub: m.sub || (m.role === 'manager' ? '운영진' : '부원'),
+        role: m.role,
+        joined: m.joined || '',
+        ...(m.me ? { me: true } : {}),
+      })),
+    )
+  } catch (e) {
+    if (e instanceof NoServerError) return
+    console.warn('[members] 서버 조회 실패', e)
+  }
+}
+
 export function useMembers() {
   const stored = useSyncExternalStore(subscribe, get, get)
+  const fromApi = useSyncExternalStore(subscribeServer, () => serverSnapshot, () => serverSnapshot)
+  const { membership, inClub } = useMembership()
+  const clubId = inClub ? (membership?.clubId ?? '') : ''
+
+  useEffect(() => {
+    if (!clubId) return
+    if (askedFor !== clubId) {
+      askedFor = clubId
+      void hydrateMembers(clubId)
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void hydrateMembers(clubId)
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [clubId])
+
   /**
    * 적어 둔 다섯은 멜로딕 부원입니다. 다른 동아리로 들어온 사람에게
    * 남의 부원을 보여 주면 거기서 운영진을 올릴 수도 있게 됩니다.
    */
   const demo = useIsDemoClub()
-  const members = demo || stored !== clubMembers ? stored : aloneRow()
+  const local = demo || stored !== clubMembers ? stored : aloneRow()
+  // 서버가 돌려준 명단이 있으면 그것이 참입니다
+  const members = fromApi ?? local
   const managers = members.filter((m) => m.role === 'manager')
+  const onServer = fromApi !== null
+
+  /** 서버에 역할을 알립니다. 실패하면 다시 읽어 틀린 상태로 남지 않게 합니다. */
+  const tellRole = (userId: string, role: 'manager' | 'member') => {
+    const send = async () => {
+      try {
+        await callJoins('set-role', { clubId, userId, role })
+      } catch (e) {
+        if (!(e instanceof NoServerError)) console.warn('[members] 역할 반영 실패', e)
+      }
+      await hydrateMembers(clubId)
+    }
+    void send()
+  }
 
   return {
     members,
@@ -90,6 +179,11 @@ export function useMembers() {
     alone: managers.length === 1,
 
     promote(id: string) {
+      if (onServer) {
+        publishServer(members.map((m) => (m.id === id ? { ...m, role: 'manager' as const } : m)))
+        tellRole(id, 'manager')
+        return
+      }
       current = current.map((m) => (m.id === id ? { ...m, role: 'manager' as const } : m))
       publish()
     },
@@ -97,6 +191,11 @@ export function useMembers() {
     /** 마지막 운영진은 내릴 수 없습니다 */
     demote(id: string) {
       if (managers.length <= 1) return false
+      if (onServer) {
+        publishServer(members.map((m) => (m.id === id ? { ...m, role: 'member' as const } : m)))
+        tellRole(id, 'member')
+        return true
+      }
       current = current.map((m) => (m.id === id ? { ...m, role: 'member' as const } : m))
       publish()
       return true
@@ -105,8 +204,15 @@ export function useMembers() {
     /**
      * 받아 준 신청자를 부원 목록에 넣습니다 (S27 에서 부릅니다).
      * 역할은 언제나 부원입니다 — 운영진은 사람이 따로 올립니다.
+     *
+     * 서버가 붙어 있으면 **서버가 넣습니다** (승인할 때 부원 문서가 생깁니다).
+     * 여기서 또 넣으면 서버에 없는 사람이 명단에 섞입니다.
      */
     add(m: { id: string; initial: string; name: string; sub: string }) {
+      if (onServer) {
+        void hydrateMembers(clubId)
+        return
+      }
       if (current.some((x) => x.id === m.id)) return
       const now = new Date()
       current = [
@@ -122,6 +228,20 @@ export function useMembers() {
 
     /** 넘기고 나가기 — 한 명을 올리고 나를 뺍니다 */
     handOverAndLeave(toId: string) {
+      if (onServer) {
+        const send = async () => {
+          try {
+            await callJoins('hand-over-and-leave', { clubId, toUserId: toId })
+          } catch (e) {
+            if (!(e instanceof NoServerError)) console.warn('[members] 넘기기 실패', e)
+          }
+          // 나간 뒤에는 명단을 볼 권한이 없습니다 — 비워 두고 다시 묻지 않습니다
+          publishServer(null)
+          askedFor = ''
+        }
+        void send()
+        return
+      }
       current = current
         .map((m) => (m.id === toId ? { ...m, role: 'manager' as const } : m))
         .filter((m) => !m.me)

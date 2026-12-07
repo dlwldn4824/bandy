@@ -1,5 +1,8 @@
 import { useSyncExternalStore } from 'react'
-import { makeJoinCode, setMembership, type Membership } from './membership.ts'
+import { makeJoinCode, setMembership, refreshMembership, type Membership } from './membership.ts'
+import { callJoins, hasAuthToken, NoServerError } from './bandyApi.ts'
+import { getAdminToken } from './adminGate.ts'
+import { getSession } from './kakao.ts'
 
 /**
  * 동아리 참여 · 생성 신청.
@@ -15,8 +18,12 @@ import { makeJoinCode, setMembership, type Membership } from './membership.ts'
  * 아무나 「멜로딕」 을 먼저 등록해 버릴 수 있고, 그 계정으로 티켓값을
  * 받게 됩니다. 승인 전까지는 이름만 잡아 두고 공연은 못 올립니다.
  *
- * MOCK: 지금은 이 기기에만 저장합니다. 실제로는 서버에 신청이 쌓이고
- * 운영자 화면에서 승인합니다.
+ * 신청은 **서버에 쌓입니다** (`/api/club-joins`). 전에는 기기 안에만 쌓여서
+ * 신청을 보낸 사람과 받는 사람이 같은 기기일 때만 가입이 끝까지 돌았습니다 —
+ * 다른 두 사람이 각자 폰으로 들어오면 서로의 신청이 보이지 않았습니다.
+ *
+ * 로그인 쪽지가 없거나 서버가 안 붙은 환경에서는 예전처럼 기기 안에서만
+ * 돕니다. 화면 흐름은 끊기지 않고, 대신 다른 기기에서는 안 보입니다.
  */
 
 const KEY = 'bandy.lightui.clubJoin'
@@ -37,6 +44,8 @@ export interface ClubJoinRequest {
   state: 'pending' | 'approved' | 'rejected'
   /** 거절일 때 — 조용히 끝나면 고장 난 줄 압니다 */
   reason?: string
+  /** 서버에 쌓인 신청인지 — 아니면 이 기기에만 있는 것입니다 */
+  server?: boolean
 }
 
 const listeners = new Set<() => void>()
@@ -61,11 +70,83 @@ function publish() {
   listeners.forEach((fn) => fn())
 }
 
+function save() {
+  try {
+    if (current) localStorage.setItem(KEY, JSON.stringify(current))
+    else localStorage.removeItem(KEY)
+  } catch {
+    /* 저장이 막혀도 이번 화면에서는 보입니다 */
+  }
+  publish()
+}
+
 /** 확인용 코드 — 동아리 공식 계정에서 이 코드를 보내 달라고 합니다 */
 function newCode(): string {
   const n = Math.floor(Math.random() * 1_000_000)
   return `BANDY-${String(n).padStart(6, '0')}`
 }
+
+/* ───────────────────────── 서버 ───────────────────────── */
+
+interface ServerRequest {
+  id: string
+  kind: JoinKind
+  clubId: string
+  clubName: string
+  school: string
+  state: 'pending' | 'approved' | 'rejected'
+  reason: string
+  code: string
+  at: string
+}
+
+function fromServer(r: ServerRequest): ClubJoinRequest {
+  return {
+    id: r.id,
+    kind: r.kind,
+    clubId: r.clubId || undefined,
+    clubName: r.clubName,
+    school: r.school,
+    at: r.at,
+    code: r.code || undefined,
+    state: r.state,
+    reason: r.reason || undefined,
+    server: true,
+  }
+}
+
+let hydrating = false
+
+/**
+ * 서버에 쌓인 내 신청을 읽어 옵니다.
+ *
+ * 승인은 **다른 사람의 기기**에서 눌립니다. 그래서 이 기기는 물어봐야
+ * 알 수 있습니다 — 화면이 처음 그려질 때, 그리고 탭으로 돌아올 때.
+ */
+export async function hydrateClubJoin() {
+  if (hydrating || !hasAuthToken()) return
+  hydrating = true
+  try {
+    const data = await callJoins<{ request: ServerRequest | null }>('mine')
+    const before = current?.state
+    if (data.request) {
+      current = fromServer(data.request)
+      save()
+    } else if (current?.server) {
+      // 서버에서 사라진 신청 — 이 기기에 남겨 두면 없는 것을 기다립니다
+      current = null
+      save()
+    }
+    // 받아들여졌으면 소속이 생겼습니다. 서버에 다시 물어서 화면을 엽니다.
+    if (current?.state === 'approved' && before !== 'approved') void refreshMembership()
+  } catch (e) {
+    if (!(e instanceof NoServerError)) console.warn('[clubJoin] 서버 조회 실패', e)
+  } finally {
+    hydrating = false
+  }
+}
+
+/* ─────────────────────── 신청 보내기 ─────────────────────── */
 
 export function rememberClubJoin(req: {
   kind: JoinKind
@@ -73,6 +154,7 @@ export function rememberClubJoin(req: {
   clubName: string
   school: string
 }) {
+  // 화면은 기다리지 않습니다 — 먼저 적어 두고 보여 줍니다
   current = {
     ...req,
     id: `own-${Date.now().toString(36)}`,
@@ -80,22 +162,43 @@ export function rememberClubJoin(req: {
     state: 'pending',
     code: req.kind === 'create' ? newCode() : undefined,
   }
-  try {
-    localStorage.setItem(KEY, JSON.stringify(current))
-  } catch {
-    /* 저장이 막혀도 이번 화면에서는 보입니다 */
-  }
-  publish()
-  // TODO: 서버로 보내야 운영자가 봅니다. 지금은 이 기기에만 남습니다.
-}
+  save()
 
-function save() {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(current))
-  } catch {
-    /* 저장이 막혀도 이번 화면에서는 보입니다 */
+  if (!hasAuthToken()) return
+
+  const send = async () => {
+    try {
+      const data = await callJoins<{
+        request?: ServerRequest
+        alreadyMember?: boolean
+        membership?: Membership
+      }>('create', {
+        kind: req.kind,
+        clubId: req.clubId ?? '',
+        clubName: req.clubName,
+        school: req.school,
+        userName: getSession()?.nickname ?? '',
+        userInitial: getSession()?.initial ?? '',
+      })
+
+      // 이미 부원이면 신청이 아니라 소속입니다 — 두 번 들어갈 일은 없습니다
+      if (data.alreadyMember && data.membership) {
+        current = null
+        save()
+        setMembership(data.membership)
+        return
+      }
+      // 서버가 정한 id·코드를 따릅니다 — 받는 쪽은 이 id 로 맞춰 봅니다
+      if (data.request) {
+        current = fromServer(data.request)
+        save()
+      }
+    } catch (e) {
+      if (e instanceof NoServerError) return
+      console.warn('[clubJoin] 신청을 서버에 보내지 못했습니다', e)
+    }
   }
-  publish()
+  void send()
 }
 
 /**
@@ -108,22 +211,42 @@ function save() {
  * 참여 신청은 부원으로, 생성 신청은 운영진으로 들어갑니다 — 동아리를 만든
  * 사람이 첫 운영진입니다.
  *
- * MOCK: 받는 쪽도 이 기기입니다. 실제로는 그 동아리 운영진(또는 생성이면
- * 밴디)이 서버에서 누르고, 신청자에게는 알림으로 갑니다.
+ * 생성 신청이고 운영자 쪽지가 있으면 **서버에서** 확인합니다 (S32). 쪽지가
+ * 없으면 이 기기에만 남습니다 — 다시 열면 서버가 참이라 사라집니다.
  */
 export function approveClubJoin(): Membership | null {
   if (!current || current.state !== 'pending') return null
 
-  const role = current.kind === 'create' ? 'manager' : 'member'
-  const membership: Membership = {
-    kind: 'club',
-    clubId: current.clubId ?? current.clubName,
-    clubName: current.clubName,
-    role,
-    code: makeJoinCode(current.clubName),
+  const req = current
+  const admin = getAdminToken()
+  if (req.server && req.kind === 'create' && admin) {
+    const decide = async () => {
+      try {
+        await callJoins('admin-decide', { requestId: req.id, state: 'approved' }, { token: admin })
+        await hydrateClubJoin()
+        await refreshMembership()
+      } catch (e) {
+        if (e instanceof NoServerError) return
+        console.warn('[clubJoin] 서버 승인 실패', e)
+      }
+    }
+    void decide()
+    // 화면은 바로 바뀝니다. 참은 서버에 있고, 다음 조회에서 맞춰집니다.
+    current = { ...req, state: 'approved' }
+    save()
+    return null
   }
 
-  current = { ...current, state: 'approved' }
+  const role = req.kind === 'create' ? 'manager' : 'member'
+  const membership: Membership = {
+    kind: 'club',
+    clubId: req.clubId ?? req.clubName,
+    clubName: req.clubName,
+    role,
+    code: makeJoinCode(req.clubName),
+  }
+
+  current = { ...req, state: 'approved' }
   save()
   setMembership(membership)
   return membership
@@ -134,39 +257,66 @@ export function approveClubJoin(): Membership | null {
  *
  * **아무 줄이나 받았다고 이 기기에 소속이 생기면 안 됩니다.** 운영진이 윤도현의
  * 신청을 받아 줬는데 운영진 자신이 그 동아리 부원이 되어 버리면 틀린 사람의
- * 권한을 바꾸는 것입니다. 바뀌어야 하는 건 **신청한 사람의 기기**고, 지금
- * 구조에서는 그게 이 기기일 때만 여기서 알 수 있습니다.
+ * 권한을 바꾸는 것입니다. 바뀌어야 하는 건 **신청한 사람의 기기**고, 서버가
+ * 붙어 있으면 그 판단은 서버가 합니다 (`joinInbox.accept`).
  *
- * 그래서 받은 줄이 이 기기가 보낸 신청일 때만 소속을 만듭니다. 서버가 생기면
- * 이 판단은 서버가 하고, 신청자에게는 알림으로 갑니다.
+ * 그래서 여기서는 받은 줄이 이 기기가 보낸 신청일 때만 소속을 만듭니다 —
+ * 서버가 안 붙은 환경에서 가입을 끝까지 보여 주기 위한 길입니다.
  */
 export function approveJoin(requestId: string): Membership | null {
   if (!current || current.id !== requestId) return null
+  // 서버가 받아 준 신청은 서버가 소속을 만듭니다. 여기서 또 만들지 않습니다.
+  if (current.server) return null
   return approveClubJoin()
 }
 
 /** 거절합니다. 소속은 생기지 않고, 까닭이 남습니다 */
 export function rejectClubJoin(reason?: string) {
   if (!current || current.state !== 'pending') return
-  current = { ...current, state: 'rejected', reason }
+
+  const req = current
+  const admin = getAdminToken()
+  if (req.server && req.kind === 'create' && admin && reason) {
+    const decide = async () => {
+      try {
+        await callJoins('admin-decide', { requestId: req.id, state: 'rejected', reason }, { token: admin })
+        await hydrateClubJoin()
+      } catch (e) {
+        if (e instanceof NoServerError) return
+        console.warn('[clubJoin] 서버 거절 실패', e)
+      }
+    }
+    void decide()
+  }
+
+  current = { ...req, state: 'rejected', reason }
   save()
 }
 
 export function forgetClubJoin() {
+  const req = current
   current = null
-  try {
-    localStorage.removeItem(KEY)
-  } catch {
-    /* 무시 */
+  save()
+
+  if (req?.server && hasAuthToken()) {
+    // 서버에서도 거둡니다 — 거두지 않으면 받는 쪽 신청함에 계속 떠 있습니다
+    void callJoins('cancel', { requestId: req.id }).catch(() => {})
   }
-  publish()
 }
 
 function subscribe(fn: () => void) {
   listeners.add(fn)
+  void hydrateClubJoin()
   return () => {
     listeners.delete(fn)
   }
+}
+
+// 승인은 다른 사람의 기기에서 눌립니다. 탭으로 돌아올 때 다시 물어봅니다.
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void hydrateClubJoin()
+  })
 }
 
 const get = () => snapshot

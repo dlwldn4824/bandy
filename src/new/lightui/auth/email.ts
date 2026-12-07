@@ -1,4 +1,5 @@
 import { type BandyUser } from '../../mocks/auth'
+import { saveAuthToken } from './bandyApi.ts'
 
 /**
  * 이메일 로그인.
@@ -130,6 +131,9 @@ export async function verifyEmailCode(email: string, code: string): Promise<Band
       } else {
         throw new EmailSignInError(MESSAGES[key] ?? '확인하지 못했어요.')
       }
+    } else {
+      // 서버가 서명해 준 신원 쪽지 — 없으면 기기 안에서만 돕니다 (bandyApi.ts)
+      saveAuthToken(data.token)
     }
   } catch (e) {
     if (e instanceof NoServerError) fallbackVerify(addr, entered)

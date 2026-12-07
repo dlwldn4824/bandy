@@ -33,6 +33,7 @@ import { useSyncExternalStore } from 'react'
  */
 
 const KEY = 'bandy.lightui.adminOk'
+const TOKEN_KEY = 'bandy.lightui.adminToken'
 const listeners = new Set<() => void>()
 
 function read(): boolean {
@@ -50,7 +51,10 @@ function publish(next: boolean) {
   snapshot = next
   try {
     if (next) sessionStorage.setItem(KEY, '1')
-    else sessionStorage.removeItem(KEY)
+    else {
+      sessionStorage.removeItem(KEY)
+      sessionStorage.removeItem(TOKEN_KEY)
+    }
   } catch {
     /* 저장이 막혀도 이번 화면 동안은 열립니다 */
   }
@@ -86,6 +90,14 @@ export async function verifyAdminCode(code: string): Promise<AdminGateResult> {
   if (res.status === 503 || data.error === 'not_configured') return 'not_configured'
   if (!res.ok) return 'unreachable'
   if (data.ok) {
+    // 서버가 서명해 준 쪽지입니다. 전에는 받고도 버렸는데, 생성 신청을
+    // 서버에서 승인하려면 이게 있어야 합니다 (`/api/club-joins admin-*`).
+    // 자물쇠와 같은 자리(sessionStorage)에 둡니다 — 탭을 닫으면 같이 풀립니다.
+    try {
+      if (typeof data.token === 'string' && data.token) sessionStorage.setItem(TOKEN_KEY, data.token)
+    } catch {
+      /* 저장이 막히면 이 탭에서는 서버 승인만 못 합니다 */
+    }
     publish(true)
     return 'ok'
   }
@@ -93,7 +105,21 @@ export async function verifyAdminCode(code: string): Promise<AdminGateResult> {
 }
 
 export function lockAdmin() {
+  try {
+    sessionStorage.removeItem(TOKEN_KEY)
+  } catch {
+    /* 무시 */
+  }
   publish(false)
+}
+
+/** 운영자 쪽지 — 없으면 null */
+export function getAdminToken(): string | null {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY) || null
+  } catch {
+    return null
+  }
 }
 
 export function useAdminGate() {

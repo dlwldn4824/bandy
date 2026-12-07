@@ -19,6 +19,7 @@ import { handleAnalyticsRequest } from './lib/analyticsApi.js'
 import { handleLoginTokensRequest } from './lib/loginTokensApi.js'
 import { handleClubsRequest } from './lib/clubsApi.js'
 import { handleClubEventsRequest } from './lib/clubEventsApi.js'
+import { handleClubJoinsRequest } from './lib/clubJoinsApi.js'
 import { handleClubConnectionsRequest } from './lib/clubConnectionsApi.js'
 import { handleProfileCardsRequest } from './lib/profileCardsApi.js'
 import { handleKakaoAuthRequest } from './lib/kakaoAuthApi.js'
@@ -56,6 +57,7 @@ app.post('/api/analytics', handleAnalyticsRequest)
 app.post('/api/login-tokens', handleLoginTokensRequest)
 app.post('/api/clubs', handleClubsRequest)
 app.post('/api/club-events', handleClubEventsRequest)
+app.post('/api/club-joins', handleClubJoinsRequest)
 app.post('/api/club-connections', handleClubConnectionsRequest)
 app.post('/api/profile-cards', handleProfileCardsRequest)
 /**

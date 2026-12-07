@@ -12,6 +12,8 @@
  *                        (새 키는 켜진 채로 만들어집니다 — 켜져 있으면 필수)
  */
 
+import { issueSessionToken } from './sessionToken.js'
+
 const TOKEN_URL = 'https://kauth.kakao.com/oauth/token'
 const ME_URL = 'https://kapi.kakao.com/v2/user/me'
 
@@ -83,11 +85,19 @@ export async function handleKakaoAuthRequest(req, res) {
     const profile = me.kakao_account?.profile ?? {}
     const nickname = profile.nickname || me.properties?.nickname || '밴디 사용자'
 
-    // 액세스 토큰은 일부러 돌려주지 않습니다 — 브라우저에 있을 이유가 없습니다
+    // 액세스 토큰은 일부러 돌려주지 않습니다 — 브라우저에 있을 이유가 없습니다.
+    //
+    // 대신 **밴디가 서명한** 쪽지를 하나 내줍니다. 이게 없으면 가입 신청을
+    // 서버에 보낼 때 「나는 누구다」 를 몸통에 적는 셈이 되고, 그러면 남의
+    // id 를 적어 자기 신청을 자기가 승인할 수 있습니다 (sessionToken.js).
+    // 비밀값이 없는 환경에서는 null 이 나가고, 그때는 예전처럼 기기 안에서만
+    // 돕니다 — 로그인 자체가 막히지는 않습니다.
+    const id = `kakao_${me.id}`
     return res.status(200).json({
       ok: true,
+      token: issueSessionToken(id),
       user: {
-        id: `kakao_${me.id}`,
+        id,
         nickname,
         profileImage: profile.profile_image_url || me.properties?.profile_image || null,
       },

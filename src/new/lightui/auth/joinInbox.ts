@@ -1,7 +1,9 @@
-import { useSyncExternalStore } from 'react'
-import { useClubJoin, type ClubJoinRequest } from './clubJoin.ts'
+import { useEffect, useSyncExternalStore } from 'react'
+import { useClubJoin, hydrateClubJoin, type ClubJoinRequest } from './clubJoin.ts'
 import { joinRequests, me, type JoinRequest } from '../../mocks/bandyLight.ts'
 import { useIsDemoClub } from '../clubs/owner.ts'
+import { useMembership } from './membership.ts'
+import { callJoins, hasAuthToken, NoServerError } from './bandyApi.ts'
 
 /**
  * 들어온 신청함 — 우리 동아리로 들어온 참여 신청.
@@ -10,10 +12,12 @@ import { useIsDemoClub } from '../clubs/owner.ts'
  * 받는 화면이 없어서, 신청을 보낸 사람은 영영 승인되지 않았습니다.
  *
  * 거절도 반드시 알립니다. 조용히 사라지면 보낸 사람은 고장 난 줄 알고 다시
- * 보냅니다 — 그래서 까닭 없이는 거절되지 않게 두었습니다.
+ * 보냅니다 — 그래서 까닭 없이는 거절되지 않게 두었습니다. 서버도 같은 것을
+ * 막습니다(`reason_required`) — 화면에만 두면 깨집니다.
  *
- * MOCK: 기기에만 저장합니다. 실제로는 신청 문서의 상태를 바꾸고 신청자에게
- * 알림을 보냅니다.
+ * 서버가 붙어 있으면 **다른 사람이 보낸 신청**이 여기 뜹니다. 받아 주면 그
+ * 사람의 기기에 소속이 생기고, 이 기기에는 아무것도 생기지 않습니다.
+ * 안 붙어 있으면 예전처럼 이 기기가 보낸 한 줄과 적어 둔 세 줄만 보입니다.
  */
 
 const KEY = 'bandy.lightui.joinInbox'
@@ -63,9 +67,9 @@ function agoOf(at: string): string {
 /**
  * 이 기기에서 보낸 참여 신청을 목록의 한 줄로 만듭니다.
  *
- * 지금 신청은 서버가 아니라 기기에 쌓입니다. 그래서 받는 쪽을 만들어도
- * 「진짜로 승인되는지」 를 볼 방법이 이 한 줄밖에 없습니다. 목 세 줄과
- * 섞이면 헷갈리니 어느 것이 진짜인지 화면에 적습니다.
+ * 서버가 안 붙은 환경에서만 씁니다. 그때는 받는 쪽을 만들어도 「진짜로
+ * 승인되는지」 를 볼 방법이 이 한 줄밖에 없습니다. 목 세 줄과 섞이면
+ * 헷갈리니 어느 것이 진짜인지 화면에 적습니다.
  *
  * 생성 신청은 넣지 않습니다 — 그건 동아리가 아니라 밴디가 확인합니다.
  */
@@ -88,27 +92,135 @@ function set(id: string, patch: Partial<JoinRequest>) {
   publish()
 }
 
+/* ───────────────────────── 서버 ───────────────────────── */
+
+interface ServerRequest {
+  id: string
+  clubId: string
+  school: string
+  userName: string
+  userInitial: string
+  state: 'pending' | 'approved' | 'rejected'
+  reason: string
+  at: string
+}
+
+/** 서버에서 읽어 온 줄들. 어느 것이 서버 줄인지 id 로 가립니다. */
+let serverRows: JoinRequest[] = []
+let serverIds = new Set<string>()
+let serverSnapshot: JoinRequest[] = serverRows
+let askedFor = ''
+
+const serverListeners = new Set<() => void>()
+
+function publishServer(rows: JoinRequest[]) {
+  serverRows = rows
+  serverSnapshot = rows
+  serverIds = new Set(rows.map((r) => r.id))
+  serverListeners.forEach((fn) => fn())
+}
+
+function subscribeServer(fn: () => void) {
+  serverListeners.add(fn)
+  return () => {
+    serverListeners.delete(fn)
+  }
+}
+
+function fromServer(r: ServerRequest): JoinRequest {
+  return {
+    id: r.id,
+    initial: r.userInitial || (r.userName ? r.userName.slice(0, 1) : '?'),
+    name: r.userName || '이름 없음',
+    sub: r.school || '',
+    school: r.school || '',
+    ago: agoOf(r.at),
+    state: r.state,
+    why: r.reason || undefined,
+  }
+}
+
+async function hydrateInbox(clubId: string) {
+  if (!clubId || !hasAuthToken()) return
+  try {
+    const data = await callJoins<{ requests: ServerRequest[] }>('inbox', { clubId })
+    publishServer(data.requests.map(fromServer))
+  } catch (e) {
+    if (e instanceof NoServerError) return
+    // 운영진이 아니면 403 입니다 — 남의 동아리 신청함은 열리지 않습니다
+    if (e instanceof Error && 'code' in e && e.code === 'not_manager') return
+    console.warn('[joinInbox] 서버 조회 실패', e)
+  }
+}
+
 export function useJoinInbox() {
   const stored = useSyncExternalStore(subscribe, get, get)
+  const fromApi = useSyncExternalStore(subscribeServer, () => serverSnapshot, () => serverSnapshot)
+  const { membership, isManager } = useMembership()
+  const clubId = isManager ? (membership?.clubId ?? '') : ''
+
+  useEffect(() => {
+    if (!clubId) return
+    // 같은 동아리를 화면마다 다시 묻지 않습니다 (S18·S26·S27 이 같이 씁니다)
+    if (askedFor !== clubId) {
+      askedFor = clubId
+      void hydrateInbox(clubId)
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void hydrateInbox(clubId)
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [clubId])
+
   // 적어 둔 세 건은 멜로딕으로 들어온 신청입니다
   const demo = useIsDemoClub()
   const mock = demo || stored !== joinRequests ? stored : []
   const mine = useClubJoin()
-  // 진짜 신청을 맨 위에 둡니다 — 눌러서 확인할 수 있는 유일한 줄입니다
-  const joined = mine && mine.kind === 'join'
-  const all = joined ? [localRow(mine), ...mock] : mock
+  /**
+   * 서버가 붙어 있으면 내 신청을 여기 끼우지 않습니다 — 신청함에 자기
+   * 신청이 또 떠 있으면 어느 줄이 남의 것인지 알 수 없습니다. 안 붙어
+   * 있을 때만, 눌러서 확인할 수 있는 유일한 줄로 맨 위에 둡니다.
+   */
+  const joined = mine && mine.kind === 'join' && !mine.server
+  const all = [...fromApi, ...(joined ? [localRow(mine)] : []), ...mock]
+
+  const serverDecide = (id: string, state: 'approved' | 'rejected', reason?: string) => {
+    const done = async () => {
+      try {
+        await callJoins('decide', { requestId: id, state, ...(reason ? { reason } : {}) })
+        await hydrateInbox(clubId)
+      } catch (e) {
+        if (e instanceof NoServerError) return
+        console.warn('[joinInbox] 서버 반영 실패', e)
+        // 틀린 상태로 남지 않게 다시 읽습니다
+        void hydrateInbox(clubId)
+      }
+    }
+    // 화면은 바로 바뀌고, 참은 서버에서 다시 읽어 맞춥니다
+    publishServer(serverRows.map((r) => (r.id === id ? { ...r, state, why: reason } : r)))
+    void done()
+  }
+
   return {
     all,
-    /** 이 기기가 보낸 신청의 id. 그 줄만 진짜로 소속을 만듭니다 */
+    /** 이 기기가 보낸 신청의 id. 서버가 없을 때 그 줄만 소속을 만듭니다 */
     mineId: joined ? mine.id : null,
     pending: all.filter((r) => r.state === 'pending'),
     done: all.filter((r) => r.state !== 'pending'),
     accept(id: string) {
+      if (serverIds.has(id)) return serverDecide(id, 'approved')
       set(id, { state: 'approved' })
+      // 서버 줄이 아니면 내 신청일 수 있습니다 — 그쪽도 맞춰 둡니다
+      void hydrateClubJoin()
     },
     /** 까닭 없이는 거절되지 않습니다 */
     reject(id: string, why: string) {
       if (!why.trim()) return false
+      if (serverIds.has(id)) {
+        serverDecide(id, 'rejected', why.trim())
+        return true
+      }
       set(id, { state: 'rejected', why: why.trim() })
       return true
     },
