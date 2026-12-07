@@ -45,3 +45,12 @@ h1 { font-weight: 700; letter-spacing: -0.04em; line-height: 1.14; }
   width: 100%; overflow: hidden; justify-content: center;
 }
 .wall img { display: block; height: 100%; width: auto; flex: 0 0 auto; }
+
+/* 동아리 이름을 공연 포스터 라인업처럼 쌓습니다. */
+.lineup { display: flex; flex-direction: column; }
+.lineup div { display: flex; align-items: baseline; gap: 20px; }
+.lineup .nm { font-weight: 700; letter-spacing: -0.035em; }
+.lineup .un { color: #7D838B; letter-spacing: -0.01em; }
+
+/* 앱 화면은 아래로 흘려 보냅니다 — 목업 베젤을 두르지 않습니다. */
+.screen { position: absolute; display: block; border-radius: 22px 22px 0 0; }

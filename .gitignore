@@ -52,3 +52,6 @@ public/account-deletion.html
 
 # Vercel CLI 가 만드는 링크 정보
 .vercel
+
+# 광고 소재 묶음은 받을 때마다 다시 만듭니다 (소재/render.sh)
+docs/광고/**/*.zip

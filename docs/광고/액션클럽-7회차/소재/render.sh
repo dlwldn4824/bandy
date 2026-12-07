@@ -15,4 +15,10 @@ shoot() {  # shoot <이름> <가로> <세로>
 shoot feed-1 1080 1080
 shoot feed-2 1080 1080
 shoot feed-3 1080 1080
+shoot feed-4 1080 1080
+shoot feed-5 1080 1080
+shoot feed-6 1080 1080
 shoot story-1 1080 1920
+shoot story-2 1080 1920
+shoot story-3 1080 1920
+shoot story-4 1080 1920
