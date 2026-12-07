@@ -1,0 +1,47 @@
+/* 밴디 광고 소재 공통.
+   카드로 두르지 않습니다. 알약 버튼도 쓰지 않습니다 —
+   피드에 흐르는 이미지는 누를 수 있는 물건이 아니라서 버튼이 있으면 가짜로 보입니다.
+   한 소재에 강조는 하나. 나머지는 전부 작게 깔립니다. */
+:root {
+  --paper: #FFFFFF;
+  --ink: #17181C;
+  --sub: #8A8F98;
+  --pink: #FCEEED;
+  --red: #E0443F;
+  --line: #ECEDEF;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  color: var(--ink);
+  word-break: keep-all;
+}
+.art { position: relative; overflow: hidden; display: flex; flex-direction: column; }
+.feed  { width: 1080px; height: 1080px; }
+.story { width: 1080px; height: 1920px; }
+
+h1 { font-weight: 700; letter-spacing: -0.04em; line-height: 1.14; }
+.red { color: var(--red); }
+.on-ink { color: #fff; }
+
+.say { font-size: 29px; line-height: 1.6; color: var(--sub); letter-spacing: -0.015em; }
+.say.on-ink { color: #9AA0A8; }
+
+/* 맨 아랫줄 — 워드마크 + 주소 + 숫자 한 줄. 여기가 유일한 안내입니다. */
+.foot { display: flex; align-items: center; gap: 22px; }
+ /* 3D 글로시 로고는 30px 에서 뭉개지고 먹지 위에서는 아예 안 보입니다.
+    맨 아랫줄에서는 워드마크를 글자로 씁니다. */
+.foot .wm { font-size: 29px; font-weight: 800; letter-spacing: 0.01em; }
+.foot.on-ink .wm { color: #fff; }
+.foot .url { font-size: 27px; font-weight: 600; letter-spacing: -0.01em; }
+.foot .note { font-size: 23px; color: var(--sub); letter-spacing: -0.005em; margin-left: auto; }
+.foot.on-ink .url { color: #fff; }
+.foot.on-ink .note { color: #7D838B; }
+
+/* 포스터는 썸네일이 아니라 바닥입니다 — 양옆으로 흘려 보냅니다. */
+.wall {
+  display: flex; gap: 10px; background: var(--ink);
+  width: 100%; overflow: hidden; justify-content: center;
+}
+.wall img { display: block; height: 100%; width: auto; flex: 0 0 auto; }
