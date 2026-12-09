@@ -8,6 +8,7 @@ import { P } from '../paths'
 import { findClubs, clubPlace, matchesCode, type KnownClub } from '../../mocks/auth'
 import { rememberClubJoin } from '../auth/clubJoin'
 import { useClubDirectory } from '../clubs/directory.ts'
+import { getSession } from '../auth/kakao.ts'
 import './S1cClubPick.css'
 
 /**
@@ -37,7 +38,19 @@ const S1cClubPick = () => {
   // 적은 이름과 똑같은 동아리가 이미 있으면 「새로 만들기」 를 권하지 않습니다
   const exact = matches.some((c) => c.name.replace(/\s+/g, '') === typed.replace(/\s+/g, ''))
 
+  /**
+   * 이름 없이 신청하면 **받는 쪽이 누군지 알 수 없습니다.**
+   *
+   * 온보딩의 「다음」 은 닉네임이 없으면 눌리지 않지만, 이 화면은 주소로
+   * 바로 들어올 수 있습니다. 그렇게 보낸 신청은 운영진 신청함에 「이름
+   * 없음」 으로 떠서, 받을지 말지를 판단할 단서가 학교밖에 없습니다.
+   * 지어내서 채울 수는 없으니 이름을 먼저 받습니다 — 적던 것은 남아 있어
+   * 돌아오면 그대로 이어집니다.
+   */
+  const needsName = !getSession()?.nickname?.trim()
+
   const joinExisting = (club: KnownClub) => {
+    if (needsName) return navigate(P.onboarding('club'))
     rememberClubJoin({
       kind: 'join',
       clubId: club.id,
@@ -49,6 +62,7 @@ const S1cClubPick = () => {
 
   const createNew = () => {
     if (!typed) return
+    if (needsName) return navigate(P.onboarding('club'))
     rememberClubJoin({ kind: 'create', clubName: typed, school })
     navigate(P.clubJoinSent)
   }
