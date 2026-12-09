@@ -216,9 +216,15 @@ export interface KnownClub {
    * 이제 이름 칸에 코드를 적어도 찾습니다.
    */
   code: string
-  /** 부원 수 — 맞는 동아리인지 사람이 알아보는 단서 */
-  members: number
-  since: string
+  /**
+   * 부원 수 — 맞는 동아리인지 사람이 알아보는 단서.
+   *
+   * 서버 목록에서 온 동아리에는 없을 수 있습니다. 적어 둔 아홉 곳에는
+   * 값이 있지만, 방금 승인된 동아리는 부원 수도 창단 연도도 아직 비어
+   * 있습니다 — 모르는 것을 지어내서 채우지 않습니다.
+   */
+  members?: number
+  since?: string
 }
 
 export const knownClubs: KnownClub[] = [
@@ -254,10 +260,14 @@ export function matchesCode(club: KnownClub, query: string): boolean {
   return q.length > 0 && normalize(club.code) === q
 }
 
-export function findClubs(school: string, query: string): KnownClub[] {
+export function findClubs(
+  school: string,
+  query: string,
+  list: KnownClub[] = knownClubs,
+): KnownClub[] {
   const s = normalize(school)
   const q = normalize(query)
-  return knownClubs.filter((c) => {
+  return list.filter((c) => {
     // 이름으로도 코드로도 찾습니다 — 운영진이 단톡에 올리는 건 코드입니다
     if (q && !normalize(c.name).includes(q) && !normalize(c.code).includes(q)) return false
     if (!s) return true

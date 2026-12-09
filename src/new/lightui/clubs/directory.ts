@@ -1,0 +1,77 @@
+import { useEffect, useState } from 'react'
+import { knownClubs, type KnownClub } from '../../mocks/auth.ts'
+
+/**
+ * 등록된 동아리 목록 — 가입에서 「우리 동아리 찾기」 가 읽는 자리.
+ *
+ * 전에는 적어 둔 아홉 곳만 보여 줬습니다. 그래서 **밴디가 생성 신청을
+ * 승인해 줘도 그 동아리에는 아무도 들어올 수 없었습니다** — 참여 신청은
+ * 목록에서 고른 동아리로만 보낼 수 있으니까요. 승인된 동아리가 서버
+ * 목록(`/api/clubs` 의 `list`)에 올라가고, 이 훅이 그것을 읽습니다.
+ *
+ * 적어 둔 아홉 곳은 남겨 둡니다. 서버가 안 붙은 환경에서 화면이 비면
+ * 「등록된 동아리가 아직 없어요」 만 뜨고, 그러면 고장으로 읽힙니다.
+ */
+
+interface ServerClub {
+  id: string
+  name: string
+  university: string
+  memberCount: number | null
+  foundedYear: number | null
+}
+
+function toKnown(c: ServerClub): KnownClub {
+  return {
+    id: c.id,
+    name: c.name,
+    school: c.university || null,
+    // 서버 목록에는 참여 코드가 없습니다 — 코드로 찾는 길은 적어 둔 곳만
+    code: '',
+    // 모르는 값은 비워 둡니다. 0 을 넣으면 화면이 「부원 0명」 이라고 말합니다.
+    ...(c.memberCount ? { members: c.memberCount } : {}),
+    ...(c.foundedYear ? { since: String(c.foundedYear) } : {}),
+  }
+}
+
+function merge(server: KnownClub[]): KnownClub[] {
+  const ids = new Set(server.map((c) => c.id))
+  const names = new Set(server.map((c) => `${c.name}/${c.school ?? ''}`))
+  // 서버 것을 먼저 — 같은 동아리가 양쪽에 있으면 서버 쪽이 참입니다
+  return [...server, ...knownClubs.filter((c) => !ids.has(c.id) && !names.has(`${c.name}/${c.school ?? ''}`))]
+}
+
+/** 한 번 읽어 두고 화면끼리 같이 씁니다 */
+let cache: KnownClub[] | null = null
+
+export function useClubDirectory(): KnownClub[] {
+  const [clubs, setClubs] = useState<KnownClub[]>(cache ?? knownClubs)
+
+  useEffect(() => {
+    if (cache) return
+    let alive = true
+    const load = async () => {
+      try {
+        const res = await fetch('/api/clubs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'list' }),
+        })
+        // API 가 없으면 SPA 폴백이 HTML 을 돌려줍니다 — 파싱이 터집니다
+        const data = JSON.parse(await res.text()) as { ok?: boolean; clubs?: ServerClub[] }
+        if (!data.ok || !Array.isArray(data.clubs)) return
+        const merged = merge(data.clubs.map(toKnown))
+        cache = merged
+        if (alive) setClubs(merged)
+      } catch {
+        // 서버가 안 붙었으면 적어 둔 곳만 보여 줍니다
+      }
+    }
+    void load()
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  return clubs
+}

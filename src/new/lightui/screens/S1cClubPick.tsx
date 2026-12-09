@@ -7,6 +7,7 @@ import Icon from '../components/Icon'
 import { P } from '../paths'
 import { findClubs, clubPlace, matchesCode, type KnownClub } from '../../mocks/auth'
 import { rememberClubJoin } from '../auth/clubJoin'
+import { useClubDirectory } from '../clubs/directory.ts'
 import './S1cClubPick.css'
 
 /**
@@ -28,7 +29,9 @@ const S1cClubPick = () => {
   const school = params.get('school') ?? ''
 
   const [query, setQuery] = useState('')
-  const matches = useMemo(() => findClubs(school, query), [school, query])
+  // 적어 둔 아홉 곳 + 서버에 올라간 동아리 (승인된 동아리가 여기로 들어옵니다)
+  const directory = useClubDirectory()
+  const matches = useMemo(() => findClubs(school, query, directory), [school, query, directory])
   const typed = query.trim()
 
   // 적은 이름과 똑같은 동아리가 이미 있으면 「새로 만들기」 를 권하지 않습니다
@@ -113,7 +116,15 @@ const S1cClubPick = () => {
                     <span className="s1c-row__main">
                       <span className="s1c-row__name">{club.name}</span>
                       <span className="s1c-row__sub">
-                        {clubPlace(club)} · 부원 {club.members}명 · {club.since}년 창단
+                        {/* 방금 승인된 동아리는 부원 수도 창단 연도도 아직
+                            비어 있습니다 — 없는 값을 지어내지 않고 뺍니다 */}
+                        {[
+                          clubPlace(club),
+                          club.members ? `부원 ${club.members}명` : null,
+                          club.since ? `${club.since}년 창단` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </span>
                     </span>
                     <span className="s1c-row__go">부원으로</span>

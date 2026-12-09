@@ -1,7 +1,7 @@
 import { getAdminDb } from './firebaseAdmin.js'
 import { verifyAdminToken, getBearerToken } from './adminToken.js'
 import { verifySessionToken } from './sessionToken.js'
-import { normalizeText, slugify } from './bandyCore.js'
+import { normalizeText, slugify, CLUBS_COLLECTION, normalizeCategory } from './bandyCore.js'
 import crypto from 'crypto'
 
 /**
@@ -470,8 +470,41 @@ async function handleAdminDecide(db, body) {
       role: 'manager',
       joinedAt: Date.now(),
     })
-    // 탐색 목록(clubs)에 올리는 건 따로입니다 — /api/clubs 의 upsert 로 합니다.
-    // 반쯤 채운 동아리를 공개 목록에 바로 올리지 않습니다.
+    /**
+     * 탐색 목록에도 올립니다.
+     *
+     * 처음에는 「반쯤 채운 동아리를 공개 목록에 바로 올리지 않는다」 고
+     * 빼 뒀는데, 그러면 **승인해 줘도 아무도 그 동아리에 들어올 수
+     * 없습니다.** 참여 신청은 목록에서 고른 동아리로만 보낼 수 있으니까요.
+     * 승인했다는 건 그 동아리가 있다는 뜻이니 목록에 있어야 맞습니다.
+     *
+     * 지어낸 값은 넣지 않습니다 — 부원 수도 창단 연도도 비워 두고, 운영진이
+     * 프로필에서 채웁니다(`/api/clubs` 의 update-profile). 이미 있는
+     * 동아리면 덮지 않습니다.
+     */
+    const clubRef = db.collection(CLUBS_COLLECTION).doc(req.clubId)
+    const club = await clubRef.get()
+    if (!club.exists) {
+      await clubRef.set({
+        name: req.clubName || req.clubId,
+        university: req.school || '',
+        category: normalizeCategory(''),
+        tagline: '',
+        intro: '',
+        tags: [],
+        memberCount: null,
+        foundedYear: null,
+        emblem: '',
+        accent: '',
+        instagram: '',
+        contactEmail: '',
+        openToExchange: true,
+        connectionCount: 0,
+        eventCount: 0,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+    }
   }
 
   return { status: 200, json: { ok: true } }
