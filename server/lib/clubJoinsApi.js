@@ -5,10 +5,13 @@ import {
   normalizeText,
   slugify,
   CLUBS_COLLECTION,
+  CLUB_EVENTS_COLLECTION,
+  EVENT_RESERVATIONS_COLLECTION,
   normalizeCategory,
   rememberUniversity,
   serializeClub,
 } from './bandyCore.js'
+import { normalizeName, normalizePhone } from './guestNormalize.js'
 import crypto from 'crypto'
 import {
   bytesFromDataUrl,
@@ -77,7 +80,7 @@ const FOLLOW_LIMIT = 300
  * 누가 무엇을 했는지 아무도 모릅니다. 집행부 크기(회장·부회장·총무·기획·
  * 회계)보다 넉넉하게 두되, 무제한은 아닙니다.
  */
-import { readUser, saveUser, verifyMyEmail } from './userRecord.js'
+import { readUser, saveUser, verifyMyEmail, USERS_COLLECTION } from './userRecord.js'
 
 export const MANAGER_LIMIT = 10
 
@@ -106,6 +109,11 @@ const USER_ACTIONS = new Set([
   'follow',
   'unfollow',
   'following',
+  // 계정 삭제 — 미리 보기와 실제 삭제
+  'delete-account-preview',
+  'delete-account',
+  // 나가기 전에 동아리가 같이 닫히는지 미리 봅니다
+  'leave-preview',
 ])
 const ADMIN_ACTIONS = new Set(['admin-verifications'])
 
@@ -691,6 +699,31 @@ async function handleHandOverAndLeave(db, body, uid) {
 }
 
 /**
+ * 동아리를 닫습니다 — 문서와 그 동아리에 매달린 줄까지.
+ *
+ * 마지막 한 사람이 나가거나 계정을 지울 때 부릅니다. 동아리만 지우고
+ * 나머지를 두면 공연은 목록에 남아 예매를 받고, 챔한 사람은 없는 동아리를
+ * 챔한 채로 있고, 신청은 받아 줄 사람이 없는 채로 남습니다.
+ *
+ * 예매(`eventReservations`)는 건드리지 않습니다 — 관객의 거래 기록이라
+ * 동아리가 닫힌다고 지울 것이 아닙니다.
+ */
+async function closeClub(db, clubId, clubName) {
+  const [events, follows, joins] = await Promise.all([
+    db.collection(CLUB_EVENTS_COLLECTION).where('clubId', '==', clubId).get(),
+    db.collection(CLUB_FOLLOWS_COLLECTION).where('clubId', '==', clubId).get(),
+    db.collection(CLUB_JOINS_COLLECTION).where('clubId', '==', clubId).get(),
+  ])
+  await Promise.all([
+    ...events.docs.map((d) => db.collection(CLUB_EVENTS_COLLECTION).doc(d.id).delete()),
+    ...follows.docs.map((d) => db.collection(CLUB_FOLLOWS_COLLECTION).doc(d.id).delete()),
+    ...joins.docs.map((d) => db.collection(CLUB_JOINS_COLLECTION).doc(d.id).delete()),
+  ])
+  await db.collection(CLUBS_COLLECTION).doc(clubId).delete()
+  return { clubId, clubName, eventCount: events.size }
+}
+
+/**
  * 그냥 나가기.
  *
  * 마지막 운영진인데 남은 사람이 있으면 막습니다 — 그 동아리는 공연도 못
@@ -704,16 +737,269 @@ async function handleLeave(db, body, uid) {
   const mine = await readMember(db, clubId, uid)
   if (!mine) return { status: 200, json: { ok: true } }
 
-  if (mine.role === 'manager') {
-    const rows = await listMembers(db, clubId)
-    const managers = rows.filter((r) => r.role === 'manager')
-    if (managers.length <= 1 && rows.length > 1) {
-      return { status: 409, json: { ok: false, error: 'hand_over_first' } }
-    }
+  const rows = await listMembers(db, clubId)
+
+  /*
+    부원이 나 하나면 동아리도 같이 닫습니다.
+
+    전에는 그냥 나갔고, 그러면 `clubs` 문서와 공연이 **주인 없이** 남았습니다.
+    이름은 잡혀 있는데 아무도 손댈 수 없어서, 같은 동아리를 다시 등록할
+    수도 없습니다. 화면은 그 자리에서 「동아리를 닫으려면 문의해 주세요」 라고
+    했는데 밴디에는 문의 창구가 없습니다 — 막아 놓고 길이 없었습니다.
+  */
+  if (rows.length <= 1) {
+    const closed = await closeClub(db, clubId, mine.clubName || clubId)
+    await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, uid)).delete()
+    return { status: 200, json: { ok: true, closedClub: closed } }
+  }
+
+  // 부원이 남아 있는데 운영진이 나뿐이면 막습니다 — 이때는 넘길 상대가 있습니다
+  if (mine.role === 'manager' && rows.filter((r) => r.role === 'manager').length <= 1) {
+    return { status: 409, json: { ok: false, error: 'hand_over_first' } }
   }
 
   await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, uid)).delete()
   return { status: 200, json: { ok: true } }
+}
+
+/**
+ * 나가기 전에 무엇이 같이 닫히는지.
+ *
+ * 「나가면 동아리도 사라집니다」 를 누른 뒤에 알게 되면 늦습니다. 시트가
+ * 동아리 이름과 공연 개수를 적을 수 있게 미리 돌려줍니다.
+ */
+async function handleLeavePreview(db, body, uid) {
+  const clubId = normalizeText(body.clubId, 80)
+  if (!clubId) return { status: 400, json: { ok: false, error: 'club_id_required' } }
+
+  const mine = await readMember(db, clubId, uid)
+  if (!mine) return { status: 403, json: { ok: false, error: 'not_member' } }
+
+  const rows = await listMembers(db, clubId)
+  const closesClub = rows.length <= 1
+  const events = closesClub
+    ? await db.collection(CLUB_EVENTS_COLLECTION).where('clubId', '==', clubId).get()
+    : null
+
+  return {
+    status: 200,
+    json: {
+      ok: true,
+      plan: {
+        clubId,
+        clubName: mine.clubName || clubId,
+        closesClub,
+        eventCount: events ? events.size : 0,
+        // 부원이 남았는데 운영진이 나뿐 — 넘길 사람을 먼저 골라야 합니다
+        handOverFirst:
+          !closesClub &&
+          mine.role === 'manager' &&
+          rows.filter((r) => r.role === 'manager').length <= 1,
+      },
+    },
+  }
+}
+
+
+/* ─────────────────────── 계정 삭제 ─────────────────────── */
+
+/**
+ * 지우기 전에 무엇이 같이 사라지는지 세어 둡니다.
+ *
+ * 미리 보기와 실제 삭제가 **같은 함수**를 씁니다. 따로 두면 화면이
+ * 「소속만 떨어진다」 고 적어 놓고 서버가 동아리를 지우는 일이 생기고,
+ * 그건 되돌릴 수가 없습니다.
+ *
+ *   혼자인 동아리 (clubMembers 줄이 나 하나)  → 동아리도 같이 지웁니다
+ *   부원이 남았는데 내가 마지막 운영진        → 막습니다 (넘길 사람 먼저)
+ *   그 밖                                     → 내 소속만 뗍니다
+ */
+async function planAccountDeletion(db, uid, body) {
+  const phone = normalizePhone(body.phone)
+  const name = normalizeName(body.name)
+
+  const mineSnap = await db.collection(CLUB_MEMBERS_COLLECTION).where('userId', '==', uid).get()
+  const mine = mineSnap.docs.map((d) => d.data() || {}).filter((r) => r.clubId)
+
+  const solo = [] // 같이 지워질 동아리
+  const blocked = [] // 넘길 사람을 먼저 골라야 하는 동아리
+  const kept = [] // 내 소속만 떼는 동아리
+
+  for (const row of mine) {
+    const clubId = row.clubId
+    const clubName = row.clubName || clubId
+    const members = await listMembers(db, clubId)
+
+    // 나 하나뿐이면 넘겨줄 사람이 없습니다 — 남겨 두면 주인 없는 동아리입니다
+    if (members.length <= 1) {
+      const events = await db
+        .collection(CLUB_EVENTS_COLLECTION)
+        .where('clubId', '==', clubId)
+        .get()
+      solo.push({
+        clubId,
+        clubName,
+        kind: row.kind === 'venue' ? 'venue' : 'club',
+        eventCount: events.size,
+      })
+      continue
+    }
+
+    const managers = members.filter((r) => r.role === 'manager')
+    if (row.role === 'manager' && managers.length <= 1) {
+      blocked.push({ clubId, clubName })
+      continue
+    }
+    kept.push({ clubId, clubName })
+  }
+
+  const [joinsSnap, followsSnap] = await Promise.all([
+    db.collection(CLUB_JOINS_COLLECTION).where('userId', '==', uid).get(),
+    db.collection(CLUB_FOLLOWS_COLLECTION).where('userId', '==', uid).get(),
+  ])
+
+  return {
+    solo,
+    blocked,
+    kept,
+    // 연락처를 모르면 예매를 못 찾습니다 — 화면이 그 사실을 적어 줘야 합니다
+    phoneKnown: Boolean(phone),
+    joins: joinsSnap.docs,
+    follows: followsSnap.docs,
+    reservations: await findMyReservations(db, name, phone),
+  }
+}
+
+/**
+ * 내 예매 줄 찾기.
+ *
+ * 예매는 사람 id 로 들어오지 않습니다 — 로그인 없이도 예매하니까
+ * **이름+연락처**가 그 줄의 열쇠입니다 (`reserve`, `cancel`,
+ * `my-reservations` 가 모두 그렇습니다). 그래서 연락처는 몸통에서 받습니다.
+ * 신원은 여전히 쪽지의 uid 로 보고, 연락처는 「내 예매가 어느 줄인가」 를
+ * 찾는 열쇠로만 씁니다.
+ *
+ * 연락처를 안 보내면 예매는 손대지 않습니다. 모르는 채로 지우는 것보다
+ * 남겨 두고 화면에 0건이라고 적는 쪽이 낫습니다.
+ */
+async function findMyReservations(db, name, phone) {
+  if (!phone) return []
+
+  const snap = await db
+    .collection(EVENT_RESERVATIONS_COLLECTION)
+    .where('phone', '==', phone)
+    .get()
+  /*
+    이름은 와도 거르지 않습니다 (몸통에 왔을 때만 씁니다). 예매 문서
+    이름이 `eventId + 연락처` 라서 한 공연에 한 연락처는 한 줄이고,
+    사람이 예매할 때 이름을 다르게 적는 일은 흔합니다 — 이름으로 거르면
+    자기 예매가 안 지워집니다.
+  */
+  const rows = snap.docs
+    .map((d) => ({ id: d.id, data: d.data() || {} }))
+    .filter((r) => !name || normalizeName(r.data.name) === name)
+
+  /*
+    「끝난 공연」 은 공연 문서의 날짜로 봅니다. 예매 줄에도 날짜가 복사돼
+    있지만 공연이 나중에 미뤄지면 그 복사본은 틀립니다.
+  */
+  const ids = Array.from(new Set(rows.map((r) => r.data.eventId).filter(Boolean)))
+  const starts = new Map()
+  for (const id of ids) {
+    const event = await db.collection(CLUB_EVENTS_COLLECTION).doc(id).get()
+    if (event.exists) starts.set(id, Number(event.data()?.startsAt) || 0)
+  }
+
+  const now = Date.now()
+  return rows.map((r) => {
+    const startsAt = starts.get(r.data.eventId) || Number(r.data.startsAt) || 0
+    return { ...r, finished: startsAt > 0 && startsAt < now }
+  })
+}
+
+/** 화면에 적어 줄 숫자들 — 미리 보기와 삭제 결과가 같은 모양입니다 */
+function serializeDeletionPlan(plan) {
+  return {
+    // 같이 지워지는 동아리 — 화면이 이름과 공연 개수를 적습니다
+    clubsRemoved: plan.solo,
+    // 소속만 떼는 동아리
+    clubsLeft: plan.kept,
+    // 넘길 사람을 먼저 골라야 하는 동아리 — 비어 있어야 삭제가 됩니다
+    handOverFirst: plan.blocked,
+    phoneKnown: plan.phoneKnown,
+    pendingJoins: plan.joins.filter((d) => (d.data() || {}).state === 'pending').length,
+    follows: plan.follows.length,
+    reservationsRemoved: plan.reservations.filter((r) => !r.finished).length,
+    reservationsKept: plan.reservations.filter((r) => r.finished).length,
+  }
+}
+
+async function handleDeleteAccountPreview(db, body, uid) {
+  const plan = await planAccountDeletion(db, uid, body)
+  return { status: 200, json: { ok: true, preview: serializeDeletionPlan(plan) } }
+}
+
+/**
+ * 계정 삭제 — **앱 안에서 끝납니다.**
+ *
+ * 가입을 받는 앱은 앱 안에서 삭제를 끝낼 수 있어야 합니다 (Apple
+ * 5.1.1(v)). 전에는 화면이 로그아웃만 하고 서버에는 아무것도 지우지
+ * 않았습니다. 그러면 지웠다고 적힌 것이 거짓말이 됩니다.
+ *
+ * 남기는 것은 둘입니다 — 끝난 공연의 예매·입금 기록(대금과 공급에 관한
+ * 기록이라 전자상거래법상 5년간 보관합니다)과 `clubConnections`(동아리
+ * 사이의 기록이라 사람 것이 아닙니다).
+ */
+async function handleDeleteAccount(db, body, uid) {
+  const plan = await planAccountDeletion(db, uid, body)
+
+  // 넘길 사람을 안 고르고 지우면 그 동아리는 공연도 못 올리고 정산도 못
+  // 받는 채로 남습니다. `leave` 가 막는 것과 같은 자리입니다.
+  if (plan.blocked.length > 0) {
+    return { status: 409, json: { ok: false, error: 'hand_over_first', clubs: plan.blocked } }
+  }
+
+  // 혼자인 동아리는 동아리째로. 그 동아리의 공연·팔로우·신청까지 같이
+  // 지웁니다 — 동아리가 없는데 남아 있으면 아무도 손댈 수 없는 줄입니다.
+  for (const club of plan.solo) {
+    await closeClub(db, club.clubId, club.clubName)
+  }
+
+  /*
+    내 소속·팔로우·신청.
+
+    신청은 미처리만이 아니라 전부 지웁니다. 승인·거절된 줄에도 내 이름이
+    적혀 있고, 그건 계정을 지운 사람의 이름이 남의 신청함에 계속 보인다는
+    뜻입니다.
+  */
+  const members = await db.collection(CLUB_MEMBERS_COLLECTION).where('userId', '==', uid).get()
+  await Promise.all([
+    ...members.docs.map((d) => db.collection(CLUB_MEMBERS_COLLECTION).doc(d.id).delete()),
+    ...plan.follows.map((d) => db.collection(CLUB_FOLLOWS_COLLECTION).doc(d.id).delete()),
+    ...plan.joins.map((d) => db.collection(CLUB_JOINS_COLLECTION).doc(d.id).delete()),
+  ])
+
+  // 아직 안 지난 공연의 예매는 지웁니다. 끝난 공연의 것은 남깁니다.
+  for (const row of plan.reservations) {
+    if (row.finished) continue
+    await db.collection(EVENT_RESERVATIONS_COLLECTION).doc(row.id).delete()
+
+    // 자리 수를 같이 줄입니다 — 안 줄이면 동아리 쪽에 없는 관객이 남고
+    // 그만큼 표가 안 팔립니다
+    if (row.data.status !== 'reserved' || !row.data.eventId) continue
+    const ref = db.collection(CLUB_EVENTS_COLLECTION).doc(row.data.eventId)
+    const snap = await ref.get()
+    if (!snap.exists) continue
+    const head = Number(row.data.headcount) || 1
+    const reserved = Number(snap.data()?.reservedCount) || 0
+    await ref.update({ reservedCount: Math.max(0, reserved - head), updatedAt: new Date() })
+  }
+
+  // 사람 줄은 마지막에. 이것부터 지우면 중간에 끊겼을 때 「계정은 없는데
+  // 소속은 남은」 상태가 되고, 그 줄은 아무도 찾지 못합니다.
+  await db.collection(USERS_COLLECTION).doc(uid).delete()
+
+  return { status: 200, json: { ok: true, removed: serializeDeletionPlan(plan) } }
 }
 
 /**
@@ -1205,8 +1491,17 @@ export async function handleClubJoinsRequest(req, res) {
       case 'leave':
         result = await handleLeave(db, body, uid)
         break
+      case 'leave-preview':
+        result = await handleLeavePreview(db, body, uid)
+        break
       case 'claim-venue':
         result = await handleClaimVenue(db, body, uid)
+        break
+      case 'delete-account-preview':
+        result = await handleDeleteAccountPreview(db, body, uid)
+        break
+      case 'delete-account':
+        result = await handleDeleteAccount(db, body, uid)
         break
       case 'admin-verifications':
         result = await handleAdminVerifications(db)
