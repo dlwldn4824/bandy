@@ -1,0 +1,17 @@
+/* S24 찜한 공연 */
+.s24 { display: flex; flex-direction: column; padding: 18px 20px; }
+.s24__list { padding: 0 16px; }
+.s24__list .lui-row__avatar { overflow: hidden; }
+.s24__list .lui-row__avatar img { width: 100%; height: 100%; object-fit: cover; }
+.s24__noposter { display: block; width: 100%; height: 100%; background: var(--lui-line); }
+.s24__unlike {
+  display: grid; place-items: center;
+  width: 32px; height: 32px; border: 0; background: none;
+  color: var(--lui-accent); cursor: pointer;
+}
+.s24__note {
+  padding: 14px 2px 0; font-size: 12.5px; line-height: 1.8; color: var(--lui-sub);
+}
+.s24-empty { display: flex; flex-direction: column; gap: 10px; padding: 22px 18px; text-align: center; }
+.s24-empty__title { font-size: 14px; font-weight: 700; color: var(--lui-ink); }
+.s24-empty__body { font-size: 12.5px; line-height: 1.8; color: var(--lui-sub); }

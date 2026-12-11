@@ -13,6 +13,8 @@
  */
 
 import { issueSessionToken } from './sessionToken.js'
+import { getAdminDb } from './firebaseAdmin.js'
+import { touchUser } from './userRecord.js'
 
 const TOKEN_URL = 'https://kauth.kakao.com/oauth/token'
 const ME_URL = 'https://kapi.kakao.com/v2/user/me'
@@ -93,15 +95,37 @@ export async function handleKakaoAuthRequest(req, res) {
     // 비밀값이 없는 환경에서는 null 이 나가고, 그때는 예전처럼 기기 안에서만
     // 돕니다 — 로그인 자체가 막히지는 않습니다.
     const id = `kakao_${me.id}`
-    return res.status(200).json({
-      ok: true,
-      token: issueSessionToken(id),
-      user: {
-        id,
-        nickname,
-        profileImage: profile.profile_image_url || me.properties?.profile_image || null,
-      },
-    })
+    const profileImage = profile.profile_image_url || me.properties?.profile_image || ''
+
+    /*
+      저장된 줄을 읽어서 돌려줍니다.
+
+      안 읽고 카카오가 준 것만 돌려주고 있었습니다. 그래서 두 가지가
+      깨졌습니다.
+
+      하나, 이름이 늘 「밴디 사용자」 였습니다. 동의 범위에 따라 카카오가
+      이름을 안 주는데, 그 자리의 기본값이 그 글자입니다. 마이에서 고쳐
+      적어도 다음 로그인에 다시 그 글자가 됐습니다.
+
+      둘, **로그아웃하고 다시 들어오면 가입 화면이 또 떴습니다.** 화면은
+      `onboarded` 와 학교·학과를 보고 온보딩이 끝났는지 판단하는데
+      (`auth/kakao.ts` 의 `needsOnboarding`), 응답에 그 칸이 아예 없으니
+      늘 「아직 안 했다」 였습니다. 적어 둔 학교·학과를 그대로 두고
+      처음부터 다시 적으라고 한 셈입니다.
+
+      `touchUser` 는 이미 적힌 이름을 로그인이 덮지 않게 돼 있습니다.
+      DB 가 안 붙는 환경에서는 예전처럼 카카오가 준 것만 돌려줍니다 —
+      로그인 자체가 막히지는 않습니다.
+    */
+    let user = { id, provider: 'kakao', nickname, profileImage: profileImage || null }
+    try {
+      const saved = await touchUser(getAdminDb(), { id, nickname, profileImage })
+      user = { ...saved, id, provider: 'kakao' }
+    } catch {
+      // DB 가 없거나 못 붙음 — 로그인은 되게 둡니다
+    }
+
+    return res.status(200).json({ ok: true, token: issueSessionToken(id), user })
   } catch (e) {
     return res.status(502).json({ ok: false, error: 'kakao_unreachable', detail: String(e) })
   }

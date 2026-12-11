@@ -15,6 +15,19 @@
       "port": 5190
     },
     {
+      "name": "bandy-wiring",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5194",
+        "--strictPort"
+      ],
+      "port": 5194
+    },
+    {
       "name": "bandy-brand",
       "runtimeExecutable": "npm",
       "runtimeArgs": [

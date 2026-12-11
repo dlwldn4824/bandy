@@ -44,6 +44,13 @@ export const P = {
   deposit: (id: string) => `/ui/show/${id}/deposit`,   // D3
   ticket: (id: string) => `/ui/ticket/${id}`,          // D4
   tickets: '/ui/tickets',                               // S7
+  /**
+   * 찜한 공연 — 하트를 누른 것이 모이는 자리.
+   *
+   * 마이의 「찜한 공연」 줄은 여태 내 티켓으로 갔습니다. 찜은 공연 id 만
+   * 기기에 남고, 그것을 모아 보는 화면이 없었기 때문입니다 (S24).
+   */
+  likes: '/ui/likes',                                   // S24
   notifications: '/ui/notifications',                   // S8
   me: '/ui/me',                                         // S14
   /** 약관 · 개인정보 처리방침 · 환불 규정 — 스토어 심사에 반드시 필요합니다 */

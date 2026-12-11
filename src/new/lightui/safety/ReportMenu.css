@@ -31,3 +31,12 @@
 }
 
 .reportmenu__detail { min-height: 84px; resize: none; }
+
+/* 신고를 못 보냈을 때 — 버튼 바로 위에 */
+.reportmenu__failed {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--lui-point, #e0443f);
+  margin: 0 0 8px;
+  word-break: keep-all;
+}

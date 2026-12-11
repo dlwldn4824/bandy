@@ -238,10 +238,74 @@ export async function createShow(draft: {
   return show
 }
 
+/**
+ * 올려 둔 공연을 고칩니다.
+ *
+ * 만드는 길만 있고 고치는 길이 없었습니다. 공연명을 잘못 적거나 일시가
+ * 바뀌면 공연을 하나 더 만들어야 했고, 그러면 같은 공연이 둘 서서 관객이
+ * 어느 쪽에 예매해야 하는지 알 수 없었습니다.
+ *
+ * 단계는 건드리지 않습니다 — 제목만 고쳤는데 마감이 풀리면 안 됩니다
+ * (서버도 같은 규칙입니다).
+ */
+export async function updateShow(
+  id: string,
+  draft: { title: string; at: string; venue: string; poster?: string },
+): Promise<MyShow> {
+  const m = getMembership()
+  const clubId = m?.clubId ?? ''
+  if (!clubId) throw new Error('no_club')
+
+  const data = await callEvents<{ event?: ServerEvent }>('club-upsert-event', {
+    clubId,
+    clubName: m?.clubName ?? '',
+    eventId: id,
+    title: draft.title,
+    startsAt: draft.at ? new Date(draft.at).getTime() : 0,
+    venueName: draft.venue,
+    poster: draft.poster ?? '',
+  })
+  if (!data.event) throw new Error('no_event')
+
+  const show = fromServer(data.event)
+  current = [...current.filter((s) => s.id !== show.id), show]
+  publish()
+  return show
+}
+
+/** 공연을 못 지운 까닭 — 예매가 걸려 있으면 몇 건인지까지 */
+export class ShowHasReservations extends Error {
+  count: number
+  constructor(count: number) {
+    super('has_reservations')
+    this.name = 'ShowHasReservations'
+    this.count = count
+  }
+}
+
+/**
+ * 공연을 내립니다.
+ *
+ * 서버는 `deleteShow` 를 기다리고 있었는데 **부르는 화면이 하나도
+ * 없었습니다.** 올린 공연을 내릴 길이 없어서, 잘못 만든 공연이 둘러보기에
+ * 영원히 서 있었습니다.
+ *
+ * 표가 팔린 공연은 서버가 막습니다 — 지우면 그 표가 가리킬 공연이
+ * 없어집니다. 몇 건이 걸렸는지를 들고 던지니, 화면이 그 수를 적고
+ * 「마감」 으로 보낼 수 있습니다.
+ */
 export async function deleteShow(id: string) {
   const clubId = myClubId()
   if (!clubId) return
-  await callEvents('club-delete-event', { clubId, eventId: id })
+  try {
+    await callEvents('club-delete-event', { clubId, eventId: id })
+  } catch (e) {
+    if (e instanceof JoinApiError && e.code === 'has_reservations') {
+      const count = typeof e.detail === 'number' ? e.detail : 0
+      throw new ShowHasReservations(count)
+    }
+    throw e
+  }
   current = current.filter((s) => s.id !== id)
   publish()
 }

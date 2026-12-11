@@ -5,6 +5,7 @@ import { bytesFromDataUrl, sniff, putPoster, removePoster, storageUrlFor, MAX_BY
 import { CLUB_MEMBERS_COLLECTION, memberDocId } from './clubJoinsApi.js'
 import { normalizeName, normalizePhone } from './guestNormalize.js'
 import { checkRateLimit, recordRateLimitFailure, getClientIp } from './rateLimit.js'
+import { readUser } from './userRecord.js'
 import {
   CLUBS_COLLECTION,
   CLUB_EVENTS_COLLECTION,
@@ -26,6 +27,18 @@ import {
   toMillis,
 } from './bandyCore.js'
 
+/**
+ * 방명록이 사는 자리.
+ *
+ * `messages` 는 2025년 공연 앱의 방명록입니다 — 공연 하나뿐이던 때라
+ * 어느 공연인지 적지 않고, 비우는 길이 운영자 코드에 걸려 있습니다.
+ * 밴디는 공연이 여럿이니 공연별로 모읍니다.
+ */
+const EVENT_GUESTBOOK_COLLECTION = 'eventGuestbook'
+
+const GUESTBOOK_MAX = 300
+const GUESTBOOK_SCOPE = 'event-guestbook-add'
+
 const PUBLIC_ACTIONS = new Set([
   'list',
   'get',
@@ -34,7 +47,19 @@ const PUBLIC_ACTIONS = new Set([
   'cancel',
   // 관객이 할 수 있는 말은 「보냈어요」 까지입니다. 확인은 운영진이 합니다.
   'report-paid',
+  // 방명록은 누구나 읽습니다. 적는 것은 로그인한 사람만(USER_ACTIONS).
+  'guestbook-list',
 ])
+
+/**
+ * 로그인한 사람이면 되는 동작 — 운영진이어야 하는 것과 갈라 둡니다.
+ *
+ * 전에는 둘뿐이었습니다. 공개 아니면 운영진. 그래서 「관객이지만 이
+ * 사람이 누구인지는 알아야 하는」 일을 둘 데가 없었습니다. 방명록이
+ * 그렇습니다 — 누구나 읽지만, 아무 이름으로나 적게 두면 남의 이름으로
+ * 적을 수 있습니다.
+ */
+const USER_ACTIONS = new Set(['guestbook-add'])
 const CLUB_ACTIONS = new Set([
   'club-reservations',
   'mark-attended',
@@ -914,16 +939,162 @@ async function handleClubPosterUpload(db, body, uid) {
   }
 }
 
+/** 살아 있는 예매 — 취소한 것은 세지 않습니다 */
+async function liveReservationCount(db, eventId) {
+  const snap = await db
+    .collection(EVENT_RESERVATIONS_COLLECTION)
+    .where('eventId', '==', eventId)
+    .get()
+  return snap.docs.filter(
+    (d) => normalizePayState(d.data()?.payState, d.data()?.status) !== 'cancelled'
+  ).length
+}
+
+/**
+ * 공연을 내립니다 — 운영진만, 우리 공연만.
+ *
+ * **표가 한 장이라도 팔린 공연은 지우지 않습니다.** 지우면 그 표를 들고
+ * 있는 사람의 예매가 가리킬 공연이 없어집니다. 「내 티켓」 에는 남는데
+ * 눌러도 아무것도 안 열리고, 입구에서는 확인할 길이 없습니다. 돈을 낸
+ * 쪽이 잃는 것이라 운영진이 혼자 정할 일이 아닙니다.
+ *
+ * 공연이 엎어진 경우에 길이 막히지 않게, 몇 건이 걸렸는지를 같이
+ * 돌려줍니다. 화면은 그 수를 적고 「마감」 으로 보냅니다 — 예매는 더
+ * 안 들어오고 이미 산 표는 그대로입니다.
+ */
 async function handleClubDeleteEvent(db, body, uid) {
   const access = await requireClubAccess(db, body, uid)
   if (access.error) return access.error
 
   const id = normalizeText(body.eventId || body.id, 120)
+  if (!id) return { status: 400, json: { ok: false, error: 'invalid_event_id' } }
+
   const snap = await db.collection(CLUB_EVENTS_COLLECTION).doc(id).get()
   if (snap.exists && snap.data()?.clubId !== access.clubId) {
     return { status: 403, json: { ok: false, error: 'forbidden' } }
   }
+
+  const sold = await liveReservationCount(db, id)
+  if (sold > 0) {
+    // `detail` 로 보냅니다 — 화면 쪽 JoinApiError 가 그 칸을 들고 옵니다
+    return { status: 409, json: { ok: false, error: 'has_reservations', detail: sold } }
+  }
+
+  // 공연이 사라지면 그 공연의 방명록도 가리킬 곳이 없습니다
+  const gb = await db.collection(EVENT_GUESTBOOK_COLLECTION).where('eventId', '==', id).get()
+  await Promise.all(
+    gb.docs.map((d) => db.collection(EVENT_GUESTBOOK_COLLECTION).doc(d.id).delete())
+  )
+
   return deleteEvent(db, body)
+}
+
+/* ───────────────────────── 방명록 ───────────────────────── */
+
+/**
+ * 밖으로 내보내는 방명록 한 줄.
+ *
+ * `userId` 는 안 내보냅니다. 익명으로 적은 줄에서 그게 나가면 익명이
+ * 아니고, 이름을 밝힌 줄에서도 남의 계정 id 를 알 이유가 없습니다.
+ * 대신 **신고할 때 쓸 줄 id** 를 내보냅니다 — 신고는 사람이 아니라
+ * 글을 가리킵니다.
+ *
+ * 서버에는 `userId` 가 남습니다. 신고가 들어왔을 때 누가 적은 줄인지
+ * 못 찾으면 조치할 길이 없습니다.
+ */
+function serializeGuestbookEntry(id, data = {}) {
+  const anonymous = data.anonymous === true
+  const name = anonymous ? '익명' : data.name || '익명'
+  return {
+    id,
+    eventId: data.eventId || '',
+    name,
+    initial: name.slice(0, 1),
+    text: data.text || '',
+    anonymous,
+    /** 이름을 밝힌 줄만. 차단은 사람 단위라 id 가 있어야 합니다 */
+    authorId: anonymous ? '' : data.userId || '',
+    at: toMillis(data.createdAt),
+  }
+}
+
+async function handleGuestbookList(db, body) {
+  const eventId = normalizeText(body.eventId, 120)
+  if (!eventId) return { status: 400, json: { ok: false, error: 'invalid_event_id' } }
+
+  const snap = await db
+    .collection(EVENT_GUESTBOOK_COLLECTION)
+    .where('eventId', '==', eventId)
+    .get()
+
+  /**
+   * 새로 적은 것이 위로.
+   *
+   * 같은 밀리초에 둘이 들어오면 `at` 만으로는 순서가 안 정해져서, 같은
+   * 목록을 두 번 읽을 때 줄 순서가 달라집니다. id 로 갈라 **언제나 같은
+   * 순서**가 나오게 둡니다 (`randomId` 가 앞머리에 시각을 적습니다).
+   */
+  const entries = snap.docs
+    .map((d) => serializeGuestbookEntry(d.id, d.data()))
+    .sort((a, b) => (b.at || 0) - (a.at || 0) || (a.id < b.id ? 1 : -1))
+    .slice(0, 200)
+
+  return { status: 200, json: { ok: true, entries } }
+}
+
+/**
+ * 방명록에 한 줄 남깁니다.
+ *
+ * 로그인한 사람만. 이름을 몸통에서 받아 쓰면 남의 이름으로 적을 수
+ * 있어서, 이름은 `users` 줄에서 읽습니다 — 적어 보낸 이름은 안 씁니다.
+ *
+ * 없는 공연에는 안 적습니다. 주소를 바꿔 가며 아무 id 로나 부르면
+ * 아무도 안 보는 줄이 쌓이고, 지울 길이 없습니다.
+ */
+async function handleGuestbookAdd(db, body, uid, req) {
+  if (!uid) return { status: 401, json: { ok: false, error: 'unauthorized' } }
+
+  const eventId = normalizeText(body.eventId, 120)
+  const text = normalizeText(body.text, GUESTBOOK_MAX)
+  if (!eventId || !text) return { status: 400, json: { ok: false, error: 'invalid_payload' } }
+
+  const clientIp = getClientIp(req)
+  const limit = await checkRateLimit(GUESTBOOK_SCOPE, clientIp, {
+    maxFailures: 30,
+    windowMs: 10 * 60 * 1000,
+  })
+  if (!limit.allowed) {
+    return {
+      status: 429,
+      json: { ok: false, error: 'rate_limited', retryAfterMs: limit.retryAfterMs },
+    }
+  }
+  await recordRateLimitFailure(GUESTBOOK_SCOPE, clientIp, { windowMs: 10 * 60 * 1000 })
+
+  const eventSnap = await db.collection(CLUB_EVENTS_COLLECTION).doc(eventId).get()
+  if (!eventSnap.exists) return { status: 404, json: { ok: false, error: 'event_not_found' } }
+  // 초안은 우리만 보는 공연입니다. 거기에 남이 적을 일은 없습니다.
+  if (normalizeStage(eventSnap.data()?.stage) === 'draft') {
+    return { status: 409, json: { ok: false, error: 'event_not_open' } }
+  }
+
+  const anonymous = body.anonymous === true
+  const me = anonymous ? null : await readUser(db, uid)
+  const name = anonymous ? '' : normalizeName(me?.nickname) || '이름 없음'
+
+  const id = randomId('gb')
+  await db.collection(EVENT_GUESTBOOK_COLLECTION).doc(id).set({
+    eventId,
+    clubId: eventSnap.data()?.clubId || '',
+    userId: uid,
+    name,
+    anonymous,
+    text,
+    createdAt: new Date(),
+  })
+
+  const saved = await db.collection(EVENT_GUESTBOOK_COLLECTION).doc(id).get()
+  return { status: 200, json: { ok: true, entry: serializeGuestbookEntry(id, saved.data()) } }
 }
 
 async function handleAllReservations(db) {
@@ -1004,10 +1175,11 @@ export async function handleClubEventsRequest(req, res) {
   delete body.__adminOverride
 
   const isPublic = PUBLIC_ACTIONS.has(action)
+  const isUser = USER_ACTIONS.has(action)
   const isClub = CLUB_ACTIONS.has(action)
   const isAdmin = ADMIN_ACTIONS.has(action)
 
-  if (!isPublic && !isClub && !isAdmin) {
+  if (!isPublic && !isUser && !isClub && !isAdmin) {
     return res.status(400).json({ ok: false, error: 'unknown_action' })
   }
 
@@ -1075,6 +1247,12 @@ export async function handleClubEventsRequest(req, res) {
         break
       case 'club-delete-event':
         result = await handleClubDeleteEvent(db, body, uid)
+        break
+      case 'guestbook-list':
+        result = await handleGuestbookList(db, body)
+        break
+      case 'guestbook-add':
+        result = await handleGuestbookAdd(db, body, uid, req)
         break
       case 'upsert':
         result = await upsertEvent(db, body)

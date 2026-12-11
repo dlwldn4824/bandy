@@ -278,14 +278,16 @@ const D1Show = () => {
               <div className="d1__gap-26" />
               <SectionHeader title="출연 팀" aside={`${s.lineup.length}팀`} />
               <div className="lui-card d1__lineup">
+                {/* 이름을 동아리 id 로 쓰고 있었습니다 — `/ui/club/멜로딕` 은
+                    늘 「등록 전 동아리」 입니다. id 를 아는 팀만 누릅니다 */}
                 {s.lineup.map((team) => (
                   <ListRow
                     key={team.name}
                     avatar={team.initial}
                     title={team.name}
                     sub={team.sub}
-                    chevron
-                    onClick={() => navigate(P.club(team.name))}
+                    chevron={Boolean(team.id)}
+                    onClick={team.id ? () => navigate(P.club(team.id as string)) : undefined}
                   />
                 ))}
               </div>
