@@ -77,9 +77,14 @@ const FOLLOW_LIMIT = 300
  * 누가 무엇을 했는지 아무도 모릅니다. 집행부 크기(회장·부회장·총무·기획·
  * 회계)보다 넉넉하게 두되, 무제한은 아닙니다.
  */
+import { readUser, saveUser } from './userRecord.js'
+
 export const MANAGER_LIMIT = 10
 
 const USER_ACTIONS = new Set([
+  // 내 프로필 — 전에는 브라우저 안에만 있어서 기록을 지우면 사라졌습니다
+  'me',
+  'me-save',
   'claim',
   'create',
   'profile',
@@ -1144,6 +1149,12 @@ export async function handleClubJoinsRequest(req, res) {
         break
       case 'profile-save':
         result = await handleProfileSave(db, body, uid)
+        break
+      case 'me':
+        result = { status: 200, json: { ok: true, user: await readUser(db, uid) } }
+        break
+      case 'me-save':
+        result = { status: 200, json: { ok: true, user: await saveUser(db, uid, body) } }
         break
       case 'verify-school-send':
         result = await handleVerifySchoolSend(db, body, uid)
