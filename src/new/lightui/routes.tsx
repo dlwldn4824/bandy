@@ -95,7 +95,7 @@ export const lightUiRoutes = [
       </ManagerOnly>
     } />,
   <Route key="ui-opendays" path="/ui/console/venues" element={
-      <ManagerOnly title="설 자리 찾기" what="공연장에 지원하기">
+      <ManagerOnly title="공연장 찾기" what="공연장에 지원하기">
         <S30OpenDays />
       </ManagerOnly>
     } />,

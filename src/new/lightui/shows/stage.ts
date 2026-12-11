@@ -106,7 +106,7 @@ export function resolve(at: string | undefined, set: SetStage | undefined): Stag
 export function openChecklist(show: { at?: string; venue?: string }) {
   return [
     { k: '공연 날짜', ok: Boolean(show.at), how: '공연 정보에서 날짜를 정하세요.' },
-    { k: '공연장', ok: show.venue !== undefined ? Boolean(show.venue) : true, how: '설 자리를 먼저 잡으세요.' },
+    { k: '공연장', ok: show.venue !== undefined ? Boolean(show.venue) : true, how: '공연장을 먼저 잡으세요.' },
     {
       k: '입금 계좌',
       // 모듈 상수(BANK_READY)로 읽으면 방금 등록하고 돌아와도 false 입니다

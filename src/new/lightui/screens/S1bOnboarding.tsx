@@ -6,7 +6,7 @@ import Button from '../components/Button.tsx'
 import Icon from '../components/Icon.tsx'
 import Sheet from '../components/Sheet.tsx'
 import { P } from '../paths.ts'
-import { getSession, saveProfile } from '../auth/kakao.ts'
+import { getSession, saveProfile, pushProfile } from '../auth/kakao.ts'
 import { makeJoinCode, setMembership, getMembership } from '../auth/membership.ts'
 import { onboardingOptions } from '../../mocks/auth.ts'
 import { forgetSide, parseSide, recallSide } from '../auth/side.ts'
@@ -308,6 +308,21 @@ const S1bOnboarding = () => {
       school: needsSchool ? school : '',
       department: needsSchool ? department : '',
       initial: nickname.trim()[0],
+      onboarded: true,
+    })
+
+    /*
+      서버에도 남깁니다.
+
+      전에는 여기서 기기 안에만 적었습니다. 브라우저 기록을 지우거나 다른
+      기기로 가면 이름·학교·학과가 통째로 사라졌고, 온보딩이 처음부터 다시
+      떴습니다. 기다리지 않습니다 — 저장이 늦어도 화면은 넘어가야 합니다.
+    */
+    pushProfile({
+      nickname: nickname.trim(),
+      who: who,
+      school: needsSchool ? school : '',
+      department: needsSchool ? department : '',
       onboarded: true,
     })
     // 공연장은 여기서 소속이 생깁니다. 동아리처럼 「찾아서 들어가는」 자리가

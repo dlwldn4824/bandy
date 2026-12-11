@@ -15,7 +15,7 @@ import { openDays, openDaysCopy as t, clubConsole, type OpenDay } from '../../mo
 import './S30OpenDays.css'
 
 /**
- * S30 설 자리 찾기 — 공연장이 비워 둔 날.
+ * S30 공연장 찾기 — 공연장이 비워 둔 날.
  *
  * 사업 모델의 절반인데 화면이 없었습니다. 공연장이 날을 올리는 쪽(L3)만
  * 있고 **그 날을 보는 쪽**이 없어서, 올려 둔 날은 아무도 못 봤습니다.

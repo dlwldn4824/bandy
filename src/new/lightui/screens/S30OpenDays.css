@@ -2,7 +2,7 @@
 .s30__gap-14 { height: 14px; }
 .s30__gap-18 { height: 18px; }
 
-/* S30 설 자리 찾기 */
+/* S30 공연장 찾기 */
 .s30 { display: flex; flex-direction: column; padding: 0 20px; }
 .s30__lead { font-size: 13px; line-height: 20px; color: var(--lui-sub); word-break: keep-all; }
 .s30__list { display: flex; flex-direction: column; gap: 10px; }

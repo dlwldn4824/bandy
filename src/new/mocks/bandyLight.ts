@@ -986,7 +986,7 @@ export const clubConsole = {
     // 기다리는 사람이 있는 줄을 제일 위에 둡니다
     { key: 'joins' as const, title: '들어온 신청', value: '기다리는 사람' },
     { key: 'members' as const, title: '부원', value: '운영진 권한 주기' },
-    { key: 'venues' as const, title: '설 자리 찾기', value: '공연장 빈 날' },
+    { key: 'venues' as const, title: '공연장 찾기', value: '빈 날 둘러보기' },
     { key: 'teams' as const, title: '함께 공연할 팀', value: '모집 · 제안 2건' },
     { key: 'run' as const, title: '공연 당일', value: '타임라인 · 공지' },
     { key: 'deposits' as const, title: '입금 관리', value: '확인 2건' },
@@ -1348,7 +1348,7 @@ export const venuePayoutCopy = {
 
 /* ── 공연장 빈 날 둘러보기 (S30) ─────────────────────
  * 사업 모델의 절반입니다. 지금까지는 **공연장이 날을 올리는 쪽**(L3)만
- * 있었습니다. 설 자리를 찾는 동아리 쪽이 없으면 올려 둔 날은 아무도 못 봅니다.
+ * 있었습니다. 공연장을 찾는 동아리 쪽이 없으면 올려 둔 날은 아무도 못 봅니다.
  * ────────────────────────────────────────────────── */
 
 export interface OpenDay {
@@ -1380,7 +1380,7 @@ export const openDays: OpenDay[] = [
 ]
 
 export const openDaysCopy = {
-  title: '설 자리 찾기',
+  title: '공연장 찾기',
   lead: '공연장이 비워 둔 날입니다. 대관료 대신 티켓 매출의 일부를 가져갑니다.',
   empty: '지금 공개된 날이 없어요.',
   emptyBody: '공연장이 날을 올리면 여기에 뜹니다. 며칠 뒤에 다시 봐 주세요.',

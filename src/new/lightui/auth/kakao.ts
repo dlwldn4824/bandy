@@ -1,5 +1,5 @@
 import { mockKakaoUser, type BandyUser } from '../../mocks/auth.ts'
-import { saveAuthToken, clearAuthToken } from './bandyApi.ts'
+import { saveAuthToken, clearAuthToken, callJoins } from './bandyApi.ts'
 
 /**
  * 카카오 로그인.
@@ -230,6 +230,18 @@ export async function signInWithKakao(): Promise<BandyUser> {
   const saved = getSession()
   const user = saved ?? { ...mockKakaoUser }
   saveSession(user)
+
+  /*
+    서버에 적어 둔 이름이 있으면 그걸 씁니다.
+
+    카카오가 주는 이름은 동의 범위에 따라 비거나 「밴디 사용자」 가 됩니다.
+    그대로 두면 사람이 고쳐 적은 이름이 로그인 한 번에 날아갑니다.
+
+    기다리지 않습니다 — 서버가 느리거나 없어도 로그인은 끝나야 합니다.
+    읽어 오면 그때 기기 쪽 값을 덮고, 화면은 다음 그리기에서 따라옵니다.
+  */
+  void pullProfile().catch(() => {})
+
   return user
 }
 
@@ -287,4 +299,89 @@ export async function completeKakaoSignIn(code: string, state?: string | null): 
   }
   saveSession(user)
   return user
+}
+
+/* ─────────────────── 서버에 남는 내 프로필 ─────────────────── */
+
+/**
+ * 프로필이 기기 안에만 있던 문제.
+ *
+ * 이름·학교·학과가 localStorage 에만 있었습니다. 브라우저 기록을 지우거나
+ * 다른 기기로 가면 통째로 사라졌고, 카카오가 닉네임 동의를 안 받은 계정은
+ * 로그인할 때마다 「밴디 사용자」 로 떨어졌습니다 — 고쳐 적어도 다음
+ * 로그인에 또 「밴디 사용자」 였습니다.
+ *
+ * 이제 `users` 모음에 한 줄을 둡니다. 문서 이름이 로그인 id 라, 같은
+ * 계정이면 어느 기기에서 들어와도 같은 줄을 봅니다.
+ *
+ * 서버가 없거나 닿지 않아도 **앱은 그대로 돕니다.** 저장이 안 될 뿐,
+ * 기기 안의 값으로 예전처럼 움직입니다 — 로그인 길을 서버에 묶지 않습니다.
+ */
+
+interface ServerUser {
+  nickname?: string
+  who?: string
+  school?: string
+  department?: string
+  onboarded?: boolean
+}
+
+/** 서버에 적어 둔 내 프로필을 기기 쪽에 덮습니다. 못 읽으면 아무것도 안 합니다. */
+export async function pullProfile(): Promise<BandyUser | null> {
+  const here = getSession()
+  if (!here) return null
+
+  let saved: ServerUser | null = null
+  try {
+    const out = await callJoins<{ user: ServerUser | null }>('me')
+    saved = out.user
+  } catch {
+    // 서버가 없거나 쪽지가 만기 — 기기 안의 값으로 그대로 돕니다
+    return here
+  }
+  if (!saved) return here
+
+  /*
+    서버에 적힌 것이 이깁니다. 그게 사람이 직접 고쳐 적은 값이고,
+    로그인이 들고 오는 이름은 카카오 동의 범위에 따라 비거나
+    「밴디 사용자」 가 되기 때문입니다.
+
+    다만 서버 칸이 비어 있으면 기기 값을 지키지 않고 덮으면 안 됩니다 —
+    아직 한 번도 저장한 적 없는 계정이 그렇습니다.
+  */
+  const merged: BandyUser = {
+    ...here,
+    nickname: saved.nickname || here.nickname,
+    school: saved.school ?? here.school,
+    department: saved.department ?? here.department,
+    onboarded: saved.onboarded ?? here.onboarded,
+  }
+  merged.initial = (merged.nickname || '·').slice(0, 1)
+  write(merged)
+  return merged
+}
+
+/**
+ * 온보딩이나 프로필 고치기에서 적은 것을 서버에 올립니다.
+ *
+ * 기다리지 않습니다 — 저장이 늦거나 실패해도 화면은 넘어가야 합니다.
+ * 기기 쪽에는 이미 `saveProfile` 이 적어 두었습니다.
+ */
+export function pushProfile(user: {
+  nickname?: string
+  who?: string | null
+  school?: string
+  department?: string
+  onboarded?: boolean
+}) {
+  const body: Record<string, unknown> = {}
+  if (user.nickname !== undefined) body.nickname = user.nickname
+  if (user.who !== undefined && user.who !== null) body.who = user.who
+  if (user.school !== undefined) body.school = user.school
+  if (user.department !== undefined) body.department = user.department
+  if (user.onboarded !== undefined) body.onboarded = user.onboarded
+
+  void callJoins('me-save', body).catch(() => {
+    /* 서버가 없어도 기기 안에는 적혀 있습니다 */
+  })
 }
