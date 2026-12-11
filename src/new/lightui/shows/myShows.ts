@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { useMembership, getMembership } from '../auth/membership.ts'
 import { callEvents, NoServerError, JoinApiError } from '../auth/bandyApi.ts'
-import { setStage } from './stage.ts'
+import { setStage, type SetStage } from './stage.ts'
 import { shrink } from '../photos.ts'
 
 /**
@@ -170,11 +170,41 @@ export function posterFailMessage(error: unknown): string {
 }
 
 
+/**
+ * 서버가 돌려준 공연 하나를 베껴 둔 것에 반영합니다.
+ *
+ * 공연을 고친 뒤에 쓰는 자리입니다. 안 고치면 공연 상태 화면과 목록이
+ * 옛 제목·옛 공연장을 들고 있다가, 다시 받아 올 때까지 안 바뀝니다.
+ */
+export function noteServerEvent(event: {
+  id: string
+  clubId?: string
+  clubName?: string
+  title?: string
+  startsAt?: number
+  venueName?: string
+  poster?: string
+}) {
+  const show = fromServer(event)
+  current = [...current.filter((s) => s.id !== show.id), show]
+  publish()
+}
+
 export async function createShow(draft: {
   title: string
   at: string
   venue: string
   poster?: string
+  /** 이미 끝난 공연을 기록으로 올릴 때 함께 적는 것들 */
+  venueAddress?: string
+  description?: string
+  /**
+   * 처음 단계. 보통은 초안이고, **지난 공연은 'closed'** 입니다 —
+   * 초안으로 두면 우리만 보여서 동아리 페이지에 안 뜹니다.
+   *
+   * 고칠 때는 보내지 않습니다. 서버는 새로 만들 때만 이 값을 봅니다.
+   */
+  stage?: SetStage
 }): Promise<MyShow> {
   const m = getMembership()
   const clubId = m?.clubId ?? ''
@@ -186,7 +216,10 @@ export async function createShow(draft: {
     title: draft.title,
     startsAt: draft.at ? new Date(draft.at).getTime() : 0,
     venueName: draft.venue,
+    venueAddress: draft.venueAddress ?? '',
+    description: draft.description ?? '',
     poster: draft.poster ?? '',
+    stage: draft.stage ?? 'draft',
   })
   if (!data.event) throw new Error('no_event')
 
@@ -198,8 +231,10 @@ export async function createShow(draft: {
    * 만들자마자 파는 게 아닙니다. 적어 두지 않으면 단계가 「예매 중」 으로
    * 시작하는데, 그러면 갖춘 것도 없는 공연이 곧바로 둘러보기에 섭니다 —
    * 「공연을 만들면 곧바로 끝」 이던 그 문제입니다.
+   *
+   * 지난 공연은 올리는 순간 이미 끝난 공연이라 'closed' 로 들어옵니다.
    */
-  setStage(show.id, 'draft')
+  setStage(show.id, draft.stage ?? 'draft')
   return show
 }
 

@@ -10,6 +10,7 @@ import Icon from '../components/Icon.tsx'
 import DirectionsSheet from '../components/DirectionsSheet.tsx'
 import { P } from '../paths.ts'
 import { useLikes } from '../likes.ts'
+import { useMembership } from '../auth/membership.ts'
 import { useGoBack } from '../useGoBack.ts'
 import { showDetailFor, showMissing, mapShows } from '../../mocks/bandyLight.ts'
 import { useStage } from '../shows/stage.ts'
@@ -41,6 +42,12 @@ const D1Show = () => {
   */
   const { showId = '' } = useParams()
   const { isLiked, toggleLike } = useLikes()
+  /**
+   * 「내가 운영진인가」 가 아니라 「이 공연을 올린 동아리의 운영진인가」
+   * 입니다. 앞의 것만 보면 어느 동아리 운영진에게나 남의 공연에 수정
+   * 길이 뜨고, 눌러도 서버가 거절합니다.
+   */
+  const { memberships, switchMembership } = useMembership()
   const [dirs, setDirs] = useState(false)
   const [share, setShare] = useState(false)
   /**
@@ -92,6 +99,9 @@ const D1Show = () => {
     : DEMO
       ? showDetailFor(showId)
       : null
+  const canEdit = !!mine?.clubId && memberships.some(
+    (m) => m.clubId === mine.clubId && m.role === 'manager',
+  )
   const at = mine?.at ?? mapShows.find((show) => show.id === showId)?.at
   const { stage } = useStage(showId, at)
 
@@ -215,6 +225,34 @@ const D1Show = () => {
               </div>
             ))}
           </div>
+
+          {/*
+            우리 공연이면 여기서 고칠 수 있어야 합니다. 상세는 운영진이
+            「올린 게 어떻게 보이나」 를 확인하러 들어오는 자리인데, 틀린
+            것을 보고도 고칠 데가 없었습니다.
+
+            포스터를 올릴 동아리가 보고 있는 쪽과 어긋나면 포스터가 남의
+            칸으로 올라갑니다 — 들어가기 전에 이 동아리로 맞춰 둡니다.
+          */}
+          {canEdit && (
+            <>
+              <div className="d1__gap-26" />
+              <button
+                type="button"
+                className="lui-card d1-edit"
+                onClick={() => {
+                  if (mine?.clubId) switchMembership(mine.clubId)
+                  navigate(P.showEdit(showId))
+                }}
+              >
+                <span className="d1-edit__main">
+                  <span className="d1-edit__title">공연 정보 수정</span>
+                  <span className="d1-edit__sub">포스터 · 공연장 · 가격 · 셋리스트</span>
+                </span>
+                <Icon name="chevron-right" size={16} className="d1-edit__chev" />
+              </button>
+            </>
+          )}
 
           {/* 지도에서 만든 얇은 상세에는 출연 팀도 소개도 없습니다.
               빈 제목만 두면 아직 안 불러온 것처럼 보입니다 */}

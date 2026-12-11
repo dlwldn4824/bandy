@@ -530,7 +530,33 @@ const S4Club = () => {
           <div className="s4__gap-26" />
           <SectionHeader title="지난 공연" aside={String(c.pastCount)} />
           <div className="lui-card s4__past">
-            {c.past.length === 0 && <p className="s4__empty">아직 올라온 공연 기록이 없어요.</p>}
+            {/*
+              갓 들어온 동아리의 이 칸은 비어 있습니다. 보던 사람에게는
+              활동이 없는 동아리로 읽히는데, 그동안 해 온 공연이 없어서가
+              아니라 **적어 둘 데가 없어서** 비어 있었습니다.
+
+              운영진에게는 여기서 올리는 길을 둡니다. 부원·관객에게는
+              길이 없으니 그대로 「없어요」 입니다.
+            */}
+            {c.past.length === 0 &&
+              (myClub ? (
+                <button
+                  type="button"
+                  className="s4-pastnew"
+                  onClick={() => enterOps(P.showPast)}
+                >
+                  <span className="s4-pastnew__main">
+                    <span className="s4-pastnew__title">지난 공연을 올려 두세요</span>
+                    <span className="s4-pastnew__sub">
+                      제목 · 날짜 · 공연장 · 포스터 · 셋리스트만 적으면 여기 남습니다.
+                      예매는 열리지 않습니다.
+                    </span>
+                  </span>
+                  <Icon name="chevron-right" size={18} className="s4-pastnew__chev" />
+                </button>
+              ) : (
+                <p className="s4__empty">아직 올라온 공연 기록이 없어요.</p>
+              ))}
             {c.past.map((show) => (
               <ListRow
                 key={show.id ?? show.title}

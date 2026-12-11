@@ -100,6 +100,32 @@ const S28ShowStage = () => {
             {sold > 0 && <span className="s28-now__sold">{t.sold(sold, total)}</span>}
           </div>
 
+          {/*
+            단계를 옮기는 버튼만 있었습니다. 그래서 포스터가 뒤늦게 나오거나
+            공연장이 바뀌거나 셋리스트가 정해져도 적어 둘 데가 없었습니다 —
+            공연을 지우고 다시 만드는 수밖에 없었고, 예매가 들어온 공연에서는
+            그마저 못 했습니다.
+
+            적어 둔 공연(데모)에는 길을 두지 않습니다. 서버에 없는 id 라서
+            눌러도 「그 공연이 없어요」 로 끝납니다.
+          */}
+          {mine && (
+            <>
+              <div className="s28__gap-14" />
+              <button
+                type="button"
+                className="lui-card s28-edit"
+                onClick={() => navigate(P.showEdit(mine.id))}
+              >
+                <span className="s28-edit__main">
+                  <span className="s28-edit__title">공연 정보 수정</span>
+                  <span className="s28-edit__sub">포스터 · 공연장 · 가격 · 셋리스트</span>
+                </span>
+                <Icon name="chevron-right" size={16} className="s28-edit__chev" />
+              </button>
+            </>
+          )}
+
           <div className="s28__gap-26" />
           <SectionHeader title="단계" />
           {/* 사다리 — 지난 칸·지금 칸·앞으로 올 칸 */}

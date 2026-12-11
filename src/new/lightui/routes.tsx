@@ -24,6 +24,7 @@ import S5Recruit from './screens/S5Recruit.tsx'
 import S6Proposal from './screens/S6Proposal.tsx'
 import S9Chat from './screens/S9Chat.tsx'
 import S10ShowNew from './screens/S10ShowNew.tsx'
+import S10bShowEdit from './screens/S10bShowEdit.tsx'
 import S11Deposits from './screens/S11Deposits.tsx'
 import S13Settlement from './screens/S13Settlement.tsx'
 import L3Venue from './screens/L3Venue.tsx'
@@ -125,6 +126,11 @@ export const lightUiRoutes = [
   <Route key="ui-show-new" path="/ui/show/new" element={
       <ManagerOnly title="공연 만들기" what="공연 만들기">
         <S10ShowNew />
+      </ManagerOnly>
+    } />,
+  <Route key="ui-show-edit" path="/ui/show/:showId/edit" element={
+      <ManagerOnly title="공연 정보 수정" what="공연 정보 수정">
+        <S10bShowEdit />
       </ManagerOnly>
     } />,
   <Route key="ui-run" path="/ui/show/:showId/run" element={

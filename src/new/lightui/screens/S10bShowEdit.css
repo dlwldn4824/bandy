@@ -1,0 +1,37 @@
+/* S10b 공연 정보 수정 — 만들기(S10)와 같은 폼 모양을 씁니다 */
+.s10b { display: flex; flex-direction: column; padding: 0 20px; }
+.s10b__gap-14 { height: 14px; }
+.s10b__gap-22 { height: 22px; }
+.s10b__gap-26 { height: 26px; }
+.s10b__label { font-size: 12px; font-weight: 700; color: var(--lui-body); padding-bottom: 7px; }
+
+/* 무엇이 바뀌고 무엇이 그대로인지 — 저장을 누르기 전에 읽는 줄 */
+.s10b__scope {
+  font-size: 12px; line-height: 1.7; color: var(--lui-sub);
+  background: var(--lui-box);
+  border-radius: 12px;
+  padding: 11px 13px;
+  word-break: keep-all;
+}
+
+.s10b__hint {
+  font-size: 11.5px; line-height: 1.6; color: var(--lui-sub-2);
+  padding: 7px 2px 0; word-break: keep-all;
+}
+
+/* 셋리스트가 열아홉 곡까지 들어갑니다 — 두 줄 칸으로는 못 읽습니다 */
+.s10b__area { min-height: 190px; }
+
+.s10b__loading { font-size: 13.5px; color: var(--lui-sub); text-align: center; padding: 40px 0; }
+
+.s10b-alone { padding: 22px; display: flex; flex-direction: column; gap: 8px; }
+.s10b-alone__title { font-size: 15px; font-weight: 700; color: var(--lui-ink); }
+.s10b-alone__body { font-size: 13px; line-height: 1.6; color: var(--lui-sub); }
+
+.s10b__failed {
+  font-size: 13px;
+  color: var(--lui-point, #e0443f);
+  margin: 0 0 8px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
