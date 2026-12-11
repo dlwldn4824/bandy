@@ -8,6 +8,7 @@ import {
   CLUB_EVENTS_COLLECTION,
   EVENT_RESERVATIONS_COLLECTION,
   normalizeCategory,
+  normalizeBank,
   rememberUniversity,
   serializeClub,
 } from './bandyCore.js'
@@ -93,6 +94,8 @@ const USER_ACTIONS = new Set([
   'create',
   'profile',
   'profile-save',
+  // 입금 계좌 — 적는 것은 운영진만, 읽는 것은 공연에 붙어 누구에게나
+  'bank-save',
   'club-image',
   'verify-school-send',
   'verify-school-check',
@@ -128,6 +131,9 @@ const COSTLY_ACTIONS = new Set([
   'claim',
   'create',
   'profile-save',
+  // 돈을 받을 곳을 바꾸는 길입니다. 세어 두지 않으면 쪽지 하나로
+  // 계좌를 끝없이 갈아 볼 수 있습니다.
+  'bank-save',
   // 남의 통에 파일을 쌓는 길입니다. 세어 두지 않으면 계정 하나로
   // 사진을 계속 밀어 넣을 수 있습니다.
   'club-image',
@@ -1142,7 +1148,18 @@ async function handleProfile(db, body, uid) {
 
   const snap = await db.collection(CLUBS_COLLECTION).doc(clubId).get()
   if (!snap.exists) return { status: 404, json: { ok: false, error: 'club_not_found' } }
-  return { status: 200, json: { ok: true, club: serializeClub(clubId, snap.data()) } }
+  /**
+   * 계좌는 `serializeClub` 에 넣지 않고 여기서만 따로 붙입니다.
+   *
+   * `serializeClub` 은 동아리 **목록**도 씁니다 — 거기에 넣으면 한 번
+   * 부르는 것으로 모든 동아리의 계좌가 쏟아집니다. 예매자가 봐야 하는
+   * 것은 **지금 보는 공연을 연 동아리** 하나뿐이고, 그건 공연 응답에
+   * 붙여 보냅니다 (`clubEventsApi` 의 `get`).
+   */
+  return {
+    status: 200,
+    json: { ok: true, club: serializeClub(clubId, snap.data()), bank: normalizeBank(snap.data()?.bank) },
+  }
 }
 
 /**
@@ -1221,6 +1238,57 @@ async function handleProfileSave(db, body, uid) {
 
   const after = await ref.get()
   return { status: 200, json: { ok: true, club: serializeClub(clubId, after.data()) } }
+}
+
+/**
+ * 입금 계좌를 서버에 적습니다.
+ *
+ * 왜 따로 둔 action 인가
+ * ----------------------
+ * `profile-save` 에 얹을 수도 있었지만, 그쪽은 **보낸 적 없는 칸을 빈
+ * 값으로 덮습니다** (`tagline: normalizeText(body.tagline)`). 계좌만
+ * 고치러 부르면 한 줄 소개와 링크가 같이 지워집니다.
+ *
+ * 왜 서버인가
+ * -----------
+ * 전에는 이 값이 운영진 **기기에만** 있었습니다. 그래서 예매자 기기에는
+ * 그 동아리의 계좌가 아예 없었고, 입금 안내는 늘 「아직 등록 전」 이었습니다.
+ * 운영진이 폰을 바꾸면 그것마저 사라졌습니다.
+ *
+ * 동아리마다 하나입니다. 한 사람이 동아리를 둘 운영하면 계좌도 둘입니다 —
+ * 기기에 한 벌만 두면 노을 공연 티켓값이 멜로딕 계좌로 들어옵니다.
+ */
+async function handleBankSave(db, body, uid) {
+  const clubId = normalizeText(body.clubId, 80)
+  if (!clubId) return { status: 400, json: { ok: false, error: 'club_id_required' } }
+
+  // 읽는 것은 누구나지만 바꾸는 것은 운영진만입니다 — 돈이 들어오는 곳입니다
+  const denied = await requireManager(db, clubId, uid)
+  if (denied) return denied
+
+  const ref = db.collection(CLUBS_COLLECTION).doc(clubId)
+  const snap = await ref.get()
+  if (!snap.exists) return { status: 404, json: { ok: false, error: 'club_not_found' } }
+
+  // 「지워 주세요」 — 계좌를 내리면 예매도 못 열립니다. 그게 맞습니다.
+  if (body.clear === true) {
+    await ref.update({ bank: null, updatedAt: new Date() })
+    return { status: 200, json: { ok: true, bank: null } }
+  }
+
+  const bank = normalizeBank(body)
+  // 어디가 틀렸는지 말해 줍니다. 「저장 실패」 만 뜨면 운영진은 같은 값을
+  // 다시 넣어 보는 수밖에 없습니다.
+  if (!bank) {
+    const field =
+      !normalizeText(body.name, 20) ? 'name'
+      : !normalizeText(body.holder, 30) ? 'holder'
+      : 'account'
+    return { status: 400, json: { ok: false, error: 'invalid_bank', field } }
+  }
+
+  await ref.update({ bank, updatedAt: new Date() })
+  return { status: 200, json: { ok: true, bank } }
 }
 
 /* ───────────────────── 학교 딱지 ───────────────────── */
@@ -1516,6 +1584,9 @@ export async function handleClubJoinsRequest(req, res) {
         break
       case 'profile-save':
         result = await handleProfileSave(db, body, uid)
+        break
+      case 'bank-save':
+        result = await handleBankSave(db, body, uid)
         break
       case 'me':
         result = { status: 200, json: { ok: true, user: await readUser(db, uid) } }

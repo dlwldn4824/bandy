@@ -102,15 +102,21 @@ export function resolve(at: string | undefined, set: SetStage | undefined): Stag
   return chosen
 }
 
-/** 예매를 열기 전에 갖춰야 하는 것 */
-export function openChecklist(show: { at?: string; venue?: string }) {
+/**
+ * 예매를 열기 전에 갖춰야 하는 것.
+ *
+ * 계좌는 **그 공연을 연 동아리** 것을 봅니다(`show.clubId`). 서버에 적힌
+ * 값이고, 화면이 열릴 때 `useBankAccount` 가 받아 둡니다 — 전에는 기기에
+ * 적힌 값을 봐서, 폰을 바꾸면 등록해 둔 계좌가 「없음」 으로 보였습니다.
+ */
+export function openChecklist(show: { at?: string; venue?: string; clubId?: string }) {
   return [
     { k: '공연 날짜', ok: Boolean(show.at), how: '공연 정보에서 날짜를 정하세요.' },
     { k: '공연장', ok: show.venue !== undefined ? Boolean(show.venue) : true, how: '공연장을 먼저 잡으세요.' },
     {
       k: '입금 계좌',
-      // 모듈 상수(BANK_READY)로 읽으면 방금 등록하고 돌아와도 false 입니다
-      ok: getBank().ready,
+      // 모듈 상수로 읽으면 방금 등록하고 돌아와도 false 입니다
+      ok: getBank(show.clubId).ready,
       // 계좌 없이 표를 팔면 돈 낼 길이 없는 공연을 파는 것입니다
       how: '동아리 계좌를 등록해야 예매자가 돈을 보낼 수 있습니다.',
     },

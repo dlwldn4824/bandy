@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
+import { callJoins, hasAuthToken, NoServerError } from '../auth/bandyApi.ts'
 import { getMembership, useMembership } from '../auth/membership.ts'
 
 /**
@@ -14,26 +15,31 @@ import { getMembership, useMembership } from '../auth/membership.ts'
  *   그리로 보냅니다.
  *
  * 그런데 **계좌를 넣는 자리**가 없었습니다. 그래서 운영진이 예매를 영영
- * 열 수 없었습니다. 「마이에서 권한 바꾸기」 로 보내 놓고 마이에 그 자리가
- * 없던 것과 같은 모양입니다.
+ * 열 수 없었습니다.
  *
- * 어디서 읽나
- * -----------
- * 1. 이 기기에 저장된 값 — 운영진이 화면에서 적은 것
- * 2. 없으면 `.env` 의 `VITE_BANK_*` — 한 동아리만 쓰는 배포에서 미리 박아 둘 때
+ * 그다음에 난 막다른 길
+ * ---------------------
+ * 자리를 만들었는데 **기기에만** 적었습니다(`localStorage`). 그래서:
+ *
+ *   - 예매자 기기에는 그 동아리의 계좌가 아예 없습니다. 입금 안내는 늘
+ *     「아직 등록 전」 이었고, 돈을 보낼 곳 없는 티켓을 팔고 있었습니다
+ *   - 운영진이 폰을 바꾸거나 기록을 지우면 계좌가 사라집니다
+ *   - `.env` 의 `VITE_BANK_*` 로 떨어지는 길이 있었는데, 그건 **모든
+ *     공연이 같은 계좌**를 보여 주는 길입니다. 없앴습니다
+ *
+ * 지금은 서버가 참입니다
+ * ----------------------
+ *   적기   → `clubJoins` 의 `bank-save`. **운영진만** 통과합니다
+ *   읽기   → 운영진·부원은 `profile`, 예매자는 **공연 응답에 붙어** 옵니다
+ *            (`clubEvents` 의 `get` → `club.bank`, 로그인 없이도 보입니다)
+ *
+ * 이 파일은 그걸 받아 둔 자리입니다. 화면이 바로 그려지게, 그리고
+ * `openChecklist` 처럼 훅 밖에서 묻는 곳이 있어서 한 벌 들고 있습니다.
  *
  * 누구 계좌인가
  * -------------
- * **동아리별입니다.** 기기에 한 벌만 두면 블루노트로 바꿔도 멜로딕 계좌가
- * 그대로 남습니다. 그래서 소속의 `clubId` 를 키로 씁니다.
- *
- * 다만 **입금 안내를 보는 사람은 예매자**이고, 예매자 기기에는 그 동아리의
- * 계좌가 없습니다. 실제로는 공연 문서에 붙어 내려와야 하는 값입니다. 목
- * 단계에서는 소속이 없으면 빈 칸으로 찾습니다 — 남의 동아리 계좌를 들고
- * 서버가 붙으면 「공연 → 주최 동아리 → 계좌」 가 들어올 자리입니다.
- *
- * MOCK: 기기에만 저장합니다. 계좌번호는 숨길 값은 아니지만(예매자에게
- * 보여 줘야 합니다) **바꾸는 것**은 운영진만 할 수 있어야 합니다.
+ * **동아리별입니다.** 한 사람이 동아리를 둘 운영하면 계좌도 둘입니다.
+ * 한 벌만 두면 노을 공연 티켓값이 멜로딕 계좌로 들어옵니다.
  */
 
 export interface BankAccount {
@@ -43,65 +49,113 @@ export interface BankAccount {
   holder: string
 }
 
-const ENV: BankAccount = {
-  name: (import.meta.env.VITE_BANK_NAME as string | undefined) ?? '',
-  account: (import.meta.env.VITE_BANK_ACCOUNT as string | undefined) ?? '',
-  holder: (import.meta.env.VITE_BANK_HOLDER as string | undefined) ?? '',
+/** 계좌번호에 쓸 수 있는 글자 — 서버의 `normalizeBank` 와 같은 규칙입니다 */
+const ACCOUNT_RE = /^[0-9][0-9-]*$/
+
+/**
+ * 적힌 값이 계좌로 쓸 만한가. 서버가 다시 봅니다 — 여기서 보는 까닭은
+ * 틀린 값을 들고 서버까지 다녀와야 알게 되지 않도록 하는 것뿐입니다.
+ */
+export function bankProblem(b: BankAccount): string | null {
+  if (!b.name.trim()) return '은행을 적어 주세요.'
+  if (!b.holder.trim()) return '예금주를 적어 주세요.'
+  const account = b.account.replace(/\s+/g, '')
+  if (!account) return '계좌번호를 적어 주세요.'
+  if (!ACCOUNT_RE.test(account) || account.length > 30) {
+    return '계좌번호는 숫자와 - 만 적을 수 있어요.'
+  }
+  if (account.replace(/-/g, '').length < 6) return '계좌번호가 너무 짧아요.'
+  return null
 }
 
-const KEY = 'bandy.lightui.bankAccounts'
-const listeners = new Set<() => void>()
+const filled = (b: BankAccount) => bankProblem(b) === null
 
-const filled = (b: BankAccount) => Boolean(b.name && b.account && b.holder)
-
-/** 어느 동아리 계좌를 볼 것인가 — 안 주면 내 소속, 소속이 없으면 데모 동아리 */
+/** 어느 동아리 계좌를 볼 것인가 — 안 주면 지금 보고 있는 동아리 */
 const keyOf = (clubId?: string) => clubId ?? getMembership()?.clubId ?? ''
 
-function readAll(): Record<string, BankAccount> {
-  try {
-    const raw = localStorage.getItem(KEY)
-    if (raw) return JSON.parse(raw) as Record<string, BankAccount>
-  } catch {
-    /* 사생활 보호 모드 등 — env 로 넘어갑니다 */
-  }
-  return {}
-}
-
-let current = readAll()
-let snapshot = current
+/**
+ * 서버에서 받아 둔 것. `null` 은 「서버가 아직 등록 전이라고 했다」,
+ * 칸이 아예 없는 것은 「아직 안 물어봤다」 입니다. 둘을 구분해야
+ * 화면이 「등록 전」 과 「불러오는 중」 을 가려 말할 수 있습니다.
+ */
+let known: Record<string, BankAccount | null> = {}
+let snapshot = known
+/** 한 번 물어본 동아리 — 화면마다 다시 묻지 않게 */
+const asked = new Set<string>()
+const listeners = new Set<() => void>()
 
 function publish() {
-  snapshot = current
-  try {
-    localStorage.setItem(KEY, JSON.stringify(current))
-  } catch {
-    /* 저장이 막혀도 이번 세션 동안은 동작합니다 */
-  }
+  snapshot = known
   listeners.forEach((fn) => fn())
 }
 
-export function getBankAccount(clubId?: string): BankAccount | null {
-  const saved = current[keyOf(clubId)]
-  if (saved && filled(saved)) return saved
-  return filled(ENV) ? ENV : null
+const same = (a: BankAccount | null | undefined, b: BankAccount | null) =>
+  a?.name === b?.name && a?.account === b?.account && a?.holder === b?.holder
+
+/**
+ * 받은 값을 들여놓습니다.
+ *
+ * 공연 응답(`club.bank`)으로 온 것도 여기로 들어옵니다 — 예매자는
+ * `profile` 을 부를 수 없으니(부원이 아닙니다) 그 길이 유일합니다.
+ */
+export function putBankAccount(clubId: string, bank: BankAccount | null) {
+  if (!clubId) return
+  const next = bank && filled(bank) ? { ...bank } : null
+  const was = known[clubId]
+  asked.add(clubId)
+  // 같은 값을 다시 들여놓으면서 화면을 흔들지 않습니다
+  if (was !== undefined && same(was, next)) return
+  known = { ...known, [clubId]: next }
+  publish()
 }
 
-export function setBankAccount(next: BankAccount, clubId?: string) {
-  const k = keyOf(clubId)
-  if (filled(next)) current = { ...current, [k]: next }
-  else {
-    const rest = { ...current }
-    delete rest[k]
-    current = rest
+/** 서버에 물어봅니다 — 운영진·부원 길(`profile`) */
+export async function loadBankAccount(clubId: string, { force = false }: { force?: boolean } = {}) {
+  if (!clubId) return null
+  if (!force && asked.has(clubId)) return known[clubId] ?? null
+  // 쪽지가 없으면 물어볼 수 없습니다. 예매자 쪽은 공연 응답으로 들어옵니다.
+  if (!hasAuthToken()) return known[clubId] ?? null
+  asked.add(clubId)
+  try {
+    const data = await callJoins<{ bank?: BankAccount | null }>('profile', { clubId })
+    putBankAccount(clubId, data.bank ?? null)
+  } catch (e) {
+    // 다음에 다시 물어볼 수 있게 표시를 거둡니다
+    asked.delete(clubId)
+    if (!(e instanceof NoServerError)) console.warn('[bank] 계좌 조회 실패', e)
   }
-  publish()
+  return known[clubId] ?? null
 }
 
-export function forgetBankAccount(clubId?: string) {
-  const rest = { ...current }
-  delete rest[keyOf(clubId)]
-  current = rest
-  publish()
+/**
+ * 계좌를 적습니다 — **서버에 남습니다.**
+ *
+ * 서버가 거절하면 들여놓지 않습니다. 화면에만 저장된 것처럼 보이면
+ * 운영진은 등록했다고 믿고 예매를 열어 버립니다.
+ */
+export async function saveBankAccount(next: BankAccount, clubId?: string) {
+  const k = keyOf(clubId)
+  if (!k) throw new Error('no_club')
+  const data = await callJoins<{ bank?: BankAccount | null }>('bank-save', {
+    clubId: k,
+    name: next.name.trim(),
+    account: next.account.replace(/\s+/g, ''),
+    holder: next.holder.trim(),
+  })
+  putBankAccount(k, data.bank ?? null)
+  return data.bank ?? null
+}
+
+/** 계좌를 내립니다. 내리면 예매도 못 열립니다 — 그게 맞습니다. */
+export async function forgetBankAccount(clubId?: string) {
+  const k = keyOf(clubId)
+  if (!k) return
+  await callJoins('bank-save', { clubId: k, clear: true })
+  putBankAccount(k, null)
+}
+
+export function getBankAccount(clubId?: string): BankAccount | null {
+  return known[keyOf(clubId)] ?? null
 }
 
 function subscribe(fn: () => void) {
@@ -116,15 +170,37 @@ const get = () => snapshot
 /**
  * 화면에서 씁니다 — 저장하면 그 자리에서 바뀝니다.
  *
- * `clubId` 를 주면 그 동아리 계좌를, 안 주면 내 소속 것을 봅니다.
- * 예매자 화면(입금 안내)은 **공연을 연 동아리**의 것을 봐야 하므로
- * 그 id 를 넘겨 주세요.
+ * `clubId` 를 주면 그 동아리 계좌를, 안 주면 지금 보고 있는 동아리 것을
+ * 봅니다. 열릴 때 서버에 한 번 물어봅니다.
+ *
+ * **예매자 화면(입금 안내)은 이 훅을 쓰지 않습니다.** 예매자는 그 동아리
+ * 부원이 아니라 `profile` 을 부를 수 없어서, 계좌가 공연 응답에 붙어
+ * 옵니다 — `usePublicShow` 를 보세요.
  */
 export function useBankAccount(clubId?: string) {
   const all = useSyncExternalStore(subscribe, get, get)
   // 소속도 같이 봅니다 — 동아리를 옮기면 보이는 계좌도 바뀌어야 합니다
   const { membership } = useMembership()
-  const saved = all[clubId ?? membership?.clubId ?? '']
-  const bank = saved && filled(saved) ? saved : filled(ENV) ? ENV : null
-  return { bank, ready: bank !== null, setBankAccount, forgetBankAccount }
+  const id = clubId ?? membership?.clubId ?? ''
+
+  useEffect(() => {
+    void loadBankAccount(id)
+  }, [id])
+
+  const bank = all[id] ?? null
+  return {
+    bank,
+    ready: bank !== null,
+    /**
+     * 아직 서버에 물어보는 중 — 「등록 전」 이라고 단정하기 전입니다.
+     *
+     * 쪽지가 없으면 물어볼 수가 없으니 기다리는 중도 아닙니다. 그 자리에서
+     * 「불러오는 중」 으로 굳어 있으면, 로그인하지 않은 화면은 영영 저장을
+     * 못 누릅니다.
+     */
+    loading: id !== '' && all[id] === undefined && hasAuthToken(),
+    clubId: id,
+    setBankAccount: (next: BankAccount) => saveBankAccount(next, id),
+    forgetBankAccount: () => forgetBankAccount(id),
+  }
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { callEvents } from '../auth/bandyApi.ts'
+import { putBankAccount, type BankAccount } from '../pay/bankAccount.ts'
 import type { MyShow } from './myShows.ts'
 
 /**
@@ -11,7 +12,7 @@ import type { MyShow } from './myShows.ts'
  */
 export type ShowLoad =
   | { state: 'loading' }
-  | { state: 'found'; show: MyShow; sale: ShowSale }
+  | { state: 'found'; show: MyShow; sale: ShowSale; bank: BankAccount | null }
   | { state: 'missing' }
 
 interface ServerEvent {
@@ -29,6 +30,19 @@ interface ServerEvent {
   capacity?: number
   seatsLeft?: number | null
   stage?: string
+}
+
+/**
+ * 공연과 같이 내려오는 주최 동아리.
+ *
+ * 계좌가 여기 붙어 있습니다. **예매자는 그 동아리 부원이 아니라** 동아리
+ * 쪽 길(`profile`)을 부를 수 없습니다. 그래서 돈을 보낼 곳을 알 길이
+ * 공연 응답뿐이고, 전에는 그게 없어서 입금 안내가 늘 빈 칸이었습니다.
+ */
+interface ServerClub {
+  id?: string
+  name?: string
+  bank?: BankAccount | null
 }
 
 /**
@@ -67,8 +81,12 @@ export function usePublicShow(showId: string): ShowLoad {
     let alive = true
     const run = async () => {
       try {
-        const data = await callEvents<{ event?: ServerEvent }>('get', { eventId: showId })
+        const data = await callEvents<{ event?: ServerEvent; club?: ServerClub }>('get', {
+          eventId: showId,
+        })
         if (!alive) return
+        // 받아 둡니다 — 같은 동아리의 다른 화면도 다시 묻지 않게
+        if (data.event?.clubId) putBankAccount(data.event.clubId, data.club?.bank ?? null)
         setLoad(
           data.event
             ? {
@@ -94,6 +112,8 @@ export function usePublicShow(showId: string): ShowLoad {
                   venueAddress: data.event.venueAddress || '',
                   doorsAt: data.event.doorsAt || '',
                 },
+                /** 돈을 보낼 곳 — 없으면 `null`. 지어내지 않습니다 */
+                bank: data.club?.bank ?? null,
               }
             : { state: 'missing' },
         )
