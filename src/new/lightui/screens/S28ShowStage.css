@@ -91,3 +91,6 @@
   margin: 0 0 10px;
   word-break: keep-all;
 }
+
+/* 단계를 못 바꿨을 때 그 까닭 */
+.s28__why { font-size: 12.5px; line-height: 20px; color: var(--lui-accent); word-break: keep-all; padding: 12px 2px 0; }

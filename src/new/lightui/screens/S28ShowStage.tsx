@@ -49,6 +49,13 @@ const S28ShowStage = () => {
   const [removing, setRemoving] = useState(false)
   /** 못 지운 까닭 — 예매가 걸려 있으면 몇 건인지 그 자리에서 */
   const [removeFail, setRemoveFail] = useState('')
+  /**
+   * 단계는 **서버에 적혀야** 참입니다. 못 적었으면 화면도 되돌리고 까닭을
+   * 말합니다 — 화면에만 「예매 중」 이 떠 있으면 운영진은 열었다고 알고
+   * 관객은 못 삽니다. 그게 전에 눌러도 아무 일 없던 그 버튼입니다.
+   */
+  const [why, setWhy] = useState('')
+  const [moving, setMoving] = useState(false)
 
   const need = openChecklist(show ?? {})
   /**
@@ -65,9 +72,14 @@ const S28ShowStage = () => {
     setAsk(null)
     setRemoveFail('')
   }
-  const go = (next: SetStage) => {
-    move(next)
+  const go = async (next: SetStage) => {
+    if (moving) return
+    setMoving(true)
+    setWhy('')
+    const done = await move(next)
+    setMoving(false)
     close()
+    if (!done.ok) setWhy(done.why)
   }
 
   /**
@@ -135,6 +147,7 @@ const S28ShowStage = () => {
             <span className="s28-now__what">{STAGES.find((s) => s.key === stage)?.what}</span>
             {sold > 0 && <span className="s28-now__sold">{t.sold(sold, total)}</span>}
           </div>
+          {why !== '' && <p className="s28__why">{why}</p>}
 
           <div className="s28__gap-26" />
           <SectionHeader title="단계" />
@@ -326,15 +339,19 @@ const S28ShowStage = () => {
           <Button variant="ghost" onClick={close}>
             그대로 두기
           </Button>
-          {ask === 'open' && <Button onClick={() => go('selling')}>{t.open}</Button>}
+          {ask === 'open' && (
+            <Button disabled={moving} onClick={() => void go('selling')}>
+              {moving ? '바꾸는 중' : t.open}
+            </Button>
+          )}
           {ask === 'close' && (
-            <Button variant="danger" onClick={() => go('closed')}>
-              {t.close}
+            <Button variant="danger" disabled={moving} onClick={() => void go('closed')}>
+              {moving ? '바꾸는 중' : t.close}
             </Button>
           )}
           {ask === 'back' && (
-            <Button variant="danger" disabled={sold > 0} onClick={() => go('draft')}>
-              되돌리기
+            <Button variant="danger" disabled={sold > 0 || moving} onClick={() => void go('draft')}>
+              {moving ? '바꾸는 중' : '되돌리기'}
             </Button>
           )}
           {ask === 'remove' &&
