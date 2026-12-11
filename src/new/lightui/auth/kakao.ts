@@ -372,6 +372,9 @@ export function pushProfile(user: {
   who?: string | null
   school?: string
   department?: string
+  email?: string
+  phone?: string
+  agreed?: boolean
   onboarded?: boolean
 }) {
   const body: Record<string, unknown> = {}
@@ -380,6 +383,9 @@ export function pushProfile(user: {
   if (user.school !== undefined) body.school = user.school
   if (user.department !== undefined) body.department = user.department
   if (user.onboarded !== undefined) body.onboarded = user.onboarded
+  if (user.email !== undefined) body.email = user.email
+  if (user.phone !== undefined) body.phone = user.phone
+  if (user.agreed) body.agreed = true
 
   void callJoins('me-save', body).catch(() => {
     /* 서버가 없어도 기기 안에는 적혀 있습니다 */

@@ -12,6 +12,12 @@
 
 export const USERS_COLLECTION = 'users'
 
+/** 전화번호에서 숫자만 남깁니다 — 「010-1234-5678」 도 「01012345678」 도 같은 값이 됩니다 */
+function digits(value, max) {
+  if (typeof value !== 'string') return ''
+  return value.replace(/\D/g, '').slice(0, max)
+}
+
 /** 글자 칸 다듬기 — 길이를 막고 앞뒤 공백을 떼어 냅니다 */
 function text(value, max) {
   if (typeof value !== 'string') return ''
@@ -41,6 +47,12 @@ export async function touchUser(db, { id, nickname, profileImage }) {
       who: '',
       school: '',
       department: '',
+      email: '',
+      emailVerifiedAt: null,
+      phone: '',
+      phoneVerifiedAt: null,
+      agreedTermsAt: null,
+      agreedPrivacyAt: null,
       onboarded: false,
       createdAt: now,
       updatedAt: now,
@@ -89,6 +101,25 @@ export async function saveUser(db, uid, body) {
   if (body.school !== undefined) patch.school = text(body.school, 60)
   if (body.department !== undefined) patch.department = text(body.department, 60)
   if (body.onboarded !== undefined) patch.onboarded = !!body.onboarded
+  if (body.email !== undefined) patch.email = text(body.email, 120).toLowerCase()
+  if (body.phone !== undefined) patch.phone = digits(body.phone, 11)
+
+  /*
+    동의한 때를 적습니다.
+
+    전에는 온보딩에서 체크만 받고 **어디에도 안 남겼습니다.** 브라우저
+    임시 저장에 있다가 사라졌습니다. 분쟁이 나면 「받았다」 를 보일 수
+    있어야 하는 자리입니다.
+
+    때는 **서버 시계**로 적습니다. 브라우저가 보낸 시각은 기기 시계를
+    바꾸면 같이 바뀝니다. 그리고 한 번 적힌 것은 다시 안 덮습니다 —
+    처음 동의한 때가 남아야 뜻이 있습니다.
+  */
+  if (body.agreed) {
+    const before = snap.exists ? snap.data() || {} : {}
+    if (!before.agreedTermsAt) patch.agreedTermsAt = now
+    if (!before.agreedPrivacyAt) patch.agreedPrivacyAt = now
+  }
 
   if (!snap.exists) {
     const fresh = {
@@ -98,6 +129,12 @@ export async function saveUser(db, uid, body) {
       who: '',
       school: '',
       department: '',
+      email: '',
+      emailVerifiedAt: null,
+      phone: '',
+      phoneVerifiedAt: null,
+      agreedTermsAt: null,
+      agreedPrivacyAt: null,
       onboarded: false,
       createdAt: now,
       ...patch,

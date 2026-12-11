@@ -171,6 +171,8 @@ interface Draft {
   school: string
   department: string
   club: string
+  email?: string
+  phone?: string
   agreed: boolean
 }
 
@@ -283,6 +285,8 @@ const S1bOnboarding = () => {
 
   // 「불쾌한 내용을 올리지 않겠다」 에 대한 동의는 이용자 글이 있는 앱이면
   // 받아야 합니다 (Apple 1.2). 약관 안에 묻어 두지 않고 따로 체크를 받습니다.
+  const [email, setEmail] = useState(draft.email ?? session?.email ?? '')
+  const [phone, setPhone] = useState(draft.phone ?? session?.phone ?? '')
   const [agreed, setAgreed] = useState(draft.agreed ?? false)
 
   // 공연장은 학교·학과가 해당 없고, 부원의 참여 코드는 비워 둬도 됩니다
@@ -295,8 +299,8 @@ const S1bOnboarding = () => {
 
   // 적을 때마다 적어 둡니다. 약관을 보러 나갔다 와도 그대로 남습니다.
   useEffect(() => {
-    writeDraft({ nickname, who, school, department, club, agreed })
-  }, [nickname, who, school, department, club, agreed])
+    writeDraft({ nickname, who, school, department, club, email, phone, agreed })
+  }, [nickname, who, school, department, club, email, phone, agreed])
 
   const submit = () => {
     if (!ready || !session) return navigate(P.home)
@@ -323,6 +327,10 @@ const S1bOnboarding = () => {
       who: who,
       school: needsSchool ? school : '',
       department: needsSchool ? department : '',
+      email: email.trim(),
+      phone: phone.trim(),
+      // 동의한 때는 서버 시계로 적힙니다 — 기기 시계는 바꿀 수 있습니다
+      agreed,
       onboarded: true,
     })
     // 공연장은 여기서 소속이 생깁니다. 동아리처럼 「찾아서 들어가는」 자리가
@@ -448,6 +456,45 @@ const S1bOnboarding = () => {
 
           <div className="ob__gap-26" />
           <p className="ob__notice">목록에 없으면 그대로 적어 주세요. 나중에 마이에서 바꿀 수 있어요.</p>
+
+          {/*
+            연락처.
+
+            전에는 아예 안 물었습니다. 전화번호는 예매할 때 처음 받았고
+            그 예매 줄에만 붙었습니다. 그래서 예매한 공연이 미뤄지거나
+            취소돼도 연락할 길이 없었고, 운영진이 부원에게 알릴 길도
+            없었습니다.
+
+            둘 다 **안 적어도 넘어갑니다.** 가입을 막을 만큼의 것이
+            아니고, 막으면 들어오다 말고 나갑니다. 나중에 마이에서
+            채울 수 있습니다.
+          */}
+          <div className="ob__gap-26" />
+          <span className="ob__label">연락처 (안 적어도 괜찮아요)</span>
+          <input
+            className="lui-input"
+            type="tel"
+            inputMode="numeric"
+            autoComplete="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="휴대폰 번호"
+            maxLength={13}
+          />
+          <p className="ob__hint">공연이 미뤄지거나 취소될 때 알려 드릴 번호예요.</p>
+
+          <div className="ob__gap-16" />
+          <input
+            className="lui-input"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="이메일"
+            maxLength={120}
+          />
+          <p className="ob__hint">예매 확인과 영수증을 받는 곳이에요.</p>
 
           <div className="ob__gap-26" />
           <label className="ob-agree">
