@@ -56,3 +56,6 @@
 /* 예매 취소 확인 */
 .d3__pair { display: flex; gap: 8px; }
 .d3__pair .lui-btn { flex: 1; min-width: 0; height: 46px; border-radius: 13px; font-size: 14px; }
+
+/* 못 올렸을 때 그 까닭 — 규칙 7 의 빨강(꼭 확인할 것) */
+.d3__msg { font-size: 12.5px; line-height: 20px; color: var(--lui-accent); word-break: keep-all; padding: 12px 0 0; }

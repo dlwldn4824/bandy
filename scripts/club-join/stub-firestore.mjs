@@ -9,7 +9,7 @@
  * 건드리면 시험을 돌리기가 무서워지고, 무서운 시험은 안 돌립니다.
  *
  * 흉내는 쓰는 만큼만 있습니다 — doc.get/set/update/delete 와
- * where(...).get(). 더 쓰게 되면 여기에 더합니다.
+ * where(...).get(), db.getAll. 더 쓰게 되면 여기에 더합니다.
  */
 
 const store = new Map() // "컬렉션/문서" → 값
@@ -81,6 +81,16 @@ export function getAdminDb() {
         orderBy: (f, d) => query(col, []).orderBy(f, d),
         get: () => query(col, []).get(),
       }
+    },
+    /**
+     * 문서 여러 개를 한 번에 — 예매 목록이 공연 제목을 다시 읽는 자리.
+     *
+     * 없었습니다. 그래서 `my-reservations` 는 예매가 한 건이라도 있으면
+     * 늘 터졌고, 시험은 돌려받은 값이 `undefined` 라 그냥 지나갔습니다.
+     * 흉내에 없는 길은 시험이 통과해도 본 적이 없는 길입니다.
+     */
+    async getAll(...refs) {
+      return Promise.all(refs.map((ref) => ref.get()))
     },
     /**
      * 속도 제한이 트랜잭션으로 셉니다. 여기선 한 줄로 도니까 그냥
