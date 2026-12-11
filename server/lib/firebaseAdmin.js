@@ -10,7 +10,7 @@ let cachedBucket = null
  *
  * 버킷 이름은 클라이언트 설정에도 들어 있는 공개 값이지만, 서버가 그걸
  * 읽을 길이 없어 환경 변수로 받습니다. 없으면 서비스 계정의 project_id
- * 로 지어 봅니다 — 요즘 만든 프로젝트는 `<id>.firebasestorage.app` 입니다.
+ * 로 지어 봅니다. 요즘 만든 프로젝트는 `<id>.firebasestorage.app` 입니다.
  */
 function bucketName(serviceAccount) {
   const given = process.env.FIREBASE_STORAGE_BUCKET
@@ -53,12 +53,12 @@ export function getAdminDb() {
 }
 
 /**
- * 파일을 두는 통. 포스터가 첫 손님입니다.
+ * 파일을 두는 통. 지금은 포스터만 들어 있습니다.
  *
- * 올리는 건 **서버를 거칩니다.** 브라우저에서 바로 올리려면 Firebase 로
- * 로그인돼 있어야 하는데, 밴디는 그 길을 안 씁니다 — 저희 토큰으로
- * 신원을 봅니다. 저장소 규칙을 열어 두고 브라우저에서 바로 올리게 하면,
- * 누구나 아무 파일이나 쌓을 수 있습니다.
+ * 올리는 건 서버를 거칩니다. 브라우저에서 바로 올리려면 Firebase 로
+ * 로그인돼 있어야 하는데, 밴디는 그 길을 안 쓰고 저희 토큰으로 신원을
+ * 봅니다. 저장소 규칙을 열어 두고 브라우저에서 바로 올리게 하면 누구나
+ * 아무 파일이나 쌓을 수 있습니다.
  */
 export function getAdminBucket() {
   if (cachedBucket) return cachedBucket

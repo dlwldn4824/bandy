@@ -79,7 +79,7 @@ const D1Show = () => {
   const { stage } = useStage(showId, at)
 
   // 아직 물어보는 중입니다. 여기서 「없어요」 라고 하면 있는 공연도 한 번은
-  // 없다고 했다가 뒤늦게 바뀝니다 — 관객은 그 사이에 닫습니다.
+  // 없다고 했다가 뒤늦게 바뀝니다. 관객은 그 사이에 닫습니다.
   if (!s && remote.state === 'loading') {
     return (
       <Phone>

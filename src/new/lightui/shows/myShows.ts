@@ -4,14 +4,14 @@ import { callEvents, NoServerError } from '../auth/bandyApi.ts'
 import { setStage } from './stage.ts'
 
 /**
- * 우리가 만든 공연 — **서버에 남습니다.**
+ * 우리가 만든 공연. 서버에 남습니다.
  *
  * 한동안 기기에만 적었습니다. 그래서 공연을 올린 사람 폰에서만 보이고,
  * 관객도 같은 동아리 부원도 영원히 못 봤습니다. 링크를 보내면 상대
  * 화면에는 「공연을 찾을 수 없어요」 가 떴고, 브라우저 기록을 지우면
  * 공연이 통째로 사라졌습니다.
  *
- * 기기에 베껴 두는 건 그대로 둡니다 — 들어오자마자 그릴 것이 있어야
+ * 기기에 베껴 두는 건 그대로 둡니다. 들어오자마자 그릴 것이 있어야
  * 목록이 한 번 비었다가 차지 않습니다. 참은 서버 쪽입니다.
  */
 
@@ -41,7 +41,7 @@ interface ServerEvent {
 const KEY = 'bandy.lightui.myShows'
 const listeners = new Set<() => void>()
 
-/** `2026-12-13T19:00` ↔ 밀리초. 서버는 숫자로, 화면은 글자로 다룹니다 */
+/** `2026-12-13T19:00` 과 밀리초 사이. 서버는 숫자로, 화면은 글자로 다룹니다 */
 function toLocalInput(ms: number): string {
   if (!ms) return ''
   const d = new Date(ms)
@@ -97,7 +97,7 @@ function myClubId() {
   return getMembership()?.clubId ?? ''
 }
 
-/** 만든 공연 하나 — 베껴 둔 것에서 찾습니다 */
+/** 만든 공연 하나. 베껴 둔 것에서 찾습니다 */
 export function getMyShow(id: string): MyShow | null {
   return snapshot.find((show) => show.id === id) ?? null
 }
@@ -112,7 +112,7 @@ export async function loadMyShows(force = false) {
   try {
     const data = await callEvents<{ events?: ServerEvent[] }>('list', { clubId })
     const mine = (data.events ?? []).map(fromServer).filter((s) => s.clubId === clubId)
-    // 다른 동아리 것은 건드리지 않습니다 — 동아리를 둘 운영하면 둘 다 들고 있습니다
+    // 동아리를 둘 운영하면 둘 다 들고 있어야 하니, 다른 동아리 것은 그대로 둡니다
     current = [...current.filter((s) => s.clubId !== clubId), ...mine]
     loadedFor = clubId
     publish()
@@ -126,7 +126,7 @@ export async function loadMyShows(force = false) {
  *
  * 브라우저에서 먼저 줄입니다. 요즘 폰 사진은 한 장에 5MB 가 넘는데,
  * 서버리스 함수가 받을 수 있는 몸통이 그만큼 넉넉하지 않습니다. 긴 변
- * 1400px, JPEG — 포스터를 화면에 띄우기에는 넉넉합니다.
+ * 1400px JPEG 면 포스터를 화면에 띄우기에 넉넉합니다.
  */
 export async function uploadPoster(file: File): Promise<string> {
   const clubId = myClubId()

@@ -41,7 +41,7 @@ async function call(token, action, body = {}) {
   return out
 }
 
-/** 공연 쪽 길 — 같은 신원을 쓰는지 보려고 같은 토큰으로 부릅니다 */
+/** 공연 쪽 길. 같은 신원을 쓰는지 보려고 같은 토큰으로 부릅니다 */
 async function callEv(token, action, body = {}) {
   const req = { method: 'POST', headers: { authorization: token ? `Bearer ${token}` : '' }, body: { action, ...body } }
   let out = {}
@@ -170,12 +170,12 @@ else console.log('  비었음')
 check('없는 것을 언팔로우해도 성공', await call(tokenA, 'unfollow', { clubId: 'other-club' }), 200)
 check('clubId 없이 팔로우', await call(tokenA, 'follow', {}), 400)
 
-console.log('\n── 10. 공연 올리기 — 운영진만, 서버에 ──')
+console.log('\n── 10. 공연 올리기: 운영진만, 서버에 ──')
 const ev1 = check('운영진(A)이 공연을 올림', await callEv(tokenA, 'club-upsert-event', { clubId, title: '겨울의 소리', startsAt: Date.now() + 7 * 86400000, venueName: '학생회관' }), 200)
 const showId = ev1.data.event?.id
 console.log('  id:', showId)
 
-// 같은 제목으로 한 번 더 — 덮어쓰지 않아야 합니다
+// 같은 제목으로 한 번 더. 덮어쓰지 않아야 합니다
 const ev2 = await callEv(tokenA, 'club-upsert-event', { clubId, title: '겨울의 소리', startsAt: Date.now() + 14 * 86400000, venueName: '학생회관' })
 if (ev2.data.event?.id === showId) { console.log('  ✗ 같은 제목이 앞 공연을 덮어썼습니다'); fails++ }
 else console.log('  같은 제목이어도 다른 공연:', ev2.data.event?.id)
@@ -185,7 +185,7 @@ if (listed.data.events?.length !== 2) { console.log('  ✗ 2건이어야 하는�
 
 check('로그인 안 한 사람도 공연을 봄', await callEv(null, 'get', { eventId: showId }), 200)
 
-// 부원 C 를 만듭니다 — 승인까지
+// 부원 C 를 만듭니다. 승인까지
 const C = 'kakao_plain_member'
 const tokenC = issueSessionToken(C)
 await call(tokenC, 'create', { kind: 'join', clubId, clubName: '테스트동아리', school: '테스트대', userName: '부원', userInitial: '부' })
@@ -202,12 +202,47 @@ console.log('\n── 11. 포스터 주소 ──')
 const badPoster = await callEv(tokenA, 'club-upsert-event', { clubId, eventId: showId, title: '겨울의 소리', startsAt: Date.now() + 7 * 86400000, poster: 'https://evil.example.com/track.gif' })
 if (badPoster.data.event?.poster) { console.log('  ✗ 남의 서버 주소가 들어갔습니다:', badPoster.data.event.poster); fails++ }
 else console.log('  남의 서버 주소는 버려짐')
-const good = 'https://firebasestorage.googleapis.com/v0/b/x.firebasestorage.app/o/posters%2Fa%2Fb.jpg?alt=media&token=t'
+const good = `https://firebasestorage.googleapis.com/v0/b/test-bucket.firebasestorage.app/o/${encodeURIComponent(`posters/${clubId}/b.jpg`)}?alt=media&token=t`
 const okPoster = await callEv(tokenA, 'club-upsert-event', { clubId, eventId: showId, title: '겨울의 소리', startsAt: Date.now() + 7 * 86400000, poster: good })
 if (okPoster.data.event?.poster !== good) { console.log('  ✗ 우리 주소가 잘렸습니다:', okPoster.data.event?.poster); fails++ }
 else console.log('  우리 주소는 통째로 남음 (전에는 8글자로 잘렸습니다)')
 
 check('운영진이 공연을 지움', await callEv(tokenA, 'club-delete-event', { clubId, eventId: showId }), 200)
+
+// 남의 Firebase 프로젝트 통도 같은 호스트를 씁니다
+const otherBucket = `https://firebasestorage.googleapis.com/v0/b/attacker.firebasestorage.app/o/${encodeURIComponent(`posters/${clubId}/x.jpg`)}?alt=media&token=t`
+const ob = await callEv(tokenA, 'club-upsert-event', { clubId, eventId: showId, title: '겨울의 소리', startsAt: Date.now() + 7 * 86400000, poster: otherBucket })
+if (ob.data.event?.poster) { console.log('  ✗ 남의 통 주소가 들어갔습니다:', ob.data.event.poster); fails++ }
+else console.log('  남의 Firebase 통 주소는 버려짐')
+
+console.log('\n── 12. 남의 동아리 것에 손대기 ──')
+/**
+ * 동아리 등록은 누구나, 그 자리에서 운영진입니다. 그러니 「운영진이다」 는
+ * 것만으로는 아무것도 보증하지 않습니다. 손대려는 것이 우리 것인지를
+ * 봐야 합니다.
+ */
+const D = 'kakao_outsider'
+const tokenD = issueSessionToken(D)
+const outside = await call(tokenD, 'claim', { clubName: '남의동아리', school: '남의대', userName: '남', userInitial: '남' })
+const otherClub = outside.data.membership.clubId
+
+const victim = await callEv(tokenA, 'club-upsert-event', { clubId, title: '우리 정기공연', startsAt: Date.now() + 30 * 86400000, venueName: '우리 공연장' })
+const victimId = victim.data.event.id
+
+check('남이 우리 공연을 덮어쓰기', await callEv(tokenD, 'club-upsert-event', { clubId: otherClub, eventId: victimId, title: '가로챈 공연', startsAt: Date.now() + 86400000 }), 403)
+const still = await callEv(null, 'get', { eventId: victimId })
+if (still.data.event?.title !== '우리 정기공연') { console.log('  ✗ 제목이 바뀌었습니다:', still.data.event?.title); fails++ }
+else console.log('  제목 그대로:', still.data.event.title)
+if (still.data.event?.clubId !== clubId) { console.log('  ✗ 주인이 바뀌었습니다:', still.data.event?.clubId); fails++ }
+else console.log('  주인 그대로')
+
+check('남이 우리 공연을 지우기', await callEv(tokenD, 'club-delete-event', { clubId: otherClub, eventId: victimId }), 403)
+
+// 남의 칸에 있는 포스터 주소를 자기 공연에 적어 두고 지우면, 남의 포스터가 같이 날아갔습니다
+const stolen = `https://firebasestorage.googleapis.com/v0/b/test-bucket.firebasestorage.app/o/${encodeURIComponent(`posters/${clubId}/ours.jpg`)}?alt=media&token=t`
+const sneaky = await callEv(tokenD, 'club-upsert-event', { clubId: otherClub, title: '내 공연', startsAt: Date.now() + 86400000, poster: stolen })
+if (sneaky.data.event?.poster) { console.log('  ✗ 남의 칸 포스터 주소가 들어갔습니다:', sneaky.data.event.poster); fails++ }
+else console.log('  남의 칸 포스터 주소는 버려짐')
 
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)

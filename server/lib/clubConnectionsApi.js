@@ -221,6 +221,16 @@ export async function handleClubConnectionsRequest(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ ok: false })
 
   const { action, ...body } = req.body || {}
+  /**
+   * 몸통에서 온 깃발을 먼저 치웁니다.
+   *
+   * `__adminOverride` 는 관리자 토큰이 확인됐을 때 저희가 세우는 표시인데,
+   * 세우기만 하고 치우지는 않았습니다. 몸통은 보내는 사람이 적는
+   * 것이니, 쪽지 하나 없이 그 칸에 true 를 적어 보내면 동아리 확인이
+   * 통째로 지나갔습니다. 예매자 이름과 전화번호가 걸린 길입니다.
+   */
+  delete body.__adminOverride
+
   const isClub = CLUB_ACTIONS.has(action)
   const isAdmin = ADMIN_ACTIONS.has(action)
 

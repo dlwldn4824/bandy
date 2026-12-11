@@ -1,7 +1,7 @@
 import { getAdminDb, mapFirestoreError } from './firebaseAdmin.js'
 import { verifyAdminToken, getBearerToken } from './adminToken.js'
 import { verifySessionToken } from './sessionToken.js'
-import { bytesFromDataUrl, sniff, putPoster, removePoster, MAX_BYTES } from './posterUpload.js'
+import { bytesFromDataUrl, sniff, putPoster, removePoster, bucketNameOrEmpty, MAX_BYTES } from './posterUpload.js'
 import { CLUB_MEMBERS_COLLECTION, memberDocId } from './clubJoinsApi.js'
 import { normalizeName, normalizePhone } from './guestNormalize.js'
 import { checkRateLimit, recordRateLimitFailure, getClientIp } from './rateLimit.js'
@@ -49,11 +49,11 @@ async function handleList(db, body) {
 
   /**
    * 모음 전체를 매번 읽고 메모리에서 걸렀습니다. 사람 수 × 공연 수로
-   * 읽기가 늘어나는 모양입니다 — 동아리 목록에서 고친 것과 같은 자리입니다.
+   * 읽기가 늘어나는 모양입니다. 동아리 목록에서 고친 것과 같은 자리입니다.
    *
-   * 거를 때는 **복합 지수가 필요 없는 모양**으로 둡니다. where 에 orderBy
+   * 거를 때는 복합 지수가 필요 없는 모양으로 둡니다. where 에 orderBy
    * 를 붙이면 지수를 따로 만들어 배포해야 하고, 그걸 잊으면 운영에서
-   * 목록이 그냥 비어 버립니다 — 에러도 안 납니다.
+   * 목록이 에러도 없이 그냥 비어 버립니다.
    */
   const limit = Math.min(Math.max(normalizeCount(body.limit) || 100, 1), 300)
   let query = db.collection(CLUB_EVENTS_COLLECTION)
@@ -337,8 +337,7 @@ async function handleCancel(db, body) {
  *
  * 코드만 보고 있었습니다. 그런데 지금 앱에서 등록한 동아리에는 코드가
  * 아예 없습니다 (`handleClaim` 이 안 만듭니다). 그래서 운영진이 자기
- * 공연을 올리려 하면 「운영진 코드가 틀렸습니다」 가 났습니다 — 받은 적도
- * 없는 코드입니다.
+ * 공연을 올리려 하면 받은 적도 없는 코드가 틀렸다는 말이 떴습니다.
  */
 async function requireClubAccess(db, body, uid) {
   const clubId = normalizeText(body.clubId, 80)
@@ -355,7 +354,7 @@ async function requireClubAccess(db, body, uid) {
       .collection(CLUB_MEMBERS_COLLECTION)
       .doc(memberDocId(clubId, uid))
       .get()
-    // 부원이 아니라 **운영진**이어야 합니다. 부원이 공연을 올리고 지우면
+    // 부원이 아니라 운영진이어야 합니다. 부원이 공연을 올리고 지우면
     // 승인이라는 게 아무 뜻도 없어집니다.
     if (member.exists && member.data()?.role === 'manager') return { clubId, uid }
   }
@@ -431,20 +430,38 @@ async function handleMarkAttended(db, body, uid) {
 /**
  * 포스터 주소.
  *
- * `normalizeText(body.poster, 8)` 이었습니다 — 여덟 글자. 이모지 한 자를
+ * `normalizeText(body.poster, 8)` 이었습니다. 여덟 글자. 이모지 한 자를
  * 두려던 자리인 것 같은데, 주소를 넣으면 `https://` 만 남고 잘렸습니다.
  * 저장한 쪽은 올렸다고 알고, 보는 쪽에는 아무것도 안 떴습니다.
  *
- * **우리 저장소 주소만 받습니다.** 아무 주소나 받아 두면 남의 서버 그림이
- * 관객 화면에서 열립니다 — 그 서버는 누가 언제 봤는지 다 알게 됩니다.
+ * 우리 저장소 주소만 받습니다. 아무 주소나 받아 두면 남의 서버 그림이
+ * 관객 화면에서 열리고, 그 서버는 누가 언제 봤는지 다 알게 됩니다.
+ *
+ * 거기에 우리 동아리 칸 안의 파일만 받습니다. 호스트만 보면 남의 동아리
+ * 포스터 주소를 자기 공연에 적어 두고 그 공연을 지울 수 있었습니다.
+ * 공연을 지우면 포스터도 지우니, 남의 포스터가 같이 날아갔습니다.
  */
-function posterUrl(value) {
+function posterUrl(value, clubId) {
   const raw = typeof value === 'string' ? value.trim().slice(0, 500) : ''
   if (!raw) return ''
   try {
     const u = new URL(raw)
     if (u.protocol !== 'https:') return ''
     if (u.hostname !== 'firebasestorage.googleapis.com') return ''
+
+    // /v0/b/<통 이름>/o/<이름이 퍼센트로 적힌 경로>
+    const m = /^\/v0\/b\/([^/]+)\/o\/(.+)$/.exec(u.pathname)
+    if (!m) return ''
+
+    // 호스트만 보면 모자랍니다. firebasestorage.googleapis.com 은 Firebase
+    // 프로젝트 전부가 같이 쓰는 주소라, 남이 자기 프로젝트 통을 적어 두면
+    // 그대로 통과했습니다. 그 통은 그 사람 것이니 그림을 언제든 바꿀 수
+    // 있고, 관객이 언제 봤는지도 그 사람 기록에 남습니다.
+    const ours = bucketNameOrEmpty()
+    if (!ours || m[1] !== ours) return ''
+
+    const name = decodeURIComponent(m[2])
+    if (!clubId || !name.startsWith(`posters/${clubId}/`)) return ''
     return raw
   } catch {
     return ''
@@ -472,7 +489,7 @@ function buildEventPayload(body, club) {
       venueAddress: normalizeText(body.venueAddress, 160),
       price: normalizeCount(body.price, { max: 1000000, fallback: 0 }),
       capacity: normalizeCount(body.capacity, { max: 100000, fallback: 0 }),
-      poster: posterUrl(body.poster),
+    poster: posterUrl(body.poster, normalizeText(body.clubId, 80)),
       accent: normalizeText(body.accent, 16) || club?.accent || '',
       tags: normalizeTags(body.tags),
       hubPath: normalizeText(body.hubPath, 120),
@@ -490,7 +507,7 @@ async function upsertEvent(db, body) {
   const built = buildEventPayload(body, club)
   if (built.error) return { status: 400, json: { ok: false, error: built.error } }
 
-  // 제목만으로 id 를 지으면 **같은 제목의 공연이 서로를 덮어씁니다.**
+  // 제목만으로 id 를 지으면 같은 제목의 공연이 서로를 덮어씁니다.
   // 「정기 공연」 을 해마다 올리는 동아리에게는 그게 보통입니다.
   // 고치는 건 id 를 적어 보낼 때고, 새로 만들 때는 겹치지 않게 둡니다.
   const given = normalizeText(body.eventId || body.id, 120)
@@ -524,6 +541,25 @@ async function upsertEvent(db, body) {
 async function handleClubUpsertEvent(db, body, uid) {
   const access = await requireClubAccess(db, body, uid)
   if (access.error) return access.error
+
+  /**
+   * 우리 동아리 운영진이라는 것만 봤고, 고치려는 공연이 우리 것인지는
+   * 안 봤습니다.
+   *
+   * 동아리 등록은 누구나, 그 자리에서 운영진입니다. 그러니 계정 하나로
+   * 동아리를 하나 만들고, eventId 에 남의 공연 id 를 적으면 그 공연의
+   * 제목·일시·공연장·포스터를 덮어쓸 수 있었습니다. 공연 id 는 공개
+   * 목록에 그대로 나옵니다.
+   *
+   * 지우기와 입장 확인은 이미 보고 있었습니다. 고치기만 빠져 있었습니다.
+   */
+  const id = normalizeText(body.eventId || body.id, 120)
+  if (id) {
+    const snap = await db.collection(CLUB_EVENTS_COLLECTION).doc(id).get()
+    if (snap.exists && snap.data()?.clubId !== access.clubId) {
+      return { status: 403, json: { ok: false, error: 'forbidden' } }
+    }
+  }
   return upsertEvent(db, body)
 }
 
@@ -540,7 +576,7 @@ async function deleteEvent(db, body) {
 
   // 공연을 지우면 포스터도 같이. 안 지우면 아무도 안 보는 그림이 요금만
   // 쓰면서 남고, 주소를 아는 사람에게는 계속 열립니다.
-  await removePoster(poster)
+  await removePoster(poster, clubId)
 
   if (clubId) {
     const countSnap = await db.collection(CLUB_EVENTS_COLLECTION).where('clubId', '==', clubId).get()
@@ -556,8 +592,8 @@ async function deleteEvent(db, body) {
 /**
  * 포스터 한 장을 올립니다.
  *
- * 공연을 만들기 **전에** 올리고 주소만 받아 둡니다. 그래야 포스터를
- * 고르고 다시 생각해도 빈 공연이 안 남습니다.
+ * 공연을 만들기 전에 올리고 주소만 받아 둡니다. 그래야 포스터를 고르고
+ * 다시 생각해도 빈 공연이 안 남습니다.
  */
 async function handleClubPosterUpload(db, body, uid) {
   const access = await requireClubAccess(db, body, uid)
@@ -664,6 +700,16 @@ export async function handleClubEventsRequest(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ ok: false })
 
   const { action, ...body } = req.body || {}
+  /**
+   * 몸통에서 온 깃발을 먼저 치웁니다.
+   *
+   * `__adminOverride` 는 관리자 토큰이 확인됐을 때 저희가 세우는 표시인데,
+   * 세우기만 하고 치우지는 않았습니다. 몸통은 보내는 사람이 적는
+   * 것이니, 쪽지 하나 없이 그 칸에 true 를 적어 보내면 동아리 확인이
+   * 통째로 지나갔습니다. 예매자 이름과 전화번호가 걸린 길입니다.
+   */
+  delete body.__adminOverride
+
   const isPublic = PUBLIC_ACTIONS.has(action)
   const isClub = CLUB_ACTIONS.has(action)
   const isAdmin = ADMIN_ACTIONS.has(action)
@@ -680,8 +726,8 @@ export async function handleClubEventsRequest(req, res) {
   // 동아리 액션은 운영진 코드 또는 플랫폼 관리자 토큰으로 수행
   if (isClub && hasAdminToken) body.__adminOverride = true
 
-  // 지금 앱의 신원. 몸통에 적어 보낸 userId 는 쓰지 않습니다 — 적어 보내는
-  // 대로 믿으면 아무나 남의 동아리 운영진이라고 말할 수 있습니다.
+  // 지금 앱의 신원. 몸통에 적어 보낸 userId 는 쓰지 않습니다. 적어
+  // 보내는 대로 믿으면 아무나 남의 동아리 운영진이라고 말할 수 있습니다.
   const uid = hasAdminToken ? null : verifySessionToken(bearer)
 
   let db

@@ -4,15 +4,15 @@ import { getAdminBucket } from './firebaseAdmin.js'
 /**
  * 포스터 올리기.
  *
- * 브라우저가 줄여서 보낸 그림을 받아 저장소에 둡니다. 보내는 쪽 말을
- * 믿지 않습니다 — 확장자도, 적어 보낸 타입도 바꿔 쓸 수 있습니다.
- * 파일 **앞머리 바이트**를 보고 그림인지 판단합니다.
+ * 브라우저가 줄여서 보낸 그림을 받아 저장소에 둡니다. 확장자도, 적어
+ * 보낸 타입도 바꿔 쓸 수 있으니 보내는 쪽 말은 믿지 않습니다. 파일
+ * 앞머리 바이트를 보고 그림인지 판단합니다.
  */
 
 /** 서버리스 함수가 받을 수 있는 몸통이 넉넉하지 않습니다. 브라우저에서 줄여 보냅니다. */
 export const MAX_BYTES = 1_500_000
 
-/** 앞머리로 알아보는 그림 — 이 셋만 받습니다 */
+/** 앞머리로 알아보는 그림. 이 셋만 받습니다 */
 const MAGIC = [
   { type: 'image/jpeg', ext: 'jpg', test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
   {
@@ -46,6 +46,20 @@ export function bytesFromDataUrl(value) {
   }
 }
 
+/**
+ * 우리 통의 이름. `posterUrl` 이 주소를 거를 때 씁니다.
+ *
+ * 설정이 없으면 빈 글자를 돌려줍니다. 그러면 주소를 거르는 쪽이 전부
+ * 버리므로, 못 알아볼 때는 받지 않는 쪽으로 기울어집니다.
+ */
+export function bucketNameOrEmpty() {
+  try {
+    return getAdminBucket().name || ''
+  } catch {
+    return ''
+  }
+}
+
 export function sniff(bytes) {
   if (!bytes || bytes.length < 12) return null
   return MAGIC.find((m) => m.test(bytes)) || null
@@ -54,7 +68,7 @@ export function sniff(bytes) {
 /**
  * 저장소에 두고 주소를 돌려줍니다.
  *
- * 파일을 공개로 바꾸는 대신 **내려받기 쪽지**(download token)를 답니다.
+ * 파일을 공개로 바꾸는 대신 내려받기 쪽지(download token)를 답니다.
  * 버킷이 「균일 접근」 으로 잠겨 있으면 공개 전환이 거부되는데, 쪽지는
  * 그 설정과 무관하게 됩니다. Firebase SDK 가 쓰는 것과 같은 방식입니다.
  */
@@ -78,12 +92,19 @@ export async function putPoster(clubId, bytes, kind) {
   )}?alt=media&token=${token}`
 }
 
-/** 공연을 지울 때 포스터도 같이 — 주소에서 파일 이름을 되읽습니다 */
-export async function removePoster(url) {
-  if (typeof url !== 'string' || !url.includes('/o/')) return
+/**
+ * 공연을 지울 때 포스터도 같이. 주소에서 파일 이름을 되읽습니다.
+ *
+ * 그 동아리 칸 안의 파일만 지웁니다. `posters/` 로 시작하는지만 보면,
+ * 적어 둔 주소가 남의 동아리 것일 때 남의 포스터가 날아갑니다. 적어 둘
+ * 때도 `posterUrl` 이 거르지만, 전에 적힌 주소가 이미 들어 있을 수
+ * 있으니 지우는 쪽에서 한 번 더 봅니다.
+ */
+export async function removePoster(url, clubId) {
+  if (typeof url !== 'string' || !url.includes('/o/') || !clubId) return
   try {
     const name = decodeURIComponent(url.split('/o/')[1].split('?')[0])
-    if (!name.startsWith('posters/')) return
+    if (!name.startsWith(`posters/${clubId}/`)) return
     await getAdminBucket().file(name).delete({ ignoreNotFound: true })
   } catch {
     /* 못 지워도 공연 지우기는 끝나야 합니다 */

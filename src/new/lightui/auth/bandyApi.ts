@@ -80,7 +80,7 @@ interface ApiShape {
 /**
  * 공연 쪽 길. `/api/club-joins` 와 같은 모양이고 주소만 다릅니다.
  *
- * 한 함수로 합치려다 두었습니다 — 합치면 호출할 때마다 어느 주소인지
+ * 한 함수로 합치려다 두었습니다. 합치면 호출할 때마다 어느 주소인지
  * 적어야 하고, 적는 걸 빠뜨리면 엉뚱한 곳으로 갑니다.
  */
 export async function callEvents<T extends ApiShape>(
@@ -103,7 +103,7 @@ export async function callEvents<T extends ApiShape>(
     throw new NoServerError()
   }
 
-  // API 가 아예 없으면 SPA 폴백이 HTML 을 돌려줍니다 — JSON 파싱이 터집니다
+  // API 가 아예 없으면 SPA 폴백이 HTML 을 돌려주고, JSON 파싱이 터집니다
   const text = await res.text()
   let data: ApiShape
   try {
@@ -140,7 +140,7 @@ export async function callJoins<T extends ApiShape>(
     throw new NoServerError()
   }
 
-  // API 가 아예 없으면 SPA 폴백이 HTML 을 돌려줍니다 — JSON 파싱이 터집니다
+  // API 가 아예 없으면 SPA 폴백이 HTML 을 돌려주고, JSON 파싱이 터집니다
   const text = await res.text()
   let data: ApiShape
   try {

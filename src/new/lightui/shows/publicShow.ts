@@ -3,11 +3,11 @@ import { callEvents } from '../auth/bandyApi.ts'
 import type { MyShow } from './myShows.ts'
 
 /**
- * 공연 하나를 **누구나** 읽습니다.
+ * 공연 하나를 누구나 읽습니다.
  *
  * 상세 화면은 「내가 만든 공연」 에서만 찾고 있었습니다. 내가 만든 공연은
  * 내 기기에만 있었으니, 예매 링크를 받은 관객 화면에서는 늘 「그 공연을
- * 찾을 수 없어요」 였습니다 — 연 적이 없는 것과 같습니다.
+ * 찾을 수 없어요」 였습니다.
  */
 export type ShowLoad =
   | { state: 'loading' }
