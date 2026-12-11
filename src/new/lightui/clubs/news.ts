@@ -74,22 +74,40 @@ export const WORD_MAX = 60
 
 export function useClubNews() {
   const all = useSyncExternalStore(subscribe, get, get)
-  const { membership } = useMembership()
-  const clubId = membership?.clubId ?? ''
+  const { memberships } = useMembership()
+  /*
+    전에는 「보고 있는 동아리」 하나만 봤습니다. 두 동아리에 들어 있으면
+    한쪽 소식이 없는 것처럼 보였고, 올린 것도 어느 동아리 이름으로
+    나갈지 화면에서는 알 수가 없었습니다.
+
+    이제 읽을 때는 들어 있는 동아리 전부를 보고, 올릴 때는 어느
+    동아리인지 부르는 쪽이 적어 줍니다.
+  */
+  const mineIds = new Set(memberships.map((m) => m.clubId))
   return {
-    /** 우리 동아리가 올린 것, 새것부터 */
-    mine: all.filter((w) => w.clubId === clubId).reverse(),
-    post(text: string) {
+    /** 내 동아리들이 올린 것, 새것부터 */
+    mine: all.filter((w) => mineIds.has(w.clubId)).reverse(),
+    /** 한 동아리 것만 — 그 동아리 페이지에서 씁니다 */
+    forClub: (clubId: string) => all.filter((w) => w.clubId === clubId).reverse(),
+    /**
+     * 한마디를 올립니다.
+     *
+     * 어느 동아리인지 **받아서** 씁니다. 전에는 보고 있는 동아리를
+     * 몰래 읽었습니다 — 두 동아리에 들어 있으면 엉뚱한 이름으로
+     * 올라갈 수 있었고, 올리는 사람은 그걸 알 길이 없었습니다.
+     */
+    post(text: string, club?: { clubId: string; clubName: string }) {
       const body = text.trim()
       if (!body) return
-      const m = getMembership()
+      const m = club ?? getMembership()
+      if (!m?.clubId) return
       current = [
         ...current,
         {
           id: `w-${Date.now().toString(36)}`,
-          clubId: m?.clubId ?? '',
-          club: m?.clubName ?? '우리 동아리',
-          initial: (m?.clubName ?? '우').slice(0, 1),
+          clubId: m.clubId,
+          club: m.clubName,
+          initial: m.clubName.slice(0, 1),
           text: body.slice(0, WORD_MAX),
           at: new Date().toISOString(),
         },

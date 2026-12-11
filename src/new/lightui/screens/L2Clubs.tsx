@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import TabBar from '../components/TabBar.tsx'
@@ -8,7 +8,7 @@ import Button from '../components/Button.tsx'
 import Icon from '../components/Icon.tsx'
 import { P } from '../paths.ts'
 import { useMembership } from '../auth/membership.ts'
-import { agoText, useClubNews, WORD_MAX } from '../clubs/news.ts'
+import { agoText, useClubNews } from '../clubs/news.ts'
 import { clubFeed, showRun } from '../../mocks/bandyLight.ts'
 import { DEMO } from '../demo.ts'
 import { useFollows } from '../clubs/follows.ts'
@@ -29,15 +29,14 @@ import './L2Clubs.css'
  */
 const L2Clubs = () => {
   const navigate = useNavigate()
-  const { membership, memberships, inClub, isManager, switchMembership } = useMembership()
+  const { memberships, inClub, isManager, switchMembership } = useMembership()
   // 동아리만. 공연장 소속은 이 탭이 다루는 것이 아닙니다
   const myClubs = memberships.filter((m) => m.kind === 'club')
   /**
    * 한마디 — 소식은 읽기만 할 수 있었습니다.
    * 글쓰기 화면을 따로 만들면 아무도 안 쓰니 목록 바로 위에 한 줄 칸을 둡니다.
    */
-  const { mine: myWords, post, remove } = useClubNews()
-  const [word, setWord] = useState('')
+  const { mine: myWords, remove } = useClubNews()
 
   /**
    * 팔로우한 동아리 — 서버에 남은 것입니다.
@@ -96,9 +95,8 @@ const L2Clubs = () => {
                 보였습니다. 한 상자에 줄로 쌓습니다 — 여러 곳에 들어 있어도
                 내 자리는 하나입니다.
 
-                고르면 보고 있는 동아리가 그쪽으로 바뀝니다. 맨 아래 운영
-                줄은 보고 있는 동아리의 것이라, 안 바꾸면 방금 누른 곳이
-                아니라 엉뚱한 쪽으로 갑니다.
+                운영 줄은 그 동아리 줄 바로 밑에 답니다 — 운영진인 곳에만.
+                부원으로 든 곳은 이름 줄만 쌓입니다.
               */}
               <DarkCard>
                 {myClubs.map((m, i) => (
@@ -118,14 +116,31 @@ const L2Clubs = () => {
                           <span className="lui-darkcard__name">{m.clubName}</span>
                           <span className="lui-darkcard__sub">
                             {m.role === 'manager' ? '운영진' : '부원'}
-                            {myClubs.length > 1 && m.clubId === membership?.clubId
-                              ? ' · 보고 있는 동아리'
-                              : ''}
                           </span>
                         </span>
                         <Icon name="chevron-right" size={18} className="lui-darkcard__chev" />
                       </span>
                     </button>
+
+                    {/* 그 동아리의 것입니다. 운영진인 곳에만 답니다 */}
+                    {m.role === 'manager' && (
+                      <>
+                        <span className="lui-darkcard__line" />
+                        <button
+                          type="button"
+                          className="lui-darkcard__foot lui-darkcard__hit"
+                          onClick={() => {
+                            switchMembership(m.clubId)
+                            navigate(P.clubOps)
+                          }}
+                        >
+                          <span className="lui-darkcard__foot-text">
+                            <span className="lui-darkcard__strong">함께 공연할 팀 구하기</span> · 모집 · 제안
+                          </span>
+                          <Icon name="chevron-right" size={18} className="lui-darkcard__chev" />
+                        </button>
+                      </>
+                    )}
                   </Fragment>
                 ))}
 
@@ -153,23 +168,6 @@ const L2Clubs = () => {
                   </>
                 )}
 
-                {/* 보고 있는 동아리의 것 하나만. 동아리마다 달면 같은 줄이
-                    둘씩 쌓여 어느 쪽인지 알 수 없습니다 */}
-                {isManager && (
-                  <>
-                    <span className="lui-darkcard__line" />
-                    <button
-                      type="button"
-                      className="lui-darkcard__foot lui-darkcard__hit"
-                      onClick={() => navigate(P.clubOps)}
-                    >
-                      <span className="lui-darkcard__foot-text">
-                        <span className="lui-darkcard__strong">함께 공연할 팀 구하기</span> · 모집 · 제안
-                      </span>
-                      <Icon name="chevron-right" size={18} className="lui-darkcard__chev" />
-                    </button>
-                  </>
-                )}
               </DarkCard>
             </>
           )}
@@ -178,37 +176,17 @@ const L2Clubs = () => {
           {/* 우리 동아리와 찜한 동아리에서 무슨 일이 있었나 — 이 탭에서 제일 자주 볼 것 */}
           <SectionHeader title="소식" aside={inClub ? '우리 · 찜한 동아리' : '찜한 동아리'} />
           <div className="l2__gap-12" />
-          {/* 동아리 사람만 올립니다. 관객에게는 칸 자체가 없습니다 */}
-          {inClub && (
-            <div className="l2-say">
-              <span className="l2-say__avatar">{membership?.clubName.slice(0, 1)}</span>
-              <input
-                className="l2-say__input"
-                value={word}
-                onChange={(e) => setWord(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && word.trim()) {
-                    post(word)
-                    setWord('')
-                  }
-                }}
-                placeholder="한마디 — 오늘 합주 끝, 셋리스트 올림…"
-                maxLength={WORD_MAX}
-              />
-              {word.trim() !== '' && (
-                <button
-                  type="button"
-                  className="l2-say__go"
-                  onClick={() => {
-                    post(word)
-                    setWord('')
-                  }}
-                >
-                  올리기
-                </button>
-              )}
-            </div>
-          )}
+          {/*
+            한마디를 올리는 칸은 여기 있었습니다. 뺐습니다.
+
+            이 탭은 여러 동아리를 한꺼번에 보여 주는 자리라, 여기서 적으면
+            어느 동아리 이름으로 나가는지 화면이 말해 줄 수가 없었습니다.
+            「보고 있는 동아리」 라는 말을 꺼내야 했고, 그건 쓰는 사람이
+            알아야 할 것이 아닙니다.
+
+            이제 동아리 페이지(S4)에서 적습니다 — 그 페이지가 곧 그
+            동아리라 헷갈릴 자리가 없습니다.
+          */}
 
           {/* 카드도 아바타도 없이 — 읽는 것이라 글이 앞에 섭니다 */}
           <div className="l2__news">

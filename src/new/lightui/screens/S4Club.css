@@ -192,3 +192,26 @@
   flex: none;
 }
 .s4__past .lui-row__avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* 소식 한 줄 — 카드도 아바타도 없이, 글이 앞에 섭니다 */
+.s4__word {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--lui-line, #ececec);
+}
+.s4__word:last-child { border-bottom: 0; }
+.s4__word-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--lui-fg, #111);
+}
+.s4__word-at {
+  flex: none;
+  font-size: 12px;
+  color: var(--lui-fg-dim, #999);
+}

@@ -17,7 +17,9 @@ import { clubFor, clubNotFound } from '../../mocks/bandyLight.ts'
 import { DEMO } from '../demo.ts'
 import { handleOf, useClubDetail } from '../clubs/detail.ts'
 import { useFollows } from '../clubs/follows.ts'
+import { agoText, useClubNews, WORD_MAX } from '../clubs/news.ts'
 import './S4Club.css'
+import './L2Clubs.css'
 
 /** S4 동아리 상세 — Figma 207:2 */
 const S4Club = () => {
@@ -38,9 +40,14 @@ const S4Club = () => {
    * 페이지를 열면 거기에도 「공연 관리」 가 떴고, 눌러 보면 자기 동아리
    * 콘솔이 열렸습니다. 남의 집 문에 우리 집 열쇠가 걸려 있었습니다.
    */
-  const { membership } = useMembership()
+  const { membership, memberships } = useMembership()
   const manages = membership?.kind === 'club' && membership.role === 'manager'
   const myClub = manages && membership.clubId === clubId
+  /* 부원도 한마디는 올립니다 — 운영진만의 일이 아닙니다 */
+  const mySeat = memberships.find((m) => m.clubId === clubId)
+  const { forClub, post } = useClubNews()
+  const words = forClub(clubId)
+  const [word, setWord] = useState('')
   const link = `${window.location.origin}${P.club(clubId)}`
 
   const { isFollowing, toggle, busy, signedIn } = useFollows()
@@ -239,6 +246,59 @@ const S4Club = () => {
               <p className="s4__about">{c.about}</p>
             </>
           ) : null}
+
+          {/*
+            소식 — 이 동아리의 한마디.
+
+            전에는 동아리 탭에서 적었습니다. 거기는 여러 동아리를 한꺼번에
+            보여 주는 자리라, 적으면 어느 동아리 이름으로 나가는지 화면이
+            말해 줄 수가 없었습니다. 여기서는 이 페이지가 곧 이 동아리라
+            헷갈릴 자리가 없습니다.
+
+            들어 있는 사람에게만 칸이 보입니다. 올린 것은 누구나 읽습니다.
+          */}
+          {(mySeat || words.length > 0) && (
+            <>
+              <div className="s4__gap-26" />
+              <SectionHeader title="소식" aside={words.length ? String(words.length) : undefined} />
+              {mySeat && (
+                <div className="l2-say">
+                  <span className="l2-say__avatar">{mySeat.clubName.slice(0, 1)}</span>
+                  <input
+                    className="l2-say__input"
+                    value={word}
+                    onChange={(e) => setWord(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && word.trim()) {
+                        post(word, mySeat)
+                        setWord('')
+                      }
+                    }}
+                    placeholder="한마디 — 오늘 합주 끝, 셋리스트 올림…"
+                    maxLength={WORD_MAX}
+                  />
+                  {word.trim() !== '' && (
+                    <button
+                      type="button"
+                      className="l2-say__go"
+                      onClick={() => {
+                        post(word, mySeat)
+                        setWord('')
+                      }}
+                    >
+                      올리기
+                    </button>
+                  )}
+                </div>
+              )}
+              {words.map((w) => (
+                <div key={w.id} className="s4__word">
+                  <p className="s4__word-text">{w.text}</p>
+                  <span className="s4__word-at">{agoText(w.at)}</span>
+                </div>
+              ))}
+            </>
+          )}
 
           {/* 대표 영상. 유튜브를 끼워 넣지 않고 썸네일만 그립니다 — 끼워
               넣으면 이 화면을 연 사람이 전부 유튜브에 기록됩니다. 누르면
