@@ -1,0 +1,41 @@
+/* 예매 — 서버에 올라간 것과 아직 못 올린 것 */
+
+/* 아직 서버에 안 올라간 예매. 숨기면 관객은 예매된 줄 알고 공연장에 옵니다 */
+.tk-pending {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--lui-accent);
+  background: var(--lui-card);
+}
+.tk-pending__title { font-size: 13.5px; font-weight: 800; color: var(--lui-accent); }
+.tk-pending__body { font-size: 12px; line-height: 1.6; color: var(--lui-sub); }
+.tk-pending__row { display: flex; gap: 8px; }
+
+/* 취소 — 조건을 먼저 적고, 막혔으면 그 자리에서 까닭을 말합니다 */
+.tk-rules { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.tk-rules li { font-size: 12px; line-height: 1.6; color: var(--lui-sub); }
+.tk-blocked { font-size: 12.5px; line-height: 1.6; color: var(--lui-accent); }
+.tk-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* 운영진 — 예매자 목록 */
+.s35 { display: flex; flex-direction: column; padding: 0 20px; }
+.s35__gap-14 { height: 14px; }
+.s35__gap-22 { height: 22px; }
+.s35__gap-26 { height: 26px; }
+.s35__title { font-size: 19px; font-weight: 800; letter-spacing: -0.4px; margin: 0; }
+.s35__when { font-size: 12.5px; color: var(--lui-sub); margin: 4px 0 0; }
+.s35__sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 16px; }
+.s35__sum-cell { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.s35__sum-k { font-size: 11.5px; color: var(--lui-sub); }
+.s35__sum-v { font-size: 18px; font-weight: 800; letter-spacing: -0.36px; }
+.s35__list { display: flex; flex-direction: column; gap: 8px; }
+.s35-row { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.s35-row--off { opacity: 0.55; }
+.s35-row__main { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.s35-row__name { font-size: 14px; font-weight: 700; letter-spacing: -0.28px; }
+.s35-row__sub { font-size: 12px; color: var(--lui-sub); }
+.s35__empty { font-size: 12.5px; line-height: 1.6; color: var(--lui-sub); }
+.s35__bad { font-size: 12.5px; line-height: 1.6; color: var(--lui-accent); }
