@@ -34,3 +34,11 @@
   display: block; margin: 10px auto 0; padding: 4px;
   font-size: 12.5px; font-weight: 600; color: var(--lui-sub);
 }
+
+/* 팔로워 줄 — 같은 줄에 이어 붙되, 눈에 걸리게 조금 진하게.
+   공연 수는 「내 것이 사라진다」 이고 팔로워는 「남의 화면에서 사라진다」 라,
+   읽는 무게가 다릅니다. */
+.delacct__with-follow {
+  color: var(--lui-text, #111);
+  font-weight: 600;
+}

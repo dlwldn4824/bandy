@@ -19,6 +19,17 @@ import './D2Book.css'
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
 
+const DAY = ['일', '월', '화', '수', '목', '금', '토']
+
+/** `YYYY-MM-DDTHH:mm` 를 `11.22 (일) 19:00` 으로 */
+function whenFrom(at: string): string {
+  if (!at) return ''
+  const d = new Date(at)
+  if (Number.isNaN(d.getTime())) return ''
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${p(d.getMonth() + 1)}.${p(d.getDate())} (${DAY[d.getDay()]}) ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
 /** D2 예매 · 매수와 옵션 — Figma 184:2 */
 const D2Book = () => {
   const navigate = useNavigate()
@@ -79,6 +90,20 @@ const D2Book = () => {
   const [sending, setSending] = useState(false)
   const [failed, setFailed] = useState('')
 
+  /*
+    머리글도 **그 공연 것**을 씁니다.
+
+    전에는 목에서 읽었습니다. 노을 Encore. 를 예매하는 사람에게
+    「멜로딕 단독 공연 · 라디오가가」 가 떴습니다. 예매하려는 공연의
+    이름이 틀리면 뭘 사는지 모르고 사는 것입니다.
+  */
+  const show = load.state === 'found' ? load.show : null
+  const headTitle = show ? show.title || show.clubName : ''
+  const headSub = show
+    ? [whenFrom(show.at), show.venue].filter(Boolean).join(' · ')
+    : ''
+  const headPoster = show?.poster ?? ''
+
   // 자리를 정해 둔 공연만 남은 수를 말합니다 (capacity 가 0 이면 무제한)
   const seatNote =
     seatsLeft === null ? '' : seatsLeft > 0 ? `${seatsLeft}자리 남았어요` : '자리가 찼어요'
@@ -94,10 +119,15 @@ const D2Book = () => {
 
           <div className="lui-card d2__show">
             <div className="d2__show-row">
-              <img className="d2__thumb" src={booking.summary.thumb} alt="" />
+              {/* 포스터가 없으면 남의 포스터를 끌어오지 않습니다 — 빈 자리로 둡니다 */}
+              {headPoster ? (
+                <img className="d2__thumb" src={headPoster} alt="" />
+              ) : (
+                <div className="d2__thumb d2__thumb--none" />
+              )}
               <div className="d2__show-main">
-                <span className="d2__show-title">{booking.summary.title}</span>
-                <span className="d2__show-sub">{booking.summary.sub}</span>
+                <span className="d2__show-title">{headTitle}</span>
+                <span className="d2__show-sub">{headSub}</span>
               </div>
             </div>
           </div>
@@ -113,7 +143,7 @@ const D2Book = () => {
             <div className="d2__opt-row">
               <div className="d2__opt-main">
                 <span className="d2__opt-name">{booking.ticket.name}</span>
-                <span className="d2__opt-sub">{booking.ticket.priceLabel}</span>
+                <span className="d2__opt-sub">{unitPrice > 0 ? won(unitPrice) : '무료'}</span>
               </div>
               <Stepper
                 value={tickets}
@@ -259,13 +289,20 @@ const D2Book = () => {
             setSending(true)
             setFailed('')
             try {
-              await callEvents('reserve', {
+              const out = await callEvents<{ reservation?: unknown }>('reserve', {
                 eventId: showId,
                 name: name.trim(),
                 phone,
                 headcount: tickets,
               })
-              navigate(P.deposit(showId))
+              /*
+                입금 화면에 **방금 잡은 자리**를 들고 갑니다.
+
+                전에는 그 화면이 목을 읽었습니다 — 34,000원, 입금자명
+                이지우, 「멜로딕 단독 공연」. 노을 공연을 예매한 사람이
+                남의 이름과 남의 공연을 보고 돈을 보내게 됩니다.
+              */
+              navigate(P.deposit(showId), { state: { reservation: out.reservation } })
             } catch (e) {
               const code = e && typeof e === 'object' && 'code' in e ? String(e.code) : ''
               setFailed(
