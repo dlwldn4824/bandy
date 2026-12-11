@@ -53,7 +53,7 @@
         },
         {
           "key": "Content-Security-Policy-Report-Only",
-          "value": "default-src 'self'; script-src 'self' https://t1.kakaocdn.net https://cdn.portone.io https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://firebasestorage.googleapis.com https://tile.openstreetmap.org https://*.kakaocdn.net; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.google.com https://kauth.kakao.com https://kapi.kakao.com https://*.portone.io; frame-src 'self' https://*.portone.io https://*.kakao.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+          "value": "default-src 'self'; script-src 'self' https://t1.kakaocdn.net https://cdn.portone.io https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://i.ytimg.com https://firebasestorage.googleapis.com https://tile.openstreetmap.org https://*.kakaocdn.net; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.google.com https://kauth.kakao.com https://kapi.kakao.com https://*.portone.io; frame-src 'self' https://*.portone.io https://*.kakao.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
         }
       ]
     },

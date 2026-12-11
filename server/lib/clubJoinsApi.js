@@ -839,6 +839,28 @@ async function handleProfile(db, body, uid) {
   return { status: 200, json: { ok: true, club: serializeClub(clubId, snap.data()) } }
 }
 
+/**
+ * 대표 영상. 유튜브 영상 id 와 제목만 받습니다.
+ *
+ * 주소를 통째로 두지 않는 까닭은, 썸네일과 링크를 화면이 지어야 하기
+ * 때문입니다. id 만 들고 있으면 남의 주소가 섞여 들어올 자리가 없습니다.
+ * id 는 열한 자의 글자·숫자·밑줄·붙임표입니다.
+ */
+const YT_ID = /^[A-Za-z0-9_-]{11}$/
+function normalizeVideos(value) {
+  if (!Array.isArray(value)) return []
+  const out = []
+  const seen = new Set()
+  for (const v of value) {
+    const id = typeof v?.id === 'string' ? v.id.trim() : ''
+    if (!YT_ID.test(id) || seen.has(id)) continue
+    seen.add(id)
+    out.push({ id, title: normalizeText(v?.title, 120) })
+    if (out.length === 6) break
+  }
+  return out
+}
+
 async function handleProfileSave(db, body, uid) {
   const clubId = normalizeText(body.clubId, 80)
   if (!clubId) return { status: 400, json: { ok: false, error: 'club_id_required' } }
@@ -886,6 +908,7 @@ async function handleProfileSave(db, body, uid) {
       'https://youtube.com/@',
     ),
     foundedYear: normalizeFoundedYear(body.foundedYear),
+    ...(body.videos !== undefined ? { videos: normalizeVideos(body.videos) } : {}),
     updatedAt: new Date(),
   }
   await ref.update(patch)

@@ -84,3 +84,45 @@
   background: none; border: 0; cursor: pointer;
   font-size: 13px; color: var(--lui-sub);
 }
+
+/* 대표 영상 걸기 */
+.s34__videos { margin-top: 16px; }
+.s34__hint { font-size: 12px; color: var(--lui-sub, #8a8f98); line-height: 1.6; margin: 5px 0 10px; word-break: keep-all; }
+.s34__vlist { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.s34-v { display: flex; align-items: center; gap: 9px; }
+.s34-v__thumb { width: 72px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: var(--lui-soft, #f6f6f8); flex: none; }
+.s34-v__title {
+  flex: 1;
+  min-width: 0;
+  border: 1.5px solid var(--lui-line, #ededf0);
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 13px;
+  background: none;
+  color: var(--lui-fg, #17181c);
+}
+.s34-v__drop {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1.5px solid var(--lui-line, #ededf0);
+  background: none;
+  color: var(--lui-sub, #8a8f98);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.s34__vadd { display: flex; gap: 8px; }
+.s34__vadd .lui-input { flex: 1; min-width: 0; }
+.s34__vbtn {
+  flex: none;
+  padding: 0 16px;
+  border-radius: 11px;
+  border: 0;
+  background: var(--lui-fg, #17181c);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}

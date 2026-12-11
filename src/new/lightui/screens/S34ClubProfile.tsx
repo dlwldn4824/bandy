@@ -20,6 +20,20 @@ import './S34ClubProfile.css'
  * 틀린 것보다 낫습니다.
  */
 
+/**
+ * 붙여 넣은 유튜브 주소에서 영상 id 만 뽑습니다.
+ *
+ * watch?v=…, youtu.be/…, /shorts/…, /embed/… 을 받습니다. id 는 열한
+ * 자입니다. 주소를 통째로 두지 않는 까닭은, 썸네일과 링크를 화면이
+ * 지어야 남의 주소가 섞여 들어올 자리가 없기 때문입니다.
+ */
+function videoIdFrom(raw: string): string {
+  const t = raw.trim()
+  if (/^[A-Za-z0-9_-]{11}$/.test(t)) return t
+  const m = t.match(/(?:v=|youtu\.be\/|\/shorts\/|\/embed\/)([A-Za-z0-9_-]{11})/)
+  return m ? m[1] : ''
+}
+
 interface Club {
   logoUrl: string
   coverUrl: string
@@ -27,6 +41,7 @@ interface Club {
   intro: string
   instagram: string
   youtube: string
+  videos?: { id: string; title?: string }[]
   foundedYear: number | null
 }
 
@@ -48,6 +63,8 @@ const S34ClubProfile = () => {
   const [intro, setIntro] = useState('')
   const [instagram, setInstagram] = useState('')
   const [youtube, setYoutube] = useState('')
+  const [videos, setVideos] = useState<{ id: string; title?: string }[]>([])
+  const [videoBox, setVideoBox] = useState('')
   const [year, setYear] = useState('')
   /** 창단을 모른다고 해 두면 연도 칸을 닫습니다 */
   const [unknownYear, setUnknownYear] = useState(false)
@@ -70,6 +87,7 @@ const S34ClubProfile = () => {
         setIntro(data.club.intro ?? '')
         setInstagram(data.club.instagram ?? '')
         setYoutube(data.club.youtube ?? '')
+        setVideos(Array.isArray(data.club.videos) ? data.club.videos : [])
         setYear(data.club.foundedYear ? String(data.club.foundedYear) : '')
         setUnknownYear(data.club.foundedYear === null)
       } catch {
@@ -130,6 +148,7 @@ const S34ClubProfile = () => {
         intro: intro.trim(),
         instagram: instagram.trim(),
         youtube: youtube.trim(),
+        videos,
         foundedYear: unknownYear ? null : year.trim() || null,
       })
       setDone(true)
@@ -237,6 +256,72 @@ const S34ClubProfile = () => {
               autoCorrect="off"
             />
           </label>
+
+          {/* 대표 영상. 유튜브를 끼워 넣지 않고 썸네일만 겁니다 — 끼워 넣으면
+              동아리 페이지를 연 사람이 전부 유튜브에 기록됩니다. 맨 앞 영상은
+              표지 사진이 없을 때 표지로도 씁니다. */}
+          <div className="s34__videos">
+            <span className="lui-field__label">대표 영상</span>
+            <p className="s34__hint">
+              유튜브 주소를 붙여 넣으세요. 여섯 개까지 걸 수 있고, 맨 앞 것이 표지로 섭니다.
+            </p>
+            {videos.length > 0 && (
+              <div className="s34__vlist">
+                {videos.map((v, i) => (
+                  <div key={v.id} className="s34-v">
+                    <img
+                      className="s34-v__thumb"
+                      src={`https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`}
+                      alt=""
+                    />
+                    <input
+                      className="s34-v__title"
+                      value={v.title ?? ''}
+                      onChange={(e) =>
+                        setVideos(videos.map((x, k) => (k === i ? { ...x, title: e.target.value } : x)))
+                      }
+                      placeholder="영상 제목"
+                    />
+                    <button
+                      type="button"
+                      className="s34-v__drop"
+                      onClick={() => setVideos(videos.filter((_, k) => k !== i))}
+                      aria-label="빼기"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {videos.length < 6 && (
+              <div className="s34__vadd">
+                <input
+                  className="lui-input"
+                  value={videoBox}
+                  onChange={(e) => setVideoBox(e.target.value)}
+                  placeholder="https://youtu.be/…"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                />
+                <button
+                  type="button"
+                  className="s34__vbtn"
+                  onClick={() => {
+                    const id = videoIdFrom(videoBox)
+                    if (!id || videos.some((v) => v.id === id)) {
+                      setVideoBox('')
+                      return
+                    }
+                    setVideos([...videos, { id, title: '' }])
+                    setVideoBox('')
+                  }}
+                >
+                  걸기
+                </button>
+              </div>
+            )}
+          </div>
 
           <div className="lui-field">
             <span className="lui-field__label">창단</span>

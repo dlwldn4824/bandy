@@ -26,6 +26,7 @@ interface ServerClub {
   logoUrl?: string
   coverUrl?: string
   instagram?: string
+  videos?: { id: string; title?: string }[]
   followers?: number
   followersCapped?: boolean
   connectionCount?: number
@@ -55,7 +56,12 @@ function toDetail(c: ServerClub): ClubDetail {
     .join(' · ')
 
   return {
-    cover: c.coverUrl || '',
+    /*
+      표지 사진이 없으면 맨 앞 대표 영상의 썸네일을 씁니다. 동아리 대부분은
+      표지로 쓸 사진을 따로 안 들고 있지만 유튜브에는 공연 영상이 쌓여
+      있습니다. 그 동아리 자기 영상이라 남의 그림이 섞이지 않습니다.
+    */
+    cover: c.coverUrl || (c.videos?.[0] ? `https://i.ytimg.com/vi/${c.videos[0].id}/maxresdefault.jpg` : ''),
     logo: c.logoUrl || '',
     initial: c.emblem || c.name.slice(0, 1),
     name: c.name,
@@ -70,6 +76,7 @@ function toDetail(c: ServerClub): ClubDetail {
       { k: '교류 동아리', v: String(c.connectionCount ?? 0) },
     ],
     about: c.intro || c.tagline || '',
+    videos: Array.isArray(c.videos) ? c.videos : [],
     upcoming: null,
     past: [],
     pastCount: 0,

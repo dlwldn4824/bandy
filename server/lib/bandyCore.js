@@ -164,6 +164,8 @@ export function serializeClub(id, data = {}) {
     memberCount: data.memberCount ?? null,
     foundedYear: data.foundedYear ?? null,
     emblem: data.emblem || '',
+    // 대표 영상. 유튜브 id 와 제목만 들고 있습니다 — 썸네일 주소는 화면이 짓습니다
+    videos: Array.isArray(data.videos) ? data.videos.slice(0, 6) : [],
     // 올린 사진. 없으면 빈 값이고, 화면은 이름 첫 글자를 그립니다
     logoUrl: data.logoUrl || '',
     coverUrl: data.coverUrl || '',

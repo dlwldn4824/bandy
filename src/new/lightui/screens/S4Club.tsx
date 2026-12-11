@@ -225,6 +225,33 @@ const S4Club = () => {
             </>
           ) : null}
 
+          {/* 대표 영상. 유튜브를 끼워 넣지 않고 썸네일만 그립니다 — 끼워
+              넣으면 이 화면을 연 사람이 전부 유튜브에 기록됩니다. 누르면
+              유튜브로 나갑니다. */}
+          {c.videos && c.videos.length > 0 && (
+            <>
+              <div className="s4__gap-26" />
+              <SectionHeader title="대표 영상" aside={String(c.videos.length)} />
+              <div className="s4__videos">
+                {c.videos.map((v) => (
+                  <a
+                    key={v.id}
+                    className="s4-video"
+                    href={`https://www.youtube.com/watch?v=${v.id}`}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                  >
+                    <span className="s4-video__thumb">
+                      <img src={`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`} alt="" loading="lazy" />
+                      <span className="s4-video__play" aria-hidden>▶</span>
+                    </span>
+                    {v.title && <span className="s4-video__title">{v.title}</span>}
+                  </a>
+                ))}
+              </div>
+            </>
+          )}
+
           <div className="s4__gap-26" />
           <SectionHeader title="다가오는 공연" aside={c.upcoming ? '1' : '0'} />
           <div className="lui-card s4__upcoming">

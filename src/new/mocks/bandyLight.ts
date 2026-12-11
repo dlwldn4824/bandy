@@ -547,6 +547,8 @@ export type ClubDetail = Omit<typeof clubDetail, 'upcoming' | 'instagram' | 'pas
   instagram?: string
   /** 올린 로고. 없으면 이름 첫 글자를 그립니다 */
   logo?: string
+  /** 대표 영상 — 유튜브 id 와 제목. 썸네일 주소는 화면이 짓습니다 */
+  videos?: { id: string; title?: string }[]
 }
 
 /**
