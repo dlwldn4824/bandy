@@ -23,6 +23,8 @@ interface ServerClub {
   memberCount?: number | null
   foundedYear?: number | null
   emblem?: string
+  logoUrl?: string
+  coverUrl?: string
   instagram?: string
   connectionCount?: number
   eventCount?: number
@@ -51,9 +53,8 @@ function toDetail(c: ServerClub): ClubDetail {
     .join(' · ')
 
   return {
-    // 표지 사진을 올리는 길이 아직 없습니다. 적어 둔 포스터 벽을 깔면
-    // 남의 공연 포스터가 이 동아리 것처럼 보입니다.
-    cover: '',
+    cover: c.coverUrl || '',
+    logo: c.logoUrl || '',
     initial: c.emblem || c.name.slice(0, 1),
     name: c.name,
     sub,
@@ -68,6 +69,61 @@ function toDetail(c: ServerClub): ClubDetail {
     upcoming: null,
     past: [],
     pastCount: 0,
+  }
+}
+
+interface ServerEvent {
+  id: string
+  title?: string
+  startsAt?: number | null
+  venueName?: string
+  poster?: string
+  reservedCount?: number
+}
+
+/** 「11.22 (일) · 라디오가가」 — 모르는 토막은 빼고 잇습니다 */
+function eventSub(e: ServerEvent, past: boolean): string {
+  const bits: string[] = []
+  if (e.startsAt) {
+    const d = new Date(e.startsAt)
+    const day = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()]
+    const date = `${d.getMonth() + 1}.${d.getDate()} (${day})`
+    bits.push(past ? date : `${date} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`)
+  }
+  if (e.venueName) bits.push(e.venueName)
+  // 관객 수는 센 값이 있을 때만. 0명을 「관객 0명」 으로 적어 두면
+  // 아무도 안 온 공연처럼 보입니다 — 세기 전일 뿐입니다.
+  if (past && e.reservedCount) bits.push(`관객 ${e.reservedCount}명`)
+  return bits.join(' · ')
+}
+
+/**
+ * 동아리가 올린 공연을 다가오는 것과 지난 것으로 가릅니다.
+ *
+ * 전에는 둘 다 빈 배열로 박혀 있었습니다. 공연을 올려도 동아리
+ * 페이지에는 「아직 올라온 공연 기록이 없어요」 가 그대로 떴습니다.
+ */
+async function loadEvents(clubId: string) {
+  const res = await fetch('/api/club-events', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'list', clubId, includePast: true, limit: 100 }),
+  })
+  const data = JSON.parse(await res.text()) as { ok?: boolean; events?: ServerEvent[] }
+  if (!data.ok || !Array.isArray(data.events)) return { upcoming: null, past: [], pastCount: 0 }
+
+  const now = Date.now()
+  const sorted = [...data.events].sort((a, b) => (a.startsAt || 0) - (b.startsAt || 0))
+  const ahead = sorted.filter((e) => (e.startsAt || 0) >= now)
+  const done = sorted.filter((e) => (e.startsAt || 0) < now).reverse()
+
+  const next = ahead[0]
+  return {
+    upcoming: next
+      ? { id: next.id, thumb: next.poster || '', title: next.title || '', sub: eventSub(next, false) }
+      : null,
+    past: done.slice(0, 6).map((e) => ({ id: e.id, title: e.title || '', sub: eventSub(e, true) })),
+    pastCount: done.length,
   }
 }
 
@@ -90,7 +146,19 @@ export function useClubDetail(clubId: string): ClubLoad {
         // API 가 없으면 SPA 폴백이 HTML 을 돌려줍니다 — 파싱이 터집니다
         const data = JSON.parse(await res.text()) as { ok?: boolean; club?: ServerClub }
         if (!alive) return
-        setLoad(data.ok && data.club ? { state: 'found', club: toDetail(data.club) } : { state: 'missing' })
+        if (!data.ok || !data.club) {
+          setLoad({ state: 'missing' })
+          return
+        }
+        // 동아리를 먼저 세웁니다. 공연을 기다리느라 이름까지 늦게 뜨면
+        // 멀쩡한 동아리가 한참 빈 화면으로 보입니다.
+        setLoad({ state: 'found', club: toDetail(data.club) })
+
+        const shows = await loadEvents(clubId).catch(() => null)
+        if (!alive || !shows) return
+        setLoad((prev) =>
+          prev.state === 'found' ? { state: 'found', club: { ...prev.club, ...shows } } : prev
+        )
       } catch {
         if (alive) setLoad({ state: 'missing' })
       }

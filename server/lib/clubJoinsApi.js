@@ -10,6 +10,15 @@ import {
   serializeClub,
 } from './bandyCore.js'
 import crypto from 'crypto'
+import {
+  bytesFromDataUrl,
+  sniff,
+  putPoster,
+  removePoster,
+  storageUrlFor,
+  FOLDERS,
+  MAX_BYTES,
+} from './posterUpload.js'
 import { getClientIp, checkRateLimit, recordRateLimitFailure } from './rateLimit.js'
 import {
   SCHOOL_MAIL_RE,
@@ -752,6 +761,46 @@ function normalizeLink(value, hosts, handlePrefix) {
 }
 
 /**
+ * 동아리 표지와 로고를 올립니다 — 그 동아리 운영진만.
+ *
+ * 브라우저에서 바로 통에 올리게 두면 규칙만으로 「이 사람이 이
+ * 동아리 운영진인가」 를 못 봅니다. 서버를 거칩니다.
+ */
+async function handleClubImage(db, body, uid) {
+  const clubId = normalizeText(body.clubId, 80)
+  if (!clubId) return { status: 400, json: { ok: false, error: 'club_id_required' } }
+
+  const denied = await requireManager(db, clubId, uid)
+  if (denied) return denied
+
+  let bytes
+  try {
+    bytes = bytesFromDataUrl(body.image)
+  } catch {
+    return { status: 400, json: { ok: false, error: 'invalid_image' } }
+  }
+  if (!bytes) return { status: 400, json: { ok: false, error: 'invalid_image' } }
+  if (bytes.length > MAX_BYTES) return { status: 413, json: { ok: false, error: 'image_too_big' } }
+
+  // 앞머리 바이트로 봅니다. 파일 이름이나 보내는 쪽이 말하는 종류는
+  // 믿을 게 못 됩니다.
+  const kind = sniff(bytes)
+  if (!kind) return { status: 400, json: { ok: false, error: 'not_an_image' } }
+
+  let url
+  try {
+    url = await putPoster(clubId, bytes, kind, FOLDERS.club)
+  } catch (error) {
+    if (error?.code === 'not_configured' || error?.code === 404) {
+      return { status: 503, json: { ok: false, error: 'storage_not_configured' } }
+    }
+    return { status: 502, json: { ok: false, error: 'upload_failed' } }
+  }
+
+  return { status: 200, json: { ok: true, url } }
+}
+
+/**
  * 창단 연도 — **모르면 비워 둡니다.**
  *
  * 전에는 숫자를 꼭 받았습니다. 모르는 사람이 아무 해나 적으면 그게 그대로
@@ -789,7 +838,33 @@ async function handleProfileSave(db, body, uid) {
   const snap = await ref.get()
   if (!snap.exists) return { status: 404, json: { ok: false, error: 'club_not_found' } }
 
+  /**
+   * 사진은 주소로 받습니다. 바이트는 club-image 로 따로 올리고, 여기서는
+   * 그 결과 주소가 우리 통의 이 동아리 칸에서 나온 것인지만 봅니다.
+   *
+   * 아무 주소나 받아 두면 남의 서버 그림이 동아리 페이지에서 열리고,
+   * 그 서버는 누가 언제 봤는지 다 알게 됩니다.
+   */
+  const logoUrl = storageUrlFor(body.logoUrl, clubId, FOLDERS.club)
+  const coverUrl = storageUrlFor(body.coverUrl, clubId, FOLDERS.club)
+
+  // 보낸 적 없는 칸은 건드리지 않습니다. 한 줄 소개만 고치러 왔다가
+  // 사진이 지워지면 안 됩니다. 빈 문자열은 「떼 주세요」 입니다.
+  const before = snap.data() || {}
+  if (body.logoUrl !== undefined) {
+    if (before.logoUrl && before.logoUrl !== logoUrl) {
+      await removePoster(before.logoUrl, clubId, FOLDERS.club)
+    }
+  }
+  if (body.coverUrl !== undefined) {
+    if (before.coverUrl && before.coverUrl !== coverUrl) {
+      await removePoster(before.coverUrl, clubId, FOLDERS.club)
+    }
+  }
+
   const patch = {
+    ...(body.logoUrl !== undefined ? { logoUrl } : {}),
+    ...(body.coverUrl !== undefined ? { coverUrl } : {}),
     tagline: normalizeText(body.tagline, 60),
     intro: normalizeText(body.intro, 1000),
     instagram: normalizeLink(body.instagram, ['instagram.com'], 'https://instagram.com/'),
@@ -1028,6 +1103,9 @@ export async function handleClubJoinsRequest(req, res) {
         break
       case 'profile':
         result = await handleProfile(db, body, uid)
+        break
+      case 'club-image':
+        result = await handleClubImage(db, body, uid)
         break
       case 'profile-save':
         result = await handleProfileSave(db, body, uid)

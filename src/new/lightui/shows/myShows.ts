@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { useMembership, getMembership } from '../auth/membership.ts'
 import { callEvents, NoServerError, JoinApiError } from '../auth/bandyApi.ts'
 import { setStage } from './stage.ts'
+import { shrink } from '../photos.ts'
 
 /**
  * 우리가 만든 공연. 서버에 남습니다.
@@ -154,32 +155,6 @@ export function posterFailMessage(error: unknown): string {
   return '포스터를 올리지 못했어요. 잠시 뒤 다시 골라 주세요.'
 }
 
-function shrink(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file)
-    const img = new Image()
-    img.onload = () => {
-      URL.revokeObjectURL(url)
-      const max = 1400
-      const scale = Math.min(1, max / Math.max(img.width, img.height))
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.round(img.width * scale)
-      canvas.height = Math.round(img.height * scale)
-      const ctx = canvas.getContext('2d')
-      if (!ctx) {
-        reject(new Error('no_canvas'))
-        return
-      }
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-      resolve(canvas.toDataURL('image/jpeg', 0.82))
-    }
-    img.onerror = () => {
-      URL.revokeObjectURL(url)
-      reject(new Error('not_an_image'))
-    }
-    img.src = url
-  })
-}
 
 export async function createShow(draft: {
   title: string

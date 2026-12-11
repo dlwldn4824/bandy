@@ -539,10 +539,14 @@ export const clubDetail = {
 }
 
 /** 다음 공연이 아직 없는 동아리도, 인스타 계정이 없는 동아리도 있습니다 */
-export type ClubDetail = Omit<typeof clubDetail, 'upcoming' | 'instagram'> & {
-  upcoming: { thumb: string; title: string; sub: string } | null
+export type ClubDetail = Omit<typeof clubDetail, 'upcoming' | 'instagram' | 'past'> & {
+  upcoming: { id?: string; thumb: string; title: string; sub: string } | null
+  /** 서버에서 받은 지난 공연. 적어 둔 것에는 id 가 없습니다 */
+  past: { id?: string; title: string; sub: string }[]
   /** 인스타그램 계정 (@ 없이). 없으면 링크를 그리지 않습니다 */
   instagram?: string
+  /** 올린 로고. 없으면 이름 첫 글자를 그립니다 */
+  logo?: string
 }
 
 /**

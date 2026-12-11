@@ -10,7 +10,7 @@ import Icon from '../components/Icon.tsx'
 import MoreMenu from '../components/MoreMenu.tsx'
 import { P } from '../paths.ts'
 import { useGoBack } from '../useGoBack.ts'
-import { useRole } from '../auth/role.ts'
+import { useMembership } from '../auth/membership.ts'
 import { copyLink, shareBySms } from '../share/share.ts'
 import ReportMenu from '../safety/ReportMenu.tsx'
 import { clubFor, clubNotFound } from '../../mocks/bandyLight.ts'
@@ -24,8 +24,18 @@ const S4Club = () => {
   const navigate = useNavigate()
   const [reporting, setReporting] = useState(false)
   const goBack = useGoBack()
-  const { isManager } = useRole()
   const { clubId = 'melodic' } = useParams()
+
+  /**
+   * 「내가 운영진인가」 가 아니라 「이 동아리의 운영진인가」 입니다.
+   *
+   * 앞의 것만 보고 있었습니다. 그래서 어느 동아리 운영진이 남의 동아리
+   * 페이지를 열면 거기에도 「공연 관리」 가 떴고, 눌러 보면 자기 동아리
+   * 콘솔이 열렸습니다. 남의 집 문에 우리 집 열쇠가 걸려 있었습니다.
+   */
+  const { membership } = useMembership()
+  const manages = membership?.kind === 'club' && membership.role === 'manager'
+  const myClub = manages && membership.clubId === clubId
   const link = `${window.location.origin}${P.club(clubId)}`
 
   const { isFollowing, toggle, busy, signedIn } = useFollows()
@@ -86,9 +96,8 @@ const S4Club = () => {
     <Phone>
       <div className="lui-body">
         <div className={`s4__hero${c.cover ? '' : ' s4__hero--plain'}`}>
-          {/* 표지를 올리는 길이 아직 없습니다. src 를 빈 값으로 두면 브라우저가
-              페이지를 한 번 더 받아 갑니다 — 아예 안 그립니다. 적어 둔 포스터
-              벽을 깔면 남의 공연 포스터가 이 동아리 것처럼 보입니다. */}
+          {/* 표지가 없으면 img 를 아예 안 그립니다. src 를 빈 값으로 두면
+              브라우저가 페이지를 한 번 더 받아 갑니다. */}
           {c.cover ? (
             <img src={c.cover} alt="" />
           ) : (
@@ -117,10 +126,12 @@ const S4Club = () => {
               className="s4__round"
               items={[
                 // 우리 동아리를 보고 있는 운영진에게는 관리로 가는 길을 먼저 둡니다
-                ...(isManager
-                  ? [{ label: '공연 관리', sub: '입금 · 입장 · 정산', to: P.console }]
-                  : []),
-                { label: '대화 열기', to: P.chat('melodic') },
+                ...(myClub
+                  ? [
+                      { label: '동아리 꾸미기', sub: '사진 · 소개 · 링크', to: P.clubProfile },
+                      { label: '공연 관리', sub: '입금 · 입장 · 정산', to: P.console },
+                    ]
+                  : [{ label: '대화 열기', to: P.chat('melodic') }]),
                 {
                   label: '신고 · 차단',
                   danger: true,
@@ -132,7 +143,9 @@ const S4Club = () => {
         </div>
 
         <div className="s4__body">
-          <div className="s4__avatar">{c.initial}</div>
+          <div className="s4__avatar">
+            {c.logo ? <img src={c.logo} alt="" /> : c.initial}
+          </div>
           <div className="s4__gap-14" />
           <h1 className="s4__name">{c.name}</h1>
           <p className="s4__sub">{c.sub}</p>
@@ -190,8 +203,8 @@ const S4Club = () => {
             >
               {following ? '팔로잉' : '팔로우'}
             </Button>
-            {/* 교류 제안은 운영진 일입니다 */}
-            {isManager && (
+            {/* 운영진 일이지만, 우리 동아리에게 교류를 제안할 일은 없습니다 */}
+            {manages && !myClub && (
               <Button variant="ghost" onClick={() => navigate(P.chat(clubId))}>
                 교류 제안
               </Button>
@@ -212,11 +225,17 @@ const S4Club = () => {
           <div className="lui-card s4__upcoming">
             {c.upcoming ? (
               <ListRow
-                avatar={<img src={c.upcoming.thumb} alt="" />}
+                avatar={
+                  c.upcoming.thumb ? (
+                    <img src={c.upcoming.thumb} alt="" />
+                  ) : (
+                    <span className="s4__noposter" aria-hidden />
+                  )
+                }
                 title={c.upcoming.title}
                 sub={c.upcoming.sub}
                 chevron
-                onClick={() => navigate(P.show('glow'))}
+                onClick={() => navigate(P.show(c.upcoming?.id ?? 'glow'))}
               />
             ) : (
               <p className="s4__empty">잡힌 공연이 아직 없어요.</p>
@@ -229,11 +248,11 @@ const S4Club = () => {
             {c.past.length === 0 && <p className="s4__empty">아직 올라온 공연 기록이 없어요.</p>}
             {c.past.map((show) => (
               <ListRow
-                key={show.title}
+                key={show.id ?? show.title}
                 title={show.title}
                 sub={show.sub}
                 chevron
-                onClick={() => navigate(P.show('glow'))}
+                onClick={() => navigate(P.show(show.id ?? 'glow'))}
               />
             ))}
           </div>

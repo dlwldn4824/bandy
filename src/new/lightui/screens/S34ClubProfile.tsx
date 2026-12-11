@@ -6,6 +6,7 @@ import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
 import { useMembership } from '../auth/membership.ts'
 import { callJoins, JoinApiError, NoServerError } from '../auth/bandyApi.ts'
+import { shrink, uploadFailMessage } from '../photos.ts'
 import './S34ClubProfile.css'
 
 /**
@@ -14,12 +15,14 @@ import './S34ClubProfile.css'
  * 소개·인스타그램·유튜브·창단 연도를 동아리가 직접 적습니다. 전에는
  * 이름과 학교뿐이라, 찾기 화면에서 두 동아리를 가를 것이 없었습니다.
  *
- * **창단 연도는 「모르겠어요」 가 있습니다.** 꼭 받으면 모르는 사람이 아무
+ * 창단 연도는 「모르겠어요」 가 있습니다. 꼭 받으면 모르는 사람이 아무
  * 해나 적고, 그게 그대로 「2008년 창단」 으로 남습니다. 비어 있는 편이
  * 틀린 것보다 낫습니다.
  */
 
 interface Club {
+  logoUrl: string
+  coverUrl: string
   tagline: string
   intro: string
   instagram: string
@@ -37,6 +40,10 @@ const S34ClubProfile = () => {
   const { membership, isManager } = useMembership()
   const clubId = membership?.kind === 'club' ? membership.clubId : ''
 
+  const [logo, setLogo] = useState('')
+  const [cover, setCover] = useState('')
+  /** 어느 사진을 올리는 중인지. 두 칸이 같은 말을 쓰면 둘 다 흐려집니다 */
+  const [uploading, setUploading] = useState<'logo' | 'cover' | ''>('')
   const [tagline, setTagline] = useState('')
   const [intro, setIntro] = useState('')
   const [instagram, setInstagram] = useState('')
@@ -57,6 +64,8 @@ const S34ClubProfile = () => {
       try {
         const data = await callJoins<{ club: Club }>('profile', { clubId })
         if (!alive) return
+        setLogo(data.club.logoUrl ?? '')
+        setCover(data.club.coverUrl ?? '')
         setTagline(data.club.tagline ?? '')
         setIntro(data.club.intro ?? '')
         setInstagram(data.club.instagram ?? '')
@@ -84,6 +93,29 @@ const S34ClubProfile = () => {
     )
   }
 
+  /**
+   * 고른 자리에서 바로 올립니다.
+   *
+   * 저장할 때 한꺼번에 보내면, 사진 때문에 실패했는지 소개 때문인지
+   * 모른 채 전부 날립니다. 올린 사진의 주소만 들고 있다가 저장합니다.
+   */
+  const pick = async (which: 'logo' | 'cover', file: File | undefined) => {
+    if (!file || uploading) return
+    setErr('')
+    setDone(false)
+    setUploading(which)
+    try {
+      const image = await shrink(file)
+      const data = await callJoins<{ url: string }>('club-image', { clubId, image })
+      if (which === 'logo') setLogo(data.url)
+      else setCover(data.url)
+    } catch (e) {
+      if (e instanceof NoServerError) setErr('서버에 닿지 못했어요.')
+      else setErr(uploadFailMessage(e, which === 'logo' ? '로고' : '표지'))
+    }
+    setUploading('')
+  }
+
   const save = async () => {
     if (busy) return
     setErr('')
@@ -92,6 +124,8 @@ const S34ClubProfile = () => {
     try {
       await callJoins('profile-save', {
         clubId,
+        logoUrl: logo,
+        coverUrl: cover,
         tagline: tagline.trim(),
         intro: intro.trim(),
         instagram: instagram.trim(),
@@ -116,6 +150,45 @@ const S34ClubProfile = () => {
           <p className="s34__lead">
             찾기 화면과 동아리 페이지에 이대로 섭니다. 비워 두면 안 보입니다.
           </p>
+
+          <div className="s34__photos">
+            <label className={`s34__cover${cover ? ' s34__cover--has' : ''}`}>
+              {cover && <img src={cover} alt="" />}
+              <span className="s34__photo-word">
+                {uploading === 'cover' ? '올리는 중…' : cover ? '표지 바꾸기' : '표지 사진'}
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => void pick('cover', e.target.files?.[0])}
+              />
+            </label>
+
+            <label className="s34__logo">
+              {logo ? <img src={logo} alt="" /> : <span>{membership.clubName.slice(0, 1)}</span>}
+              <span className="s34__photo-word">
+                {uploading === 'logo' ? '올리는 중…' : '로고'}
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => void pick('logo', e.target.files?.[0])}
+              />
+            </label>
+          </div>
+
+          {(logo || cover) && (
+            <button
+              type="button"
+              className="s34__drop"
+              onClick={() => {
+                setLogo('')
+                setCover('')
+              }}
+            >
+              사진 떼기
+            </button>
+          )}
 
           <label className="lui-field">
             <span className="lui-field__label">한 줄 소개</span>

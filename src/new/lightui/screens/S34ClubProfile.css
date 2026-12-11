@@ -33,3 +33,51 @@
 .s34__note { font-size: 12px; color: var(--lui-sub, #8a8f98); line-height: 1.7; margin: 22px 0 0; word-break: keep-all; }
 .s34__none { color: var(--lui-sub, #8a8f98); font-size: 14px; padding: 32px 0; text-align: center; }
 .s34__cancel { border: 0; background: none; font-size: 13px; color: var(--lui-sub, #8a8f98); padding: 10px; cursor: pointer; }
+
+/* 사진 고르기 — 표지가 뒤에 깔리고 로고가 그 위에 걸칩니다 (동아리 페이지와 같은 모양) */
+.s34__photos { position: relative; margin: 16px 0 62px; }
+
+.s34__cover {
+  display: block; position: relative; height: 132px; overflow: hidden;
+  border-radius: var(--lui-r-card);
+  background: linear-gradient(160deg, #2a2c33 0%, #15161a 100%);
+  cursor: pointer;
+}
+.s34__cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.s34__cover input, .s34__logo input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+.s34__logo {
+  position: absolute; left: 16px; bottom: -28px;
+  width: 74px; height: 74px; border-radius: var(--lui-r-pill);
+  border: 3px solid var(--lui-bg); background: var(--lui-soft);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; font-weight: 800; color: var(--lui-ink);
+  cursor: pointer;
+}
+/* 동그라미를 img 자신이 만듭니다. 바깥에 overflow: hidden 을 두면
+   밑에 내려 둔 「로고」 글자까지 같이 잘립니다. */
+.s34__logo img {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+  border-radius: var(--lui-r-pill);
+}
+
+/* 사진이 깔리면 그 위에서도 읽혀야 합니다 */
+.s34__photo-word {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  padding: 18px 12px 8px; text-align: center;
+  font-size: 12px; font-weight: 700; color: #fff;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.55));
+}
+.s34__cover .s34__photo-word { text-align: left; padding-left: 104px; }
+
+/* 로고는 글자를 동그라미 밖으로 내립니다. 위에 얹으면 이름 첫 글자를 덮습니다 */
+.s34__logo .s34__photo-word {
+  bottom: -20px; padding: 0; background: none;
+  color: var(--lui-sub); font-weight: 600;
+}
+
+.s34__drop {
+  display: block; margin: 0 0 8px auto; padding: 6px 2px;
+  background: none; border: 0; cursor: pointer;
+  font-size: 13px; color: var(--lui-sub);
+}

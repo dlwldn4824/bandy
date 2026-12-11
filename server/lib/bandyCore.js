@@ -164,6 +164,9 @@ export function serializeClub(id, data = {}) {
     memberCount: data.memberCount ?? null,
     foundedYear: data.foundedYear ?? null,
     emblem: data.emblem || '',
+    // 올린 사진. 없으면 빈 값이고, 화면은 이름 첫 글자를 그립니다
+    logoUrl: data.logoUrl || '',
+    coverUrl: data.coverUrl || '',
     accent: data.accent || '',
     instagram: data.instagram || '',
     youtube: data.youtube || '',

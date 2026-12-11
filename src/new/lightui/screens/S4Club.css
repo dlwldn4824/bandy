@@ -28,7 +28,10 @@
   background: var(--lui-soft);
   display: flex; align-items: center; justify-content: center;
   font-size: 24px; font-weight: 800; color: var(--lui-ink);
+  overflow: hidden;
 }
+/* 세로로 긴 사진을 넣어도 동그라미가 찌그러지지 않게 */
+.s4__avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .s4__name { font-size: 21px; font-weight: 800; line-height: 28.98px; letter-spacing: -0.525px; }
 .s4__sub { font-size: 13px; color: var(--lui-sub); }
 
@@ -116,3 +119,6 @@
   color: rgba(255, 255, 255, 0.22);
   user-select: none;
 }
+
+/* 포스터를 아직 안 올린 공연. src 를 빈 값으로 둘 수 없어 자리만 둡니다 */
+.s4__noposter { display: block; width: 100%; height: 100%; background: var(--lui-soft); }

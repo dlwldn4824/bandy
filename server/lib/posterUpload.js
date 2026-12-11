@@ -72,10 +72,19 @@ export function sniff(bytes) {
  * 버킷이 「균일 접근」 으로 잠겨 있으면 공개 전환이 거부되는데, 쪽지는
  * 그 설정과 무관하게 됩니다. Firebase SDK 가 쓰는 것과 같은 방식입니다.
  */
-export async function putPoster(clubId, bytes, kind) {
+/**
+ * 올린 그림이 들어가는 칸. 동아리마다 자기 칸이 있고, 그 칸 안에서만
+ * 적고 지울 수 있습니다.
+ *
+ * 쓰임마다 칸을 나눕니다. 다 한 곳에 넣어 두면, 포스터를 지우는 길로
+ * 동아리 표지도 지워집니다.
+ */
+export const FOLDERS = { poster: 'posters', club: 'clubs' }
+
+export async function putPoster(clubId, bytes, kind, folder = FOLDERS.poster) {
   const bucket = getAdminBucket()
   const token = crypto.randomUUID()
-  const name = `posters/${clubId}/${crypto.randomBytes(12).toString('hex')}.${kind.ext}`
+  const name = `${folder}/${clubId}/${crypto.randomBytes(12).toString('hex')}.${kind.ext}`
 
   await bucket.file(name).save(bytes, {
     contentType: kind.type,
@@ -100,13 +109,48 @@ export async function putPoster(clubId, bytes, kind) {
  * 때도 `posterUrl` 이 거르지만, 전에 적힌 주소가 이미 들어 있을 수
  * 있으니 지우는 쪽에서 한 번 더 봅니다.
  */
-export async function removePoster(url, clubId) {
+export async function removePoster(url, clubId, folder = FOLDERS.poster) {
   if (typeof url !== 'string' || !url.includes('/o/') || !clubId) return
   try {
     const name = decodeURIComponent(url.split('/o/')[1].split('?')[0])
-    if (!name.startsWith(`posters/${clubId}/`)) return
+    if (!name.startsWith(`${folder}/${clubId}/`)) return
     await getAdminBucket().file(name).delete({ ignoreNotFound: true })
   } catch {
     /* 못 지워도 공연 지우기는 끝나야 합니다 */
   }
+}
+
+/**
+ * 우리 통의, 그 동아리 칸에서 나온 주소인가.
+ *
+ * 호스트만 보면 남의 Firebase 프로젝트 주소가 통과합니다. 그러면 관객
+ * 화면이 남의 서버에서 그림을 받아 오고, 그 서버는 누가 언제 봤는지
+ * 다 알게 됩니다.
+ */
+export function storageUrlFor(value, clubId, folder = FOLDERS.poster) {
+  if (typeof value !== 'string') return ''
+  const raw = value.trim()
+  if (!raw) return ''
+  let url
+  try {
+    url = new URL(raw)
+  } catch {
+    return ''
+  }
+  if (url.protocol !== 'https:') return ''
+  if (url.hostname !== 'firebasestorage.googleapis.com') return ''
+
+  const m = url.pathname.match(/^\/v0\/b\/([^/]+)\/o\/(.+)$/)
+  if (!m) return ''
+  const ours = bucketNameOrEmpty()
+  if (!ours || m[1] !== ours) return ''
+
+  let name
+  try {
+    name = decodeURIComponent(m[2])
+  } catch {
+    return ''
+  }
+  if (!name.startsWith(`${folder}/${clubId}/`)) return ''
+  return raw
 }
