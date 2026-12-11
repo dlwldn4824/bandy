@@ -38,6 +38,8 @@ const COLLECTIONS = [
   // emailAuthCodes·loginTokens 가 없으면 이메일 로그인이 죽습니다
   'analytics_events', 'drinkOrders', 'emailAuthCodes', 'loginTokens',
   'messages', 'songComments', 'userProfiles', 'guests_v2',
+  // 사람 프로필. 파이어스토어에는 없던 모음이라 첫 목록에서 빠졌습니다
+  'users',
 ]
 
 const dry = process.argv.includes('--dry')
