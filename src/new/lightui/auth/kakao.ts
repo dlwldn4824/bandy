@@ -284,17 +284,30 @@ export async function completeKakaoSignIn(code: string, state?: string | null): 
   // (없으면 기기 안에서만 돕니다 — bandyApi.ts).
   saveAuthToken(data.token)
 
+  /*
+    서버가 돌려준 줄을 먼저 믿습니다. 기기에 남은 것은 거들 뿐입니다.
+
+    학교·학과를 **기기에서만** 읽고 있었습니다. 로그아웃하면 그게
+    지워지니 다시 들어왔을 때 빈 칸이었고, `onboarded` 는 아예 안
+    읽었습니다. 그래서 가입을 끝낸 사람이 로그아웃하고 카카오로 다시
+    들어오면 「처음이시네요, 어디서 오셨어요?」 가 또 떴습니다. 적어 둔
+    학교·학과가 서버에 멀쩡히 있는데도요.
+  */
   const saved = getSession()
+  const s = data.user
   const user: BandyUser = {
-    id: data.user.id,
+    id: s.id,
     provider: 'kakao',
-    nickname: data.user.nickname,
-    // 학교·학과는 온보딩에서 받습니다. 이미 받아 둔 게 있으면 지키고요.
-    school: saved?.school ?? '',
-    department: saved?.department ?? '',
-    initial: data.user.nickname.slice(0, 1),
+    nickname: s.nickname,
+    school: s.school ?? saved?.school ?? '',
+    department: s.department ?? saved?.department ?? '',
+    onboarded: s.onboarded ?? saved?.onboarded ?? false,
+    email: s.email ?? saved?.email ?? '',
+    emailVerifiedAt: s.emailVerifiedAt ?? saved?.emailVerifiedAt ?? null,
+    phone: s.phone ?? saved?.phone ?? '',
+    initial: (s.nickname || '').slice(0, 1),
     // 서버는 처음부터 사진 주소를 돌려주고 있었는데 여기서 버리고 있었습니다.
-    profileImage: data.user.profileImage ?? null,
+    profileImage: s.profileImage ?? null,
     role: saved?.role ?? 'member',
   }
   saveSession(user)
