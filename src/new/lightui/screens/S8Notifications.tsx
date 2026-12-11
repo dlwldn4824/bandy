@@ -14,6 +14,7 @@ import PushRow from '../push/PushRow.tsx'
 import { usePushPrefs } from '../push/prefs.ts'
 import { useRemembered } from '../local/remember.ts'
 import { notifications as n } from '../../mocks/bandyLight.ts'
+import { DEMO } from '../demo.ts'
 import './S8Notifications.css'
 
 const dest: Record<string, string> = {
@@ -43,7 +44,6 @@ const S8Notifications = () => {
   // 알고 있는데요.
   const prefs = usePushPrefs(n.settings)
 
-  // 가입 전이면 데모, 가입했으면 내 상태에 맞는 것만
   const signedUp = getSession() !== null
   const canSee = (who: 'all' | 'manager' | 'ticket') => {
     if (!signedUp) return true
@@ -53,8 +53,17 @@ const S8Notifications = () => {
     return true
   }
 
-  const today = n.today.filter((i) => canSee(i.who))
-  const thisWeek = n.thisWeek.filter((i) => canSee(i.who))
+  /**
+   * 적어 둔 알림은 **데모에서만** 섭니다.
+   *
+   * 「입금이 확인됐어요」 「공연이 내일이에요」 는 멜로딕 것입니다. 실제로
+   * 쓰는 사람에게 보여 주면 있지도 않은 예매를 확인하러 갑니다. 알림을
+   * 서버에서 받아 오는 길은 아직 없어서, 지금은 비어 있는 게 맞습니다.
+   *
+   * 아래 **설정 토글은 그대로 둡니다** — 적어 둔 값이 아니라 화면입니다.
+   */
+  const today = DEMO ? n.today.filter((i) => canSee(i.who)) : []
+  const thisWeek = DEMO ? n.thisWeek.filter((i) => canSee(i.who)) : []
   const rows = n.settings.filter((r) => canSee(r.who))
   const nothing = today.length === 0 && thisWeek.length === 0
   // 「모두 읽음으로」 를 누르면 안 읽음 점을 전부 지웁니다. 다시 들어와도

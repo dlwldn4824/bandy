@@ -48,3 +48,35 @@
 }
 .s18-verify__title { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
 .s18-verify__sub { font-size: 13px; color: var(--lui-sub, #8a8f98); line-height: 1.6; word-break: keep-all; }
+
+/* 동아리가 둘 이상일 때 — 이름 자체가 바꾸는 자리가 됩니다 */
+.s18__club--switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+/* 아래를 가리키는 꺾쇠가 따로 없어, 오른쪽 것을 돌려 씁니다 */
+.s18__club-chev { transform: rotate(90deg); opacity: 0.45; }
+
+.s18-switch { display: flex; flex-direction: column; }
+.s18-switch__row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--lui-line, #ededf0);
+  background: none;
+  padding: 15px 4px;
+  cursor: pointer;
+}
+.s18-switch__row:last-child { border-bottom: 0; }
+.s18-switch__name { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+.s18-switch__row--on .s18-switch__name { color: var(--lui-point, #e0443f); }
+.s18-switch__sub { font-size: 13px; color: var(--lui-sub, #8a8f98); }

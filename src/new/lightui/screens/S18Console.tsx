@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
@@ -11,6 +12,7 @@ import { P } from '../paths.ts'
 import { useMembers } from '../auth/members.ts'
 import { useJoinInbox } from '../auth/joinInbox.ts'
 import { useMembership } from '../auth/membership.ts'
+import Sheet from '../components/Sheet.tsx'
 import { freshClub, useIsDemoClub } from '../clubs/owner.ts'
 import { useMyShows } from '../shows/myShows.ts'
 import { showWhen } from '../calendar.ts'
@@ -68,7 +70,8 @@ const S18Console = () => {
    * 멜로딕 운영 화면처럼 보였습니다. 아래 공연 목록은 아직 목이라 멜로딕
    * 것이지만, 적어도 이름이 거짓말을 하지는 않게 둡니다.
    */
-  const { membership } = useMembership()
+  const { membership, memberships, switchMembership } = useMembership()
+  const [switching, setSwitching] = useState(false)
   /**
    * 적어 둔 공연·입금은 멜로딕 것입니다. 다른 동아리로 들어온 사람에게
    * 남의 42건을 보여 주느니 빈 화면이 낫습니다 — 그게 실제 모습입니다.
@@ -103,7 +106,20 @@ const S18Console = () => {
       />
       <div className="lui-body">
         <div className="s18">
-          <p className="s18__club">{membership?.clubName ?? c.club.name}</p>
+          {/* 한 사람이 동아리를 둘 이상 운영할 수 있습니다 — 학교 동아리와
+              직장인 밴드처럼. 둘 이상일 때만 바꾸는 자리를 둡니다. */}
+          {memberships.length > 1 ? (
+            <button
+              type="button"
+              className="s18__club s18__club--switch"
+              onClick={() => setSwitching(true)}
+            >
+              {membership?.clubName ?? c.club.name}
+              <Icon name="chevron-right" size={16} className="s18__club-chev" />
+            </button>
+          ) : (
+            <p className="s18__club">{membership?.clubName ?? c.club.name}</p>
+          )}
           <div className="s18__gap-6" />
           <p className="s18__line">
             {/* 셉니다 — 방금 만든 공연이 있는데 「없어요」 라고 하면 안 만들어진 줄 압니다 */}
@@ -214,6 +230,28 @@ const S18Console = () => {
           <p className="s18__note">{c.note}</p>
         </div>
       </div>
+
+      <Sheet open={switching} title="어느 동아리로 볼까요" onClose={() => setSwitching(false)}>
+        <div className="s18-switch">
+          {memberships.map((m) => (
+            <button
+              key={m.clubId}
+              type="button"
+              className={`s18-switch__row${m.clubId === membership?.clubId ? ' s18-switch__row--on' : ''}`}
+              onClick={() => {
+                switchMembership(m.clubId)
+                setSwitching(false)
+              }}
+            >
+              <span className="s18-switch__name">{m.clubName}</span>
+              <span className="s18-switch__sub">
+                {m.role === 'manager' ? '운영진' : '부원'}
+                {m.verified ? ' · 학교 인증됨' : ''}
+              </span>
+            </button>
+          ))}
+        </div>
+      </Sheet>
 
       {/* 규칙 1 — 이 화면의 기본 버튼은 「공연 만들기」 하나 */}
       <div className="lui-bottombar">

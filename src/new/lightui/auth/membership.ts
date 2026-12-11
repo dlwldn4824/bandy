@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { callJoins, hasAuthToken, NoServerError } from './bandyApi.ts'
 import { getSession } from './kakao.ts'
+import { DEMO } from '../demo.ts'
 
 /**
  * 내가 어느 동아리에 속해 있는지.
@@ -52,7 +53,7 @@ export interface Membership {
   verifiedDomain?: string
 }
 
-/** MOCK: 처음 들어온 사람에게 보여 줄 소속 */
+/** 적어 둔 소속 — 데모에서만 씁니다 (`lightui/demo.ts`) */
 export const DEMO_MEMBERSHIP: Membership = {
   kind: 'club',
   clubId: 'melodic',
@@ -62,6 +63,14 @@ export const DEMO_MEMBERSHIP: Membership = {
 }
 
 const KEY = 'bandy.lightui.membership'
+/**
+ * 지금 보고 있는 동아리.
+ *
+ * 한 사람이 동아리를 여럿 운영할 수 있습니다 — 학교 동아리와 직장인
+ * 밴드처럼. 어느 쪽을 보고 있는지는 기기에 남습니다.
+ */
+const ACTIVE_KEY = 'bandy.lightui.activeClub'
+const ALL_KEY = 'bandy.lightui.memberships'
 const listeners = new Set<() => void>()
 
 /** 가입을 거친 기기인지 — 로그인 세션이 있으면 거친 것입니다 */
@@ -84,10 +93,44 @@ function read(): Membership | null {
     // 틀리는 게 맞습니다 — 운영 화면은 돈과 남의 공연을 건드립니다.
     return null
   }
-  return DEMO_MEMBERSHIP
+  return DEMO ? DEMO_MEMBERSHIP : null
 }
 
 let current: Membership | null = read()
+
+/** 내가 들어 있는 모든 동아리 — 서버가 참입니다 */
+let all: Membership[] = readAll()
+
+function readAll(): Membership[] {
+  try {
+    const raw = localStorage.getItem(ALL_KEY)
+    if (raw) return JSON.parse(raw) as Membership[]
+  } catch {
+    /* 못 읽으면 서버에서 다시 받습니다 */
+  }
+  return current ? [current] : []
+}
+
+export function getMemberships() {
+  return all
+}
+
+/**
+ * 보고 있는 동아리를 바꿉니다.
+ *
+ * 나가는 것도 드는 것도 아닙니다 — 들어 있는 것 중에 어느 쪽을 볼지만
+ * 고릅니다. 그래서 서버에 아무 말도 하지 않습니다.
+ */
+export function switchMembership(clubId: string) {
+  const found = all.find((m) => m.clubId === clubId)
+  if (!found || found.clubId === current?.clubId) return
+  try {
+    localStorage.setItem(ACTIVE_KEY, clubId)
+  } catch {
+    /* 저장이 막혀도 이번 세션 동안은 바뀝니다 */
+  }
+  write(found)
+}
 
 export function getMembership() {
   return current
@@ -113,6 +156,9 @@ export function setMembership(next: Membership | null) {
     try {
       if (!next && prev) {
         await callJoins('leave', { clubId: prev.clubId })
+        // 나간 동아리가 바꾸는 자리에 남아 있으면, 눌러서 돌아가집니다
+        all = all.filter((m) => m.clubId !== prev.clubId)
+        write(all[0] ?? null)
       } else if (next?.kind === 'venue' && prev?.clubId !== next.clubId) {
         const who = getSession()
         const data = await callJoins<{ membership: Membership }>('claim-venue', {
@@ -140,10 +186,31 @@ export async function hydrateMembership() {
   if (hydrated || !hasAuthToken()) return
   hydrated = true
   try {
-    const data = await callJoins<{ membership: Membership | null }>('membership')
+    const data = await callJoins<{
+      membership: Membership | null
+      memberships?: Membership[]
+    }>('membership')
+
+    all = data.memberships ?? (data.membership ? [data.membership] : [])
+    try {
+      localStorage.setItem(ALL_KEY, JSON.stringify(all))
+    } catch {
+      /* 저장이 막혀도 이번 세션 동안은 동작합니다 */
+    }
+
+    // 보던 동아리가 아직 내 것이면 그대로 둡니다 — 탭을 돌아올 때마다
+    // 첫 번째로 튕기면 두 번째 동아리는 볼 수가 없습니다.
+    let asked: string | null = null
+    try {
+      asked = localStorage.getItem(ACTIVE_KEY)
+    } catch {
+      /* 못 읽으면 기본값으로 */
+    }
+    const active = all.find((m) => m.clubId === asked) ?? all[0] ?? null
+
     // 서버가 「없다」 고 하면 관객입니다. 기기에 남아 있던 소속은 지웁니다 —
     // 승인받지 않은 소속이 기기에만 남아 운영 화면을 열고 있던 자리입니다.
-    write(data.membership ?? null)
+    write(active)
   } catch (e) {
     // 서버가 안 붙었으면 베껴 둔 것으로 그대로 돕니다
     if (!(e instanceof NoServerError)) console.warn('[membership] 서버 조회 실패', e)
@@ -158,8 +225,19 @@ export async function refreshMembership() {
 
 function write(next: Membership | null) {
   current = next
+
+  // 방금 만든 동아리는 아직 목록에 없습니다. 넣어 두지 않으면 바꾸는
+  // 자리에 안 떠서, 두 번째로 등록한 동아리로 돌아갈 길이 없습니다.
+  if (next) {
+    const i = all.findIndex((m) => m.clubId === next.clubId)
+    all = i === -1 ? [...all, next] : all.map((m, k) => (k === i ? next : m))
+  }
+
   try {
     localStorage.setItem(KEY, next ? JSON.stringify(next) : 'none')
+    localStorage.setItem(ALL_KEY, JSON.stringify(all))
+    if (next) localStorage.setItem(ACTIVE_KEY, next.clubId)
+    else localStorage.removeItem(ACTIVE_KEY)
   } catch {
     /* 저장이 막혀도 이번 세션 동안은 동작합니다 */
   }
@@ -176,8 +254,12 @@ function subscribe(fn: () => void) {
 
 export function useMembership() {
   const m = useSyncExternalStore(subscribe, getMembership, getMembership)
+  const list = useSyncExternalStore(subscribe, getMemberships, getMemberships)
   return {
     membership: m,
+    /** 내가 들어 있는 모든 동아리 — 둘 이상이면 화면에 바꾸는 자리를 둡니다 */
+    memberships: list,
+    switchMembership,
     /** 동아리에 들어 있는가 — 아니면 관객입니다 */
     inClub: m?.kind === 'club',
     /** 공연장으로 들어와 있는가 */

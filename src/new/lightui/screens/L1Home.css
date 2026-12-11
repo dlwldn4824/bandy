@@ -106,3 +106,13 @@
 /* 지도·달력 보기에서는 머리와 전환만 고정으로 두고 아래를 패널이 채웁니다 */
 .l1__chrome { padding: 0 20px; flex: none; }
 .l1__chrome .l1 { padding: 0; }
+
+/* 이번 주 공연이 아직 없을 때 */
+.l1__none {
+  font-size: 13px;
+  color: var(--lui-sub, #8a8f98);
+  line-height: 1.7;
+  padding: 20px 2px;
+  margin: 0;
+  word-break: keep-all;
+}

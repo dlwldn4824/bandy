@@ -13,6 +13,7 @@ import CalendarPanel from '../browse/CalendarPanel.tsx'
 import { P } from '../paths.ts'
 import { useLikes } from '../likes.ts'
 import { weekShows, nearby } from '../../mocks/bandyLight.ts'
+import { DEMO } from '../demo.ts'
 import './L1Home.css'
 
 /**
@@ -32,6 +33,16 @@ const VIEWS: { key: View; label: string }[] = [
 
 const L1Home = () => {
   const navigate = useNavigate()
+
+  /**
+   * 적어 둔 공연과 주변 숫자는 **데모에서만** 씁니다.
+   *
+   * 「주변 밴드 12팀 · 공연 5개」 는 센 값이 아니라 적어 둔 값이었습니다.
+   * 서울 어디에서 열어도 같은 숫자가 떴습니다. 공연을 서버에서 읽어 오는
+   * 길이 아직 없어서, 지금은 비어 있는 게 사실입니다.
+   */
+  const shows = DEMO ? weekShows : []
+  const near = DEMO ? nearby : { bands: 0, shows: 0, sub: '아직 등록된 공연이 없어요.' }
   // 레이더 스윕이 끝나면 아래 줄의 숫자가 올라갑니다
   const [counted, setCounted] = useState(false)
   const { isLiked, toggleLike } = useLikes()
@@ -113,7 +124,14 @@ const L1Home = () => {
           />
 
           <div className="l1__shows">
-            {weekShows.map((show) => (
+            {/* 적어 둔 공연은 데모에서만 섭니다 (`lightui/demo.ts`).
+                보고 눌러 예매하면 있지도 않은 공연의 티켓이 생깁니다. */}
+            {shows.length === 0 && (
+              <p className="l1__none">
+                이번 주에 열리는 공연이 아직 없어요. 동아리가 공연을 올리면 여기에 섭니다.
+              </p>
+            )}
+            {shows.map((show) => (
               /* 하트가 카드 버튼 안에 있으면 눌러도 카드가 열립니다 —
                  카드를 div 로 두고 둘을 따로 둡니다 */
               <div key={show.id} className="l1-show">
@@ -156,11 +174,11 @@ const L1Home = () => {
               className="l1__map-row"
               title={
                 <>
-                  주변 밴드 <CountUp to={nearby.bands} run={counted} />팀 · 공연{' '}
-                  <CountUp to={nearby.shows} run={counted} />개
+                  주변 밴드 <CountUp to={near.bands} run={counted} />팀 · 공연{' '}
+                  <CountUp to={near.shows} run={counted} />개
                 </>
               }
-              sub={nearby.sub}
+              sub={near.sub}
               chevron
               onClick={() => goView('map')}
             />

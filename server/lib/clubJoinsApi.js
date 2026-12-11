@@ -404,46 +404,51 @@ async function handleCancel(db, body, uid) {
   return { status: 200, json: { ok: true } }
 }
 
+/**
+ * 내 소속 — **여러 개일 수 있습니다.**
+ *
+ * 한 사람이 학교 동아리와 직장인 밴드를 같이 운영하는 일은 흔합니다.
+ * 한동안 하나만 돌려줬는데, 그러면 두 번째로 등록한 동아리는 화면에
+ * 뜨지도 않고 들어갈 길도 없는 채로 서버에만 남았습니다.
+ *
+ * `membership` 은 그중 하나(운영진인 것 우선)를 그대로 둡니다 — 화면이
+ * 고를 때까지 쓸 기본값입니다.
+ */
 async function handleMembership(db, _body, uid) {
   const snap = await db
     .collection(CLUB_MEMBERS_COLLECTION)
     .where('userId', '==', uid)
     .get()
-  if (snap.empty) return { status: 200, json: { ok: true, membership: null } }
-  // 한 사람이 여러 동아리에 들 수 있지만 지금 화면은 하나만 씁니다 — 운영진 쪽을 먼저
+  if (snap.empty) return { status: 200, json: { ok: true, membership: null, memberships: [] } }
+
   const rows = snap.docs.map((d) => d.data())
-  const row = rows.find((r) => r.role === 'manager') || rows[0]
 
   // 딱지는 동아리 문서에 있습니다 — 화면이 「인증하기」 를 띄울지 정합니다
-  let verified = false
-  let verifiedDomain = ''
-  if (row.kind !== 'venue') {
-    const club = await db.collection(CLUBS_COLLECTION).doc(row.clubId).get()
-    if (club.exists) {
-      const c = club.data() || {}
-      verified = c.verified === true
-      verifiedDomain = c.verifiedDomain || ''
+  const clubs = await Promise.all(
+    rows.map((row) =>
+      row.kind === 'venue'
+        ? Promise.resolve(null)
+        : db.collection(CLUBS_COLLECTION).doc(row.clubId).get(),
+    ),
+  )
+
+  const memberships = rows.map((row, i) => {
+    const club = clubs[i]?.exists ? clubs[i].data() || {} : {}
+    return {
+      kind: row.kind === 'venue' ? 'venue' : 'club',
+      clubId: row.clubId,
+      clubName: row.clubName || row.clubId,
+      role: row.role === 'manager' ? 'manager' : 'member',
+      code: joinCodeFor(row.clubId, row.clubName || row.clubId),
+      verified: club.verified === true,
+      verifiedDomain: club.verifiedDomain || '',
     }
-  }
+  })
+  // 운영진인 쪽을 먼저 — 화면이 기본으로 고를 값입니다
+  memberships.sort((a, b) => (a.role === 'manager' ? -1 : 1) - (b.role === 'manager' ? -1 : 1))
 
-  return {
-    status: 200,
-    json: {
-      ok: true,
-      membership: {
-        kind: row.kind === 'venue' ? 'venue' : 'club',
-        clubId: row.clubId,
-        clubName: row.clubName || row.clubId,
-        role: row.role === 'manager' ? 'manager' : 'member',
-        code: joinCodeFor(row.clubId, row.clubName || row.clubId),
-        verified,
-        verifiedDomain,
-      },
-    },
-  }
+  return { status: 200, json: { ok: true, membership: memberships[0] ?? null, memberships } }
 }
-
-/* ─────────────────────── 받는 쪽 (운영진) ─────────────────────── */
 
 async function handleInbox(db, body, uid) {
   const clubId = normalizeText(body.clubId, 80)
