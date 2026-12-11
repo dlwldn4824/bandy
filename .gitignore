@@ -55,3 +55,6 @@ public/account-deletion.html
 
 # 광고 소재 묶음은 받을 때마다 다시 만듭니다 (소재/render.sh)
 docs/광고/**/*.zip
+
+# 슈퍼베이스 연결 주소 — vercel env pull 로 받습니다. 절대 커밋하지 않습니다
+.env.supabase

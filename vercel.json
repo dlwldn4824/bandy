@@ -1,4 +1,7 @@
 {
+  "regions": [
+    "icn1"
+  ],
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [

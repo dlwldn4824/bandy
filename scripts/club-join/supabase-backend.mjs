@@ -19,6 +19,7 @@ import dotenv from 'dotenv'
 import { getSupabaseDb } from '../../server/lib/supabaseDb.js'
 
 /* 비밀번호가 터미널 기록에 남지 않게 파일에서 읽습니다 */
+dotenv.config({ path: '.env.supabase' })
 dotenv.config({ path: '.env.local' })
 dotenv.config()
 

@@ -25,6 +25,7 @@ import dotenv from 'dotenv'
 
   `npx vercel env pull` 로 버셀에 넣어 둔 값을 그대로 받아올 수 있습니다.
 */
+dotenv.config({ path: '.env.supabase' })
 dotenv.config({ path: '.env.local' })
 dotenv.config()
 
