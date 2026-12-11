@@ -73,7 +73,7 @@ const SETTING_TO: Record<string, string> = {
 
 const SETTING_SOON: Record<string, string> = {
   문의하기:
-    '문의 창구를 준비 중입니다. 급한 일은 공연을 연 동아리에 바로 연락해 주세요 — 공연 화면에 연락처가 있습니다.',
+    '문의 창구를 준비 중입니다. 급한 일은 공연을 연 동아리에 바로 연락해 주세요. 연락처는 공연 화면에 있습니다.',
 }
 const S14Me = () => {
   const navigate = useNavigate()

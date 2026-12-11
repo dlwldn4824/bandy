@@ -17,26 +17,25 @@ import './NotSelling.css'
  * 막기만 하면 막다른 길이 되니 공연 상세로 가는 길을 함께 둡니다.
  */
 
-const WORDS: Record<Exclude<Stage, 'selling'>, { title: string; sub: string }> = {
+const WORDS: Record<Exclude<Stage, 'selling'>, { title: string; sub?: string }> = {
   draft: {
     title: '아직 열지 않은 공연이에요',
-    sub: '주최 동아리가 준비하는 중입니다. 열리면 공연 화면에서 예매할 수 있어요.',
+    sub: '주최 동아리가 준비하는 중이에요.',
   },
   gathering: {
     title: '아직 예매를 받지 않아요',
-    sub: '함께 설 팀을 모으는 중입니다. 팀이 모이면 예매가 열려요.',
+    sub: '함께 설 팀을 모으는 중이에요. 팀이 차면 표를 팝니다.',
   },
   closed: {
     title: '예매가 마감됐어요',
-    sub: '자리가 다시 생기면 공연 화면에 열립니다.',
+    sub: '자리가 다시 생기면 예매가 열려요.',
   },
   today: {
     title: '오늘 공연이에요',
-    sub: '예매는 닫혔습니다. 현장 상황은 공연 화면에서 볼 수 있어요.',
+    sub: '예매는 닫혔어요.',
   },
   settling: {
     title: '끝난 공연이에요',
-    sub: '지난 공연이라 예매할 수 없습니다.',
   },
 }
 
@@ -51,7 +50,7 @@ const NotSelling = ({ showId, stage }: { showId: string; stage: Exclude<Stage, '
         <div className="notsell">
           <div className="lui-card notsell__card">
             <p className="notsell__title">{w.title}</p>
-            <p className="notsell__sub">{w.sub}</p>
+            {w.sub && <p className="notsell__sub">{w.sub}</p>}
           </div>
         </div>
       </div>

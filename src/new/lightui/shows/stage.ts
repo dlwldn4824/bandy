@@ -26,11 +26,11 @@ export type Stage = 'draft' | 'gathering' | 'selling' | 'closed' | 'today' | 'se
 export type SetStage = 'draft' | 'gathering' | 'selling' | 'closed'
 
 export const STAGES: { key: Stage; label: string; what: string }[] = [
-  { key: 'draft', label: '초안', what: '우리만 봅니다. 아직 아무에게도 안 보여요.' },
+  { key: 'draft', label: '초안', what: '우리만 봅니다. 둘러보기에도 안 뜹니다.' },
   { key: 'gathering', label: '팀 모으는 중', what: '공연은 보이지만 표는 아직 안 팝니다.' },
   { key: 'selling', label: '예매 중', what: '누구나 보고 예매할 수 있습니다.' },
   { key: 'closed', label: '마감', what: '보이기는 하지만 더 못 삽니다. 다시 열 수 있어요.' },
-  { key: 'today', label: '당일', what: '오늘입니다. 입장과 타임라인을 봅니다.' },
+  { key: 'today', label: '당일', what: '오늘입니다. 입구에서 QR 을 읽습니다.' },
   { key: 'settling', label: '정산', what: '끝났습니다. 남은 건 정산입니다.' },
 ]
 

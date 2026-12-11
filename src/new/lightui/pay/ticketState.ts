@@ -84,7 +84,7 @@ export const COPY: Record<PayState, { pill: string; short: string; guide: string
     pill: '입금 확인 중',
     short: '운영진이 확인하면 열립니다',
     guide:
-      '보냈다고 알렸어요. 운영진이 통장을 보고 확인하면 QR 이 열립니다 — 보통 한 시간 안에 끝납니다.',
+      '보냈다고 알렸어요. 운영진이 통장을 보고 확인하면 QR 이 열립니다. 보통 한 시간 안에 끝납니다.',
   },
   confirmed: {
     pill: '입금 확인됨',

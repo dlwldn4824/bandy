@@ -211,6 +211,7 @@ export function serializeClubEvent(id, data = {}) {
     /** 당일 허브(티켓·셋리스트·채팅·방명록) 경로 — 연결된 행사만 보유 */
     hubPath: data.hubPath || '',
     status: data.status === 'closed' ? 'closed' : 'upcoming',
+    stage: normalizeStage(data.stage),
     createdAt: toMillis(data.createdAt),
     updatedAt: toMillis(data.updatedAt),
   }
@@ -239,6 +240,48 @@ export function maskPhone(phone) {
   return `${digits.slice(0, 3)}****${digits.slice(-4)}`
 }
 
+/**
+ * 공연이 지금 어디쯤인지. 운영진이 고르는 네 단계만 적습니다.
+ *
+ * 「당일」 과 「정산」 은 여기 없습니다 — 그 둘은 공연 날짜에서 나오는
+ * 것이라 화면이 시계를 보고 정합니다. 시계가 정하는 것을 적어 두면
+ * 날짜가 지나도 「예매 중」 인 공연이 생깁니다.
+ */
+export const EVENT_STAGES = ['draft', 'gathering', 'selling', 'closed']
+
+/**
+ * 적힌 적 없는 공연은 「예매 중」 으로 봅니다.
+ *
+ * 단계를 서버에 두기 전에 올라간 공연들입니다. 그것들을 「초안」 으로
+ * 보면 이미 팔고 있던 공연이 어느 날 갑자기 아무에게도 안 보입니다.
+ */
+export function normalizeStage(value, fallback = 'selling') {
+  return EVENT_STAGES.includes(value) ? value : fallback
+}
+
+/** 티켓 한 장이 예매부터 입장까지 어디쯤인지 */
+export const PAY_STATES = ['waiting', 'reported', 'confirmed', 'entered', 'cancelled']
+
+/**
+ * 적힌 적 없는 예매는 옛 status 칸에서 읽어 옵니다.
+ *
+ * 두 칸이 따로 놀면 한쪽은 「입장함」, 다른 쪽은 「입금 전」 이 됩니다.
+ * 적는 쪽에서 늘 같이 적고, 읽는 쪽에서는 payState 를 참으로 봅니다.
+ */
+export function normalizePayState(value, status) {
+  if (PAY_STATES.includes(value)) return value
+  if (status === 'attended') return 'entered'
+  if (status === 'cancelled') return 'cancelled'
+  return 'waiting'
+}
+
+/** payState 에서 옛 status 를 뽑습니다 — 두 칸이 어긋나지 않게 */
+export function statusForPayState(payState) {
+  if (payState === 'entered') return 'attended'
+  if (payState === 'cancelled') return 'cancelled'
+  return 'reserved'
+}
+
 export function serializeReservation(id, data = {}, { includePhone = false } = {}) {
   return {
     id,
@@ -253,6 +296,8 @@ export function serializeReservation(id, data = {}, { includePhone = false } = {
     viaConnection: data.viaConnection === true,
     sourceClubId: data.sourceClubId || '',
     status: data.status === 'cancelled' || data.status === 'attended' ? data.status : 'reserved',
+    payState: normalizePayState(data.payState, data.status),
+    paidAt: toMillis(data.paidAt),
     startsAt: toMillis(data.startsAt),
     createdAt: toMillis(data.createdAt),
     attendedAt: toMillis(data.attendedAt),

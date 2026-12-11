@@ -183,7 +183,13 @@ else console.log('  같은 제목이어도 다른 공연:', ev2.data.event?.id)
 const listed = check('목록에 둘', await callEv(tokenA, 'list', { clubId }), 200)
 if (listed.data.events?.length !== 2) { console.log('  ✗ 2건이어야 하는데', listed.data.events?.length); fails++ }
 
-check('로그인 안 한 사람도 공연을 봄', await callEv(null, 'get', { eventId: showId }), 200)
+// 새 공연은 초안입니다 — 아직 아무에게도 안 보입니다
+check('초안은 남에게 안 보임', await callEv(null, 'get', { eventId: showId }), 404)
+check('초안이라 예매도 안 받음', await callEv(null, 'reserve', { eventId: showId, name: '관객', phone: '01011112222' }), 409)
+check('운영진은 초안을 봄', await callEv(tokenA, 'get', { eventId: showId }), 200)
+
+check('예매 중으로 옮기기', await callEv(tokenA, 'club-set-stage', { clubId, eventId: showId, stage: 'selling' }), 200)
+check('이제 누구나 공연을 봄', await callEv(null, 'get', { eventId: showId }), 200)
 
 // 부원 C 를 만듭니다. 승인까지
 const C = 'kakao_plain_member'
@@ -230,6 +236,7 @@ const victim = await callEv(tokenA, 'club-upsert-event', { clubId, title: '우�
 const victimId = victim.data.event.id
 
 check('남이 우리 공연을 덮어쓰기', await callEv(tokenD, 'club-upsert-event', { clubId: otherClub, eventId: victimId, title: '가로챈 공연', startsAt: Date.now() + 86400000 }), 403)
+await callEv(tokenA, 'club-set-stage', { clubId, eventId: victimId, stage: 'selling' })
 const still = await callEv(null, 'get', { eventId: victimId })
 if (still.data.event?.title !== '우리 정기공연') { console.log('  ✗ 제목이 바뀌었습니다:', still.data.event?.title); fails++ }
 else console.log('  제목 그대로:', still.data.event.title)
@@ -243,6 +250,50 @@ const stolen = `https://firebasestorage.googleapis.com/v0/b/test-bucket.firebase
 const sneaky = await callEv(tokenD, 'club-upsert-event', { clubId: otherClub, title: '내 공연', startsAt: Date.now() + 86400000, poster: stolen })
 if (sneaky.data.event?.poster) { console.log('  ✗ 남의 칸 포스터 주소가 들어갔습니다:', sneaky.data.event.poster); fails++ }
 else console.log('  남의 칸 포스터 주소는 버려짐')
+
+console.log('\n── 13. 단계와 입금 ──')
+/**
+ * 전에는 둘 다 폰 안에 있었습니다. 그래서 「마감」 을 눌러도 예매가
+ * 계속 들어왔고, 「입금 확인」 을 눌러도 관객 표는 안 살아났습니다.
+ */
+const liveId = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '단계 시험', startsAt: Date.now() + 20 * 86400000, venueName: '소극장' })).data.event.id
+
+check('부원은 단계를 못 옮김', await callEv(tokenC, 'club-set-stage', { clubId, eventId: liveId, stage: 'selling' }), 403)
+check('남의 공연 단계를 못 옮김', await callEv(tokenD, 'club-set-stage', { clubId: otherClub, eventId: liveId, stage: 'closed' }), 403)
+check('없는 단계', await callEv(tokenA, 'club-set-stage', { clubId, eventId: liveId, stage: '해킹' }), 400)
+
+await callEv(tokenA, 'club-set-stage', { clubId, eventId: liveId, stage: 'selling' })
+const booked = check('관객이 예매', await callEv(null, 'reserve', { eventId: liveId, name: '관객하나', phone: '01033334444' }), 200)
+const resId = booked.data.reservation?.id
+if (booked.data.reservation?.payState !== 'waiting') { console.log('  ✗ 처음은 입금 전이어야 합니다:', booked.data.reservation?.payState); fails++ }
+else console.log('  처음 상태: 입금 전')
+
+check('마감하면 예매를 안 받음', await callEv(tokenA, 'club-set-stage', { clubId, eventId: liveId, stage: 'closed' }), 200)
+check('마감 뒤 예매', await callEv(null, 'reserve', { eventId: liveId, name: '늦은관객', phone: '01055556666' }), 409)
+check('다시 열기', await callEv(tokenA, 'club-set-stage', { clubId, eventId: liveId, stage: 'selling' }), 200)
+check('다시 열면 받음', await callEv(null, 'reserve', { eventId: liveId, name: '늦은관객', phone: '01055556666' }), 200)
+
+console.log('  ── 입금 ──')
+check('확인 전에 입장시키기', await callEv(tokenA, 'mark-attended', { clubId, reservationId: resId }), 409)
+check('이름이 다르면 「보냈어요」 안 됨', await callEv(null, 'report-paid', { eventId: liveId, name: '남의이름', phone: '01033334444' }), 404)
+const rep = check('관객이 「보냈어요」', await callEv(null, 'report-paid', { eventId: liveId, name: '관객하나', phone: '01033334444' }), 200)
+if (rep.data.reservation?.payState !== 'reported') { console.log('  ✗ reported 여야 합니다'); fails++ }
+check('관객은 스스로 확인 못 함', await callEv(null, 'club-confirm-paid', { clubId, reservationId: resId }), 403)
+check('부원도 확인 못 함', await callEv(tokenC, 'club-confirm-paid', { clubId, reservationId: resId }), 403)
+const con = check('운영진이 확인', await callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: resId }), 200)
+if (con.data.reservation?.payState !== 'confirmed') { console.log('  ✗ confirmed 여야 합니다'); fails++ }
+check('잘못 누른 확인 물리기', await callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: resId, paid: false }), 200)
+await callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: resId })
+const ent = check('이제 입장', await callEv(tokenA, 'mark-attended', { clubId, reservationId: resId }), 200)
+if (ent.data.reservation?.payState !== 'entered') { console.log('  ✗ entered 여야 합니다'); fails++ }
+if (ent.data.reservation?.status !== 'attended') { console.log('  ✗ 옛 칸도 같이 적혀야 합니다:', ent.data.reservation?.status); fails++ }
+else console.log('  두 칸이 같이 적힘')
+
+check('취소', await callEv(null, 'cancel', { eventId: liveId, name: '늦은관객', phone: '01055556666' }), 200)
+const after = await callEv(null, 'my-reservations', { name: '늦은관객', phone: '01055556666' })
+const one = after.data.reservations?.[0]
+if (one && one.payState !== 'cancelled') { console.log('  ✗ 취소가 payState 에 안 적혔습니다:', one.payState); fails++ }
+else console.log('  취소도 두 칸에 같이')
 
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)

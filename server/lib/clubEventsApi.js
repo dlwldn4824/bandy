@@ -11,6 +11,10 @@ import {
   CLUB_CONNECTIONS_COLLECTION,
   EVENT_RESERVATIONS_COLLECTION,
   normalizeCategory,
+  normalizeStage,
+  normalizePayState,
+  statusForPayState,
+  EVENT_STAGES,
   normalizeText,
   normalizeTags,
   normalizeCount,
@@ -22,13 +26,23 @@ import {
   toMillis,
 } from './bandyCore.js'
 
-const PUBLIC_ACTIONS = new Set(['list', 'get', 'reserve', 'my-reservations', 'cancel'])
+const PUBLIC_ACTIONS = new Set([
+  'list',
+  'get',
+  'reserve',
+  'my-reservations',
+  'cancel',
+  // 관객이 할 수 있는 말은 「보냈어요」 까지입니다. 확인은 운영진이 합니다.
+  'report-paid',
+])
 const CLUB_ACTIONS = new Set([
   'club-reservations',
   'mark-attended',
   'club-upsert-event',
   'club-delete-event',
   'club-poster-upload',
+  'club-set-stage',
+  'club-confirm-paid',
 ])
 const ADMIN_ACTIONS = new Set(['upsert', 'delete', 'all-reservations', 'stats'])
 
@@ -40,7 +54,23 @@ function reservationId(eventId, phone) {
   return `${eventId}__${normalizePhone(phone)}`
 }
 
-async function handleList(db, body) {
+/**
+ * 이 사람이 이 동아리 운영진인가. 초안을 보여 줄지 정할 때만 씁니다.
+ *
+ * `requireClubAccess` 와 달리 못 들어와도 에러가 아닙니다 — 관객은
+ * 그냥 초안이 빠진 목록을 봅니다.
+ */
+async function isManagerOf(db, clubId, uid) {
+  if (!clubId || !uid) return false
+  try {
+    const snap = await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, uid)).get()
+    return snap.exists && snap.data()?.role === 'manager'
+  } catch {
+    return false
+  }
+}
+
+async function handleList(db, body, uid) {
   const category = body.category ? normalizeCategory(body.category) : ''
   const clubId = normalizeText(body.clubId, 80)
   const university = normalizeText(body.university, 60)
@@ -63,6 +93,14 @@ async function handleList(db, body) {
 
   const snap = await query.limit(limit).get()
   let events = snap.docs.map((d) => serializeClubEvent(d.id, d.data()))
+
+  /**
+   * 초안은 「우리만 봅니다」 입니다. 그 말이 뜻을 가지려면 목록에서
+   * 빠져야 합니다. 우리 동아리를 보고 있는 운영진에게만 남겨 둡니다.
+   */
+  if (!(clubId && (await isManagerOf(db, clubId, uid)))) {
+    events = events.filter((e) => e.stage !== 'draft')
+  }
   if (q) {
     events = events.filter((e) =>
       [e.title, e.clubName, e.university, e.venueName, e.description, ...(e.tags || [])]
@@ -82,7 +120,7 @@ async function handleList(db, body) {
   return { status: 200, json: { ok: true, events } }
 }
 
-async function handleGet(db, body) {
+async function handleGet(db, body, uid) {
   const id = normalizeText(body.eventId || body.id, 120)
   if (!id) return { status: 400, json: { ok: false, error: 'invalid_event_id' } }
 
@@ -90,6 +128,12 @@ async function handleGet(db, body) {
   if (!snap.exists) return { status: 404, json: { ok: false, error: 'event_not_found' } }
 
   const event = serializeClubEvent(snap.id, snap.data())
+
+  // 초안은 주소를 알아도 안 열립니다. 목록에서만 빼면 링크 하나로
+  // 그대로 열려서, 「우리만 봅니다」 가 거짓말이 됩니다.
+  if (event.stage === 'draft' && !(await isManagerOf(db, event.clubId, uid))) {
+    return { status: 404, json: { ok: false, error: 'event_not_found' } }
+  }
 
   let club = null
   if (event.clubId) {
@@ -172,6 +216,16 @@ async function handleReserve(db, body, req) {
 
     const eventData = eventSnap.data() || {}
     if (eventData.status === 'closed') return { error: 'event_closed' }
+
+    /**
+     * 「예매 중」 일 때만 받습니다.
+     *
+     * 단계가 폰 안에만 있을 때는 여기서 볼 것이 없었습니다. 그래서
+     * 운영진이 마감을 눌러도 서버는 계속 받았고, 아직 초안인 공연에도
+     * 주소만 알면 예매가 들어왔습니다. 여닫는 버튼이 그림이었습니다.
+     */
+    const stage = normalizeStage(eventData.stage)
+    if (stage !== 'selling') return { error: `not_selling_${stage}` }
 
     const capacity = normalizeCount(eventData.capacity, { fallback: 0 })
     const reservedCount = normalizeCount(eventData.reservedCount, { fallback: 0 })
@@ -318,7 +372,18 @@ async function handleCancel(db, body) {
       )
     }
 
-    tx.set(resRef, { status: 'cancelled', cancelledAt: new Date(), updatedAt: new Date() }, { merge: true })
+    // 두 칸을 같이 적습니다. 한쪽만 적으면 목록에는 취소인데 티켓
+    // 화면에는 「입금 확인됨」 이 떠 있습니다.
+    tx.set(
+      resRef,
+      {
+        status: 'cancelled',
+        payState: 'cancelled',
+        cancelledAt: new Date(),
+        updatedAt: new Date(),
+      },
+      { merge: true }
+    )
     return { cancelled: true }
   })
 
@@ -411,9 +476,25 @@ async function handleMarkAttended(db, body, uid) {
   }
 
   const attended = body.attended !== false
+  const now = normalizePayState(snap.data()?.payState, snap.data()?.status)
+
+  /**
+   * 돈이 확인된 뒤에만 들여보냅니다.
+   *
+   * 「입금했어요」 와 「확인했다」 를 같은 것으로 치면, 안 들어온 돈을
+   * 확정으로 세어 놓고 공연 날 입구에서 싸웁니다.
+   */
+  if (attended && now !== 'confirmed' && now !== 'entered') {
+    return { status: 409, json: { ok: false, error: `not_confirmed_${now}` } }
+  }
+
+  // 되돌리면 확인된 자리로 돌아갑니다. 입장을 물렸다고 돈까지 안 낸
+  // 것이 되면, 다시 입장시키려고 입금을 또 확인해야 합니다.
+  const payState = attended ? 'entered' : 'confirmed'
   await ref.set(
     {
-      status: attended ? 'attended' : 'reserved',
+      payState,
+      status: statusForPayState(payState),
       attendedAt: attended ? new Date() : null,
       updatedAt: new Date(),
     },
@@ -518,7 +599,12 @@ async function upsertEvent(db, body) {
   if (!existing.exists) {
     built.payload.reservedCount = 0
     built.payload.createdAt = new Date()
+    // 만들자마자 파는 게 아닙니다. 갖춘 것도 없는 공연이 곧바로
+    // 둘러보기에 서지 않게, 처음은 우리만 보는 초안입니다.
+    built.payload.stage = normalizeStage(body.stage, 'draft')
   }
+  // 고칠 때는 단계를 건드리지 않습니다 — 제목만 고쳤는데 마감이 풀리면
+  // 안 됩니다. 단계는 club-set-stage 로만 옮깁니다.
 
   await ref.set(built.payload, { merge: true })
 
@@ -587,6 +673,117 @@ async function deleteEvent(db, body) {
   }
 
   return { status: 200, json: { ok: true, deleted: true } }
+}
+
+/**
+ * 공연 단계를 옮깁니다 — 운영진만.
+ *
+ * 폰 안에만 있었습니다. 그래서 운영진이 「예매 중」 으로 옮겨도 관객
+ * 화면은 그대로였고, 반대로 마감해도 예매가 계속 들어왔습니다. 여는
+ * 것과 닫는 것이 아무 뜻도 없었습니다.
+ */
+async function handleClubSetStage(db, body, uid) {
+  const access = await requireClubAccess(db, body, uid)
+  if (access.error) return access.error
+
+  const id = normalizeText(body.eventId || body.id, 120)
+  if (!id) return { status: 400, json: { ok: false, error: 'invalid_event_id' } }
+
+  const stage = normalizeText(body.stage, 20)
+  if (!EVENT_STAGES.includes(stage)) {
+    return { status: 400, json: { ok: false, error: 'invalid_stage' } }
+  }
+
+  const ref = db.collection(CLUB_EVENTS_COLLECTION).doc(id)
+  const snap = await ref.get()
+  if (!snap.exists) return { status: 404, json: { ok: false, error: 'event_not_found' } }
+  if (snap.data()?.clubId !== access.clubId) {
+    return { status: 403, json: { ok: false, error: 'forbidden' } }
+  }
+
+  await ref.set({ stage, updatedAt: new Date() }, { merge: true })
+  const saved = await ref.get()
+  return { status: 200, json: { ok: true, event: serializeClubEvent(saved.id, saved.data()) } }
+}
+
+/**
+ * 관객이 「입금했어요」 라고 알립니다.
+ *
+ * 이게 확인은 아닙니다. 둘을 같은 것으로 치면, 돈이 안 들어온 자리를
+ * 확정으로 세어 놓고 공연 날 입구에서 싸웁니다.
+ */
+async function handleReportPaid(db, body) {
+  const eventId = normalizeText(body.eventId, 120)
+  const name = normalizeName(body.name)
+  const phone = normalizePhone(body.phone)
+  if (!eventId || !name || phone.length < 9) {
+    return { status: 400, json: { ok: false, error: 'invalid_payload' } }
+  }
+
+  const ref = db.collection(EVENT_RESERVATIONS_COLLECTION).doc(reservationId(eventId, phone))
+  const snap = await ref.get()
+  if (!snap.exists) return { status: 404, json: { ok: false, error: 'reservation_not_found' } }
+
+  const data = snap.data() || {}
+  // 이름까지 맞아야 합니다. 번호만으로 남의 예매를 건드리게 두지 않습니다.
+  if (normalizeName(data.name) !== name) {
+    return { status: 404, json: { ok: false, error: 'reservation_not_found' } }
+  }
+
+  const now = normalizePayState(data.payState, data.status)
+  // 취소한 예매는 되살아나지 않고, 이미 확인된 것은 되돌아가지 않습니다.
+  if (now !== 'waiting' && now !== 'reported') {
+    return { status: 409, json: { ok: false, error: 'already_' + now } }
+  }
+
+  await ref.set({ payState: 'reported', updatedAt: new Date() }, { merge: true })
+  const saved = await ref.get()
+  return {
+    status: 200,
+    json: { ok: true, reservation: serializeReservation(saved.id, saved.data()) },
+  }
+}
+
+/** 운영진이 통장을 보고 확인합니다 */
+async function handleClubConfirmPaid(db, body, uid) {
+  const access = await requireClubAccess(db, body, uid)
+  if (access.error) return access.error
+
+  const id = normalizeText(body.reservationId, 200)
+  if (!id) return { status: 400, json: { ok: false, error: 'invalid_reservation_id' } }
+
+  const ref = db.collection(EVENT_RESERVATIONS_COLLECTION).doc(id)
+  const snap = await ref.get()
+  if (!snap.exists) return { status: 404, json: { ok: false, error: 'reservation_not_found' } }
+  if (snap.data()?.clubId !== access.clubId) {
+    return { status: 403, json: { ok: false, error: 'forbidden' } }
+  }
+
+  const now = normalizePayState(snap.data()?.payState, snap.data()?.status)
+  if (now === 'cancelled') return { status: 409, json: { ok: false, error: 'already_cancelled' } }
+
+  // 되돌릴 수 있어야 합니다 — 잘못 누른 확인을 못 물리면 그 사람은 안
+  // 낸 돈으로 들어오거나, 낸 돈으로 못 들어옵니다.
+  const paid = body.paid !== false
+  const payState = paid ? 'confirmed' : 'reported'
+
+  await ref.set(
+    {
+      payState,
+      status: statusForPayState(payState),
+      paidAt: paid ? new Date() : null,
+      updatedAt: new Date(),
+    },
+    { merge: true }
+  )
+  const saved = await ref.get()
+  return {
+    status: 200,
+    json: {
+      ok: true,
+      reservation: serializeReservation(saved.id, saved.data(), { includePhone: true }),
+    },
+  }
 }
 
 /**
@@ -742,10 +939,10 @@ export async function handleClubEventsRequest(req, res) {
     let result
     switch (action) {
       case 'list':
-        result = await handleList(db, body)
+        result = await handleList(db, body, uid)
         break
       case 'get':
-        result = await handleGet(db, body)
+        result = await handleGet(db, body, uid)
         break
       case 'reserve':
         result = await handleReserve(db, body, req)
@@ -764,6 +961,15 @@ export async function handleClubEventsRequest(req, res) {
         break
       case 'club-upsert-event':
         result = await handleClubUpsertEvent(db, body, uid)
+        break
+      case 'club-set-stage':
+        result = await handleClubSetStage(db, body, uid)
+        break
+      case 'club-confirm-paid':
+        result = await handleClubConfirmPaid(db, body, uid)
+        break
+      case 'report-paid':
+        result = await handleReportPaid(db, body)
         break
       case 'club-poster-upload':
         result = await handleClubPosterUpload(db, body, uid)

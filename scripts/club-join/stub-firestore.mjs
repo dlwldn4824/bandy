@@ -22,8 +22,15 @@ function docRef(col, id) {
       const data = store.get(key)
       return { exists: store.has(key), id, data: () => (data ? { ...data } : undefined) }
     },
-    async set(data) {
-      store.set(key, { ...data })
+    /**
+     * `{ merge: true }` 를 무시하고 문서를 통째로 갈아엎고 있었습니다.
+     * 진짜 Firestore 는 적은 칸만 바꿉니다. 그래서 한 칸만 고치는
+     * 코드가 시험에서는 나머지 칸을 다 날렸고, 다음 줄에서 「남의
+     * 것」 이라며 403 이 났습니다 — 코드가 아니라 흉내가 틀렸습니다.
+     */
+    async set(data, options) {
+      const merge = options && options.merge === true
+      store.set(key, merge && store.has(key) ? { ...store.get(key), ...data } : { ...data })
     },
     async update(patch) {
       if (!store.has(key)) throw new Error('not_found')
@@ -82,7 +89,8 @@ export function getAdminDb() {
     async runTransaction(fn) {
       return fn({
         get: (ref) => ref.get(),
-        set: (ref, data) => ref.set(data),
+        // options 를 버리고 있었습니다 — 트랜잭션 안의 merge 도 똑같이 날렸습니다
+        set: (ref, data, options) => ref.set(data, options),
         update: (ref, patch) => ref.update(patch),
         delete: (ref) => ref.delete(),
       })
