@@ -83,8 +83,13 @@ const D3Deposit = () => {
    * 새로고침하면 넘겨받은 것이 사라집니다. 그때는 들고 있는 내 예매를
    * 줍니다 — 저쪽 되찾기는 로그인한 사람만 되는데, **로그인 없이 예매한
    * 사람도 금액과 입금자명을 봐야 합니다.**
+   *
+   * 서버에 못 올린 사본은 주지 않습니다. 예매번호는 서버가 매기는
+   * 것이라, 사본 id 를 잘라 적으면 **없는 예매번호**가 그럴듯하게
+   * 뜹니다. 그때는 금액 자리를 비워 두고 위쪽에서 왜 비었는지 말합니다.
    */
-  const booked = useThisReservation(showId, passed ?? reservation ?? undefined)
+  const onServer = reservation && !reservation.pending ? reservation : undefined
+  const booked = useThisReservation(showId, passed?.id?.startsWith('device:') ? onServer : passed ?? onServer)
   const [cancelling, setCancelling] = useState(false)
   /**
    * 「입금했어요」 는 **보냈다고 알리는 것**이지 확인이 아닙니다.
