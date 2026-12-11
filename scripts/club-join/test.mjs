@@ -378,21 +378,47 @@ else console.log('  그 동아리를 챔한 기록도 같이 지워짐')
 
 console.log('  ── 부원이 있으면 동아리는 남습니다 ──')
 // C 는 「테스트동아리」 의 그냥 부원입니다. 운영진이 여럿 남아 있습니다.
+const inboxHadC = (await call(tokenA, 'inbox', { clubId })).data.requests?.some((r) => r.userId === C)
+if (!inboxHadC) { console.log('  ✗ 지우기 전에 C 의 신청이 신청함에 있어야 합니다'); fails++ }
+
+/*
+  끝난 공연의 예매는 남아야 합니다 — 전자상거래법상 보관하는 거래 기록이고,
+  화면의 약관 문단이 그렇게 약속합니다. 같은 사람이 지난 공연과 다가올
+  공연을 하나씩 예매해 두고, 지운 뒤에 **하나만** 사라지는지 봅니다.
+*/
+const pastId = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '이미 끝난 공연', startsAt: Date.now() - 30 * 86400000, venueName: '소극장' })).data.event.id
+await callEv(tokenA, 'club-set-stage', { clubId, eventId: pastId, stage: 'selling' })
+await callEv(null, 'reserve', { eventId: pastId, name: '부원', phone: '01077778888' })
+
 await callEv(null, 'reserve', { eventId: liveId, name: '부원', phone: '01077778888' })
 const preC = check('부원 C 의 미리 보기', await call(tokenC, 'delete-account-preview', { phone: '010-7777-8888' }), 200)
 console.log('  →', JSON.stringify(preC.data.preview))
 if (preC.data.preview.clubsRemoved?.length !== 0) { console.log('  ✗ 부원이 있는 동아리가 지워질 목록에 들었습니다'); fails++ }
 if (!preC.data.preview.clubsLeft?.some((x) => x.clubId === clubId)) { console.log('  ✗ 소속만 떼는 목록에 없습니다'); fails++ }
 if (preC.data.preview.reservationsRemoved !== 1) { console.log('  ✗ 지워질 예매가 1건이어야 하는데', preC.data.preview.reservationsRemoved); fails++ }
+if (preC.data.preview.reservationsKept !== 1) { console.log('  ✗ 남을 예매가 1건이어야 하는데', preC.data.preview.reservationsKept); fails++ }
+else console.log('  미리 보기: 1건은 지워지고, 끝난 공연 1건은 남는다고 알려 줌')
 
 check('C 가 계정을 지움', await call(tokenC, 'delete-account', { phone: '010-7777-8888' }), 200)
 check('동아리는 그대로 (이름이 아직 잡혀 있습니다)', await call(tokenG, 'claim', { clubName: '테스트동아리', school: '테스트대' }), 409)
 const roster = check('명단에서 C 만 빠짐', await call(tokenA, 'members', { clubId }), 200)
 if (roster.data.members?.some((x) => x.userId === C)) { console.log('  ✗ C 가 명단에 남았습니다'); fails++ }
 else console.log(`  남은 부원 ${roster.data.members?.length}명 — 동아리는 살아 있음`)
-const resGone = await callEv(null, 'my-reservations', { name: '부원', phone: '01077778888' })
-if (resGone.data.reservations?.length !== 0) { console.log('  ✗ 예매가 남았습니다:', resGone.data.reservations?.length); fails++ }
-else console.log('  아직 안 지난 공연의 예매는 지워짐')
+// 신청함 전체를 찍으면 가려지니 C 의 줄만 봅니다
+const inboxAfter = await call(tokenA, 'inbox', { clubId })
+if (inboxAfter.data.requests?.some((r) => r.userId === C)) { console.log('  ✗ 지운 사람의 이름이 남의 신청함에 남았습니다'); fails++ }
+else console.log('  처리된 신청까지 같이 지워져 신청함에서 이름이 사라짐')
+
+const resLeft = await callEv(null, 'my-reservations', { name: '부원', phone: '01077778888' })
+const rows = resLeft.data.reservations ?? []
+if (rows.length !== 1) { console.log('  ✗ 끝난 공연 것 1건만 남아야 하는데', rows.length); fails++ }
+else if (rows[0].eventId !== pastId) { console.log('  ✗ 남은 것이 끝난 공연의 예매가 아닙니다:', rows[0].eventTitle); fails++ }
+else console.log(`  안 지난 공연 예매는 지워지고, 끝난 공연 것(${rows[0].eventTitle})은 남음`)
+
+// 지운 예매만큼 자리가 돌아왔는가 — 안 줄이면 없는 관객이 자리를 잡습니다
+const liveNow = await callEv(null, 'get', { eventId: liveId })
+if (liveNow.data.event?.reservedCount !== 1) { console.log('  ✗ 자리 수가 안 줄었습니다:', liveNow.data.event?.reservedCount); fails++ }
+else console.log('  지운 예매만큼 자리도 돌아옴')
 
 console.log('  ── 넘길 사람이 없으면 막지 않고 동아리를 닫습니다 ──')
 /**
