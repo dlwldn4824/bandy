@@ -43,9 +43,19 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    /**
+     * 「몇 명 접속 중」 을 띄우려고 누구나 읽게 열어 두었습니다. 그런데
+     * 이 문서에는 **이름과 전화번호**가 들어 있고, 문서 이름 자체가
+     * 전화번호입니다 (옛 Chat 화면이 그렇게 적었습니다).
+     *
+     * API 키는 모든 페이지의 자바스크립트에 들어 있습니다. 그래서
+     * 「누구나」 는 앱을 열지 않고도 목록을 받아 갈 수 있다는 뜻이었습니다.
+     * 사람 수를 띄우는 것보다 전화번호를 가리는 쪽이 먼저입니다.
+     *
+     * 접속자 수가 필요하면 서버(/api/chat)를 거치게 해야 합니다.
+     */
     match /onlineUsers/{document=**} {
-      allow read: if true;
-      allow write: if false;
+      allow read, write: if false;
     }
 
     match /songComments/{document=**} {

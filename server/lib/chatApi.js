@@ -48,10 +48,13 @@ async function handlePresenceUpsert(db, body) {
   }
 
   const displayName = body.nickname || name
+  // 전화번호는 적어 두지 않습니다. 화면에는 이름만 쓰는데, 이 모음이
+  // 누구나 읽히게 열려 있었습니다 — 앱을 열지 않고도 이름과 번호를
+  // 목록으로 받아 갈 수 있었습니다. 누구인지 가리는 건 문서 이름
+  // (userId) 으로 이미 됩니다.
   await db.collection(ONLINE_COLLECTION).doc(userId).set(
     {
       name,
-      phone: body.phone || phone,
       nickname: displayName,
       lastSeen: new Date(),
     },
