@@ -74,7 +74,8 @@ function toDetail(c: ServerClub): ClubDetail {
       { k: '부원', v: c.memberCount == null ? '—' : String(c.memberCount) },
       // 팔로워는 서버에 쌓이기만 하고 아무 데도 안 보이던 값입니다
       { k: '팔로워', v: c.followersCapped ? '999+' : String(c.followers ?? 0) },
-      { k: '올해 공연', v: String(c.eventCount ?? 0) },
+      // 서버는 올해가 아니라 전체를 셉니다. 이름을 센 값에 맞춥니다
+      { k: '공연', v: String(c.eventCount ?? 0) },
       { k: '교류 동아리', v: String(c.connectionCount ?? 0) },
     ],
     about: c.intro || c.tagline || '',
@@ -114,7 +115,13 @@ function eventSub(e: ServerEvent, past: boolean): string {
   if (e.startsAt) {
     const d = new Date(e.startsAt)
     const day = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()]
-    const date = `${d.getMonth() + 1}.${d.getDate()} (${day})`
+    /*
+      지난 공연에는 해를 붙입니다. 안 붙이면 작년 12월 공연이 「12.28」
+      로만 떠서 올해 것처럼 읽힙니다 — 동아리는 같은 공연을 해마다
+      하므로 그 둘이 구별이 안 됩니다.
+    */
+    const sameYear = d.getFullYear() === new Date().getFullYear()
+    const date = `${sameYear ? '' : `${d.getFullYear()}. `}${d.getMonth() + 1}.${d.getDate()} (${day})`
     bits.push(past ? date : `${date} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`)
   }
   if (e.venueName) bits.push(e.venueName)
