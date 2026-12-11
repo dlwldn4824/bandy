@@ -111,6 +111,8 @@ const USER_ACTIONS = new Set([
   // 계정 삭제 — 미리 보기와 실제 삭제
   'delete-account-preview',
   'delete-account',
+  // 나가기 전에 동아리가 같이 닫히는지 미리 봅니다
+  'leave-preview',
 ])
 const ADMIN_ACTIONS = new Set(['admin-verifications'])
 
@@ -693,6 +695,31 @@ async function handleHandOverAndLeave(db, body, uid) {
 }
 
 /**
+ * 동아리를 닫습니다 — 문서와 그 동아리에 매달린 줄까지.
+ *
+ * 마지막 한 사람이 나가거나 계정을 지울 때 부릅니다. 동아리만 지우고
+ * 나머지를 두면 공연은 목록에 남아 예매를 받고, 챔한 사람은 없는 동아리를
+ * 챔한 채로 있고, 신청은 받아 줄 사람이 없는 채로 남습니다.
+ *
+ * 예매(`eventReservations`)는 건드리지 않습니다 — 관객의 거래 기록이라
+ * 동아리가 닫힌다고 지울 것이 아닙니다.
+ */
+async function closeClub(db, clubId, clubName) {
+  const [events, follows, joins] = await Promise.all([
+    db.collection(CLUB_EVENTS_COLLECTION).where('clubId', '==', clubId).get(),
+    db.collection(CLUB_FOLLOWS_COLLECTION).where('clubId', '==', clubId).get(),
+    db.collection(CLUB_JOINS_COLLECTION).where('clubId', '==', clubId).get(),
+  ])
+  await Promise.all([
+    ...events.docs.map((d) => db.collection(CLUB_EVENTS_COLLECTION).doc(d.id).delete()),
+    ...follows.docs.map((d) => db.collection(CLUB_FOLLOWS_COLLECTION).doc(d.id).delete()),
+    ...joins.docs.map((d) => db.collection(CLUB_JOINS_COLLECTION).doc(d.id).delete()),
+  ])
+  await db.collection(CLUBS_COLLECTION).doc(clubId).delete()
+  return { clubId, clubName, eventCount: events.size }
+}
+
+/**
  * 그냥 나가기.
  *
  * 마지막 운영진인데 남은 사람이 있으면 막습니다 — 그 동아리는 공연도 못
@@ -706,16 +733,67 @@ async function handleLeave(db, body, uid) {
   const mine = await readMember(db, clubId, uid)
   if (!mine) return { status: 200, json: { ok: true } }
 
-  if (mine.role === 'manager') {
-    const rows = await listMembers(db, clubId)
-    const managers = rows.filter((r) => r.role === 'manager')
-    if (managers.length <= 1 && rows.length > 1) {
-      return { status: 409, json: { ok: false, error: 'hand_over_first' } }
-    }
+  const rows = await listMembers(db, clubId)
+
+  /*
+    부원이 나 하나면 동아리도 같이 닫습니다.
+
+    전에는 그냥 나갔고, 그러면 `clubs` 문서와 공연이 **주인 없이** 남았습니다.
+    이름은 잡혀 있는데 아무도 손댈 수 없어서, 같은 동아리를 다시 등록할
+    수도 없습니다. 화면은 그 자리에서 「동아리를 닫으려면 문의해 주세요」 라고
+    했는데 밴디에는 문의 창구가 없습니다 — 막아 놓고 길이 없었습니다.
+  */
+  if (rows.length <= 1) {
+    const closed = await closeClub(db, clubId, mine.clubName || clubId)
+    await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, uid)).delete()
+    return { status: 200, json: { ok: true, closedClub: closed } }
+  }
+
+  // 부원이 남아 있는데 운영진이 나뿐이면 막습니다 — 이때는 넘길 상대가 있습니다
+  if (mine.role === 'manager' && rows.filter((r) => r.role === 'manager').length <= 1) {
+    return { status: 409, json: { ok: false, error: 'hand_over_first' } }
   }
 
   await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, uid)).delete()
   return { status: 200, json: { ok: true } }
+}
+
+/**
+ * 나가기 전에 무엇이 같이 닫히는지.
+ *
+ * 「나가면 동아리도 사라집니다」 를 누른 뒤에 알게 되면 늦습니다. 시트가
+ * 동아리 이름과 공연 개수를 적을 수 있게 미리 돌려줍니다.
+ */
+async function handleLeavePreview(db, body, uid) {
+  const clubId = normalizeText(body.clubId, 80)
+  if (!clubId) return { status: 400, json: { ok: false, error: 'club_id_required' } }
+
+  const mine = await readMember(db, clubId, uid)
+  if (!mine) return { status: 403, json: { ok: false, error: 'not_member' } }
+
+  const rows = await listMembers(db, clubId)
+  const closesClub = rows.length <= 1
+  const events = closesClub
+    ? await db.collection(CLUB_EVENTS_COLLECTION).where('clubId', '==', clubId).get()
+    : null
+
+  return {
+    status: 200,
+    json: {
+      ok: true,
+      plan: {
+        clubId,
+        clubName: mine.clubName || clubId,
+        closesClub,
+        eventCount: events ? events.size : 0,
+        // 부원이 남았는데 운영진이 나뿐 — 넘길 사람을 먼저 골라야 합니다
+        handOverFirst:
+          !closesClub &&
+          mine.role === 'manager' &&
+          rows.filter((r) => r.role === 'manager').length <= 1,
+      },
+    },
+  }
 }
 
 
@@ -880,17 +958,7 @@ async function handleDeleteAccount(db, body, uid) {
   // 혼자인 동아리는 동아리째로. 그 동아리의 공연·팔로우·신청까지 같이
   // 지웁니다 — 동아리가 없는데 남아 있으면 아무도 손댈 수 없는 줄입니다.
   for (const club of plan.solo) {
-    const [events, follows, joins] = await Promise.all([
-      db.collection(CLUB_EVENTS_COLLECTION).where('clubId', '==', club.clubId).get(),
-      db.collection(CLUB_FOLLOWS_COLLECTION).where('clubId', '==', club.clubId).get(),
-      db.collection(CLUB_JOINS_COLLECTION).where('clubId', '==', club.clubId).get(),
-    ])
-    await Promise.all([
-      ...events.docs.map((d) => db.collection(CLUB_EVENTS_COLLECTION).doc(d.id).delete()),
-      ...follows.docs.map((d) => db.collection(CLUB_FOLLOWS_COLLECTION).doc(d.id).delete()),
-      ...joins.docs.map((d) => db.collection(CLUB_JOINS_COLLECTION).doc(d.id).delete()),
-    ])
-    await db.collection(CLUBS_COLLECTION).doc(club.clubId).delete()
+    await closeClub(db, club.clubId, club.clubName)
   }
 
   /*
@@ -1415,6 +1483,9 @@ export async function handleClubJoinsRequest(req, res) {
         break
       case 'leave':
         result = await handleLeave(db, body, uid)
+        break
+      case 'leave-preview':
+        result = await handleLeavePreview(db, body, uid)
         break
       case 'claim-venue':
         result = await handleClaimVenue(db, body, uid)

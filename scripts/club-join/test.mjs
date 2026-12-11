@@ -373,6 +373,27 @@ const resGone = await callEv(null, 'my-reservations', { name: '부원', phone: '
 if (resGone.data.reservations?.length !== 0) { console.log('  ✗ 예매가 남았습니다:', resGone.data.reservations?.length); fails++ }
 else console.log('  아직 안 지난 공연의 예매는 지워짐')
 
+console.log('  ── 넘길 사람이 없으면 막지 않고 동아리를 닫습니다 ──')
+/**
+ * 전에는 여기서 화면이 「동아리를 닫으려면 문의해 주세요」 라고 했습니다.
+ * 밴디에는 문의 창구가 없어서 막아 놓고 길이 없었고, 서버는 그냥 나가게
+ * 두어서 주인 없는 동아리가 남았습니다. 둘 다 고칩니다.
+ */
+await callEv(tokenG, 'club-upsert-event', { clubId: soloId, title: '닫기 전 공연', startsAt: Date.now() + 5 * 86400000 })
+const lp = check('나가기 미리 보기', await call(tokenG, 'leave-preview', { clubId: soloId }), 200)
+console.log('  →', JSON.stringify(lp.data.plan))
+if (lp.data.plan?.closesClub !== true) { console.log('  ✗ 동아리가 닫힌다고 알려 주지 않았습니다'); fails++ }
+if (lp.data.plan?.eventCount !== 1) { console.log('  ✗ 공연 개수가 1개여야 하는데', lp.data.plan?.eventCount); fails++ }
+const closed = check('혼자면 그냥 나가짐', await call(tokenG, 'leave', { clubId: soloId }), 200)
+if (!closed.data.closedClub) { console.log('  ✗ 동아리가 같이 닫혔다고 안 돌려줬습니다'); fails++ }
+else console.log(`  같이 닫힘: ${closed.data.closedClub.clubName} · 공연 ${closed.data.closedClub.eventCount}개`)
+const K = 'kakao_after_close'
+const tokenK = issueSessionToken(K)
+check('닫힌 뒤 같은 이름을 다시 등록', await call(tokenK, 'claim', { clubName: '혼자밴드', school: '혼자대', userName: '또다른', userInitial: '또' }), 200)
+const evClosed = await callEv(tokenK, 'list', { clubId: soloId })
+if (evClosed.data.events?.length !== 0) { console.log('  ✗ 닫힌 동아리의 공연이 남았습니다:', evClosed.data.events?.length); fails++ }
+else console.log('  닫힌 동아리의 공연도 같이 지워짐')
+
 console.log('  ── 마지막 운영진인데 부원이 남아 있으면 ──')
 const H = 'kakao_last_manager'
 const I = 'kakao_only_member'
