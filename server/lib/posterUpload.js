@@ -12,10 +12,15 @@ import crypto from 'crypto'
  * 두 군데를 다 챙겨야 하고 요금도 두 군데서 나옵니다. 한곳으로 모읍니다.
  *
  * 필요한 환경 변수:
- *   SUPABASE_DB_URL             연결 주소. 여기서 프로젝트 ref 를 읽어
- *                               저장소 주소(https://<ref>.supabase.co)를 짓습니다
+ *   SUPABASE_URL                저장소가 있는 프로젝트 주소
+ *                               (https://<ref>.supabase.co). 비밀이 아닙니다
  *   SUPABASE_SERVICE_ROLE_KEY   올리고 지우는 데 필요합니다. 읽기는 통이
  *                               공개라 키가 없어도 됩니다
+ *
+ * SUPABASE_URL 이 없으면 SUPABASE_DB_URL 의 사용자 이름(postgres.<ref>)에서
+ * 읽습니다. 한 군데만 적어 두면 되게 해 주는 편의지, 둘이 어긋날 때는
+ * 적어 둔 쪽(SUPABASE_URL)을 믿습니다 — 연결 주소는 데이터베이스를 옮기면
+ * 같이 바뀌는데 저장소는 그대로일 수 있습니다.
  */
 
 /** 서버리스 함수가 받을 수 있는 몸통이 넉넉하지 않습니다. 브라우저에서 줄여 보냅니다. */
@@ -66,6 +71,17 @@ export function bytesFromDataUrl(value) {
  * 어긋나서 엉뚱한 프로젝트에 올리는 일을 아예 없앱니다.
  */
 function projectRef() {
+  // 적어 둔 것이 먼저입니다
+  const given = process.env.SUPABASE_URL
+  if (given) {
+    try {
+      const m = new URL(given).hostname.match(/^([a-z0-9]+)\.supabase\.co$/)
+      if (m) return m[1]
+    } catch {
+      /* 모양이 이상하면 아래로 */
+    }
+  }
+
   const raw = process.env.SUPABASE_DB_URL
   if (!raw) return ''
   try {
