@@ -3,7 +3,11 @@ import { useNavigate } from 'react-router-dom'
 import SectionHeader from '../components/SectionHeader.tsx'
 import Icon from '../components/Icon.tsx'
 import { P } from '../paths.ts'
-import { mapShows, type MapShow } from '../../mocks/bandyLight.ts'
+import { mapShows as demoShows, type MapShow } from '../../mocks/bandyLight.ts'
+import { DEMO } from '../demo.ts'
+
+/** 지도와 같은 자리 — 적어 둔 공연이 운영 달력에도 찍혔습니다 */
+const mapShows: MapShow[] = DEMO ? demoShows : []
 import {
   WEEKDAY_LABELS,
   dayLabel,

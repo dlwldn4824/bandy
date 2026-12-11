@@ -12,6 +12,7 @@ import ConnectedResult from '../components/ConnectedResult.tsx'
 import { P } from '../paths.ts'
 import { useRemembered } from '../local/remember.ts'
 import { useRole } from '../auth/role.ts'
+import { DEMO } from '../demo.ts'
 import { subjectParticle, withParticle } from '../korean.ts'
 import type { ReceivedProposal } from '../../mocks/bandyLight.ts'
 import {
@@ -60,7 +61,7 @@ const S25ClubOps = () => {
 
   const tabs: { key: TabKey; label: string }[] = [
     { key: 'recruit', label: '팀 구해요' },
-    { key: 'received', label: `받은 제안 ${myClub.received}` },
+    { key: 'received', label: DEMO ? `받은 제안 ${myClub.received}` : '받은 제안' },
     ...(isManager ? [{ key: 'sent' as TabKey, label: '보낸 제안' }] : []),
   ]
 
@@ -101,11 +102,24 @@ export default S25ClubOps
 const RecruitTab = () => {
   const navigate = useNavigate()
   const { isManager } = useRole()
+  const posts = DEMO ? recruitPosts : []
+  const suggest = DEMO ? suggestedClubs : []
 
   return (
     <>
+      {/*
+        적어 둔 모집 글을 조건 없이 그리고 있었습니다. 운영에서 렉사·
+        손아름 같은 없는 동아리가 「2팀 구해요」 하고 서 있었고, 제안을
+        보내면 아무 데도 가지 않았습니다. 모집 글은 아직 서버에 길이
+        없습니다 — 없다고 말하는 편이 낫습니다.
+      */}
+      {!DEMO && posts.length === 0 && (
+        <p className="l2__empty">
+          아직 올라온 모집 글이 없어요. 아래에서 먼저 올려 보세요.
+        </p>
+      )}
       <div className="l2__posts">
-        {recruitPosts.map((post) => (
+        {posts.map((post) => (
           <div key={post.id} className="lui-card l2-post">
             <div className="l2-post__head">
               <span className="l2-post__avatar">{post.initial}</span>
@@ -162,10 +176,15 @@ const RecruitTab = () => {
         ))}
       </div>
 
+      {/*
+        거리와 「작년 합동 이력」 은 적어 둔 값입니다. 셀 길이 아직
+        없는데 그려 두면, 보는 사람은 밴디가 재어 본 줄 압니다.
+      */}
       <div className="l2__gap-28" />
       <SectionHeader title="이런 동아리는 어때요" aside="더보기" onAside={() => navigate(P.search)} />
+      {suggest.length === 0 && <p className="l2__empty">아직 추천할 동아리가 없어요.</p>}
       <div className="l2__suggest">
-        {suggestedClubs.map((club) => (
+        {suggest.map((club) => (
           <div key={club.name} className="lui-card l2-sug">
             <span className="l2-sug__avatar">{club.initial}</span>
             <span className="l2-sug__name">{club.name}</span>
@@ -205,14 +224,22 @@ const ReceivedTab = () => {
   // 수락한 순간 이 화면 위에 「연결되었어요」 가 덮입니다 (C4)
   const [celebrating, setCelebrating] = useState<ReceivedProposal | null>(null)
 
-  const waiting = receivedProposals.waiting.filter((p) => !accepted.includes(p.id))
+  /*
+    적어 둔 제안을 조건 없이 그렸습니다. 운영에서 오지도 않은 제안이
+    「답을 기다리는 중」 으로 서 있었고, 수락을 누르면 없는 동아리와
+    연결되었다고 했습니다. 서버의 inbox 와 아직 안 이어서, 지금은
+    비어 있는 편이 맞습니다.
+  */
+  const inbox = DEMO ? receivedProposals : { waiting: [], past: [], notice: '' }
+
+  const waiting = inbox.waiting.filter((p) => !accepted.includes(p.id))
   const past = [
-    ...receivedProposals.waiting
+    ...inbox.waiting
       .filter((p) => accepted.includes(p.id))
       .map((p) => ({ id: p.id, initial: p.initial, club: p.club, sub: p.title, state: '수락함' as const })),
-    ...receivedProposals.past,
+    ...inbox.past,
   ]
-  const target = receivedProposals.waiting.find((p) => p.id === confirming)
+  const target = inbox.waiting.find((p) => p.id === confirming)
 
   return (
     <>
@@ -292,7 +319,7 @@ const ReceivedTab = () => {
       </div>
 
       <div className="l2__gap-18" />
-      <p className="lui-note l2__note">{receivedProposals.notice}</p>
+      {inbox.notice && <p className="lui-note l2__note">{inbox.notice}</p>}
 
       <Sheet open={!!target} title="이 제안을 수락할까요?" onClose={() => setConfirming(null)}>
         <p className="l2-sheet__text">
@@ -334,8 +361,10 @@ const SentTab = () => {
   const [cancelled, setCancelled] = useState<string[]>([])
   const [confirming, setConfirming] = useState<string | null>(null)
 
-  const waiting = sentProposals.waiting.filter((p) => !cancelled.includes(p.id))
-  const target = sentProposals.waiting.find((p) => p.id === confirming)
+  const sent = DEMO ? sentProposals : { waiting: [], answered: [], more: null }
+
+  const waiting = sent.waiting.filter((p) => !cancelled.includes(p.id))
+  const target = sent.waiting.find((p) => p.id === confirming)
 
   return (
     <>
@@ -387,10 +416,10 @@ const SentTab = () => {
       )}
 
       <div className="l2__gap-28" />
-      <SectionHeader title="답이 온 제안" aside={String(sentProposals.answered.length)} />
+      <SectionHeader title="답이 온 제안" aside={String(sent.answered.length)} />
       <div className="l2__gap-12" />
       <div className="l2__posts">
-        {sentProposals.answered.map((p) => (
+        {sent.answered.map((p) => (
           <div key={p.id} className="lui-card l2-post">
             <button
               type="button"
@@ -441,8 +470,8 @@ const SentTab = () => {
       <button type="button" className="lui-card l2-more" onClick={() => navigate(P.search)}>
         <span className="l2-more__plus">+</span>
         <span className="l2-post__who">
-          <span className="l2-post__club">{sentProposals.more.title}</span>
-          <span className="l2-post__clubsub">{sentProposals.more.sub}</span>
+          <span className="l2-post__club">{sent.more?.title ?? '함께 공연할 팀 찾기'}</span>
+          <span className="l2-post__clubsub">{sent.more?.sub ?? '동아리를 찾아 제안을 보냅니다'}</span>
         </span>
         <Icon name="chevron-right" size={18} className="l2-more__chev" />
       </button>

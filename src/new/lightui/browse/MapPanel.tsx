@@ -4,7 +4,21 @@ import SectionHeader from '../components/SectionHeader.tsx'
 import ShowMap from '../components/ShowMap.tsx'
 import Icon from '../components/Icon.tsx'
 import { P } from '../paths.ts'
-import { mapShows, mapHome, myLocation, mapFilters, type MapShow } from '../../mocks/bandyLight.ts'
+import {
+  mapShows as demoShows,
+  mapHome,
+  myLocation,
+  mapFilters,
+  type MapShow,
+} from '../../mocks/bandyLight.ts'
+import { DEMO } from '../demo.ts'
+
+/**
+ * 적어 둔 공연을 조건 없이 핀으로 꽂고 있었습니다. 운영에서 열면
+ * 노원 한복판에 있지도 않은 공연이 떠 있었고, 눌러서 예매까지
+ * 갔습니다. 둘러보기 목록은 이미 비는데 지도만 남아 있었습니다.
+ */
+const mapShows: MapShow[] = DEMO ? demoShows : []
 import './MapPanel.css'
 
 /**

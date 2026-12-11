@@ -322,3 +322,11 @@
   text-decoration: underline;
   margin-left: 2px;
 }
+
+/* 아직 보여 줄 것이 없는 묶음 */
+.l2__empty {
+  padding: 22px 4px;
+  font-size: 14px;
+  color: var(--lui-sub);
+  text-align: center;
+}
