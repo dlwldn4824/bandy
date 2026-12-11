@@ -14,6 +14,19 @@
  */
 
 import pg from 'pg'
+import dotenv from 'dotenv'
+
+/*
+  .env.local 에서 읽습니다.
+
+  연결 주소에는 데이터베이스 비밀번호가 들어 있습니다. 그걸 터미널에
+  적거나 대화에 붙여 넣으면 기록에 남습니다. 파일에 두고 여기서 읽으면
+  아무 데도 안 남습니다.
+
+  `npx vercel env pull` 로 버셀에 넣어 둔 값을 그대로 받아올 수 있습니다.
+*/
+dotenv.config({ path: '.env.local' })
+dotenv.config()
 
 const COLLECTIONS = [
   'clubs', 'clubEvents', 'clubMembers', 'clubJoins', 'clubFollows',
