@@ -3,6 +3,16 @@ import { verifyAdminToken, getBearerToken } from './adminToken.js'
 import { verifySessionToken } from './sessionToken.js'
 import { normalizeText, slugify, CLUBS_COLLECTION, normalizeCategory } from './bandyCore.js'
 import crypto from 'crypto'
+import {
+  SCHOOL_MAIL_RE,
+  CODE_TTL_MS,
+  MAX_ATTEMPTS,
+  RESEND_COOLDOWN_MS,
+  mailConfigured,
+  hashCode,
+  newCode,
+  sendSchoolCode,
+} from './schoolMail.js'
 
 /**
  * 동아리 참여 · 생성 신청, 그리고 부원 명단.
@@ -12,7 +22,13 @@ import crypto from 'crypto'
  * 사람이 각자 폰으로 들어오면 신청이 서로에게 보이지 않습니다.
  *
  *   있는 동아리  → 참여 신청 → 그 동아리 **운영진**이 받아 주면 부원
- *   없는 동아리  → 생성 신청 → **밴디**(운영자 토큰)가 확인하면 첫 운영진
+ *   없는 동아리  → 등록하면 **그 자리에서** 내 동아리고 내가 운영자
+ *
+ * 전에는 등록도 밴디가 확인해 줘야 했습니다. 확인하는 방법이 「동아리 공식
+ * 인스타그램 계정에서 코드를 밴디로 보내기」 였는데, 그건 실제로는 못 합니다 —
+ * 밴디 계정이 DM 을 받아야 하고 사람이 봐야 하고 동아리는 그동안 기다립니다.
+ * 그래서 등록은 기다림 없이 끝내고, **딱지**를 따로 뒀습니다. 학교 메일로
+ * 인증하면 학교 딱지가 붙습니다. 학교가 없는 밴드는 딱지 없이 그냥 씁니다.
  *
  * 누가 눌렀는지는 몸통에 적힌 값이 아니라 `sessionToken` 의 uid 로 봅니다.
  * 적어 보낸 값을 믿으면 남의 신청을 자기 것으로 승인할 수 있습니다.
@@ -24,9 +40,23 @@ import crypto from 'crypto'
 
 export const CLUB_JOINS_COLLECTION = 'clubJoins'
 export const CLUB_MEMBERS_COLLECTION = 'clubMembers'
+export const CLUB_VERIFY_COLLECTION = 'clubVerifications'
+
+/**
+ * 운영진 수 한도.
+ *
+ * 운영진은 돈과 남의 공연을 건드립니다 — 정산 계좌를 고치고, 공연을 내리고,
+ * 부원을 받습니다. 한 동아리에서 그 권한을 가진 사람이 끝없이 늘어나면
+ * 누가 무엇을 했는지 아무도 모릅니다. 집행부 크기(회장·부회장·총무·기획·
+ * 회계)보다 넉넉하게 두되, 무제한은 아닙니다.
+ */
+export const MANAGER_LIMIT = 10
 
 const USER_ACTIONS = new Set([
+  'claim',
   'create',
+  'verify-school-send',
+  'verify-school-check',
   'mine',
   'cancel',
   'membership',
@@ -38,7 +68,7 @@ const USER_ACTIONS = new Set([
   'leave',
   'claim-venue',
 ])
-const ADMIN_ACTIONS = new Set(['admin-pending', 'admin-decide'])
+const ADMIN_ACTIONS = new Set(['admin-verifications'])
 
 /**
  * Firestore 문서 id 로 쓸 수 있게 다듬습니다.
@@ -121,6 +151,16 @@ function serializeMember(data = {}) {
   }
 }
 
+function membershipOf(clubId, clubName, row) {
+  return {
+    kind: row.kind === 'venue' ? 'venue' : 'club',
+    clubId,
+    clubName,
+    role: row.role === 'manager' ? 'manager' : 'member',
+    code: joinCodeFor(clubId, clubName),
+  }
+}
+
 async function readMember(db, clubId, userId) {
   const snap = await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, userId)).get()
   return snap.exists ? snap.data() : null
@@ -141,37 +181,119 @@ async function requireManager(db, clubId, uid) {
 
 /* ─────────────────────────── 신청 ─────────────────────────── */
 
-async function handleCreate(db, body, uid) {
-  const kind = body.kind === 'create' ? 'create' : 'join'
+/**
+ * 동아리 등록 — **그 자리에서 내 동아리가 되고 내가 운영자입니다.**
+ *
+ * 기다리는 단계를 없앴습니다. 먼저 등록한 사람이 운영자이고, 딱지는 따로
+ * 받습니다(`verify-school-*`). 딱지가 없어도 동아리는 돌아갑니다 — 부원을
+ * 받고 공연을 올립니다. 딱지는 「이 사람이 진짜 그 학교 사람인가」 를
+ * 보는 사람에게 말해 주는 것이지, 쓰게 해 주는 열쇠가 아닙니다.
+ *
+ * 이름이 이미 잡혀 있으면 여기서 가로채지 않습니다. 그 동아리에 참여
+ * 신청을 보내는 게 맞는 길이라, 어느 쪽인지 화면이 고르게 돌려줍니다.
+ */
+async function handleClaim(db, body, uid) {
   const clubName = normalizeText(body.clubName, 60)
   if (!clubName) return { status: 400, json: { ok: false, error: 'club_name_required' } }
 
-  const clubId = kind === 'join'
-    ? normalizeText(body.clubId, 80) || slugify(clubName, 'club')
-    : slugify(clubName, 'club')
+  const clubId = slugify(clubName, 'club')
+  const school = normalizeText(body.school, 60)
 
-  // 이미 부원이면 신청이 아니라 소속을 돌려줍니다 — 두 번 들어갈 일은 없습니다
+  const clubRef = db.collection(CLUBS_COLLECTION).doc(clubId)
+  const existing = await clubRef.get()
+
+  if (existing.exists) {
+    const data = existing.data() || {}
+    // 이미 그 동아리 사람이면 등록이 아니라 소속을 돌려줍니다
+    const mine = await readMember(db, clubId, uid)
+    if (mine) {
+      return {
+        status: 200,
+        json: { ok: true, alreadyMember: true, membership: membershipOf(clubId, data.name || clubName, mine) },
+      }
+    }
+    return {
+      status: 409,
+      json: {
+        ok: false,
+        error: 'name_taken',
+        club: { id: clubId, name: data.name || clubName, university: data.university || '', verified: data.verified === true },
+      },
+    }
+  }
+
+  const now = new Date()
+  await clubRef.set({
+    name: clubName,
+    university: school,
+    category: normalizeCategory(''),
+    tagline: '',
+    intro: '',
+    tags: [],
+    // 모르는 값은 비워 둡니다 — 부원 수도 창단 연도도 운영진이 채웁니다
+    memberCount: null,
+    foundedYear: null,
+    emblem: '',
+    accent: '',
+    instagram: '',
+    contactEmail: '',
+    openToExchange: true,
+    connectionCount: 0,
+    eventCount: 0,
+    // 딱지 — 학교 메일 인증 전까지는 없습니다
+    verified: false,
+    verifiedBy: '',
+    verifiedDomain: '',
+    claimedBy: uid,
+    createdAt: now,
+    updatedAt: now,
+  })
+
+  await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, uid)).set({
+    clubId,
+    clubName,
+    userId: uid,
+    name: normalizeText(body.userName, 40),
+    initial: normalizeText(body.userInitial, 4),
+    school,
+    kind: 'club',
+    role: 'manager',
+    joinedAt: Date.now(),
+  })
+
+  return {
+    status: 200,
+    json: {
+      ok: true,
+      membership: { kind: 'club', clubId, clubName, role: 'manager', code: joinCodeFor(clubId, clubName) },
+    },
+  }
+}
+
+/**
+ * 참여 신청 — 있는 동아리에 부원으로 들어가기.
+ *
+ * 팔로우와 다릅니다. 팔로우는 누구나(관객도) 바로 하고, 부원은 그 동아리
+ * 운영진이 받아 줘야 됩니다. 명단에 모르는 사람이 서면 그 명단을 믿을 수
+ * 없게 되니까요.
+ */
+async function handleCreate(db, body, uid) {
+  const clubName = normalizeText(body.clubName, 60)
+  if (!clubName) return { status: 400, json: { ok: false, error: 'club_name_required' } }
+
+  const clubId = normalizeText(body.clubId, 80) || slugify(clubName, 'club')
+
   const already = await readMember(db, clubId, uid)
   if (already) {
     return {
       status: 200,
-      json: {
-        ok: true,
-        alreadyMember: true,
-        membership: {
-          kind: 'club',
-          clubId,
-          clubName: already.clubName || clubName,
-          role: already.role === 'manager' ? 'manager' : 'member',
-          code: joinCodeFor(clubId, already.clubName || clubName),
-        },
-      },
+      json: { ok: true, alreadyMember: true, membership: membershipOf(clubId, already.clubName || clubName, already) },
     }
   }
 
   const id = joinDocId(clubId, uid)
   const doc = {
-    kind,
+    kind: 'join',
     clubId,
     clubName,
     school: normalizeText(body.school, 60),
@@ -180,8 +302,7 @@ async function handleCreate(db, body, uid) {
     userInitial: normalizeText(body.userInitial, 4),
     state: 'pending',
     reason: '',
-    // 생성 신청에만 — 동아리 공식 계정에서 이 코드를 보내 달라고 합니다
-    code: kind === 'create' ? `BANDY-${String(crypto.randomInt(1_000_000)).padStart(6, '0')}` : '',
+    code: '',
     createdAt: Date.now(),
     decidedAt: null,
     decidedBy: '',
@@ -191,7 +312,7 @@ async function handleCreate(db, body, uid) {
   return { status: 200, json: { ok: true, request: serializeJoin(id, doc) } }
 }
 
-async function handleMine(db, _body, uid) {
+async function handleMine(db, body, uid) {
   const snap = await db
     .collection(CLUB_JOINS_COLLECTION)
     .where('userId', '==', uid)
@@ -199,7 +320,27 @@ async function handleMine(db, _body, uid) {
   const rows = snap.docs
     .map((d) => serializeJoin(d.id, d.data()))
     .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
-  return { status: 200, json: { ok: true, request: rows[0] || null } }
+
+  const top = rows[0] || null
+
+  /**
+   * 기다리던 생성 신청은 그 자리에서 동아리가 됩니다.
+   *
+   * 등록이 즉시가 되기 전에 신청을 보낸 사람이 있습니다. 그대로 두면 영영
+   * 「확인 중」 으로 남습니다 — 확인해 줄 자리가 없어졌으니까요. 다시 신청
+   * 하라고 하는 대신 여기서 넘깁니다.
+   */
+  if (top && top.kind === 'create' && top.state === 'pending') {
+    const claimed = await handleClaim(db, { clubName: top.clubName, school: top.school }, uid)
+    await db.collection(CLUB_JOINS_COLLECTION).doc(top.id).delete()
+    if (claimed.json?.ok) {
+      return { status: 200, json: { ok: true, request: null, membership: claimed.json.membership } }
+    }
+    // 이름이 그 사이에 잡혔으면 신청은 사라지고 참여 신청을 새로 보내야 합니다
+    return { status: 200, json: { ok: true, request: null, nameTaken: claimed.json?.club ?? null } }
+  }
+
+  return { status: 200, json: { ok: true, request: top } }
 }
 
 async function handleCancel(db, body, uid) {
@@ -335,11 +476,16 @@ async function handleSetRole(db, body, uid) {
   const target = await readMember(db, clubId, userId)
   if (!target) return { status: 404, json: { ok: false, error: 'member_not_found' } }
 
+  const rows = await listMembers(db, clubId)
+  const managers = rows.filter((r) => r.role === 'manager')
+
   if (role === 'member' && target.role === 'manager') {
-    const rows = await listMembers(db, clubId)
-    const managers = rows.filter((r) => r.role === 'manager')
     // 마지막 운영진이 내려가면 공연도 못 올리고 정산도 못 받는 동아리가 남습니다
     if (managers.length <= 1) return { status: 409, json: { ok: false, error: 'last_manager' } }
+  }
+
+  if (role === 'manager' && target.role !== 'manager' && managers.length >= MANAGER_LIMIT) {
+    return { status: 409, json: { ok: false, error: 'manager_limit', limit: MANAGER_LIMIT } }
   }
 
   await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, userId)).update({ role })
@@ -424,90 +570,159 @@ async function handleClaimVenue(db, body, uid) {
   }
 }
 
-/* ───────────────────── 생성 신청 (밴디 확인) ───────────────────── */
+/* ───────────────────── 학교 딱지 ───────────────────── */
 
-async function handleAdminPending(db) {
-  const snap = await db
-    .collection(CLUB_JOINS_COLLECTION)
-    .where('kind', '==', 'create')
-    .where('state', '==', 'pending')
-    .get()
-  const requests = snap.docs
-    .map((d) => serializeJoin(d.id, d.data()))
-    .sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime())
-  return { status: 200, json: { ok: true, requests } }
-}
+/**
+ * 학교 메일로 코드 받기.
+ *
+ * `ac.kr` 메일함은 그 학교 사람만 엽니다. 자동으로 되는 인증은 이것 하나라
+ * 이것만 둡니다 — 사람이 DM 을 읽어 줘야 하는 인증은 결국 아무도 못 합니다.
+ *
+ * 메일 설정이 없으면 코드를 화면으로 돌려줍니다. 로그인과 같은 방식입니다.
+ */
+async function handleVerifySchoolSend(db, body, uid) {
+  const clubId = normalizeText(body.clubId, 80)
+  if (!clubId) return { status: 400, json: { ok: false, error: 'club_id_required' } }
 
-async function handleAdminDecide(db, body) {
-  const id = normalizeText(body.requestId, 200)
-  const state = body.state === 'approved' ? 'approved' : body.state === 'rejected' ? 'rejected' : ''
-  if (!id || !state) return { status: 400, json: { ok: false, error: 'invalid_input' } }
+  const denied = await requireManager(db, clubId, uid)
+  if (denied) return denied
 
-  const reason = normalizeText(body.reason, 200)
-  if (state === 'rejected' && !reason) {
-    return { status: 400, json: { ok: false, error: 'reason_required' } }
-  }
+  const email = normalizeText(body.email, 120).toLowerCase()
+  const match = email.match(SCHOOL_MAIL_RE)
+  // 학교 메일이 아니면 증명되는 게 없습니다
+  if (!match) return { status: 400, json: { ok: false, error: 'not_a_school_mail' } }
+  const domain = match[1].toLowerCase()
 
-  const ref = db.collection(CLUB_JOINS_COLLECTION).doc(id)
-  const snap = await ref.get()
-  if (!snap.exists) return { status: 404, json: { ok: false, error: 'request_not_found' } }
-  const req = snap.data()
-  if (req.kind !== 'create') return { status: 400, json: { ok: false, error: 'not_a_create_request' } }
-  if (req.state !== 'pending') return { status: 409, json: { ok: false, error: 'already_decided' } }
+  const clubSnap = await db.collection(CLUBS_COLLECTION).doc(clubId).get()
+  if (!clubSnap.exists) return { status: 404, json: { ok: false, error: 'club_not_found' } }
+  const club = clubSnap.data() || {}
+  if (club.verified === true) return { status: 409, json: { ok: false, error: 'already_verified' } }
 
-  await ref.update({ state, reason, decidedAt: Date.now(), decidedBy: 'bandy' })
-
-  if (state === 'approved') {
-    // 동아리를 만든 사람이 첫 운영진입니다
-    await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(req.clubId, req.userId)).set({
-      clubId: req.clubId,
-      clubName: req.clubName || '',
-      userId: req.userId,
-      name: req.userName || '',
-      initial: req.userInitial || '',
-      school: req.school || '',
-      kind: 'club',
-      role: 'manager',
-      joinedAt: Date.now(),
-    })
-    /**
-     * 탐색 목록에도 올립니다.
-     *
-     * 처음에는 「반쯤 채운 동아리를 공개 목록에 바로 올리지 않는다」 고
-     * 빼 뒀는데, 그러면 **승인해 줘도 아무도 그 동아리에 들어올 수
-     * 없습니다.** 참여 신청은 목록에서 고른 동아리로만 보낼 수 있으니까요.
-     * 승인했다는 건 그 동아리가 있다는 뜻이니 목록에 있어야 맞습니다.
-     *
-     * 지어낸 값은 넣지 않습니다 — 부원 수도 창단 연도도 비워 두고, 운영진이
-     * 프로필에서 채웁니다(`/api/clubs` 의 update-profile). 이미 있는
-     * 동아리면 덮지 않습니다.
-     */
-    const clubRef = db.collection(CLUBS_COLLECTION).doc(req.clubId)
-    const club = await clubRef.get()
-    if (!club.exists) {
-      await clubRef.set({
-        name: req.clubName || req.clubId,
-        university: req.school || '',
-        category: normalizeCategory(''),
-        tagline: '',
-        intro: '',
-        tags: [],
-        memberCount: null,
-        foundedYear: null,
-        emblem: '',
-        accent: '',
-        instagram: '',
-        contactEmail: '',
-        openToExchange: true,
-        connectionCount: 0,
-        eventCount: 0,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      })
+  const ref = db.collection(CLUB_VERIFY_COLLECTION).doc(safeId(clubId))
+  const now = Date.now()
+  const prev = await ref.get()
+  if (prev.exists) {
+    const sentAt = prev.data()?.sentAt ?? 0
+    if (now - sentAt < RESEND_COOLDOWN_MS) {
+      return {
+        status: 429,
+        json: { ok: false, error: 'cooldown', retryAfterSec: Math.ceil((RESEND_COOLDOWN_MS - (now - sentAt)) / 1000) },
+      }
     }
   }
 
-  return { status: 200, json: { ok: true } }
+  const code = newCode()
+  await ref.set({
+    clubId,
+    clubName: club.name || clubId,
+    email,
+    domain,
+    codeHash: hashCode(email, code),
+    sentAt: now,
+    expiresAt: now + CODE_TTL_MS,
+    attempts: 0,
+    requestedBy: uid,
+  })
+
+  if (!mailConfigured()) {
+    return { status: 200, json: { ok: true, delivered: false, devCode: code, domain } }
+  }
+  try {
+    await sendSchoolCode(email, code, club.name || clubId)
+  } catch {
+    return { status: 502, json: { ok: false, error: 'send_failed' } }
+  }
+  return { status: 200, json: { ok: true, delivered: true, domain } }
+}
+
+/** 코드를 맞춰 보고 딱지를 답니다 */
+async function handleVerifySchoolCheck(db, body, uid) {
+  const clubId = normalizeText(body.clubId, 80)
+  const entered = normalizeText(body.code, 10)
+  if (!clubId || !/^\d{6}$/.test(entered)) {
+    return { status: 400, json: { ok: false, error: 'invalid_input' } }
+  }
+
+  const denied = await requireManager(db, clubId, uid)
+  if (denied) return denied
+
+  const ref = db.collection(CLUB_VERIFY_COLLECTION).doc(safeId(clubId))
+  const snap = await ref.get()
+  if (!snap.exists) return { status: 400, json: { ok: false, error: 'no_pending_code' } }
+  const row = snap.data() || {}
+
+  if ((row.expiresAt ?? 0) < Date.now()) {
+    await ref.delete()
+    return { status: 400, json: { ok: false, error: 'expired' } }
+  }
+  if ((row.attempts ?? 0) >= MAX_ATTEMPTS) {
+    await ref.delete()
+    return { status: 429, json: { ok: false, error: 'too_many_attempts' } }
+  }
+
+  // 길이가 같은 두 해시를 시간 일정하게 견줍니다
+  const given = Buffer.from(hashCode(row.email, entered), 'hex')
+  const want = Buffer.from(String(row.codeHash || ''), 'hex')
+  const ok = given.length === want.length && crypto.timingSafeEqual(given, want)
+  if (!ok) {
+    await ref.update({ attempts: (row.attempts ?? 0) + 1 })
+    return { status: 400, json: { ok: false, error: 'wrong_code' } }
+  }
+
+  await db.collection(CLUBS_COLLECTION).doc(clubId).update({
+    verified: true,
+    verifiedBy: 'school',
+    verifiedDomain: row.domain || '',
+    updatedAt: new Date(),
+  })
+  // 쓴 코드는 버리고, 어느 도메인으로 달렸는지만 남깁니다
+  await ref.set({
+    clubId,
+    clubName: row.clubName || clubId,
+    domain: row.domain || '',
+    school: '',
+    verifiedBy: uid,
+    verifiedAt: Date.now(),
+    state: 'done',
+  })
+
+  return { status: 200, json: { ok: true, verified: true, domain: row.domain || '' } }
+}
+
+/**
+ * 밴디가 보는 인증 기록.
+ *
+ * 자동으로 다는 딱지라 사람이 승인할 것은 없습니다. 대신 **어긋난 것**이
+ * 보여야 합니다 — 「광운대학교」 로 적어 놓고 다른 학교 메일로 인증한 경우.
+ * 그건 이름 선점이거나 적은 학교가 틀린 것이고, 둘 다 사람이 봐야 압니다.
+ */
+async function handleAdminVerifications(db) {
+  const [rows, clubs] = await Promise.all([
+    db.collection(CLUB_VERIFY_COLLECTION).get(),
+    db.collection(CLUBS_COLLECTION).get(),
+  ])
+  const byId = new Map(clubs.docs.map((d) => [d.id, d.data() || {}]))
+  const list = rows.docs
+    .map((d) => {
+      const r = d.data() || {}
+      const club = byId.get(r.clubId) || {}
+      return {
+        clubId: r.clubId || d.id,
+        clubName: club.name || r.clubName || r.clubId || d.id,
+        university: club.university || '',
+        domain: r.domain || '',
+        state: r.state === 'done' ? 'done' : 'pending',
+        verifiedAt: r.verifiedAt ? new Date(r.verifiedAt).toISOString() : null,
+      }
+    })
+    .sort((a, b) => String(b.verifiedAt || '').localeCompare(String(a.verifiedAt || '')))
+
+  const unverified = clubs.docs
+    .map((d) => ({ id: d.id, ...(d.data() || {}) }))
+    .filter((c) => c.verified !== true)
+    .map((c) => ({ clubId: c.id, clubName: c.name || c.id, university: c.university || '' }))
+
+  return { status: 200, json: { ok: true, verifications: list, unverified } }
 }
 
 /* ─────────────────────────── 입구 ─────────────────────────── */
@@ -542,8 +757,17 @@ export async function handleClubJoinsRequest(req, res) {
   try {
     let result
     switch (action) {
+      case 'claim':
+        result = await handleClaim(db, body, uid)
+        break
       case 'create':
         result = await handleCreate(db, body, uid)
+        break
+      case 'verify-school-send':
+        result = await handleVerifySchoolSend(db, body, uid)
+        break
+      case 'verify-school-check':
+        result = await handleVerifySchoolCheck(db, body, uid)
         break
       case 'mine':
         result = await handleMine(db, body, uid)
@@ -575,11 +799,8 @@ export async function handleClubJoinsRequest(req, res) {
       case 'claim-venue':
         result = await handleClaimVenue(db, body, uid)
         break
-      case 'admin-pending':
-        result = await handleAdminPending(db)
-        break
-      case 'admin-decide':
-        result = await handleAdminDecide(db, body)
+      case 'admin-verifications':
+        result = await handleAdminVerifications(db)
         break
       default:
         return res.status(400).json({ ok: false, error: 'unknown_action' })

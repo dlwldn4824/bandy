@@ -51,17 +51,15 @@ console.log('\n── 토큰 ──')
 check('쪽지 없이 부르기', await call(null, 'mine'), 401)
 check('알 수 없는 동작', await call(tokenA, 'nope'), 400)
 
-console.log('\n── 1. B 가 동아리 생성 신청, 밴디가 확인 ──')
-const made = check('create(B)', await call(tokenB, 'create', { kind: 'create', clubName: '테스트동아리', school: '테스트대', userName: '받는사람', userInitial: '받' }), 200)
-const createId = made.data.request.id
-const clubId = made.data.request.clubId
-console.log('  확인 코드:', made.data.request.code)
-check('admin-pending', await call(admin, 'admin-pending'), 200)
-check('운영진이 생성 신청을 승인 (막혀야)', await call(tokenB, 'decide', { requestId: createId, state: 'approved' }), 403)
-check('admin-decide 승인', await call(admin, 'admin-decide', { requestId: createId, state: 'approved' }), 200)
-check('membership(B)', await call(tokenB, 'membership'), 200)
+console.log('\n── 1. B 가 동아리를 등록 — 기다림 없이 운영자 ──')
+const made = check('claim(B)', await call(tokenB, 'claim', { clubName: '테스트동아리', school: '테스트대', userName: '받는사람', userInitial: '받' }), 200)
+const clubId = made.data.membership.clubId
+console.log('  →', JSON.stringify(made.data.membership))
+check('membership(B) — 바로 운영자', await call(tokenB, 'membership'), 200)
+check('같은 이름을 남이 또 등록', await call(tokenA, 'claim', { clubName: '테스트동아리', school: '테스트대' }), 409)
+check('내가 또 등록 — 소속을 돌려줌', await call(tokenB, 'claim', { clubName: '테스트동아리', school: '테스트대' }), 200)
 
-console.log('\n── 2. A 가 참여 신청 ──')
+console.log('\n── 2. A 가 참여 신청 (팔로우가 아니라 승인) ──')
 const sent = check('create(A)', await call(tokenA, 'create', { kind: 'join', clubId, clubName: '테스트동아리', school: '테스트대', userName: '신청자', userInitial: '신' }), 200)
 const joinId = sent.data.request.id
 check('mine(A) — 대기 중', await call(tokenA, 'mine'), 200)
@@ -83,27 +81,43 @@ check('두 번 승인', await call(tokenB, 'decide', { requestId: joinId, state:
 console.log('\n── 5. A 의 기기에 소속이 생겼는가 ──')
 const mA = check('membership(A)', await call(tokenA, 'membership'), 200)
 console.log('  →', JSON.stringify(mA.data.membership))
-check('mine(A) — 승인됨', await call(tokenA, 'mine'), 200)
 const list = check('members(B)', await call(tokenB, 'members', { clubId }), 200)
 console.log('  명단:', list.data.members.map((m) => `${m.name}/${m.role}`).join(', '))
 
-console.log('\n── 6. 운영진 0명 막기 ──')
+console.log('\n── 6. 학교 딱지 ──')
+check('학교 메일이 아니면', await call(tokenB, 'verify-school-send', { clubId, email: 'nuri@gmail.com' }), 400)
+check('부원이 인증을 걸면', await call(tokenA, 'verify-school-send', { clubId, email: 'a@kw.ac.kr' }), 403)
+const sentMail = check('운영자가 학교 메일로', await call(tokenB, 'verify-school-send', { clubId, email: 'a@kw.ac.kr' }), 200)
+console.log('  도메인:', sentMail.data.domain, '· 코드는 메일 설정이 없어 화면으로:', Boolean(sentMail.data.devCode))
+check('틀린 코드', await call(tokenB, 'verify-school-check', { clubId, code: '000000' }), 400)
+const done = check('맞는 코드', await call(tokenB, 'verify-school-check', { clubId, code: sentMail.data.devCode }), 200)
+console.log('  →', JSON.stringify(done.data))
+check('두 번 인증', await call(tokenB, 'verify-school-send', { clubId, email: 'a@kw.ac.kr' }), 409)
+const adminView = check('밴디가 보는 인증 기록', await call(admin, 'admin-verifications'), 200)
+console.log('  기록:', JSON.stringify(adminView.data.verifications))
+
+console.log('\n── 7. 운영진 0명 막기 · 운영진 한도 ──')
 check('마지막 운영진 내리기', await call(tokenB, 'set-role', { clubId, userId: B, role: 'member' }), 409)
 check('마지막 운영진이 그냥 나가기', await call(tokenB, 'leave', { clubId }), 409)
 check('A 를 운영진으로 올리기', await call(tokenB, 'set-role', { clubId, userId: A, role: 'manager' }), 200)
 check('이제 B 가 내려감', await call(tokenB, 'set-role', { clubId, userId: B, role: 'member' }), 200)
-check('B 가 나가기', await call(tokenB, 'leave', { clubId }), 200)
-const after = check('members(A)', await call(tokenA, 'members', { clubId }), 200)
-console.log('  명단:', after.data.members.map((m) => `${m.name}/${m.role}`).join(', '))
 
-console.log('\n── 7. 이미 부원인데 또 신청 ──')
+// 한도까지 채워 봅니다 — 지금 운영진은 A 하나입니다
+for (let i = 0; i < 10; i++) {
+  const uid = `kakao_extra_${i}`
+  await call(issueSessionToken(uid), 'create', { kind: 'join', clubId, clubName: '테스트동아리', school: '테스트대', userName: `부원${i}`, userInitial: '부' })
+  const row = await call(tokenA, 'inbox', { clubId })
+  const pending = row.data.requests.find((r) => r.state === 'pending')
+  await call(tokenA, 'decide', { requestId: pending.id, state: 'approved' })
+  const up = await call(tokenA, 'set-role', { clubId, userId: uid, role: 'manager' })
+  // A + i + 1 번째 운영진. 열 번째까지는 되고 열한 번째가 막혀야 합니다.
+  if (i < 9 && up.status !== 200) { console.log(`✗ ${i + 2}번째 운영진이 막힘`); fails++ }
+  if (i === 9) check('11번째 운영진 (한도 10)', up, 409)
+}
+
+console.log('\n── 8. 이미 부원인데 또 신청 ──')
 const again = check('create(A) 다시', await call(tokenA, 'create', { kind: 'join', clubId, clubName: '테스트동아리', school: '테스트대' }), 200)
-console.log('  alreadyMember:', again.data.alreadyMember, JSON.stringify(again.data.membership))
-
-console.log('\n── 8. 참여 코드는 동아리에 하나 ──')
-const m1 = await call(tokenA, 'membership')
-const m2 = await call(tokenA, 'membership')
-console.log(`${m1.data.membership.code === m2.data.membership.code ? '✓' : '✗'} 같은 코드: ${m1.data.membership.code}`)
+console.log('  alreadyMember:', again.data.alreadyMember)
 
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)

@@ -140,6 +140,15 @@ export function serializeClub(id, data = {}) {
     instagram: data.instagram || '',
     contactEmail: data.contactEmail || '',
     openToExchange: data.openToExchange !== false,
+    /**
+     * 딱지 — 학교 메일로 인증한 동아리인지.
+     *
+     * 없다고 못 쓰는 건 아닙니다. 학교가 없는 밴드(직장인·연합·지역)는
+     * 인증할 길이 없는데, 그걸로 막으면 그 동아리들은 들어올 자리가
+     * 없어집니다. 보는 사람에게 말해 주는 값이지 열쇠가 아닙니다.
+     */
+    verified: data.verified === true,
+    verifiedDomain: data.verifiedDomain || '',
     connectionCount: normalizeCount(data.connectionCount),
     eventCount: normalizeCount(data.eventCount),
     isHostClub: data.isHostClub === true,
