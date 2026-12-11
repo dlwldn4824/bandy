@@ -1,5 +1,6 @@
 import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
+import { P } from '../paths.ts'
 import SectionHeader from '../components/SectionHeader.tsx'
 import Cable from '../components/Cable.tsx'
 import { connectionStages as c } from '../../mocks/bandyLight.ts'
@@ -12,7 +13,7 @@ import './C3Stages.css'
  */
 const C3Stages = () => (
   <Phone>
-    <TopBar title="연결이 만들어지는 과정" right={<span className="lui-topbar__side" />} />
+    <TopBar back={P.connections} title="연결이 만들어지는 과정" right={<span className="lui-topbar__side" />} />
     <div className="lui-body">
       <div className="c3">
         <div className="c3__gap-14" />

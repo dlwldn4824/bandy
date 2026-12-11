@@ -46,7 +46,7 @@ const S10ShowNew = () => {
 
   return (
     <Phone>
-      <TopBar title="공연 만들기" />
+      <TopBar back={P.console} title="공연 만들기" />
       <div className="lui-body">
         <div className="s10">
           {/* 이 화면의 단계는 정보 · 티켓 · 확인 입니다 */}

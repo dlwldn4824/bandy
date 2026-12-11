@@ -29,7 +29,7 @@ const S6Proposal = () => {
   return (
     <Phone>
       <TopBar
-        title="받은 제안"
+        back={P.clubOps} title="받은 제안"
         right={
           <MoreMenu
             items={[

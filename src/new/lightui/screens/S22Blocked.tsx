@@ -1,5 +1,6 @@
 import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
+import { P } from '../paths.ts'
 import ListRow from '../components/ListRow.tsx'
 import Button from '../components/Button.tsx'
 import { useBlocked } from '../safety/report.ts'
@@ -17,7 +18,7 @@ const S22Blocked = () => {
 
   return (
     <Phone>
-      <TopBar title="차단한 사람" />
+      <TopBar back={P.me} title="차단한 사람" />
       <div className="lui-body">
         <div className="s22">
           {blocked.length === 0 ? (

@@ -17,7 +17,12 @@ const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
 /** P2 사전 구매 (굿즈·음료) — Figma 294:2 */
 const P2Preorder = () => {
   const navigate = useNavigate()
-  const { showId = 'glow' } = useParams()
+  /*
+    주소에 공연이 없을 때 데모 공연으로 떨어지고 있었습니다. 길이
+    바뀌거나 주소가 모자라면 조용히 남의(적어 둔) 공연이 열립니다.
+    없으면 없다고 해야 합니다.
+  */
+  const { showId = '' } = useParams()
   const [filter, setFilter] = useState(pre.filters[0])
   const [drinks, setDrinks] = useState<Record<string, number>>(
     Object.fromEntries(pre.drinks.map((d) => [d.id, d.initialQty])),
@@ -43,7 +48,7 @@ const P2Preorder = () => {
   return (
     <Phone>
       <TopBar
-        title="사전 구매"
+        back={P.live(showId)} title="사전 구매"
         right={
           <MoreMenu
             items={[

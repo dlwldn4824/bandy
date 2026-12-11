@@ -63,7 +63,7 @@ const S21Email = () => {
 
   return (
     <Phone>
-      <TopBar title="이메일로 시작하기" />
+      <TopBar back={P.start()} title="이메일로 시작하기" />
       <div className="lui-body">
         <div className="s21">
           <p className="s21__lead">

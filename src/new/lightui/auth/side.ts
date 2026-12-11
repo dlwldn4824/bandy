@@ -38,6 +38,18 @@ export function forgetSide() {
   }
 }
 
+/**
+ * 주소에 적힌 쪽만. 적어 둔 것은 안 봅니다.
+ *
+ * `readSide` 는 기억해 둔 쪽까지 집습니다. 가입 중에는 그게 맞지만,
+ * 가입을 마친 사람이 「내 정보」 로 들어올 때는 틀립니다 — 옛날에
+ * 「동아리」 로 시작했다는 이유로 가입 깔때기에 다시 들어갑니다.
+ */
+export function parseSide(param: string | null): JoinSide | undefined {
+  if (param === 'audience' || param === 'club' || param === 'venue') return param
+  return undefined
+}
+
 /** 주소의 `?as=` 가 먼저, 없으면 적어 둔 것 */
 export function readSide(param: string | null): JoinSide | undefined {
   if (param === 'audience' || param === 'club' || param === 'venue') return param

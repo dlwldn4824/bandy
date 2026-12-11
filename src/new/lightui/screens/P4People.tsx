@@ -21,7 +21,12 @@ import './P4People.css'
  */
 const P4People = () => {
   const navigate = useNavigate()
-  const { showId = 'glow' } = useParams()
+  /*
+    주소에 공연이 없을 때 데모 공연으로 떨어지고 있었습니다. 길이
+    바뀌거나 주소가 모자라면 조용히 남의(적어 둔) 공연이 열립니다.
+    없으면 없다고 해야 합니다.
+  */
+  const { showId = '' } = useParams()
   const { isBlocked } = useBlocked()
   // 차단은 「안 보이게」 가 핵심이라 목록에서 빼 줍니다
   const people = np.people.filter((person) => !isBlocked(person.id))
@@ -32,7 +37,7 @@ const P4People = () => {
   return (
     <Phone>
       <TopBar
-        title="오늘 여기 온 사람"
+        back={P.live(showId)} title="오늘 여기 온 사람"
         right={
           <MoreMenu
             items={[

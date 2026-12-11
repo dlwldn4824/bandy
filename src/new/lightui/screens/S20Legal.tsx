@@ -26,7 +26,7 @@ const S20Legal = () => {
 
   return (
     <Phone>
-      <TopBar title={d.title} />
+      <TopBar back={P.me} title={d.title} />
       <div className="lui-body">
         <div className="s20">
           {/* 셋 사이를 오가게 — 약관을 읽다 환불 규정을 찾는 일이 흔합니다 */}

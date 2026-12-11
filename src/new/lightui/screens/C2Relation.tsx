@@ -12,14 +12,19 @@ import './C2Relation.css'
 /** C2 우리 사이 (관계 상세) — Figma 265:2 */
 const C2Relation = () => {
   const navigate = useNavigate()
-  const { relationId = 'lexa' } = useParams()
+  /*
+    주소에 공연이 없을 때 데모 공연으로 떨어지고 있었습니다. 길이
+    바뀌거나 주소가 모자라면 조용히 남의(적어 둔) 공연이 열립니다.
+    없으면 없다고 해야 합니다.
+  */
+  const { relationId = '' } = useParams()
   // 밴드마다 다른 관계입니다 — 예전에는 어느 밴드를 눌러도 멜로딕 × 렉사가 나왔습니다
   const r = relationFor(relationId)
 
   return (
     <Phone>
       <TopBar
-        title={r.title}
+        back={P.connections} title={r.title}
         right={
           <MoreMenu
             items={[

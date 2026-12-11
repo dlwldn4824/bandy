@@ -21,7 +21,12 @@ import './P3Entered.css'
  */
 const P3Entered = () => {
   const navigate = useNavigate()
-  const { showId = 'glow' } = useParams()
+  /*
+    주소에 공연이 없을 때 데모 공연으로 떨어지고 있었습니다. 길이
+    바뀌거나 주소가 모자라면 조용히 남의(적어 둔) 공연이 열립니다.
+    없으면 없다고 해야 합니다.
+  */
+  const { showId = '' } = useParams()
   // 현장에서 하나씩 지워 가는 목록입니다. 지운 것이 안 남으면 목록이
   // 아니라 그림입니다 — 공연장에서 화면 한 번 닫으면 처음부터 다시입니다.
   const [done, setDone] = useRemembered<string[]>(`entered.${showId}`, [])
@@ -34,7 +39,7 @@ const P3Entered = () => {
   return (
     <Phone>
       <TopBar
-        title="입장"
+        back={P.live(showId)} title="입장"
         right={
           <MoreMenu
             items={[

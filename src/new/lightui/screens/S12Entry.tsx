@@ -68,7 +68,7 @@ const S12Entry = () => {
   return (
     <Phone>
       <TopBar
-        title="입장 관리"
+        back={P.console} title="입장 관리"
         right={
           <MoreMenu
             items={[

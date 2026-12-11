@@ -93,8 +93,11 @@ const S18Console = () => {
 
   return (
     <Phone>
+      {/* 마이에서 들어오는 자리입니다. 기록에 기대면 주소로 바로 들어온
+          사람이 나갈 데가 없습니다 */}
       <TopBar
         title="공연 관리"
+        back={P.me}
         right={
           <MoreMenu
             items={[

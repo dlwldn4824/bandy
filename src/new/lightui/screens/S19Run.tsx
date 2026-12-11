@@ -36,7 +36,12 @@ const NUM: { key: keyof TimelineOptions; label: string; unit: string; hint?: str
 
 const S19Run = () => {
   const navigate = useNavigate()
-  const { showId = 'glow' } = useParams()
+  /*
+    주소에 공연이 없을 때 데모 공연으로 떨어지고 있었습니다. 길이
+    바뀌거나 주소가 모자라면 조용히 남의(적어 둔) 공연이 열립니다.
+    없으면 없다고 해야 합니다.
+  */
+  const { showId = '' } = useParams()
   const [params] = useSearchParams()
   const [opt, setOpt] = useState<TimelineOptions>(DEFAULT_OPTIONS)
   const [tune, setTune] = useState(false)

@@ -30,7 +30,12 @@ import './D3Deposit.css'
  */
 const D3Deposit = () => {
   const navigate = useNavigate()
-  const { showId = 'glow' } = useParams()
+  /*
+    주소에 공연이 없을 때 데모 공연으로 떨어지고 있었습니다. 길이
+    바뀌거나 주소가 모자라면 조용히 남의(적어 둔) 공연이 열립니다.
+    없으면 없다고 해야 합니다.
+  */
+  const { showId = '' } = useParams()
   const [copied, setCopied] = useState<'account' | 'name' | null>(null)
   // 결제 수단 탭. 카드가 준비되기 전에는 탭 자체를 그리지 않습니다 —
   // 고를 게 하나뿐인데 탭을 보여 주면 고를 수 있는 것처럼 보입니다.
@@ -81,7 +86,7 @@ const D3Deposit = () => {
 
   return (
     <Phone>
-      <TopBar title="입금 안내" />
+      <TopBar back={P.show(showId)} title="입금 안내" />
       <div className="lui-body">
         <div className="d3">
           <Steps current={3} />

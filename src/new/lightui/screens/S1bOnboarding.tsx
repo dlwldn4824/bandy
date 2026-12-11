@@ -7,9 +7,9 @@ import Icon from '../components/Icon.tsx'
 import Sheet from '../components/Sheet.tsx'
 import { P } from '../paths.ts'
 import { getSession, saveProfile } from '../auth/kakao.ts'
-import { makeJoinCode, setMembership } from '../auth/membership.ts'
+import { makeJoinCode, setMembership, getMembership } from '../auth/membership.ts'
 import { onboardingOptions } from '../../mocks/auth.ts'
-import { forgetSide, readSide } from '../auth/side.ts'
+import { forgetSide, parseSide, recallSide } from '../auth/side.ts'
 import type { JoinSide } from '../../mocks/auth.ts'
 import './S1bOnboarding.css'
 
@@ -240,8 +240,34 @@ const S1bOnboarding = () => {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const session = getSession()
-  // S0 에서 고른 쪽 — 입장마다 받는 것과 갈 곳이 다릅니다
-  const side = readSide(params.get('as')) ?? 'audience'
+  const asked = parseSide(params.get('as'))
+
+  /**
+   * 고치러 온 것인가, 가입하는 중인가.
+   *
+   * 이 화면 하나로 둘을 다 했습니다. 그래서 마이에서 「내 정보」 를
+   * 누르면 「처음이시네요」 가 뜨고, 뒤로가기는 가입 첫 화면으로 갔고,
+   * 저장하면 둘러보기로 튕겼습니다. 이미 가입한 사람이 가입을 다시
+   * 하는 꼴이었습니다.
+   *
+   * 가입을 마친 사람이 `as` 없이 들어오면 고치러 온 것입니다. 동아리를
+   * 새로 등록하러 오는 사람은 S0 을 거쳐 `as` 를 들고 옵니다.
+   */
+  const editing = !asked && session?.onboarded === true
+
+  // 깔때기가 끝났는데 적어 둔 쪽이 남아 있으면, 다음에 또 끌려 들어갑니다
+  useEffect(() => {
+    if (editing) forgetSide()
+  }, [editing])
+
+  const mine = getMembership()
+  // 고칠 때는 지금 소속에 맞는 칸을 보여 줍니다. 공연장 운영진에게
+  // 학교·학과를 묻고 있으면 안 됩니다.
+  const side = editing
+    ? mine?.kind === 'venue'
+      ? 'venue'
+      : 'audience'
+    : (asked ?? recallSide() ?? 'audience')
   const form = SIDE_FORM[side]
   // 약관을 보러 나갔다 돌아왔을 때 적던 것을 되살립니다
   const draft = readDraft()
@@ -290,7 +316,9 @@ const S1bOnboarding = () => {
     //
     // 공개 전 확인은 서버의 몫입니다. 지금은 콘솔만 열어 두고, 비는 날이
     // 남들에게 보이는 것은 확인을 거친 뒤입니다.
-    if (side === 'venue') {
+    // 고칠 때는 소속을 새로 만들지 않습니다. 새 id 가 생기면 그때까지
+    // 쌓인 공연과 비는 날이 전부 남의 것이 됩니다.
+    if (side === 'venue' && !editing) {
       const name = club.trim()
       setMembership({
         kind: 'venue',
@@ -303,6 +331,8 @@ const S1bOnboarding = () => {
 
     forgetSide()
     clearDraft()
+    // 고치러 온 사람은 왔던 자리로 돌려보냅니다
+    if (editing) return navigate(P.me)
     // 동아리는 여기서 끝나지 않습니다 — 방금 고른 학교를 들고 「우리 동아리
     // 찾기」 로 넘어갑니다. SIDE_FORM 의 to 는 학교를 모르는 채로 만들어 둔
     // 주소라, 그것만 쓰면 다음 화면이 학교를 못 받습니다.
@@ -312,11 +342,15 @@ const S1bOnboarding = () => {
   return (
     <Phone>
       {/* Figma 는 뒤로가기를 그리지 않았지만, URL 로 바로 들어오면 빠져나갈 길이 없습니다 */}
-      <TopBar title="처음이시네요" back={P.join} right={<span className="lui-topbar__side" />} />
+      <TopBar
+        title={editing ? '내 정보' : '처음이시네요'}
+        back={editing ? P.me : P.join}
+        right={<span className="lui-topbar__side" />}
+      />
       <div className="lui-body">
         <div className="ob">
           <div className="ob__gap-14" />
-          <h1 className="ob__title">{form.title}</h1>
+          <h1 className="ob__title">{editing ? '내 정보 고치기' : form.title}</h1>
           <div className="ob__gap-14" />
           <p className="ob__lead">{form.lead}</p>
 
@@ -423,12 +457,14 @@ const S1bOnboarding = () => {
 
       <div className="lui-bottombar lui-bottombar--stack">
         <Button block disabled={!ready} onClick={submit}>
-          {side === 'club' ? '다음 — 우리 동아리 찾기' : '시작하기'}
+          {editing ? '저장' : side === 'club' ? '다음 — 우리 동아리 찾기' : '시작하기'}
         </Button>
-        {/* 다 채우지 않아도 막히지 않게 — 마이에서 나중에 바꿀 수 있습니다 */}
-        <button type="button" className="ob__later" onClick={() => navigate(P.home)}>
-          나중에 할게요
-        </button>
+        {/* 가입 중에만. 고치러 온 사람에게 「나중에」 는 할 말이 아닙니다 */}
+        {!editing && (
+          <button type="button" className="ob__later" onClick={() => navigate(P.home)}>
+            나중에 할게요
+          </button>
+        )}
       </div>
     </Phone>
   )

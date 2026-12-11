@@ -15,7 +15,12 @@ const WHO = ['이름 공개', '익명'] as const
 /** P6 방명록 — Figma 298:2 */
 const P6Guestbook = () => {
   const navigate = useNavigate()
-  const { showId = 'glow' } = useParams()
+  /*
+    주소에 공연이 없을 때 데모 공연으로 떨어지고 있었습니다. 길이
+    바뀌거나 주소가 모자라면 조용히 남의(적어 둔) 공연이 열립니다.
+    없으면 없다고 해야 합니다.
+  */
+  const { showId = '' } = useParams()
   const [text, setText] = useState('')
   const [who, setWho] = useState<string>(WHO[0])
   const [reporting, setReporting] = useState(false)
@@ -23,7 +28,7 @@ const P6Guestbook = () => {
   return (
     <Phone>
       <TopBar
-        title="방명록"
+        back={P.live(showId)} title="방명록"
         right={
           <MoreMenu
             items={[

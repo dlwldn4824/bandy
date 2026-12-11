@@ -14,7 +14,18 @@ export function useGoBack(fallback: string = P.home) {
 
   return (to?: string | false) => {
     if (typeof to === 'string') {
-      navigate(to)
+      /**
+       * 뒤로는 기록을 쌓지 않습니다.
+       *
+       * navigate(to) 는 새 기록을 밀어 넣었습니다. 그래서 「함께 공연할
+       * 팀」 에서 뒤로 → 공연 관리가 쌓이고, 공연 관리의 뒤로는
+       * navigate(-1) 이라 다시 팀으로 갔습니다. 둘 사이를 영원히
+       * 오가며 빠져나갈 수 없었습니다.
+       *
+       * 뒤로 간 자리를 덮어쓰면 그 위의 기록이 사라져서, 다시 뒤로
+       * 누르면 원래 왔던 길로 나갑니다.
+       */
+      navigate(to, { replace: true })
       return
     }
     if (location.key !== 'default') {

@@ -298,6 +298,7 @@ const ReceivedTab = () => {
       <div className="l2__gap-28" />
       <SectionHeader title="지난 제안" aside={String(past.length)} />
       <div className="l2__gap-12" />
+      {past.length === 0 && <p className="l2__empty">아직 주고받은 제안이 없어요.</p>}
       <div className="lui-card l2__pastlist">
         {past.map((p) => (
           <button
