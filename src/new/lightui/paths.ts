@@ -53,6 +53,8 @@ export const P = {
   likes: '/ui/likes',                                   // S24
   notifications: '/ui/notifications',                   // S8
   me: '/ui/me',                                         // S14
+  // 가입할 때 쓰는 온보딩과 다른 화면입니다 — 적어 둔 값이 채워진 채로 뜹니다
+  profile: '/ui/me/profile',                            // S14b
   /** 약관 · 개인정보 처리방침 · 환불 규정 — 스토어 심사에 반드시 필요합니다 */
   legal: (doc: 'terms' | 'privacy' | 'refund' = 'terms') => `/ui/legal/${doc}`, // S20
   blocked: '/ui/blocked',                               // S22 차단한 사람

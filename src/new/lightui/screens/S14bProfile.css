@@ -1,0 +1,24 @@
+/* 프로필 고치기 — 칸은 온보딩(.ob*)과 같은 것을 씁니다 */
+.pf__none { padding: 40px 0 20px; font-size: 13px; line-height: 1.8; color: var(--lui-sub); }
+.pf__err { margin-top: 9px; font-size: 11.5px; line-height: 1.7; color: var(--lui-accent); font-weight: 600; }
+
+.pf-photo {
+  display: flex; align-items: center; gap: 13px; width: 100%;
+  padding: 13px 14px; border-radius: var(--lui-r-card);
+  background: var(--lui-soft); cursor: pointer;
+}
+.pf-photo input { display: none; }
+.pf-photo__face {
+  flex: none; width: 56px; height: 56px; border-radius: 50%; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--lui-chip); color: var(--lui-sub);
+  font-size: 20px; font-weight: 700;
+}
+.pf-photo__face img { width: 100%; height: 100%; object-fit: cover; }
+.pf-photo__side { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pf-photo__word { font-size: 13.5px; font-weight: 700; color: var(--lui-ink); }
+.pf-photo__hint { font-size: 11.5px; line-height: 1.6; color: var(--lui-sub-2); }
+.pf-photo__clear {
+  display: block; margin: 9px auto 0; padding: 4px;
+  font-size: 12px; font-weight: 600; color: var(--lui-sub);
+}

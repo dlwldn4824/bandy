@@ -99,6 +99,8 @@ const USER_ACTIONS = new Set([
   'club-image',
   'verify-school-send',
   'verify-school-check',
+  // 내 프로필 사진 — 동아리 로고(`club-image`)와 같은 길입니다
+  'me-image',
   'mine',
   'cancel',
   'membership',
@@ -137,6 +139,7 @@ const COSTLY_ACTIONS = new Set([
   // 남의 통에 파일을 쌓는 길입니다. 세어 두지 않으면 계정 하나로
   // 사진을 계속 밀어 넣을 수 있습니다.
   'club-image',
+  'me-image',
   'verify-school-send',
   'verify-school-check',
 ])
@@ -713,6 +716,47 @@ async function handleHandOverAndLeave(db, body, uid) {
   await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, toUserId)).update({ role: 'manager' })
   await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, uid)).delete()
   return { status: 200, json: { ok: true } }
+}
+
+/**
+ * 사람 사진 올리기.
+ *
+ * 동아리 로고와 같은 길을 씁니다(`club-image`) — 다른 점은 「그 동아리
+ * 운영진인가」 대신 **내 것만** 이라는 것뿐입니다. 쪽지의 uid 로 칸이
+ * 정해지니 남의 자리에 올릴 길이 없습니다.
+ *
+ * 카카오 사진은 아직 안 고른 사람의 기본값입니다. 여기서 한 번 올리면
+ * `profileImageOwn` 이 서고, 그 뒤로는 로그인이 덮지 않습니다
+ * (`userRecord.js` 의 `touchUser`).
+ */
+async function handleMeImage(db, body, uid) {
+  let bytes
+  try {
+    bytes = bytesFromDataUrl(body.image)
+  } catch {
+    return { status: 400, json: { ok: false, error: 'invalid_image' } }
+  }
+  if (!bytes) return { status: 400, json: { ok: false, error: 'invalid_image' } }
+  if (bytes.length > MAX_BYTES) return { status: 413, json: { ok: false, error: 'image_too_big' } }
+
+  // 앞머리 바이트로 봅니다 — 보내는 쪽이 말하는 종류는 믿을 게 못 됩니다
+  const kind = sniff(bytes)
+  if (!kind) return { status: 400, json: { ok: false, error: 'not_an_image' } }
+
+  let url
+  try {
+    url = await putPoster(uid, bytes, kind, FOLDERS.user)
+  } catch (error) {
+    if (error?.code === 'not_configured' || error?.code === 404) {
+      return { status: 503, json: { ok: false, error: 'storage_not_configured' } }
+    }
+    return { status: 502, json: { ok: false, error: 'upload_failed' } }
+  }
+
+  // 올린 그 자리에서 내 줄에 적습니다. 따로 저장을 누르게 하면, 안 누르고
+  // 나간 사람에게는 통에만 남고 화면에는 안 보이는 사진이 생깁니다.
+  const user = await saveUser(db, uid, { profileImage: url })
+  return { status: 200, json: { ok: true, url, user } }
 }
 
 /**
@@ -1603,6 +1647,9 @@ export async function handleClubJoinsRequest(req, res) {
         break
       case 'me':
         result = { status: 200, json: { ok: true, user: await readUser(db, uid) } }
+        break
+      case 'me-image':
+        result = await handleMeImage(db, body, uid)
         break
       case 'me-save':
         result = { status: 200, json: { ok: true, user: await saveUser(db, uid, body) } }

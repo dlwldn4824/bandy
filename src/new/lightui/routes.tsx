@@ -32,6 +32,7 @@ import S12Entry from './screens/S12Entry.tsx'
 import S0Join from './screens/S0Join.tsx'
 import S1Start from './screens/S1Start.tsx'
 import S1bOnboarding from './screens/S1bOnboarding.tsx'
+import S14bProfile from './screens/S14bProfile.tsx'
 import S1cKakaoReturn from './screens/S1cKakaoReturn.tsx'
 import S1cClubPick from './screens/S1cClubPick.tsx'
 import S1dClubSent from './screens/S1dClubSent.tsx'
@@ -188,6 +189,7 @@ export const lightUiRoutes = [
   <Route key="ui-join" path="/ui/join" element={<S0Join />} />,
   <Route key="ui-start" path="/ui/start" element={<S1Start />} />,
   <Route key="ui-onboarding" path="/ui/start/profile" element={<S1bOnboarding />} />,
+  <Route key="ui-profile" path="/ui/me/profile" element={<S14bProfile />} />,
   <Route key="ui-kakao-return" path="/ui/auth/kakao" element={<S1cKakaoReturn />} />,
   <Route key="ui-search" path="/ui/search" element={<S3Search />} />,
   <Route key="ui-tickets" path="/ui/tickets" element={<S7Tickets />} />,

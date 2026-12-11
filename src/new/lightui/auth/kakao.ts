@@ -393,6 +393,7 @@ interface ServerUser {
   email?: string
   emailVerifiedAt?: string | null
   phone?: string
+  profileImage?: string
   onboarded?: boolean
 }
 
@@ -428,6 +429,8 @@ export async function pullProfile(): Promise<BandyUser | null> {
     email: saved.email || here.email,
     emailVerifiedAt: saved.emailVerifiedAt ?? null,
     phone: saved.phone || here.phone,
+    // 사람이 올린 사진이 있으면 그것 — 없을 때만 카카오가 준 것으로 둡니다
+    profileImage: saved.profileImage || here.profileImage,
   }
   merged.initial = (merged.nickname || '·').slice(0, 1)
   write(merged)
@@ -447,6 +450,7 @@ export function pushProfile(user: {
   department?: string
   email?: string
   phone?: string
+  profileImage?: string
   agreed?: boolean
   onboarded?: boolean
 }) {
@@ -458,6 +462,7 @@ export function pushProfile(user: {
   if (user.onboarded !== undefined) body.onboarded = user.onboarded
   if (user.email !== undefined) body.email = user.email
   if (user.phone !== undefined) body.phone = user.phone
+  if (user.profileImage !== undefined) body.profileImage = user.profileImage
   if (user.agreed) body.agreed = true
 
   void callJoins('me-save', body).catch(() => {

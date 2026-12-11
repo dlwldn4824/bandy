@@ -1117,5 +1117,52 @@ check('틀린 코드', await callConn(null, 'inbox', { clubId: thirdClub, manage
 check('맞는 코드로 받은함', await callConn(null, 'inbox', { clubId: thirdClub, manageCode: issued.data.manageCode }), 200)
 
 
+console.log('\n── 프로필 사진 ──')
+/**
+ * 카카오 사진은 **아직 안 고른 사람의 기본값**입니다.
+ *
+ * 전에는 로그인할 때마다 카카오 사진으로 덮었습니다. 그래도 됐던 건 사람이
+ * 사진을 고를 자리가 없었기 때문인데, 프로필 고치기가 생겼으니 그대로 두면
+ * 올린 사진이 **다음 로그인 한 번에** 날아갑니다 — 이름에서 이미 겪은
+ * 자리입니다 (`touchUser` 의 주석).
+ */
+const { touchUser, readUser, saveUser } = await import(`${BASE}userRecord.js`)
+const { getAdminDb } = await import(`${BASE}firebaseAdmin.js`)
+const udb = getAdminDb()
+
+check('사진이 아닌 것을 올리면', await call(tokenA, 'me-image', { image: 'not-a-data-url' }), 400)
+check('아무것도 안 보내면', await call(tokenA, 'me-image', {}), 400)
+check('쪽지 없이 올리면', await call(null, 'me-image', { image: 'x' }), 401)
+
+const KAKAO_A = 'https://example.com/kakao-a.jpg'
+const KAKAO_B = 'https://example.com/kakao-b.jpg'
+const MINE = 'https://example.com/i-picked-this.jpg'
+const PHOTO_USER = 'kakao_photo_person'
+
+await touchUser(udb, { id: PHOTO_USER, nickname: '사진', profileImage: KAKAO_A })
+const firstLogin = await readUser(udb, PHOTO_USER)
+if (firstLogin.profileImage !== KAKAO_A) { console.log('  ✗ 처음에는 카카오 사진이 기본값이어야 합니다:', firstLogin.profileImage); fails++ }
+else console.log('  안 고른 사람에게는 카카오 사진')
+
+await saveUser(udb, PHOTO_USER, { profileImage: MINE })
+await touchUser(udb, { id: PHOTO_USER, nickname: '사진', profileImage: KAKAO_B })
+const afterLogin = await readUser(udb, PHOTO_USER)
+if (afterLogin.profileImage !== MINE) { console.log('  ✗ 로그인이 올린 사진을 덮었습니다:', afterLogin.profileImage); fails++ }
+else console.log('  올린 사진은 다시 로그인해도 그대로')
+
+// 지우면 다시 기본값으로 — 사람이 고른 표시도 같이 떨어져야 합니다
+await saveUser(udb, PHOTO_USER, { profileImage: '' })
+await touchUser(udb, { id: PHOTO_USER, nickname: '사진', profileImage: KAKAO_B })
+const cleared = await readUser(udb, PHOTO_USER)
+if (cleared.profileImage !== KAKAO_B) { console.log('  ✗ 지운 뒤에는 카카오 사진으로 돌아가야 합니다:', cleared.profileImage); fails++ }
+else console.log('  지우면 카카오 사진으로 돌아감')
+
+// 사진만 보냈는데 다른 칸이 지워지면 안 됩니다 (saveUser 는 보낸 칸만 고칩니다)
+await saveUser(udb, PHOTO_USER, { nickname: '사진사람', school: '어느대학교' })
+await saveUser(udb, PHOTO_USER, { profileImage: MINE })
+const kept = await readUser(udb, PHOTO_USER)
+if (kept.nickname !== '사진사람' || kept.school !== '어느대학교') { console.log('  ✗ 사진을 고치면서 다른 칸이 날아갔습니다:', JSON.stringify(kept)); fails++ }
+else console.log('  사진만 고쳐도 이름·학교는 그대로')
+
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)
