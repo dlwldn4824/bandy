@@ -7,6 +7,7 @@ import { P } from '../paths.ts'
 import { myTickets as t } from '../../mocks/bandyLight.ts'
 import { useTicketStates } from '../pay/ticketState.ts'
 import { isDemoUser } from '../clubs/owner.ts'
+import { useMyTickets, whenText, isToday } from '../shows/myTickets.ts'
 import './S7Tickets.css'
 
 type TabKey = 'upcoming' | 'past' | 'cancelled'
@@ -34,7 +35,33 @@ const S7Tickets = () => {
    * 입구에서 그 화면을 내밀게 됩니다 (clubs/owner.ts).
    */
   const demo = isDemoUser()
-  const all = (demo ? t.items : []).map((item) =>
+
+  /*
+    서버에 남은 내 예매.
+
+    전에는 이 화면이 적어 둔 다섯 장만 들고 있었고 그마저 데모 계정에만
+    보여 줬습니다. 진짜로 예매한 사람은 빈 목록을 봤습니다 — 예매는 됐는데
+    「내 티켓」 이 비어 있으면 안 된 것으로 읽습니다.
+  */
+  const mine = useMyTickets()
+  const now = Date.now()
+  const fromServer =
+    mine.state === 'done'
+      ? mine.tickets.map((r) => ({
+          id: r.eventId,
+          tab: r.status === 'cancelled' ? 'cancelled' : r.startsAt < now ? 'past' : 'upcoming',
+          thumb: r.poster || '',
+          title: r.eventTitle || r.clubName || '공연',
+          when: whenText(r.startsAt, r.venueName),
+          what: `${r.headcount}매`,
+          // 입금 전이면 그걸 먼저 말합니다 — 자리가 잡힌 줄 알고 그냥 오면 안 됩니다
+          badge: r.payState === 'waiting' ? '입금 전' : isToday(r.startsAt) ? '오늘' : '',
+          urgent: r.payState === 'waiting' || isToday(r.startsAt),
+          today: isToday(r.startsAt),
+        }))
+      : []
+
+  const all = [...fromServer, ...(demo ? t.items : [])].map((item) =>
     stateOf(item.id) === 'cancelled'
       ? // 취소한 예매에 「오늘」 빨강 배지가 그대로 붙어 있으면 아직 가는 줄 압니다
         { ...item, tab: 'cancelled', badge: '취소함', urgent: false, today: false }

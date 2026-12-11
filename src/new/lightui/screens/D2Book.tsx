@@ -11,6 +11,8 @@ import { P } from '../paths.ts'
 import { getSession, saveSession } from '../auth/kakao.ts'
 import { booking } from '../../mocks/bandyLight.ts'
 import { useStage } from '../shows/stage.ts'
+import { usePublicShow } from '../shows/publicShow.ts'
+import { callEvents } from '../auth/bandyApi.ts'
 import { showFacts } from '../shows/showFacts.ts'
 import NotSelling from '../shows/NotSelling.tsx'
 import './D2Book.css'
@@ -36,6 +38,20 @@ const D2Book = () => {
    */
   const { stage } = useStage(showId, showFacts(showId).at)
 
+  /*
+    가격은 **그 공연 것**을 씁니다.
+
+    전에는 목에서 읽었습니다. 공연이 뭐든 15,000원에 수수료가 붙었고,
+    무료 공연에도 그렇게 떴습니다. 돈을 받는 화면에 적힌 숫자가 공연과
+    다르면 그건 그냥 틀린 것입니다.
+
+    옵션(굿즈·음료)은 아직 공연마다 받는 자리가 없어서 목에 있는
+    것을 그대로 씁니다. 그 자리가 생기면 여기도 같이 옮깁니다.
+  */
+  const load = usePublicShow(showId)
+  const unitPrice = load.state === 'found' ? load.sale.price : 0
+  const seatsLeft = load.state === 'found' ? load.sale.seatsLeft : null
+
   // 공연을 만든 쪽이 연 것만 팝니다
   const offered = booking.addons.filter((a) => a.open)
 
@@ -54,10 +70,18 @@ const D2Book = () => {
   const digits = phone.replace(/\D/g, '')
   const ready = name.trim().length > 0 && digits.length >= 10
 
-  const ticketTotal = tickets * booking.ticket.price
+  const ticketTotal = tickets * unitPrice
   const addonTotal = offered.reduce((sum, a) => sum + a.price * (addons[a.id] ?? 0), 0)
-  const fee = tickets * booking.feePerTicket
+  // 공짜 공연에는 수수료를 안 붙입니다 — 0원짜리에 수수료만 받는 꼴이 됩니다
+  const fee = unitPrice > 0 ? tickets * booking.feePerTicket : 0
   const total = ticketTotal + addonTotal + fee
+
+  const [sending, setSending] = useState(false)
+  const [failed, setFailed] = useState('')
+
+  // 자리를 정해 둔 공연만 남은 수를 말합니다 (capacity 가 0 이면 무제한)
+  const seatNote =
+    seatsLeft === null ? '' : seatsLeft > 0 ? `${seatsLeft}자리 남았어요` : '자리가 찼어요'
 
   if (stage !== 'selling') return <NotSelling showId={showId} stage={stage} />
 
@@ -79,7 +103,12 @@ const D2Book = () => {
           </div>
 
           <div className="d2__gap" />
-          <SectionHeader title="매수" aside={`1인 최대 ${booking.maxPerPerson}매`} />
+          {/* 자리를 정해 둔 공연이면 몇 자리 남았는지 여기서 말합니다 —
+              다 고르고 누른 뒤에 「찼어요」 가 뜨면 늦습니다 */}
+          <SectionHeader
+            title="매수"
+            aside={seatNote || `1인 최대 ${booking.maxPerPerson}매`}
+          />
           <div className="lui-card d2__option">
             <div className="d2__opt-row">
               <div className="d2__opt-main">
@@ -204,19 +233,56 @@ const D2Book = () => {
             </button>
           </p>
         )}
+        {failed && <p className="d2__failed">{failed}</p>}
         <Button
           block
-          onClick={() => {
+          disabled={sending}
+          onClick={async () => {
             if (!ready) {
               setTried(true)
               return
             }
             // 다음 예매에서 다시 적지 않도록 연락처를 남겨 둡니다
             if (saved) saveSession({ ...saved, phone })
-            navigate(P.deposit(showId))
+
+            /*
+              예매를 **서버에 남깁니다.**
+
+              전에는 여기서 계좌 화면으로 넘어가기만 했습니다. 관객 화면에는
+              「예매했다」 고 떴는데 서버에는 아무것도 없어서, 운영진이 명단을
+              열면 비어 있었습니다. 공연 날 입구에서야 알게 되는 종류의
+              빈 칸입니다.
+
+              로그인은 안 봅니다 — 이름과 번호로 자리를 잡습니다. 그래야
+              포스터에 적은 「계정 없이 예매」 가 말이 됩니다.
+            */
+            setSending(true)
+            setFailed('')
+            try {
+              await callEvents('reserve', {
+                eventId: showId,
+                name: name.trim(),
+                phone,
+                headcount: tickets,
+              })
+              navigate(P.deposit(showId))
+            } catch (e) {
+              const code = e && typeof e === 'object' && 'code' in e ? String(e.code) : ''
+              setFailed(
+                code === 'sold_out'
+                  ? '방금 자리가 찼어요.'
+                  : code.startsWith('not_selling')
+                    ? '지금은 예매를 받지 않아요.'
+                    : code === 'rate_limited'
+                      ? '너무 자주 눌렀어요. 잠시 뒤에 다시 해 주세요.'
+                      : '예매를 남기지 못했어요. 잠시 뒤에 다시 해 주세요.',
+              )
+            } finally {
+              setSending(false)
+            }
           }}
         >
-          {won(total)} · 계좌 받기
+          {sending ? '예매하는 중…' : `${won(total)} · 계좌 받기`}
         </Button>
       </div>
     </Phone>
