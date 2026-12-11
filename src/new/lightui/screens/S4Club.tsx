@@ -296,10 +296,17 @@ const S4Club = () => {
             {c.past.map((show) => (
               <ListRow
                 key={show.id ?? show.title}
+                avatar={
+                  show.thumb ? (
+                    <img src={show.thumb} alt="" />
+                  ) : (
+                    <span className="s4__noposter" aria-hidden />
+                  )
+                }
                 title={show.title}
                 sub={show.sub}
                 chevron
-                onClick={() => navigate(P.show(show.id ?? 'glow'))}
+                onClick={() => show.id && navigate(P.show(show.id))}
               />
             ))}
           </div>

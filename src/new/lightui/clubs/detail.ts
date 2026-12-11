@@ -156,7 +156,10 @@ async function loadEvents(clubId: string) {
     upcoming: next
       ? { id: next.id, thumb: next.poster || '', title: next.title || '', sub: eventSub(next, false) }
       : null,
-    past: done.slice(0, 6).map((e) => ({ id: e.id, title: e.title || '', sub: eventSub(e, true) })),
+    past: done
+      .slice(0, 6)
+      // 포스터를 안 들고 오면 지난 공연이 글자 줄로만 남습니다
+      .map((e) => ({ id: e.id, thumb: e.poster || '', title: e.title || '', sub: eventSub(e, true) })),
     pastCount: done.length,
   }
 }

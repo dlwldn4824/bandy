@@ -542,7 +542,7 @@ export const clubDetail = {
 export type ClubDetail = Omit<typeof clubDetail, 'upcoming' | 'instagram' | 'past'> & {
   upcoming: { id?: string; thumb: string; title: string; sub: string } | null
   /** 서버에서 받은 지난 공연. 적어 둔 것에는 id 가 없습니다 */
-  past: { id?: string; title: string; sub: string }[]
+  past: { id?: string; thumb?: string; title: string; sub: string }[]
   /** 인스타그램 계정 (@ 없이). 없으면 링크를 그리지 않습니다 */
   instagram?: string
   youtube?: string
