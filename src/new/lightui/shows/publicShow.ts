@@ -11,7 +11,7 @@ import type { MyShow } from './myShows.ts'
  */
 export type ShowLoad =
   | { state: 'loading' }
-  | { state: 'found'; show: MyShow }
+  | { state: 'found'; show: MyShow; sale: ShowSale }
   | { state: 'missing' }
 
 interface ServerEvent {
@@ -22,6 +22,31 @@ interface ServerEvent {
   startsAt?: number
   venueName?: string
   poster?: string
+  description?: string
+  venueAddress?: string
+  doorsAt?: string
+  price?: number
+  capacity?: number
+  seatsLeft?: number | null
+  stage?: string
+}
+
+/**
+ * 예매 화면이 쓰는 값 — 공연마다 다릅니다.
+ *
+ * 전에는 예매 화면이 목에서 가격을 읽었습니다. 공연이 뭐든 15,000원에
+ * 수수료가 붙었고, 무료 공연도 그렇게 떴습니다. 돈을 받는 화면에
+ * 적힌 숫자가 공연과 다르면 그건 그냥 틀린 것입니다.
+ */
+export interface ShowSale {
+  price: number
+  capacity: number
+  seatsLeft: number | null
+  stage: string
+  /** 공연 설명 — 셋리스트가 여기 들어옵니다 */
+  description: string
+  venueAddress: string
+  doorsAt: string
 }
 
 function toLocalInput(ms: number): string {
@@ -56,6 +81,18 @@ export function usePublicShow(showId: string): ShowLoad {
                   at: toLocalInput(data.event.startsAt || 0),
                   venue: data.event.venueName || '',
                   poster: data.event.poster || undefined,
+                },
+                sale: {
+                  price: Number(data.event.price ?? 0),
+                  capacity: Number(data.event.capacity ?? 0),
+                  seatsLeft:
+                    data.event.seatsLeft === null || data.event.seatsLeft === undefined
+                      ? null
+                      : Number(data.event.seatsLeft),
+                  stage: String(data.event.stage ?? ''),
+                  description: data.event.description || '',
+                  venueAddress: data.event.venueAddress || '',
+                  doorsAt: data.event.doorsAt || '',
                 },
               }
             : { state: 'missing' },

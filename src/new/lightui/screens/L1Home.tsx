@@ -13,6 +13,7 @@ import CalendarPanel from '../browse/CalendarPanel.tsx'
 import { P } from '../paths.ts'
 import { useLikes } from '../likes.ts'
 import { weekShows, nearby } from '../../mocks/bandyLight.ts'
+import { usePublicShows, thisWeek, shortDate } from '../shows/publicShows.ts'
 import { DEMO } from '../demo.ts'
 import './L1Home.css'
 
@@ -35,14 +36,40 @@ const L1Home = () => {
   const navigate = useNavigate()
 
   /**
-   * 적어 둔 공연과 주변 숫자는 **데모에서만** 씁니다.
+   * 공연은 서버에서 읽습니다.
    *
-   * 「주변 밴드 12팀 · 공연 5개」 는 센 값이 아니라 적어 둔 값이었습니다.
-   * 서울 어디에서 열어도 같은 숫자가 떴습니다. 공연을 서버에서 읽어 오는
-   * 길이 아직 없어서, 지금은 비어 있는 게 사실입니다.
+   * 적어 둔 공연(`mocks/bandyLight.ts`)만 보고 있었습니다. 데모를 끄면 빈
+   * 배열이라, 동아리가 공연을 올려도 홈에는 늘 「이번 주엔 열리는 공연이
+   * 없어요」 였습니다. 서버의 `list` 는 진작 전체를 주고 있었습니다.
    */
-  const shows = DEMO ? weekShows : []
-  const near = DEMO ? nearby : { bands: 0, shows: 0, sub: '아직 등록된 공연이 없어요.' }
+  const feed = usePublicShows()
+  const live = thisWeek(feed.shows).map((s) => ({
+    id: s.id,
+    genre: s.clubName,
+    title: s.title,
+    venue: s.venueName,
+    date: shortDate(s.startsAt),
+    poster: s.poster,
+  }))
+  const shows = DEMO ? weekShows : live
+  /*
+    「주변 밴드 12팀 · 공연 5개」 는 센 값이 아니라 적어 둔 값이었습니다.
+    서울 어디에서 열어도 같은 숫자가 떴습니다. 이제는 올라온 공연을 세고,
+    그 공연을 여는 동아리를 셉니다 — 거리는 아직 못 재니 「주변」 이 아니라
+    올라온 전부입니다.
+  */
+  const near = DEMO
+    ? nearby
+    : {
+        bands: new Set(feed.shows.map((s) => s.clubId).filter(Boolean)).size,
+        shows: feed.shows.length,
+        sub:
+          feed.state === 'loading'
+            ? '불러오는 중…'
+            : feed.shows.length > 0
+              ? '지도에서 어디서 열리는지 볼 수 있어요.'
+              : '아직 등록된 공연이 없어요.',
+      }
   // 레이더 스윕이 끝나면 아래 줄의 숫자가 올라갑니다
   const [counted, setCounted] = useState(false)
   const { isLiked, toggleLike } = useLikes()
@@ -128,7 +155,14 @@ const L1Home = () => {
                 보고 눌러 예매하면 있지도 않은 공연의 티켓이 생깁니다. */}
             {shows.length === 0 && (
               <p className="l1__none">
-                이번 주엔 열리는 공연이 없어요.
+                {/* 못 읽었을 때 「없어요」 라고 하면 거짓말이 됩니다 */}
+                {feed.state === 'loading'
+                  ? '불러오는 중…'
+                  : feed.state === 'failed'
+                    ? '공연을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'
+                    : feed.shows.length > 0
+                      ? '이번 주엔 열리는 공연이 없어요. 달력에서 다음 공연을 볼 수 있어요.'
+                      : '이번 주엔 열리는 공연이 없어요.'}
               </p>
             )}
             {shows.map((show) => (

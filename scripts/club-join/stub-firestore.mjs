@@ -83,16 +83,16 @@ export function getAdminDb() {
       }
     },
     /**
-     * 참조 여러 개를 한 번에 읽습니다.
+     * 문서 여러 개를 한 번에 읽습니다.
      *
-     * 이게 없어서 `my-reservations` 가 **조용히 터지고 있었습니다.**
-     * 흉내가 던지면 핸들러가 503 을 돌려주고, 시험은 `reservations` 가
-     * undefined 인 것을 「취소가 잘 적혔다」 로 읽었습니다 — 통과 표시가
-     * 난 자리에서 아무것도 안 보고 있던 셈입니다.
+     * 없어서 **예매 조회가 통째로 503 이었습니다** — 예매 목록은 공연
+     * 제목과 일시를 지금 공연 문서에서 다시 읽는데(`withCurrentEventInfo`)
+     * 그게 이 함수를 씁니다. 시험은 상태 코드만 보고 넘어가서 한동안
+     * 몰랐습니다. 순서는 넘긴 순서를 그대로 지킵니다.
      */
     async getAll(...refs) {
       const out = []
-      for (const r of refs) out.push(await r.get())
+      for (const ref of refs) out.push(await ref.get())
       return out
     },
 

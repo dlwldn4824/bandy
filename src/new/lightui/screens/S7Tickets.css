@@ -26,3 +26,9 @@
   border-top: 1px solid var(--lui-hairline);
   font-size: 12px; font-weight: 700; color: var(--lui-accent);
 }
+
+/* 포스터가 없는 예매 — 서버 예매에는 포스터가 없습니다 */
+.s7-item__thumb--none { background: var(--lui-line); display: block; }
+
+/* 서버에 못 물어본 때 */
+.s7__offline { font-size: 12px; line-height: 1.6; color: var(--lui-sub); margin: 0; }

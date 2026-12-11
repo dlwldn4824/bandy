@@ -9,13 +9,27 @@ import SummaryBox from '../components/SummaryBox.tsx'
 import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
 import { getSession, saveSession } from '../auth/kakao.ts'
+import { getMembership } from '../auth/membership.ts'
+import { reserve, reserveFailMessage } from '../tickets/reservations.ts'
 import { booking } from '../../mocks/bandyLight.ts'
 import { useStage } from '../shows/stage.ts'
+import { usePublicShow } from '../shows/publicShow.ts'
 import { showFacts } from '../shows/showFacts.ts'
 import NotSelling from '../shows/NotSelling.tsx'
 import './D2Book.css'
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
+
+const DAY = ['일', '월', '화', '수', '목', '금', '토']
+
+/** `YYYY-MM-DDTHH:mm` 를 `11.22 (일) 19:00` 으로 */
+function whenFrom(at: string): string {
+  if (!at) return ''
+  const d = new Date(at)
+  if (Number.isNaN(d.getTime())) return ''
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${p(d.getMonth() + 1)}.${p(d.getDate())} (${DAY[d.getDay()]}) ${p(d.getHours())}:${p(d.getMinutes())}`
+}
 
 /** D2 예매 · 매수와 옵션 — Figma 184:2 */
 const D2Book = () => {
@@ -34,7 +48,22 @@ const D2Book = () => {
    * 잠그는 것으로는 모자랍니다 — 링크·초대장·북마크는 버튼을 거치지 않고
    * 이 주소로 바로 들어옵니다. 어제 끝난 공연이 끝까지 팔리고 있었습니다.
    */
-  const { stage } = useStage(showId, showFacts(showId).at)
+  const { at } = showFacts(showId)
+  const { stage } = useStage(showId, at)
+
+  /*
+    가격은 **그 공연 것**을 씁니다.
+
+    전에는 목에서 읽었습니다. 공연이 뭐든 15,000원에 수수료가 붙었고,
+    무료 공연에도 그렇게 떴습니다. 돈을 받는 화면에 적힌 숫자가 공연과
+    다르면 그건 그냥 틀린 것입니다.
+
+    옵션(굿즈·음료)은 아직 공연마다 받는 자리가 없어서 목에 있는
+    것을 그대로 씁니다. 그 자리가 생기면 여기도 같이 옮깁니다.
+  */
+  const load = usePublicShow(showId)
+  const unitPrice = load.state === 'found' ? load.sale.price : 0
+  const seatsLeft = load.state === 'found' ? load.sale.seatsLeft : null
 
   // 공연을 만든 쪽이 연 것만 팝니다
   const offered = booking.addons.filter((a) => a.open)
@@ -49,15 +78,40 @@ const D2Book = () => {
   const [phone, setPhone] = useState(saved?.phone ?? '')
   const [depositor, setDepositor] = useState('')
   const [tried, setTried] = useState(false)
+  /**
+   * 보내는 중에는 버튼을 잠급니다. 돈이 걸린 자리라 두 번 눌러
+   * 두 건이 들어가면 운영진이 통장을 보고 사람을 찾아야 합니다.
+   * (서버도 한 공연 · 한 연락처 = 한 예약으로 받지만, 눌러도 아무
+   * 반응이 없으면 관객은 한 번 더 누릅니다.)
+   */
+  const [sending, setSending] = useState(false)
+  const [failed, setFailed] = useState('')
 
   // 입금자를 못 찾으면 자리를 확정할 수 없어서, 둘은 반드시 받습니다
   const digits = phone.replace(/\D/g, '')
   const ready = name.trim().length > 0 && digits.length >= 10
 
-  const ticketTotal = tickets * booking.ticket.price
+  const ticketTotal = tickets * unitPrice
   const addonTotal = offered.reduce((sum, a) => sum + a.price * (addons[a.id] ?? 0), 0)
-  const fee = tickets * booking.feePerTicket
+  // 공짜 공연에는 수수료를 안 붙입니다 — 0원짜리에 수수료만 받는 꼴이 됩니다
+  const fee = unitPrice > 0 ? tickets * booking.feePerTicket : 0
   const total = ticketTotal + addonTotal + fee
+
+  /*
+    머리글도 **그 공연 것**을 씁니다.
+
+    전에는 목에서 읽었습니다. 노을 Encore. 를 예매하는 사람에게
+    「멜로딕 단독 공연 · 라디오가가」 가 떴습니다. 예매하려는 공연의
+    이름이 틀리면 뭘 사는지 모르고 사는 것입니다.
+  */
+  const show = load.state === 'found' ? load.show : null
+  const headTitle = show ? show.title || show.clubName : ''
+  const headSub = show ? [whenFrom(show.at), show.venue].filter(Boolean).join(' · ') : ''
+  const headPoster = show?.poster ?? ''
+
+  // 자리를 정해 둔 공연만 남은 수를 말합니다 (capacity 가 0 이면 무제한)
+  const seatNote =
+    seatsLeft === null ? '' : seatsLeft > 0 ? `${seatsLeft}자리 남았어요` : '자리가 찼어요'
 
   if (stage !== 'selling') return <NotSelling showId={showId} stage={stage} />
 
@@ -70,21 +124,31 @@ const D2Book = () => {
 
           <div className="lui-card d2__show">
             <div className="d2__show-row">
-              <img className="d2__thumb" src={booking.summary.thumb} alt="" />
+              {/* 포스터가 없으면 남의 포스터를 끌어오지 않습니다 — 빈 자리로 둡니다 */}
+              {headPoster ? (
+                <img className="d2__thumb" src={headPoster} alt="" />
+              ) : (
+                <div className="d2__thumb d2__thumb--none" />
+              )}
               <div className="d2__show-main">
-                <span className="d2__show-title">{booking.summary.title}</span>
-                <span className="d2__show-sub">{booking.summary.sub}</span>
+                <span className="d2__show-title">{headTitle}</span>
+                <span className="d2__show-sub">{headSub}</span>
               </div>
             </div>
           </div>
 
           <div className="d2__gap" />
-          <SectionHeader title="매수" aside={`1인 최대 ${booking.maxPerPerson}매`} />
+          {/* 자리를 정해 둔 공연이면 몇 자리 남았는지 여기서 말합니다 —
+              다 고르고 누른 뒤에 「찼어요」 가 뜨면 늦습니다 */}
+          <SectionHeader
+            title="매수"
+            aside={seatNote || `1인 최대 ${booking.maxPerPerson}매`}
+          />
           <div className="lui-card d2__option">
             <div className="d2__opt-row">
               <div className="d2__opt-main">
                 <span className="d2__opt-name">{booking.ticket.name}</span>
-                <span className="d2__opt-sub">{booking.ticket.priceLabel}</span>
+                <span className="d2__opt-sub">{unitPrice > 0 ? won(unitPrice) : '무료'}</span>
               </div>
               <Stepper
                 value={tickets}
@@ -204,19 +268,62 @@ const D2Book = () => {
             </button>
           </p>
         )}
+        {/* 막힌 까닭은 그 자리에서 — 자리가 찼는지, 마감됐는지, 서버가
+            안 받았는지를 말해 줘야 다음에 할 일이 생깁니다 */}
+        {failed && (
+          <p className="d2__failed" role="alert">
+            {failed}
+          </p>
+        )}
         <Button
           block
+          disabled={sending}
           onClick={() => {
             if (!ready) {
               setTried(true)
               return
             }
-            // 다음 예매에서 다시 적지 않도록 연락처를 남겨 둡니다
-            if (saved) saveSession({ ...saved, phone })
-            navigate(P.deposit(showId))
+            setFailed('')
+            setSending(true)
+            /**
+             * 예매를 **서버에 남깁니다.**
+             *
+             * 전에는 여기서 계좌 화면으로 넘어가기만 했습니다. 관객 화면에는
+             * 「예매했다」 고 떴는데 서버에는 아무것도 없어서, 운영진이 명단을
+             * 열면 비어 있었습니다. 공연 날 입구에서야 알게 되는 빈 칸입니다.
+             *
+             * 로그인은 안 봅니다 — 이름과 번호로 자리를 잡습니다. 그래야
+             * 포스터에 적은 「계정 없이 예매」 가 말이 됩니다.
+             *
+             * 부르는 자리를 `tickets/reservations.ts` 에 둡니다. 거기가
+             * 서버에 못 걸었을 때 기기 사본을 만들고(그리고 **올라간 척하지
+             * 않고**), 같은 예매를 두 번 보내지 않게 막는 자리입니다.
+             */
+            void reserve({
+              eventId: showId,
+              name: name.trim(),
+              phone,
+              headcount: tickets,
+              // 교류로 들어온 관객인지 세는 값입니다 (관객이 든 동아리)
+              sourceClubId: getMembership()?.clubId ?? '',
+              eventTitle: show?.title ?? '',
+              startsAt: at ? new Date(at).getTime() : 0,
+            })
+              .then(({ reservation }) => {
+                // 다음 예매에서 다시 적지 않도록 연락처를 남겨 둡니다
+                if (saved) saveSession({ ...saved, phone })
+                /*
+                  입금 화면에 **방금 잡은 자리**를 들고 갑니다. 금액과
+                  입금자명이 거기서 갈립니다 — 목으로 떨어지면 남의 금액과
+                  남의 이름을 보고 돈을 보내게 됩니다.
+                */
+                navigate(P.deposit(showId), { state: { reservation } })
+              })
+              .catch((e) => setFailed(reserveFailMessage(e)))
+              .finally(() => setSending(false))
           }}
         >
-          {won(total)} · 계좌 받기
+          {sending ? '예매를 보내고 있어요' : `${won(total)} · 계좌 받기`}
         </Button>
       </div>
     </Phone>

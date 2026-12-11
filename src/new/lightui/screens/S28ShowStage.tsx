@@ -209,6 +209,17 @@ const S28ShowStage = () => {
             </>
           )}
 
+          {/* 예매가 열린 뒤에는 **누가 예매했는지**가 제일 궁금합니다.
+              서버에는 예매자가 쌓이는데 그걸 보는 길이 없었습니다 */}
+          {stage !== 'draft' && stage !== 'gathering' && (
+            <>
+              <div className="s28__gap-22" />
+              <Button variant="ghost" block onClick={() => navigate(P.showGuests(show.id))}>
+                예매자 보기
+              </Button>
+            </>
+          )}
+
           {/* 예매 중일 때만 되돌리는 길을 둡니다. 초안으로 내리는 건
               둘러보기에서 공연이 사라지는 일이라 조용히 두면 안 됩니다 */}
           {!locked && stage === 'gathering' && (

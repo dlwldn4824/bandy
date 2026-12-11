@@ -25,7 +25,14 @@ import './DeleteAccount.css'
 
 /** 서버가 미리 세어 준 것 — 무엇이 같이 지워지는가 */
 interface Preview {
-  clubsRemoved: { clubId: string; clubName: string; kind: string; eventCount: number }[]
+  clubsRemoved: {
+    clubId: string
+    clubName: string
+    kind: string
+    eventCount: number
+    /** 그 동아리를 팔로우하던 사람 수. 지우면 그 사람들 화면에서도 사라집니다 */
+    followerCount?: number
+  }[]
   clubsLeft: { clubId: string; clubName: string }[]
   handOverFirst: { clubId: string; clubName: string }[]
   phoneKnown: boolean
@@ -125,6 +132,15 @@ const DeleteAccount = ({ open, onClose }: { open: boolean; onClose: () => void }
                     {c.eventCount > 0
                       ? ` · 올려 둔 공연 ${c.eventCount}개도 같이 사라집니다`
                       : ' · 올려 둔 공연은 없습니다'}
+                    {/* 팔로워는 부원이 아닙니다. 승인 없이 누구나 할 수 있어서,
+                        부원이 나 하나여도 밖에서 보고 있던 사람은 있을 수
+                        있습니다. 그 사람들 화면에서도 이 동아리가 사라지니
+                        몇 명인지는 누르기 전에 알아야 합니다. */}
+                    {(c.followerCount ?? 0) > 0 && (
+                      <span className="delacct__with-follow">
+                        {` · 팔로우하던 ${c.followerCount}명이 더는 이 동아리를 볼 수 없게 됩니다`}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

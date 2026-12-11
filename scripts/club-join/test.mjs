@@ -96,6 +96,14 @@ async function callAny(handler, token, action, body) {
   return out
 }
 let fails = 0
+
+/** 명단에서 한 사람의 역할만 꺼냅니다 — 「정말 그렇게 들어갔는가」 를 볼 때 */
+async function readMemberRole(clubId, userId) {
+  const token = issueSessionToken(userId)
+  const list = await call(token, 'members', { clubId })
+  return list.data.members?.find((m) => m.userId === userId)?.role ?? null
+}
+
 function check(label, r, want) {
   const ok = r.status === want
   if (!ok) fails++
@@ -458,7 +466,207 @@ const twoLeft = await call(tokenI, 'membership')
 if (!twoLeft.data.memberships?.some((x) => x.clubId === twoId)) { console.log('  ✗ 넘겨받은 사람의 동아리가 사라졌습니다'); fails++ }
 else console.log('  넘겨받은 사람과 동아리는 그대로')
 
-console.log('\n── 15. 적은 글이 정말 남는가 — 모집 글 ──')
+console.log('\n── 15. 초대 — 부를 때 운영진 자리를 잡아 둡니다 ──')
+/**
+ * 참여 코드는 동아리에 하나입니다. 운영진으로 부르는 길이 코드를 하나 더
+ * 만드는 것이면, 그 코드가 단톡에 한 번 올라가는 순간 그 방 사람 전부가
+ * 운영진이 될 수 있습니다. 그래서 **부르는 쪽**이 자리를 잡아 두고, 받는
+ * 자리에서 사람이 한 번 더 봅니다.
+ *
+ * 여기서 보는 것 넷 — 남이 못 잡는다, 기본은 부원이다, 잡아 둔 뒤에는
+ * 운영진으로 읽힌다, **한 명을 그렇게 받으면 비워진다**(다음 신입까지
+ * 운영진이 되면 안 됩니다).
+ */
+const lead = 'kakao_invite_lead'
+const called = 'kakao_invited'
+const tokenLead = issueSessionToken(lead)
+const tokenCalled = issueSessionToken(called)
+const inviteClub = (await call(tokenLead, 'claim', { clubName: '초대시험동아리', school: '초대대', userName: '부른사람', userInitial: '부' })).data.membership.clubId
+
+check('clubId 없이 초대', await call(tokenLead, 'invite', {}), 400)
+check('남이 남의 동아리에 자리 잡기', await call(tokenA, 'invite', { clubId: inviteClub, role: 'manager' }), 403)
+const seat0 = check('운영진이 읽으면 기본은 부원', await call(tokenLead, 'invite', { clubId: inviteClub }), 200)
+if (seat0.data.role !== 'member') { console.log('  ✗ 기본이 부원이어야 합니다:', seat0.data.role); fails++ }
+else console.log('  기본:', seat0.data.role, '· 참여 코드:', seat0.data.code)
+
+check('운영진으로 부르기', await call(tokenLead, 'invite', { clubId: inviteClub, role: 'manager' }), 200)
+const seat1 = await call(tokenLead, 'invite', { clubId: inviteClub })
+if (seat1.data.role !== 'manager') { console.log('  ✗ 잡아 둔 자리가 안 읽힙니다:', seat1.data.role); fails++ }
+else console.log('  잡아 둔 자리:', seat1.data.role)
+
+await call(tokenCalled, 'create', { kind: 'join', clubId: inviteClub, clubName: '초대시험동아리', school: '초대대', userName: '불려온사람', userInitial: '불' })
+const inboxCalled = await call(tokenLead, 'inbox', { clubId: inviteClub })
+const pendingCalled = inboxCalled.data.requests.find((r) => r.userId === called && r.state === 'pending')
+check('운영진으로 받기', await call(tokenLead, 'decide', { requestId: pendingCalled.id, state: 'approved', role: 'manager' }), 200)
+const mCalled = await call(tokenCalled, 'membership')
+if (mCalled.data.membership?.role !== 'manager') { console.log('  ✗ 운영진으로 안 들어갔습니다:', mCalled.data.membership?.role); fails++ }
+else console.log('  called 는 운영진으로 들어감')
+const seat2 = await call(tokenLead, 'invite', { clubId: inviteClub })
+if (seat2.data.role !== 'member') { console.log('  ✗ 자리가 안 비워졌습니다 — 다음 신입도 운영진이 됩니다:', seat2.data.role); fails++ }
+else console.log('  받고 나서 자리는 비워짐')
+
+check('부원으로 되돌리기', await call(tokenLead, 'invite', { clubId: inviteClub, role: 'member' }), 200)
+
+// 부원 한 명을 더 받아 둡니다 — 부원은 자리를 읽지도 잡지도 못해야 합니다
+const plain = 'kakao_invite_plain'
+const tokenPlain = issueSessionToken(plain)
+await call(tokenPlain, 'create', { kind: 'join', clubId: inviteClub, clubName: '초대시험동아리', school: '초대대', userName: '그냥부원', userInitial: '그' })
+const inboxPlain = await call(tokenLead, 'inbox', { clubId: inviteClub })
+const pendingPlain = inboxPlain.data.requests.find((r) => r.userId === plain && r.state === 'pending')
+await call(tokenLead, 'decide', { requestId: pendingPlain.id, state: 'approved' })
+check('부원은 자리를 못 읽음', await call(tokenPlain, 'invite', { clubId: inviteClub }), 403)
+check('부원은 자리를 못 잡음', await call(tokenPlain, 'invite', { clubId: inviteClub, role: 'manager' }), 403)
+if ((await readMemberRole(inviteClub, plain)) !== 'member') { console.log('  ✗ 막혔는데 역할이 바뀌었습니다'); fails++ }
+else console.log('  막힌 뒤에도 plain 는 부원 그대로')
+
+/*
+  잡아 둔 자리는 **한 번**입니다.
+
+  참여 코드는 동아리에 하나라 여러 사람이 같은 코드로 들어옵니다. 그게
+  맞습니다. 그런데 「운영진으로 받겠다」 까지 코드에 붙어 있으면 그 코드를
+  받은 사람이 전부 운영진이 됩니다. 그래서 자리는 코드가 아니라 따로 두고,
+  한 명을 그렇게 받으면 비웁니다. 아래가 그 확인입니다 — 자리를 한 번
+  잡아 두고 둘이 신청하면, 뒤에 받은 사람은 부원입니다.
+*/
+check('자리를 다시 잡아 두기', await call(tokenLead, 'invite', { clubId: inviteClub, role: 'manager' }), 200)
+const firstIn = 'kakao_invited_first'
+const secondIn = 'kakao_invited_second'
+for (const who of [firstIn, secondIn]) {
+  await call(issueSessionToken(who), 'create', { kind: 'join', clubId: inviteClub, clubName: '초대시험동아리', school: '초대대', userName: who, userInitial: '초' })
+}
+const inboxBoth = await call(tokenLead, 'inbox', { clubId: inviteClub })
+const reqFirst = inboxBoth.data.requests.find((r) => r.userId === firstIn && r.state === 'pending')
+const reqSecond = inboxBoth.data.requests.find((r) => r.userId === secondIn && r.state === 'pending')
+
+// 첫 사람은 잡아 둔 자리로 들어갑니다 (화면이 운영진을 기본으로 골라 보냅니다)
+await call(tokenLead, 'decide', { requestId: reqFirst.id, state: 'approved', role: 'manager' })
+const seatAfterFirst = await call(tokenLead, 'invite', { clubId: inviteClub })
+if (seatAfterFirst.data.role !== 'member') { console.log('  ✗ 자리가 남아 있습니다:', seatAfterFirst.data.role); fails++ }
+else console.log('  첫 사람이 쓰고 나니 자리는 비었음')
+
+// 두 번째 사람은 같은 코드로 들어왔지만 부원입니다
+await call(tokenLead, 'decide', { requestId: reqSecond.id, state: 'approved' })
+if ((await readMemberRole(inviteClub, secondIn)) !== 'member') { console.log('  ✗ 같은 코드로 들어온 두 번째 사람까지 운영진이 됐습니다'); fails++ }
+else console.log('  같은 코드로 들어온 두 번째 사람은 부원')
+
+console.log('\n── 16. 운영진 자리 넘기기 ──')
+/**
+ * 「내 운영진 자리 넘겨주는 건 어떻게 하나」.
+ *
+ * 화면(S26)은 한 번 누르면 **올리고 나서 내려갑니다**. 순서가 중요합니다 —
+ * 내가 먼저 내려가면 가운데에 운영진이 0명인 때가 생겨 서버가 막습니다.
+ * 넘긴 사람은 동아리에 **부원으로 남습니다** (나가는 것은 마이에 따로).
+ */
+const handOverClub = (await call(issueSessionToken('kakao_senior'), 'claim', { clubName: '넘기기시험동아리', school: '넘기기대', userName: '졸업생', userInitial: '졸' })).data.membership.clubId
+const senior = issueSessionToken('kakao_senior')
+const junior = 'kakao_junior'
+await call(issueSessionToken(junior), 'create', { kind: 'join', clubId: handOverClub, clubName: '넘기기시험동아리', school: '넘기기대', userName: '후배', userInitial: '후' })
+const inboxJr = await call(senior, 'inbox', { clubId: handOverClub })
+await call(senior, 'decide', { requestId: inboxJr.data.requests.find((r) => r.state === 'pending').id, state: 'approved' })
+
+check('내가 먼저 내려가는 것은 막힘', await call(senior, 'set-role', { clubId: handOverClub, userId: 'kakao_senior', role: 'member' }), 409)
+check('후배를 올리고', await call(senior, 'set-role', { clubId: handOverClub, userId: junior, role: 'manager' }), 200)
+check('내가 내려갑니다', await call(senior, 'set-role', { clubId: handOverClub, userId: 'kakao_senior', role: 'member' }), 200)
+if ((await readMemberRole(handOverClub, 'kakao_senior')) !== 'member') { console.log('  ✗ 넘긴 사람이 아직 운영진입니다'); fails++ }
+else console.log('  넘긴 사람은 부원으로 남음 (나간 것이 아닙니다)')
+if ((await readMemberRole(handOverClub, junior)) !== 'manager') { console.log('  ✗ 받은 사람이 운영진이 아닙니다'); fails++ }
+else console.log('  받은 사람이 운영진')
+check('내려온 사람은 이제 명단만 봅니다', await call(senior, 'invite', { clubId: handOverClub, role: 'manager' }), 403)
+
+console.log('\n── 17. 예매 — 화면이 부르는 길 ──')
+/**
+ * 서버에는 예매가 다 만들어져 있었는데 **화면이 하나도 부르지 않았습니다.**
+ * 그래서 관객이 예매해도 그 사람 폰에만 남고, 운영진은 누가 오는지 영영
+ * 몰랐습니다. 화면이 부르기 시작했으니 여기서 세 가지를 봅니다.
+ *
+ *   남의 예매를 못 보는가 · 남의 예매를 못 취소하는가 ·
+ *   로그인 안 한 사람이 예매할 수 있는가 (지금 규칙은 **된다** 입니다 —
+ *   포스터에 「NO SIGN-UP」 이라고 적어 두었고, PUBLIC_ACTIONS 에 있습니다)
+ */
+// 속도 제한은 IP 하나로 셉니다. 앞 절에서 이미 여러 번 불렀으니 이 절은 0부터
+const { resetRateLimit } = await import(`${BASE}rateLimit.js`)
+await resetRateLimit('club-event-reserve', 'unknown')
+await resetRateLimit('club-event-lookup', 'unknown')
+
+const bookId = (
+  await callEv(tokenA, 'club-upsert-event', {
+    clubId,
+    title: '예매 시험',
+    startsAt: Date.now() + 15 * 86400000,
+    venueName: '소극장',
+    capacity: 4,
+  })
+).data.event.id
+await callEv(tokenA, 'club-set-stage', { clubId, eventId: bookId, stage: 'selling' })
+
+check('이름 없이 예매', await callEv(null, 'reserve', { eventId: bookId, phone: '01020001000' }), 400)
+check('연락처가 짧으면', await callEv(null, 'reserve', { eventId: bookId, name: '관객', phone: '0102' }), 400)
+const r1 = check('로그인 없이 예매 (지금 규칙: 됩니다)', await callEv(null, 'reserve', { eventId: bookId, name: '한관객', phone: '01020001000', headcount: 2 }), 200)
+if (r1.data.reservation?.headcount !== 2) { console.log('  ✗ 매수가 2매여야 하는데', r1.data.reservation?.headcount); fails++ }
+if (r1.data.seatsLeft !== 2) { console.log('  ✗ 남은 자리가 2석이어야 하는데', r1.data.seatsLeft); fails++ }
+else console.log('  남은 자리:', r1.data.seatsLeft)
+
+// 두 번 눌러도 두 건이 되지 않아야 합니다 — 돈이 걸린 자리입니다
+const r2 = check('같은 사람이 또 예매', await callEv(null, 'reserve', { eventId: bookId, name: '한관객', phone: '01020001000', headcount: 2 }), 200)
+if (r2.data.updated !== true) { console.log('  ✗ 새 건이 아니라 같은 건을 고쳐야 합니다'); fails++ }
+const mine1 = check('내 예매 조회', await callEv(null, 'my-reservations', { name: '한관객', phone: '01020001000' }), 200)
+if (mine1.data.reservations?.length !== 1) { console.log('  ✗ 1건이어야 하는데', mine1.data.reservations?.length); fails++ }
+else console.log('  두 번 눌러도 1건')
+
+check('정원을 넘으면', await callEv(null, 'reserve', { eventId: bookId, name: '늦은사람', phone: '01020002000', headcount: 3 }), 409)
+const r3 = check('남은 자리만큼은 받음', await callEv(null, 'reserve', { eventId: bookId, name: '늦은사람', phone: '01020002000', headcount: 2 }), 200)
+if (r3.data.seatsLeft !== 0) { console.log('  ✗ 다 찼으면 0석이어야 하는데', r3.data.seatsLeft); fails++ }
+
+console.log('  ── 남의 예매는 안 보입니다 ──')
+const other = check('이름이 다르면 (전화는 같게)', await callEv(null, 'my-reservations', { name: '아무개', phone: '01020001000' }), 200)
+if (other.data.reservations?.length !== 0) { console.log('  ✗ 남의 예매가 보였습니다:', JSON.stringify(other.data.reservations)); fails++ }
+else console.log('  이름이 다르면 빈 목록')
+const other2 = check('전화가 다르면', await callEv(null, 'my-reservations', { name: '한관객', phone: '01099998888' }), 200)
+if (other2.data.reservations?.length !== 0) { console.log('  ✗ 남의 예매가 보였습니다'); fails++ }
+else console.log('  전화가 다르면 빈 목록')
+
+console.log('  ── 남의 예매는 못 취소합니다 ──')
+check('이름이 다른 취소', await callEv(null, 'cancel', { eventId: bookId, name: '아무개', phone: '01020001000' }), 404)
+const stillThere = await callEv(null, 'my-reservations', { name: '한관객', phone: '01020001000' })
+if (stillThere.data.reservations?.[0]?.payState !== 'waiting') { console.log('  ✗ 남이 눌러서 상태가 바뀌었습니다:', stillThere.data.reservations?.[0]?.payState); fails++ }
+else console.log('  예매는 그대로')
+check('없는 예매 취소', await callEv(null, 'cancel', { eventId: bookId, name: '한관객', phone: '01077770000' }), 404)
+
+console.log('  ── 운영진이 예매자를 봅니다 ──')
+check('쪽지 없이 예매자 보기', await callEv(null, 'club-reservations', { clubId }), 403)
+check('남이 우리 예매자 보기', await callEv(tokenD, 'club-reservations', { clubId }), 403)
+check('자기 동아리 예매자는 봄 (아직 없음)', await callEv(tokenD, 'club-reservations', { clubId: otherClub }), 200)
+const seen = check('운영진이 예매자 보기', await callEv(tokenA, 'club-reservations', { clubId }), 200)
+const forShow = (seen.data.reservations ?? []).filter((r) => r.eventId === bookId)
+if (forShow.length !== 2) { console.log('  ✗ 이 공연 예매가 2건이어야 하는데', forShow.length); fails++ }
+else console.log('  이 공연 예매자:', forShow.map((r) => `${r.name} ${r.headcount}매(${r.payState})`).join(', '))
+if (!forShow.every((r) => r.phone && r.phone.length >= 10)) { console.log('  ✗ 운영진에게는 연락처가 와야 합니다 (입금 확인에 씁니다)'); fails++ }
+const headcount = forShow.reduce((sum, r) => sum + r.headcount, 0)
+if (headcount !== 4) { console.log('  ✗ 관객 수가 4명이어야 하는데', headcount); fails++ }
+else console.log('  관객 수:', headcount)
+
+console.log('  ── 본인 취소 ──')
+check('본인이 취소', await callEv(null, 'cancel', { eventId: bookId, name: '한관객', phone: '01020001000' }), 200)
+const afterCancel = await callEv(null, 'my-reservations', { name: '한관객', phone: '01020001000' })
+if (afterCancel.data.reservations?.[0]?.payState !== 'cancelled') { console.log('  ✗ 취소가 안 적혔습니다:', afterCancel.data.reservations?.[0]?.payState); fails++ }
+else console.log('  내 목록에 취소로 적힘')
+check('두 번 취소해도 같은 답', await callEv(null, 'cancel', { eventId: bookId, name: '한관객', phone: '01020001000' }), 200)
+// 취소하면 자리가 풀립니다 — 화면에 그렇게 적어 두었습니다
+const reopened = check('풀린 자리에 새 예매', await callEv(null, 'reserve', { eventId: bookId, name: '다음사람', phone: '01020003000', headcount: 2 }), 200)
+if (reopened.data.seatsLeft !== 0) { console.log('  ✗ 자리가 안 풀렸습니다:', reopened.data.seatsLeft); fails++ }
+else console.log('  취소한 2석이 다시 팔림')
+const sum2 = await callEv(tokenA, 'club-reservations', { clubId })
+const cancelledSeen = (sum2.data.reservations ?? []).filter((r) => r.eventId === bookId && r.payState === 'cancelled')
+if (cancelledSeen.length !== 1) { console.log('  ✗ 취소한 건이 운영진 목록에 1건 남아야 합니다:', cancelledSeen.length); fails++ }
+else console.log('  운영진 목록에도 취소로 남음')
+
+console.log('  ── 마감한 공연 ──')
+await callEv(tokenA, 'club-set-stage', { clubId, eventId: bookId, stage: 'closed' })
+check('마감 뒤에는 안 받음', await callEv(null, 'reserve', { eventId: bookId, name: '늦둥이', phone: '01020004000' }), 409)
+check('마감 뒤에도 내 티켓은 보임', await callEv(null, 'my-reservations', { name: '다음사람', phone: '01020003000' }), 200)
+check('마감 뒤에도 취소는 됨', await callEv(null, 'cancel', { eventId: bookId, name: '다음사람', phone: '01020003000' }), 200)
+
+console.log('\n── 18. 적은 글이 정말 남는가 — 모집 글 ──')
 /**
  * S5 의 「올리기」 가 임시 저장을 **지우고** 동아리 목록으로 나갔습니다.
  * 글은 아무 데도 안 올라갔습니다. 여기서 보는 것은 하나입니다 —
@@ -486,9 +694,9 @@ if (put.data.post?.short !== 3) { console.log('  ✗ 3팀 더 필요해야 하�
 if (put.data.post?.feePerTeam !== 50000) { console.log('  ✗ 참가비는 팀당 5만 원 고정입니다:', put.data.post?.feePerTeam); fails++ }
 
 // 올린 글이 남의 화면에 보여야 올린 것입니다
-const seen = check('남이 목록에서 봄 (로그인 없이도)', await callRc(null, 'list'), 200)
-if (!seen.data.posts?.some((x) => x.id === recruitId)) { console.log('  ✗ 올린 글이 목록에 없습니다'); fails++ }
-else console.log('  올린 글이 목록에 있음:', seen.data.posts.find((x) => x.id === recruitId).title)
+const seenPost = check('남이 목록에서 봄 (로그인 없이도)', await callRc(null, 'list'), 200)
+if (!seenPost.data.posts?.some((x) => x.id === recruitId)) { console.log('  ✗ 올린 글이 목록에 없습니다'); fails++ }
+else console.log('  올린 글이 목록에 있음:', seenPost.data.posts.find((x) => x.id === recruitId).title)
 const onePost = check('한 장만 읽기', await callRc(null, 'get', { recruitId }), 200)
 if (onePost.data.post?.venueName !== '몽향') { console.log('  ✗ 공연장이 안 남았습니다:', onePost.data.post?.venueName); fails++ }
 
@@ -513,8 +721,8 @@ else console.log('  닫은 글은 목록에서 빠짐')
 const ourList = check('우리 글 목록에는 남음', await callRc(tokenA, 'mine', { clubId }), 200)
 if (!ourList.data.posts?.some((x) => x.id === recruitId)) { console.log('  ✗ 우리 글 목록에서도 사라졌습니다'); fails++ }
 check('잘못 닫은 것 되돌리기', await callRc(tokenA, 'close', { clubId, recruitId, open: true }), 200)
-const reopened = await callRc(null, 'list')
-if (!reopened.data.posts?.some((x) => x.id === recruitId)) { console.log('  ✗ 다시 열었는데 목록에 없습니다'); fails++ }
+const reopenedPost = await callRc(null, 'list')
+if (!reopenedPost.data.posts?.some((x) => x.id === recruitId)) { console.log('  ✗ 다시 열었는데 목록에 없습니다'); fails++ }
 else console.log('  다시 열면 목록에 돌아옴')
 
 // 다 모인 글은 닫지 않아도 목록에서 빠집니다 — 「0팀 더 필요」 가 서 있으면 안 됩니다
@@ -526,7 +734,7 @@ else console.log('  다 모인 글은 목록에서 빠짐')
 check('우리가 지움', await callRc(tokenA, 'delete', { clubId, recruitId }), 200)
 check('지운 뒤 읽기', await callRc(null, 'get', { recruitId }), 404)
 
-console.log('\n── 16. 적은 글이 정말 남는가 — 방명록 ──')
+console.log('\n── 19. 적은 글이 정말 남는가 — 방명록 ──')
 /**
  * P6 의 「남기기」 가 `navigate` 뿐이었습니다. 공연장에서 적은 말이 한
  * 글자도 안 남았습니다 — 뒤로 가는 단추에 「남기기」 라고 적어 둔 것과
@@ -562,7 +770,7 @@ if (read.data.entries?.[0]?.text !== '베이스 소리 좋았습니다') { conso
 const draftId = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '초안 공연', startsAt: Date.now() + 40 * 86400000 })).data.event.id
 check('초안에 남기기', await callEv(tokenB, 'guestbook-add', { eventId: draftId, text: '아직 안 열림' }), 409)
 
-console.log('\n── 17. 올린 공연을 내리고 고치기 ──')
+console.log('\n── 20. 올린 공연을 내리고 고치기 ──')
 /**
  * `deleteShow()` 를 **부르는 화면이 하나도 없었습니다.** 올린 공연을
  * 내릴 길이 없어서 잘못 만든 공연이 둘러보기에 영원히 섰습니다.
@@ -607,7 +815,7 @@ if (edited.data.event?.venueName !== '몽향') { console.log('  ✗ 공연장이
 if (edited.data.event?.stage !== 'selling') { console.log('  ✗ 고치면서 단계가 바뀌었습니다:', edited.data.event?.stage); fails++ }
 else console.log('  고쳐도 단계는 그대로:', edited.data.event.stage)
 
-console.log('\n── 18. 신고가 운영자에게 닿는가 ──')
+console.log('\n── 21. 신고가 운영자에게 닿는가 ──')
 /**
  * 화면은 「확인한 뒤 24시간 안에 조치합니다」 라고 적었고, 신고는 신고한
  * 사람 폰에만 쌓였습니다. 받을 사람이 없는 신고 단추는 사람을 달래는

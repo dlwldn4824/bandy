@@ -127,3 +127,15 @@
 .s27-role b { font-size: 14px; font-weight: 600; color: var(--lui-fg, #17181c); }
 .s27-role span { font-size: 11.5px; color: var(--lui-sub, #8a8f98); line-height: 1.5; word-break: keep-all; }
 .s27-role--on { border-color: var(--lui-fg, #17181c); background: var(--lui-soft, #f6f6f8); }
+
+/* 잡아 둔 운영진 자리 — 왜 운영진이 눌려 있는지 적는 줄 */
+.s27__held {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--lui-accent-soft);
+  padding: 0 2px 12px;
+  word-break: keep-all;
+}
+
+/* 빈 신청함에서도 부를 수 있게 */
+.s27-empty .lui-btn { margin-top: 5px; height: 40px; padding: 0 14px; border-radius: 11px; font-size: 13px; align-self: flex-start; }
