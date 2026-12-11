@@ -1,5 +1,7 @@
 import { getAdminDb, mapFirestoreError } from './firebaseAdmin.js'
 import { verifyAdminToken, getBearerToken } from './adminToken.js'
+import { verifySessionToken } from './sessionToken.js'
+import { CLUB_MEMBERS_COLLECTION, memberDocId } from './clubJoinsApi.js'
 import { checkRateLimit, recordRateLimitFailure, getClientIp } from './rateLimit.js'
 import {
   CLUBS_COLLECTION,
@@ -11,8 +13,15 @@ import {
 
 /**
  * 교류 — 동아리 간 연결입니다.
- * 신청과 응답 모두 해당 동아리의 운영진 코드로만 가능하고,
- * 수락된 연결만 공개 프로필에 노출됩니다.
+ *
+ * 신청과 응답은 그 동아리의 **운영진**만 할 수 있고, 수락된 연결만 공개
+ * 프로필에 노출됩니다.
+ *
+ * 전에는 운영진 코드(`manageCode`) 하나만 봤습니다. 그런데 지금 앱으로
+ * 등록한 동아리에는 그 코드가 **아예 없습니다** — 받은 적 없는 코드를
+ * 내라고 하니 운영진이 자기 동아리 교류를 걸 수가 없었습니다. 공연 쪽
+ * (`clubEventsApi.js`)에서 이미 겪은 자리라 같은 방식으로 맞춥니다 —
+ * 로그인 쪽지의 uid 로 `clubMembers` 를 보고, 옛 코드 길은 그대로 둡니다.
  */
 
 const CLUB_ACTIONS = new Set(['request', 'inbox', 'respond', 'withdraw'])
@@ -24,20 +33,35 @@ function connectionDocId(fromClubId, toClubId) {
   return `${fromClubId}__${toClubId}`
 }
 
-async function requireClubAccess(db, body, clubIdField = 'clubId') {
+async function requireClubAccess(db, body, uid, clubIdField = 'clubId') {
   const clubId = normalizeText(body[clubIdField], 80)
   if (!clubId) return { error: { status: 400, json: { ok: false, error: 'invalid_club_id' } } }
 
   const snap = await db.collection(CLUBS_COLLECTION).doc(clubId).get()
   if (!snap.exists) return { error: { status: 404, json: { ok: false, error: 'club_not_found' } } }
 
-  if (body.__adminOverride === true) return { clubId, club: snap.data() || {} }
+  const club = snap.data() || {}
+  if (body.__adminOverride === true) return { clubId, club }
 
-  const code = normalizeText(body.manageCode, 32)
-  if (!verifyManageCode(clubId, code, snap.data()?.manageCodeHash)) {
-    return { error: { status: 403, json: { ok: false, error: 'invalid_manage_code' } } }
+  /*
+    지금 앱의 신원. 몸통에 적어 보낸 id 는 쓰지 않습니다 — 적는 대로
+    믿으면 아무나 남의 동아리 운영진이라고 말할 수 있습니다.
+
+    부원이 아니라 **운영진**이어야 합니다. 교류는 동아리 이름으로
+    맺는 것이라, 부원이 걸고 끊으면 동아리가 모르는 사이에 관계가
+    생기고 사라집니다.
+  */
+  if (uid) {
+    const member = await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, uid)).get()
+    if (member.exists && member.data()?.role === 'manager') return { clubId, club, uid }
   }
-  return { clubId, club: snap.data() || {} }
+
+  // 옛 운영진 코드 — 앱이 생기기 전에 등록한 동아리가 쓰던 길입니다
+  const code = normalizeText(body.manageCode, 32)
+  if (code && verifyManageCode(clubId, code, club.manageCodeHash)) {
+    return { clubId, club }
+  }
+  return { error: { status: 403, json: { ok: false, error: 'invalid_manage_code' } } }
 }
 
 async function recountAcceptedConnections(db, clubId) {
@@ -59,8 +83,8 @@ async function recountAcceptedConnections(db, clubId) {
     .set({ connectionCount: fromSnap.size + toSnap.size, updatedAt: new Date() }, { merge: true })
 }
 
-async function handleRequest(db, body, req) {
-  const access = await requireClubAccess(db, body, 'fromClubId')
+async function handleRequest(db, body, req, uid) {
+  const access = await requireClubAccess(db, body, uid, 'fromClubId')
   if (access.error) return access.error
 
   const fromClubId = access.clubId
@@ -124,8 +148,8 @@ async function handleRequest(db, body, req) {
   }
 }
 
-async function handleInbox(db, body) {
-  const access = await requireClubAccess(db, body)
+async function handleInbox(db, body, uid) {
+  const access = await requireClubAccess(db, body, uid)
   if (access.error) return access.error
 
   const clubId = access.clubId
@@ -155,7 +179,7 @@ async function handleInbox(db, body) {
   return { status: 200, json: { ok: true, received, sent, summary } }
 }
 
-async function handleRespond(db, body) {
+async function handleRespond(db, body, uid) {
   // 응답 권한은 신청을 받은 동아리(toClubId)에 있습니다.
   const connectionId = normalizeText(body.connectionId, 200)
   if (!connectionId) return { status: 400, json: { ok: false, error: 'invalid_connection_id' } }
@@ -165,7 +189,7 @@ async function handleRespond(db, body) {
   if (!snap.exists) return { status: 404, json: { ok: false, error: 'connection_not_found' } }
 
   const data = snap.data() || {}
-  const access = await requireClubAccess(db, { ...body, clubId: data.toClubId })
+  const access = await requireClubAccess(db, { ...body, clubId: data.toClubId }, uid)
   if (access.error) return access.error
 
   const decision = body.decision === 'accept' ? 'accepted' : body.decision === 'decline' ? 'declined' : null
@@ -183,7 +207,7 @@ async function handleRespond(db, body) {
   return { status: 200, json: { ok: true, connection: serializeConnection(updated.id, updated.data()) } }
 }
 
-async function handleWithdraw(db, body) {
+async function handleWithdraw(db, body, uid) {
   // 철회 권한은 신청한 동아리(fromClubId)에 있습니다.
   const connectionId = normalizeText(body.connectionId, 200)
   if (!connectionId) return { status: 400, json: { ok: false, error: 'invalid_connection_id' } }
@@ -193,7 +217,7 @@ async function handleWithdraw(db, body) {
   if (!snap.exists) return { status: 404, json: { ok: false, error: 'connection_not_found' } }
 
   const data = snap.data() || {}
-  const access = await requireClubAccess(db, { ...body, clubId: data.fromClubId })
+  const access = await requireClubAccess(db, { ...body, clubId: data.fromClubId }, uid)
   if (access.error) return access.error
 
   if (data.status === 'pending') {
@@ -238,11 +262,15 @@ export async function handleClubConnectionsRequest(req, res) {
     return res.status(400).json({ ok: false, error: 'unknown_action' })
   }
 
-  const hasAdminToken = verifyAdminToken(getBearerToken(req))
+  const bearer = getBearerToken(req)
+  const hasAdminToken = verifyAdminToken(bearer)
   if (isAdmin && !hasAdminToken) {
     return res.status(401).json({ ok: false, error: 'unauthorized' })
   }
   if (isClub && hasAdminToken) body.__adminOverride = true
+
+  // 운영자 쪽지는 사용자 쪽지가 아닙니다 — 둘을 섞어 읽지 않습니다
+  const uid = hasAdminToken ? null : verifySessionToken(bearer)
 
   let db
   try {
@@ -256,16 +284,16 @@ export async function handleClubConnectionsRequest(req, res) {
     let result
     switch (action) {
       case 'request':
-        result = await handleRequest(db, body, req)
+        result = await handleRequest(db, body, req, uid)
         break
       case 'inbox':
-        result = await handleInbox(db, body)
+        result = await handleInbox(db, body, uid)
         break
       case 'respond':
-        result = await handleRespond(db, body)
+        result = await handleRespond(db, body, uid)
         break
       case 'withdraw':
-        result = await handleWithdraw(db, body)
+        result = await handleWithdraw(db, body, uid)
         break
       case 'list-all':
         result = await handleListAll(db)

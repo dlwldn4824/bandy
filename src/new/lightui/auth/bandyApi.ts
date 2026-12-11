@@ -160,6 +160,19 @@ export function callJoins<T extends ApiShape>(
   return post<T>('/api/club-joins', action, body, { ...options, requireToken: true })
 }
 
+/**
+ * 교류 쪽 길 (`/api/club-connections`).
+ *
+ * 신원은 로그인 쪽지로 봅니다 — 서버가 그 쪽지의 uid 로 「이 동아리
+ * 운영진인가」 를 확인합니다. 쪽지가 없으면 물어볼 것도 없습니다.
+ */
+export function callConnections<T extends ApiShape>(
+  action: string,
+  body: Record<string, unknown> = {},
+): Promise<T> {
+  return post<T>('/api/club-connections', action, body, { requireToken: true })
+}
+
 /** 모집 글. 읽기는 누구나, 쓰기는 운영진 — 서버가 가립니다 */
 export function callRecruits<T extends ApiShape>(
   action: string,

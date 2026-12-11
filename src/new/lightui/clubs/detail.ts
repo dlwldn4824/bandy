@@ -45,7 +45,19 @@ const LABELS: Record<string, string> = {
   it: 'IT·개발',
 }
 
-function toDetail(c: ServerClub): ClubDetail {
+/** 교류 동아리 한 줄 — 「한양대학교 · 밴드」 */
+function connectedRow(c: ServerClub) {
+  return {
+    id: c.id,
+    name: c.name,
+    initial: c.emblem || c.name.slice(0, 1),
+    sub: [c.university || null, c.category ? LABELS[c.category] || null : null]
+      .filter(Boolean)
+      .join(' · '),
+  }
+}
+
+function toDetail(c: ServerClub, connected: ServerClub[] = []): ClubDetail {
   // 「광운대학교 · 밴드 · 2008년 창단」 — 모르는 토막은 빼고 잇습니다.
   // 창단을 「모르겠어요」 로 둔 동아리에 「null년 창단」 이 뜨던 자리입니다.
   const sub = [
@@ -76,10 +88,17 @@ function toDetail(c: ServerClub): ClubDetail {
       { k: '팔로워', v: c.followersCapped ? '999+' : String(c.followers ?? 0) },
       // 서버는 올해가 아니라 전체를 셉니다. 이름을 센 값에 맞춥니다
       { k: '공연', v: String(c.eventCount ?? 0) },
-      { k: '교류 동아리', v: String(c.connectionCount ?? 0) },
+      /*
+        센 값(`connectionCount`)이 아니라 **목록 길이**를 씁니다. 숫자는
+        수락·거절 때 다시 집계되는 값이라, 그 사이에 지워진 동아리가
+        있으면 목록보다 커집니다 — 「교류 동아리 3」 아래에 두 곳만
+        뜨면 보는 사람은 하나가 빠진 줄 압니다.
+      */
+      { k: '교류 동아리', v: String(connected.length) },
     ],
     about: c.intro || c.tagline || '',
     videos: Array.isArray(c.videos) ? c.videos : [],
+    connected: connected.map(connectedRow),
     upcoming: null,
     upcomingAll: [],
     past: [],
@@ -228,7 +247,12 @@ export function useClubDetail(clubId: string): ClubLoad {
           body: JSON.stringify({ action: 'get', clubId }),
         })
         // API 가 없으면 SPA 폴백이 HTML 을 돌려줍니다 — 파싱이 터집니다
-        const data = JSON.parse(await res.text()) as { ok?: boolean; club?: ServerClub }
+        const data = JSON.parse(await res.text()) as {
+          ok?: boolean
+          club?: ServerClub
+          /** 수락된 교류 상대 — 서버가 같이 내줍니다 */
+          connectedClubs?: ServerClub[]
+        }
         if (!alive) return
         if (!data.ok || !data.club) {
           setLoad({ state: 'missing' })
@@ -236,7 +260,10 @@ export function useClubDetail(clubId: string): ClubLoad {
         }
         // 동아리를 먼저 세웁니다. 공연을 기다리느라 이름까지 늦게 뜨면
         // 멀쩡한 동아리가 한참 빈 화면으로 보입니다.
-        setLoad({ state: 'found', club: toDetail(data.club) })
+        setLoad({
+          state: 'found',
+          club: toDetail(data.club, Array.isArray(data.connectedClubs) ? data.connectedClubs : []),
+        })
 
         const shows = await loadEvents(clubId).catch(() => null)
         if (!alive || !shows) return
