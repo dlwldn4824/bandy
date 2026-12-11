@@ -1153,8 +1153,8 @@ else console.log('  올린 사진은 다시 로그인해도 그대로')
 // 지우면 다시 기본값으로 — 사람이 고른 표시도 같이 떨어져야 합니다
 await saveUser(udb, PHOTO_USER, { profileImage: '' })
 await touchUser(udb, { id: PHOTO_USER, nickname: '사진', profileImage: KAKAO_B })
-const cleared = await readUser(udb, PHOTO_USER)
-if (cleared.profileImage !== KAKAO_B) { console.log('  ✗ 지운 뒤에는 카카오 사진으로 돌아가야 합니다:', cleared.profileImage); fails++ }
+const photoCleared = await readUser(udb, PHOTO_USER)
+if (photoCleared.profileImage !== KAKAO_B) { console.log('  ✗ 지운 뒤에는 카카오 사진으로 돌아가야 합니다:', photoCleared.profileImage); fails++ }
 else console.log('  지우면 카카오 사진으로 돌아감')
 
 // 사진만 보냈는데 다른 칸이 지워지면 안 됩니다 (saveUser 는 보낸 칸만 고칩니다)
