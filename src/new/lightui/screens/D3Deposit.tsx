@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
 import Steps from '../components/Steps.tsx'
@@ -7,7 +7,7 @@ import SectionHeader from '../components/SectionHeader.tsx'
 import SummaryBox from '../components/SummaryBox.tsx'
 import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
-import { depositGuide as d, booking } from '../../mocks/bandyLight.ts'
+import { depositGuide as d } from '../../mocks/bandyLight.ts'
 import CardPay from '../pay/CardPay.tsx'
 import { PAY_CONFIGURED } from '../pay/portone.ts'
 import { useTicketState } from '../pay/ticketState.ts'
@@ -16,6 +16,7 @@ import { useBankAccount } from '../pay/bankAccount.ts'
 import { useReservation } from '../tickets/reservations.ts'
 import CancelBookingSheet from '../tickets/CancelBookingSheet.tsx'
 import PendingNotice from '../tickets/PendingNotice.tsx'
+import { useThisReservation, type Booked } from '../shows/thisReservation.ts'
 import { useStage } from '../shows/stage.ts'
 import { showFacts } from '../shows/showFacts.ts'
 import NotSelling from '../shows/NotSelling.tsx'
@@ -55,14 +56,7 @@ const D3Deposit = () => {
 
   // 운영진이 계좌를 적으면 그 자리에서 바뀝니다
   const { bank, ready: BANK_READY } = useBankAccount(ownerClubId)
-  const [cancelling, setCancelling] = useState(false)
-  /**
-   * 「입금했어요」 는 **보냈다고 알리는 것**이지 확인이 아닙니다.
-   * 예전에는 누르면 바로 「입금 확인됨」 티켓이 나왔습니다 — 운영진이 통장을
-   * 보기도 전에요.
-   */
-  const { state, report } = useTicketState(showId)
-  const reported = state === 'reported'
+
   /**
    * 이 공연의 내 예매 — 서버에 남은 것입니다.
    *
@@ -72,6 +66,33 @@ const D3Deposit = () => {
    * 남아 있었습니다.
    */
   const { reservation } = useReservation(showId)
+
+  /*
+    방금 잡은 자리 — **금액과 입금자명이 여기서 갈립니다.**
+
+    전에는 이 화면이 목을 읽었습니다. 34,000원, 입금자명 이지우,
+    「멜로딕 단독 공연」. 노을 공연을 예매한 사람이 남의 이름과 남의
+    공연 이름을 보고 돈을 보내게 됩니다. 입금 화면에 적힌 숫자가 틀리면
+    그 돈은 어디로 갔는지 아무도 모릅니다.
+
+    예매 화면이 넘겨 주고, 새로고침해서 그게 없어지면 서버에서 다시
+    찾습니다.
+  */
+  const passed = (useLocation().state as { reservation?: Booked } | null)?.reservation
+  /**
+   * 새로고침하면 넘겨받은 것이 사라집니다. 그때는 들고 있는 내 예매를
+   * 줍니다 — 저쪽 되찾기는 로그인한 사람만 되는데, **로그인 없이 예매한
+   * 사람도 금액과 입금자명을 봐야 합니다.**
+   */
+  const booked = useThisReservation(showId, passed ?? reservation ?? undefined)
+  const [cancelling, setCancelling] = useState(false)
+  /**
+   * 「입금했어요」 는 **보냈다고 알리는 것**이지 확인이 아닙니다.
+   * 예전에는 누르면 바로 「입금 확인됨」 티켓이 나왔습니다 — 운영진이 통장을
+   * 보기도 전에요.
+   */
+  const { state, report } = useTicketState(showId)
+  const reported = state === 'reported'
 
   // 기한은 화면을 연 시각에서 계산하고, 남은 시간은 1초마다 다시 셉니다.
   // 적어 둔 「23:41:02」 는 어제 봐도 오늘 봐도 23:41:02 였습니다.
@@ -155,8 +176,16 @@ const D3Deposit = () => {
 
           <div className="d3__amount">
             <span className="d3__amount-label">보내실 금액</span>
-            <span className="d3__amount-value">{d.amount}</span>
+            <span className="d3__amount-value">{booked.amount}</span>
           </div>
+
+          {/* 금액이 「—」 인 채로 두지 않습니다 — 왜 비었는지 모르면
+              그럴듯한 숫자를 스스로 지어내서 보냅니다 */}
+          {booked.pending && (
+            <p className="d3__pending">
+              예매 내역을 찾고 있어요. 금액이 안 보이면 예매 화면에서 다시 들어와 주세요.
+            </p>
+          )}
 
           {/* 계좌가 등록돼 있을 때만 숫자를 그립니다. 없으면 지어내지 않고
               「아직 등록 전」 이라고 말합니다 — 그럴듯한 번호를 띄워 두면
@@ -177,14 +206,14 @@ const D3Deposit = () => {
             </div>
             <div className="d3__row">
               <span className="d3__k">입금자명</span>
-              <span className="d3__v d3__v--accent">{d.depositorName}</span>
+              <span className="d3__v d3__v--accent">{booked.depositorName}</span>
             </div>
             <div className="d3__spacer" />
             <div className="d3__copy">
               <Button variant="ghost" onClick={() => copy('account', bank?.account ?? '')}>
                 {copied === 'account' ? '복사했어요' : '계좌 복사'}
               </Button>
-              <Button variant="ghost" onClick={() => copy('name', d.depositorName)}>
+              <Button variant="ghost" onClick={() => copy('name', booked.depositorName)}>
                 {copied === 'name' ? '복사했어요' : '입금자명 복사'}
               </Button>
             </div>
@@ -205,8 +234,8 @@ const D3Deposit = () => {
             <>
               <div className="d3__gap" />
               <CardPay
-                amount={d.amountValue}
-                orderName={booking.summary.title}
+                amount={booked.amountValue}
+                orderName={booked.title}
                 onPaid={() => navigate(P.ticket(showId))}
               />
             </>
@@ -214,11 +243,8 @@ const D3Deposit = () => {
 
           <div className="d3__gap" />
           {/* 적어 둔 예매번호가 아니라 서버가 받은 예매입니다 */}
-          <SectionHeader
-            title="예매 내역"
-            aside={reservation && !reservation.pending ? `예매 ${reservation.headcount}매 · 접수됨` : d.bookingNo}
-          />
-          <SummaryBox items={d.detail} />
+          <SectionHeader title="예매 내역" aside={booked.bookingNo} />
+          <SummaryBox items={booked.detail} />
 
           <div className="d3__gap" />
           <button type="button" className="d3__refund" onClick={() => navigate(P.legal('refund'))}>
@@ -246,7 +272,9 @@ const D3Deposit = () => {
             같은 버튼이라도 이유가 다르니 글자를 달리 적습니다 */}
         {pay === 'transfer' && (
           <Button
-            disabled={!BANK_READY || reported}
+            // 예매를 못 찾았으면 알릴 것도 없습니다 — 금액이 「—」 인 채로
+            // 누르면 운영진은 뭘 확인해야 할지 모릅니다
+            disabled={!BANK_READY || reported || booked.pending}
             onClick={() => {
               report()
               navigate(P.ticket(showId))
