@@ -87,7 +87,7 @@ async function handleList(db, body) {
     json: {
       ok: true,
       clubs,
-      universities: await readUniversities(db, snap),
+      universities: await readUniversities(db, snap, Boolean(university || category)),
       categories: CLUB_CATEGORIES,
       /** 상한에 닿았으면 더 있다는 뜻입니다 */
       truncated: snap.size >= limit,
@@ -103,19 +103,41 @@ async function handleList(db, body) {
  * 바꿨습니다 (`meta/clubIndex`). 아직 없으면 지금 받아 온 것으로 답하고,
  * 다음 등록에서 채워집니다.
  */
-async function readUniversities(db, snap) {
+async function readUniversities(db, snap, filtered) {
+  const sort = (list) =>
+    Array.from(new Set(list.filter(Boolean))).sort((a, b) =>
+      String(a).localeCompare(String(b), 'ko'),
+    )
+
+  let missing = false
   try {
     const doc = await db.collection(META_COLLECTION).doc(CLUB_INDEX_DOC).get()
     const saved = doc.exists ? doc.data()?.universities : null
-    if (Array.isArray(saved) && saved.length > 0) {
-      return saved.filter(Boolean).sort((a, b) => String(a).localeCompare(String(b), 'ko'))
-    }
+    if (Array.isArray(saved) && saved.length > 0) return sort(saved)
+    missing = true
   } catch {
     /* 집계를 못 읽어도 목록은 내줍니다 */
   }
-  return Array.from(new Set(snap.docs.map((d) => d.data()?.university).filter(Boolean))).sort(
-    (a, b) => String(a).localeCompare(String(b), 'ko'),
-  )
+
+  const seen = sort(snap.docs.map((d) => d.data()?.university))
+
+  // 거른 조회에서 뽑으면 그 학교 하나만 나옵니다. 집계가 비어 있는 동안
+  // 「없는 학교」 로 거르면 학교 고르기가 통째로 빈 채로 뜨던 자리입니다.
+  if (filtered) return missing ? [] : seen
+
+  // 거르지 않은 조회가 지나갈 때 집계를 채웁니다. 이 코드가 생기기 전에
+  // 등록된 동아리는 집계에 없어서, 한 번은 이렇게 메워야 합니다.
+  if (missing && seen.length > 0) {
+    try {
+      await db
+        .collection(META_COLLECTION)
+        .doc(CLUB_INDEX_DOC)
+        .set({ universities: seen, backfilledAt: new Date() }, { merge: true })
+    } catch {
+      /* 못 적어도 이번 답은 맞습니다 */
+    }
+  }
+  return seen
 }
 
 async function handleGet(db, body) {
