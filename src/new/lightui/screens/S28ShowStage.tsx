@@ -259,6 +259,14 @@ const S28ShowStage = () => {
             </>
           )}
 
+          {/* 이 공연에 서는 부원. 고른 사람은 셋리스트와 시간·공연장을
+              보고, 예매자 명단과 입금 확인은 운영진 자리에 그대로 둡니다 —
+              공연 하나에 서려고 운영진이 되면 그 권한이 공연 뒤에도 남습니다 */}
+          <div className="s28__gap-12" />
+          <Button variant="ghost" block onClick={() => navigate(P.showCrew(show.id))}>
+            공연진 정하기
+          </Button>
+
           {/* 예매 중일 때만 되돌리는 길을 둡니다. 초안으로 내리는 건
               둘러보기에서 공연이 사라지는 일이라 조용히 두면 안 됩니다 */}
           {!locked && stage === 'gathering' && (

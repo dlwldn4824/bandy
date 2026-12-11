@@ -11,6 +11,7 @@ import {
   CLUB_EVENTS_COLLECTION,
   CLUB_CONNECTIONS_COLLECTION,
   EVENT_RESERVATIONS_COLLECTION,
+  EVENT_CREW_COLLECTION,
   normalizeCategory,
   normalizeStage,
   normalizePayState,
@@ -21,6 +22,9 @@ import {
   normalizeCount,
   serializeClubEvent,
   serializeReservation,
+  serializeCrew,
+  serializeCrewShow,
+  crewDocId,
   slugify,
   randomId,
   verifyManageCode,
@@ -59,9 +63,20 @@ const PUBLIC_ACTIONS = new Set([
  * 그렇습니다 — 누구나 읽지만, 아무 이름으로나 적게 두면 남의 이름으로
  * 적을 수 있습니다.
  */
-const USER_ACTIONS = new Set(['guestbook-add'])
+const USER_ACTIONS = new Set([
+  'guestbook-add',
+  /**
+   * 공연진이 자기가 서는 공연을 보는 길. 운영진 쪽(CLUB_ACTIONS)에 두면
+   * 공연진이 못 보고, 공개 쪽(PUBLIC_ACTIONS)에 두면 쪽지 없이도 열려서
+   * 아무나 남의 공연진 명단을 읽습니다.
+   */
+  'event-crew',
+  'my-crew-shows',
+])
+
 const CLUB_ACTIONS = new Set([
   'club-reservations',
+  'club-set-crew',
   'mark-attended',
   'club-upsert-event',
   'club-delete-event',
@@ -986,6 +1001,10 @@ async function handleClubDeleteEvent(db, body, uid) {
     gb.docs.map((d) => db.collection(EVENT_GUESTBOOK_COLLECTION).doc(d.id).delete())
   )
 
+  // 공연진 명단도 함께. 남겨 두면 지워진 공연이 「내가 서는 공연」 에 남습니다.
+  const crew = await db.collection(EVENT_CREW_COLLECTION).where('eventId', '==', id).get()
+  await Promise.all(crew.docs.map((d) => db.collection(EVENT_CREW_COLLECTION).doc(d.id).delete()))
+
   return deleteEvent(db, body)
 }
 
@@ -1095,6 +1114,156 @@ async function handleGuestbookAdd(db, body, uid, req) {
 
   const saved = await db.collection(EVENT_GUESTBOOK_COLLECTION).doc(id).get()
   return { status: 200, json: { ok: true, entry: serializeGuestbookEntry(id, saved.data()) } }
+}
+
+/** 공연 하나에 세울 수 있는 사람 수 — 넘기면 명단이 아니라 전체 부원입니다 */
+const CREW_MAX = 60
+
+/** 이름 순. 명단은 사람이 눈으로 훑는 것이라 들어온 순서보다 이름이 낫습니다 */
+function byCrewName(a, b) {
+  return (a.name || '').localeCompare(b.name || '', 'ko')
+}
+
+/**
+ * 이 공연에 서는 부원을 정합니다 — **운영진만.**
+ *
+ * 보내는 쪽은 userId 목록입니다. 그 목록이 정말 이 동아리 부원인지는
+ * 여기서 봅니다. 화면에서 부원 명단만 고르게 해 두어도 주소로 아무
+ * userId 나 적어 보낼 수 있습니다. 부원이 아닌 것은 쓰지 않고
+ * `notMembers` 로 돌려줘서 화면이 그 자리에서 이유를 말하게 합니다.
+ */
+async function handleClubSetCrew(db, body, uid) {
+  const access = await requireClubAccess(db, body, uid)
+  if (access.error) return access.error
+
+  const eventId = normalizeText(body.eventId, 120)
+  if (!eventId) return { status: 400, json: { ok: false, error: 'invalid_event_id' } }
+
+  const eventSnap = await db.collection(CLUB_EVENTS_COLLECTION).doc(eventId).get()
+  if (!eventSnap.exists) return { status: 404, json: { ok: false, error: 'event_not_found' } }
+  if (eventSnap.data()?.clubId !== access.clubId) {
+    return { status: 403, json: { ok: false, error: 'forbidden' } }
+  }
+
+  const raw = Array.isArray(body.userIds) ? body.userIds : []
+  if (raw.length > CREW_MAX) {
+    return { status: 400, json: { ok: false, error: 'too_many_crew', detail: CREW_MAX } }
+  }
+  const userIds = []
+  for (const value of raw) {
+    const id = normalizeText(value, 120)
+    if (id && !userIds.includes(id)) userIds.push(id)
+  }
+
+  const memberSnaps =
+    userIds.length > 0
+      ? await db.getAll(
+          ...userIds.map((id) =>
+            db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(access.clubId, id))
+          )
+        )
+      : []
+  const members = new Map()
+  memberSnaps.forEach((snap, i) => {
+    if (snap?.exists) members.set(userIds[i], snap.data() || {})
+  })
+  const notMembers = userIds.filter((id) => !members.has(id))
+
+  const parts = body.parts && typeof body.parts === 'object' ? body.parts : {}
+  const before = await db.collection(EVENT_CREW_COLLECTION).where('eventId', '==', eventId).get()
+  const firstSeen = new Map()
+  for (const d of before.docs) firstSeen.set(d.id, toMillis(d.data()?.createdAt))
+
+  const now = Date.now()
+  const keep = new Set()
+  const writes = []
+  for (const [userId, member] of members) {
+    const docId = crewDocId(eventId, userId)
+    keep.add(docId)
+    writes.push(
+      db
+        .collection(EVENT_CREW_COLLECTION)
+        .doc(docId)
+        .set({
+          eventId,
+          clubId: access.clubId,
+          userId,
+          name: member.name || '',
+          initial: member.initial || '',
+          part: normalizeText(parts[userId], 40),
+          // 이미 있던 줄은 처음 올린 때를 지킵니다
+          createdAt: firstSeen.get(docId) || now,
+        })
+    )
+  }
+  // 명단에서 빠진 사람은 지웁니다. 안 지우면 한 번 올라간 사람이 계속 봅니다.
+  for (const d of before.docs) {
+    if (!keep.has(d.id)) writes.push(db.collection(EVENT_CREW_COLLECTION).doc(d.id).delete())
+  }
+  await Promise.all(writes)
+
+  const after = await db.collection(EVENT_CREW_COLLECTION).where('eventId', '==', eventId).get()
+  const crew = after.docs.map((d) => serializeCrew(d.id, d.data())).sort(byCrewName)
+  return { status: 200, json: { ok: true, crew, notMembers } }
+}
+
+/**
+ * 이 공연의 공연진 명단과 공연 정보 — 공연진 본인과 운영진만.
+ *
+ * 돌려주는 공연 정보는 `serializeCrewShow` 입니다. 예매 수도, 예매자도
+ * 들어 있지 않습니다. 공연진은 언제 · 어디서 · 무슨 곡인지를 봅니다.
+ */
+async function handleEventCrew(db, body, uid) {
+  if (!uid) return { status: 401, json: { ok: false, error: 'unauthorized' } }
+
+  const eventId = normalizeText(body.eventId, 120)
+  if (!eventId) return { status: 400, json: { ok: false, error: 'invalid_event_id' } }
+
+  const eventSnap = await db.collection(CLUB_EVENTS_COLLECTION).doc(eventId).get()
+  if (!eventSnap.exists) return { status: 404, json: { ok: false, error: 'event_not_found' } }
+  const event = eventSnap.data() || {}
+
+  const snap = await db.collection(EVENT_CREW_COLLECTION).where('eventId', '==', eventId).get()
+  const crew = snap.docs.map((d) => serializeCrew(d.id, d.data())).sort(byCrewName)
+
+  const youAreCrew = crew.some((c) => c.userId === uid)
+  const youAreManager = await isManagerOf(db, event.clubId, uid)
+  // 명단에 없고 운영진도 아니면 남의 동아리 명단입니다
+  if (!youAreCrew && !youAreManager) {
+    return { status: 403, json: { ok: false, error: 'not_crew' } }
+  }
+
+  return {
+    status: 200,
+    json: {
+      ok: true,
+      crew,
+      youAreCrew,
+      youAreManager,
+      show: serializeCrewShow(eventSnap.id, event),
+    },
+  }
+}
+
+/** 내가 서는 공연들 — 「내 티켓」 에서 부릅니다 */
+async function handleMyCrewShows(db, uid) {
+  if (!uid) return { status: 401, json: { ok: false, error: 'unauthorized' } }
+
+  const snap = await db.collection(EVENT_CREW_COLLECTION).where('userId', '==', uid).get()
+  const rows = snap.docs.map((d) => serializeCrew(d.id, d.data())).filter((r) => r.eventId)
+  if (rows.length === 0) return { status: 200, json: { ok: true, shows: [] } }
+
+  const snaps = await db.getAll(
+    ...rows.map((r) => db.collection(CLUB_EVENTS_COLLECTION).doc(r.eventId))
+  )
+  const shows = []
+  snaps.forEach((eventSnap, i) => {
+    // 지워진 공연은 건너뜁니다 — 명단 줄만 남아 있을 수 있습니다
+    if (!eventSnap?.exists) return
+    shows.push({ ...serializeCrewShow(eventSnap.id, eventSnap.data()), part: rows[i].part })
+  })
+  shows.sort((a, b) => (a.startsAt || 0) - (b.startsAt || 0))
+  return { status: 200, json: { ok: true, shows } }
 }
 
 async function handleAllReservations(db) {
@@ -1223,6 +1392,15 @@ export async function handleClubEventsRequest(req, res) {
         break
       case 'club-reservations':
         result = await handleClubReservations(db, body, uid)
+        break
+      case 'club-set-crew':
+        result = await handleClubSetCrew(db, body, uid)
+        break
+      case 'event-crew':
+        result = await handleEventCrew(db, body, uid)
+        break
+      case 'my-crew-shows':
+        result = await handleMyCrewShows(db, uid)
         break
       case 'mark-attended':
         result = await handleMarkAttended(db, body, uid)

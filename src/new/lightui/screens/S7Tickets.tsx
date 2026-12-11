@@ -8,7 +8,9 @@ import { myTickets as t } from '../../mocks/bandyLight.ts'
 import { useTicketStates, COPY } from '../pay/ticketState.ts'
 import { useMyReservations } from '../tickets/reservations.ts'
 import { whenText, isToday } from '../shows/myTickets.ts'
+import { useMyCrewShows } from '../shows/crew.ts'
 import { isDemoUser } from '../clubs/owner.ts'
+import '../shows/crew.css'
 import './S7Tickets.css'
 
 type TabKey = 'upcoming' | 'past' | 'cancelled'
@@ -27,6 +29,14 @@ interface Row {
   urgent?: boolean
   /** 공연 당일이면 티켓 대신 공연 정보로 갑니다 */
   today?: boolean
+  /**
+   * 서버에서 온 예매인가.
+   *
+   * 「공연 정보 · 셋리스트」 와 당일 화면(P1)은 적어 둔 공연에만 있습니다.
+   * 진짜 예매를 거기로 보내면 「공연을 찾지 못했어요」 가 나옵니다 — 길이
+   * 끊깁니다. 서버 예매는 티켓 화면으로 보냅니다, 셋리스트가 거기 있습니다.
+   */
+  fromServer?: boolean
 }
 
 /**
@@ -64,6 +74,14 @@ const S7Tickets = () => {
    * 정해진 데가 없습니다. 거기가 못 올린 예매도 같이 들고 있습니다.
    */
   const { items: mine, offline } = useMyReservations()
+  /**
+   * 내가 서는 공연 — 부원으로 들어온 사람이 자기 공연을 보는 자리.
+   *
+   * 예매한 공연과 섞지 않습니다. 서는 공연에는 티켓도 예매번호도 없어서
+   * 같은 목록에 두면 표를 산 줄 알게 됩니다.
+   */
+  const { load: crew } = useMyCrewShows()
+  const crewShows = crew.state === 'ready' ? crew.shows : []
 
   const real: Row[] = mine.map((r) => ({
     id: r.eventId,
@@ -90,6 +108,7 @@ const S7Tickets = () => {
         : COPY[r.payState].pill,
     urgent: r.pending || r.payState === 'waiting' || isToday(r.startsAt),
     today: isToday(r.startsAt),
+    fromServer: true,
   }))
 
   const demoRows: Row[] = (demo ? t.items : []).map((item) =>
@@ -184,8 +203,11 @@ const S7Tickets = () => {
                     type="button"
                     className="s7-item__main"
                     onClick={() =>
-                      /* 공연 당일에는 티켓보다 「오늘 뭘 할 수 있는지」 가 먼저입니다 */
-                      navigate(item.today ? P.live(item.id) : P.ticket(item.id))
+                      /* 공연 당일에는 티켓보다 「오늘 뭘 할 수 있는지」 가 먼저입니다.
+                         당일 화면은 적어 둔 공연에만 있어서, 서버 예매는 티켓으로 */
+                      navigate(
+                        item.today && !item.fromServer ? P.live(item.id) : P.ticket(item.id),
+                      )
                     }
                   >
                     <span className="s7-item__title">{item.title}</span>
@@ -201,12 +223,15 @@ const S7Tickets = () => {
                   </span>
                 </div>
 
-                {/* 다가오는 공연에만 — 끝난 공연과 취소된 건에는 볼 순서가 없습니다 */}
+                {/* 다가오는 공연에만 — 끝난 공연과 취소된 건에는 볼 순서가 없습니다.
+                    서버 예매는 티켓 화면으로 — 셋리스트가 거기 있습니다 */}
                 {tab === 'upcoming' && (
                   <button
                     type="button"
                     className="s7-item__more"
-                    onClick={() => navigate(P.live(item.id))}
+                    onClick={() =>
+                      navigate(item.fromServer ? P.ticket(item.id) : P.live(item.id))
+                    }
                   >
                     공연 정보 · 셋리스트
                     <Icon name="chevron-right" size={14} />
@@ -215,6 +240,46 @@ const S7Tickets = () => {
               </div>
             ))}
           </div>
+
+          {/* 부원으로 들어온 사람에게만 보입니다 — 서는 공연이 없으면 자리도 없습니다 */}
+          {crewShows.length > 0 && (
+            <>
+              <div className="s7__gap-26" />
+              <SectionHeader title="내가 서는 공연" aside={`${crewShows.length}개`} />
+              <div className="s7__list">
+                {crewShows.map((show) => (
+                  <div key={show.id} className="lui-card s7-item">
+                    <div className="s7-item__row">
+                      <span className="s7-item__thumb s7-item__thumb--none" aria-hidden />
+                      <button
+                        type="button"
+                        className="s7-item__main"
+                        onClick={() => navigate(P.crewShow(show.id))}
+                      >
+                        <span className="s7-item__title">{show.title || '우리 공연'}</span>
+                        <span className="s7-item__sub">
+                          {whenText(show.startsAt, show.venueName)}
+                        </span>
+                        <span className="s7-item__sub">{show.part || '파트 미정'}</span>
+                      </button>
+                      <span className="s7-item__side">
+                        <span className="lui-pill lui-pill--lg lui-pill--outline">공연진</span>
+                        <Icon name="chevron-right" size={18} className="s7-item__chev" />
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {crew.state === 'error' && (
+            <>
+              <div className="s7__gap-14" />
+              {/* 서는 공연이 있는데 못 불러온 것과 없는 것은 다릅니다 */}
+              <p className="s7__offline">{crew.message}</p>
+            </>
+          )}
 
           {/* 셀 것이 없으면 제목만 남습니다 */}
           {counts.length > 0 && (

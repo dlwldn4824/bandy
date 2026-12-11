@@ -47,6 +47,15 @@ export const CLUB_CONNECTIONS_COLLECTION = 'clubConnections'
 export const EVENT_RESERVATIONS_COLLECTION = 'eventReservations'
 export const PROFILE_CARDS_COLLECTION = 'profileCards'
 export const PROFILE_EXCHANGES_COLLECTION = 'profileExchanges'
+/**
+ * 그 공연에 서는 사람 — **공연진**.
+ *
+ * 운영진과 다릅니다. 공연진은 공연이 몇 시에 어디서 열리고 무슨 곡을
+ * 하는지 봐야 하지만, 예매자 명단·입금 확인·정산에는 들어갈 일이 없습니다.
+ * 그래서 부원 문서의 role 을 올리는 대신 공연마다 따로 적습니다 —
+ * 공연 하나에 서려고 운영진이 되면 그 권한이 공연이 끝나도 남습니다.
+ */
+export const EVENT_CREW_COLLECTION = 'eventCrew'
 
 /** 분야 — 탐색 필터와 동아리·행사 분류의 단일 소스 */
 export const CLUB_CATEGORIES = [
@@ -225,6 +234,49 @@ export function serializeClubEvent(id, data = {}) {
     stage: normalizeStage(data.stage),
     createdAt: toMillis(data.createdAt),
     updatedAt: toMillis(data.updatedAt),
+  }
+}
+
+/** 공연진 한 줄 — 공연 하나 · 사람 하나 */
+export function crewDocId(eventId, userId) {
+  return `${eventId}__${userId}`
+}
+
+export function serializeCrew(id, data = {}) {
+  return {
+    id,
+    eventId: data.eventId || '',
+    clubId: data.clubId || '',
+    userId: data.userId || '',
+    name: data.name || '',
+    initial: data.initial || '',
+    /** 무엇으로 서는지 — 「보컬」 「드럼」 처럼. 비어 있을 수 있습니다 */
+    part: data.part || '',
+    createdAt: toMillis(data.createdAt),
+  }
+}
+
+/**
+ * 공연진이 보는 공연 — **보는 것만** 담습니다.
+ *
+ * `serializeClubEvent` 를 그대로 주면 예매 수(reservedCount)까지 넘어갑니다.
+ * 공연진에게 필요한 것은 언제 · 어디서 · 무슨 곡인지입니다. 몇 장 팔렸는지는
+ * 운영진이 보는 숫자라 여기서 뺍니다.
+ */
+export function serializeCrewShow(id, data = {}) {
+  return {
+    id,
+    clubId: data.clubId || '',
+    clubName: data.clubName || '',
+    title: data.title || '',
+    startsAt: toMillis(data.startsAt),
+    doorsAt: data.doorsAt || '',
+    venueName: data.venueName || '',
+    venueAddress: data.venueAddress || '',
+    /** 공연 소개 · 셋리스트 — 한 줄에 한 곡 */
+    description: data.description || '',
+    poster: data.poster || '',
+    stage: normalizeStage(data.stage),
   }
 }
 

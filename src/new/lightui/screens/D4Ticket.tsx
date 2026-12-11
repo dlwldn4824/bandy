@@ -16,11 +16,14 @@ import { ticketFor, ticketMissing, showLiveFor } from '../../mocks/bandyLight.ts
 import { useTicketState } from '../pay/ticketState.ts'
 import { useReservation } from '../tickets/reservations.ts'
 import CancelBookingSheet from '../tickets/CancelBookingSheet.tsx'
+import { usePublicShow } from '../shows/publicShow.ts'
+import { setlistLines, useMyCrewShows } from '../shows/crew.ts'
 import PendingNotice from '../tickets/PendingNotice.tsx'
 import { CANCEL_RULES, cancelBlock } from '../tickets/reservations.ts'
 import { isDemoUser } from '../clubs/owner.ts'
 import qr from '../assets/ticket-qr.svg'
 import '../tickets/tickets.css'
+import '../shows/crew.css'
 import './D4Ticket.css'
 
 /** D4 티켓 · QR 입장 — Figma 186:2 */
@@ -67,6 +70,23 @@ const D4Ticket = () => {
    */
   const { reservation } = useReservation(showId)
   const blocked = cancelBlock(reservation)
+  /**
+   * 셋리스트. 서버의 공연 문서(`description`) 하나입니다 — 운영진이
+   * 「공연 정보 수정」 에 적는 그 칸입니다. 적어 둔 `showLiveFor` 는 데모
+   * 공연에만 있어서, 진짜로 예매한 사람에게는 「셋리스트」 자리가 늘
+   * 비어 있었습니다.
+   */
+  const publicShow = usePublicShow(showId)
+  const setlist = publicShow.state === 'found' ? setlistLines(publicShow.sale.description) : []
+  /**
+   * 내가 이 공연에 서는 사람인가. 공연진이면 공연 정보 쪽으로 가는 줄을
+   * 둡니다 — 관객에게는 셋리스트까지입니다.
+   *
+   * `event-crew` 를 바로 부르지 않습니다. 관객이 열 때마다 403 이 되는
+   * 길을 티켓 화면에 두면, 막는 것이 아니라 그냥 시끄러워집니다.
+   */
+  const { load: myCrew } = useMyCrewShows()
+  const iAmCrew = myCrew.state === 'ready' && myCrew.shows.some((show) => show.id === showId)
 
   // 없는 티켓이면 없다고 말합니다 — 남의 티켓을 보여 주지 않습니다
   if (!t && !reservation) {
@@ -149,6 +169,32 @@ const D4Ticket = () => {
 
             <div className="d4__gap-26" />
             <p className="d4__guide">{copy.guide}</p>
+
+            {/* 셋리스트가 아직 안 적힌 공연에는 이 자리를 두지 않습니다 —
+                빈 칸을 두면 적혔는데 안 보이는 것으로 읽힙니다 */}
+            {setlist.length > 0 && (
+              <>
+                <div className="d4__gap-26" />
+                <SectionHeader title="셋리스트" aside={`${setlist.length}곡`} />
+                <ol className="cw-set lui-card" style={{ padding: '4px 16px' }}>
+                  {setlist.map((song, i) => (
+                    <li key={`${i}-${song}`}>
+                      <span className="cw-set__no">{i + 1}</span>
+                      <span>{song}</span>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+
+            {iAmCrew && (
+              <>
+                <div className="d4__gap-14" />
+                <Button variant="ghost" block onClick={() => navigate(P.crewShow(showId))}>
+                  내가 서는 공연 — 시간 · 공연장 보기
+                </Button>
+              </>
+            )}
 
             <div className="d4__gap-26" />
             <SectionHeader title="예매 취소" aside={blocked ? '지금은 안 돼요' : '직접 할 수 있어요'} />
