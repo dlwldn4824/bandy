@@ -1,6 +1,13 @@
 /* S18 공연 관리 — 운영진 출발점 */
 /* 마지막 안내문이 하단 버튼에 딱 붙지 않게 아래 여백을 둡니다 */
-.s18 { display: flex; flex-direction: column; padding: 0 20px 20px; }
+/*
+  위쪽 여백 14px.
+
+  전에는 0 이라 동아리 이름이 상단바 제목 바로 아래 붙었습니다. 둘 다
+  글자라 한 덩어리로 읽혔습니다 — 「공연 관리」 와 「노을」 사이에 선이
+  없으니, 제목이 두 줄인지 동아리를 고르는 자리인지 구분이 안 됐습니다.
+*/
+.s18 { display: flex; flex-direction: column; padding: 14px 20px 20px; }
 .s18__gap-6 { height: 6px; }
 .s18__gap-22 { height: 22px; }
 .s18__gap-26 { height: 26px; }
