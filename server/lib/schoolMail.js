@@ -26,6 +26,23 @@ export const RESEND_COOLDOWN_MS = 60 * 1000
 export const mailConfigured = () =>
   Boolean(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD)
 
+/**
+ * 코드를 응답에 담아도 되는 자리인가.
+ *
+ * 메일 설정이 없을 때 코드를 그대로 돌려주고 있었습니다. 집에서 화면이
+ * 막히지 않게 하려던 건데, 운영에서도 똑같이 돌았습니다. 그러면 남의
+ * 주소로 코드를 받아 그대로 로그인합니다 — 이메일 로그인에서는 남의
+ * 계정이 되고, 학교 인증에서는 아무 학교나 자기 것이 됩니다.
+ *
+ * 올라간 곳에서는 절대 안 됩니다. Vercel 은 운영이든 미리보기든
+ * VERCEL 을 세워 두고, 미리보기도 주소만 알면 누구나 엽니다.
+ */
+export function canRevealCode() {
+  if (process.env.VERCEL) return false
+  if (process.env.NODE_ENV === 'production') return false
+  return true
+}
+
 /** 주소를 같이 넣어, 다른 주소의 같은 코드로는 맞지 않게 합니다 */
 export function hashCode(email, code) {
   return crypto.createHash('sha256').update(`club:${email}:${code}`).digest('hex')

@@ -20,6 +20,7 @@ import {
   hashCode,
   newCode,
   sendSchoolCode,
+  canRevealCode,
 } from './schoolMail.js'
 
 /**
@@ -861,7 +862,12 @@ async function handleVerifySchoolSend(db, body, uid) {
   })
 
   if (!mailConfigured()) {
-    return { status: 200, json: { ok: true, delivered: false, devCode: code, domain } }
+    // 집에서는 코드를 돌려줘 화면을 이어 볼 수 있게 합니다. 올라간 곳에서는
+    // 안 됩니다 — 코드를 받아 그대로 쓰면 아무 학교나 자기 것이 됩니다.
+    if (canRevealCode()) {
+      return { status: 200, json: { ok: true, delivered: false, devCode: code, domain } }
+    }
+    return { status: 503, json: { ok: false, error: 'email_not_configured' } }
   }
   try {
     await sendSchoolCode(email, code, club.name || clubId)

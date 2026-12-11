@@ -31,6 +31,9 @@ const MESSAGES: Record<string, string> = {
   wrong_code: '코드가 맞지 않아요.',
   invalid_input: '여섯 자리 숫자를 넣어 주세요.',
   not_manager: '운영진만 인증할 수 있어요.',
+  // 서버에 메일 설정이 아직 없습니다. 「잠시 뒤에」 라고 하면 몇 번을
+  // 다시 해도 같은 자리에 섭니다.
+  email_not_configured: '학교 인증 메일이 아직 준비되지 않았어요. 조금 더 기다려 주세요.',
 }
 
 const S33SchoolVerify = () => {

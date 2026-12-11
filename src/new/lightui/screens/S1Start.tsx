@@ -61,13 +61,19 @@ const S1Start = () => {
 
           <div className="s1__actions">
             {/* 규칙 1 — 기본 버튼 하나, 보조는 외곽선. Figma 가 평평하게 그려 두어 flat 입니다 */}
-            {/* 카카오 말고 하나 더. 애플 심사자는 카카오 계정이 없고,
-                소셜 로그인만 두면 가이드라인 4.8 에 걸립니다. */}
-            <Button flat onClick={() => navigate(P.email(side))}>
-              이메일로 시작하기
-            </Button>
-            <Button variant="ghost" onClick={kakao} disabled={busy}>
+            {/*
+              이메일이 주 버튼이었습니다. 그런데 서버에 메일 설정이 아직
+              없어서, 가장 크고 눈에 띄는 버튼이 막다른 길이었습니다.
+              되는 쪽을 앞에 둡니다.
+
+              이메일 길은 그대로 둡니다 — 애플 심사자는 카카오 계정이 없고,
+              소셜 로그인만 두면 가이드라인 4.8 에 걸립니다.
+            */}
+            <Button flat onClick={kakao} disabled={busy}>
               {busy ? '카카오 연결 중…' : '카카오로 시작하기'}
+            </Button>
+            <Button variant="ghost" onClick={() => navigate(P.email(side))}>
+              이메일로 시작하기
             </Button>
             {error && (
               <p className="s1__error" role="alert">

@@ -3,6 +3,7 @@ import nodemailer from 'nodemailer'
 import { getAdminDb } from './firebaseAdmin.js'
 import { getClientIp, checkRateLimit, recordRateLimitFailure, resetRateLimit } from './rateLimit.js'
 import { issueSessionToken } from './sessionToken.js'
+import { canRevealCode } from './schoolMail.js'
 
 /**
  * 이메일 로그인 — 인증 코드 보내기 · 맞춰 보기.
@@ -110,11 +111,14 @@ async function sendCode(req, res) {
     attempts: 0,
   })
 
-  // 메일 설정이 없으면 보내지 못합니다. 화면이 막히지 않게 코드를 돌려주되,
-  // 설정이 없다는 사실을 같이 알려 화면이 「아직 메일이 안 간다」 고 말할 수 있게 합니다.
   if (!mailConfigured()) {
     await recordRateLimitFailure('emailAuthSendIp', ip, { windowMs: 60 * 60 * 1000 })
-    return res.status(200).json({ success: true, delivered: false, devCode: code })
+    // 집에서는 코드를 돌려줘 화면을 이어 볼 수 있게 합니다. 올라간 곳에서
+    // 그러면 남의 주소로 코드를 받아 그대로 그 사람이 됩니다.
+    if (canRevealCode()) {
+      return res.status(200).json({ success: true, delivered: false, devCode: code })
+    }
+    return res.status(503).json({ success: false, error: 'email_not_configured' })
   }
 
   try {
