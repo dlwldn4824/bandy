@@ -113,17 +113,23 @@
   color: var(--lui-sub-2);
 }
 
-/* 포스터 크게 보기 — 공연 정보가 포스터에만 적힌 경우가 많습니다 */
+/*
+  포스터 크게 보기 — 공연 정보가 포스터에만 적힌 경우가 많습니다.
+
+  포스터는 칸을 가득 덮고, 뒤로·찜·알리기 셋은 그 위에 뜹니다. 그래서
+  이 버튼도 `.d1__hero > img` 가 있던 자리 그대로 절대 배치합니다.
+  흐름에 끼워 넣었더니 셋이 옆으로 밀려났습니다.
+*/
 .d1__hero-open {
-  display: block;
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: 0;
   padding: 0;
   border: 0;
   background: none;
   cursor: zoom-in;
 }
 .d1__hero-open img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;

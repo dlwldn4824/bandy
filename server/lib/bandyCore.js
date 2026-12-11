@@ -270,8 +270,15 @@ export function normalizeStage(value, fallback = 'selling') {
   return EVENT_STAGES.includes(value) ? value : fallback
 }
 
-/** 티켓 한 장이 예매부터 입장까지 어디쯤인지 */
-export const PAY_STATES = ['waiting', 'reported', 'confirmed', 'entered', 'cancelled']
+/**
+ * 티켓 한 장이 예매부터 입장까지 어디쯤인지.
+ *
+ * `refunded` 는 **취소한 예매 중에서 돈을 돌려준 것**입니다. 밴디가 돈을
+ * 보내지는 않습니다(계좌이체라서) — 운영진이 통장에서 보내고 여기 표시만
+ * 합니다. 그래도 적어 두는 까닭은, 예매자 화면이 「운영진이 확인한 뒤
+ * 돌려줍니다」 라고 약속해 놓고 돌려받았는지를 볼 자리가 없었기 때문입니다.
+ */
+export const PAY_STATES = ['waiting', 'reported', 'confirmed', 'entered', 'cancelled', 'refunded']
 
 /**
  * 적힌 적 없는 예매는 옛 status 칸에서 읽어 옵니다.
@@ -289,7 +296,8 @@ export function normalizePayState(value, status) {
 /** payState 에서 옛 status 를 뽑습니다 — 두 칸이 어긋나지 않게 */
 export function statusForPayState(payState) {
   if (payState === 'entered') return 'attended'
-  if (payState === 'cancelled') return 'cancelled'
+  // 환불은 취소한 예매에서만 갑니다 — 옛 칸에서는 둘이 같은 취소입니다
+  if (payState === 'cancelled' || payState === 'refunded') return 'cancelled'
   return 'reserved'
 }
 
@@ -309,6 +317,8 @@ export function serializeReservation(id, data = {}, { includePhone = false } = {
     status: data.status === 'cancelled' || data.status === 'attended' ? data.status : 'reserved',
     payState: normalizePayState(data.payState, data.status),
     paidAt: toMillis(data.paidAt),
+    /** 운영진이 「돌려줬다」 고 표시한 시각 */
+    refundedAt: toMillis(data.refundedAt),
     startsAt: toMillis(data.startsAt),
     createdAt: toMillis(data.createdAt),
     attendedAt: toMillis(data.attendedAt),
