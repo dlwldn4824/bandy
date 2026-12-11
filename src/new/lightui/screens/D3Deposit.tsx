@@ -14,13 +14,12 @@ import { PAY_CONFIGURED } from '../pay/portone.ts'
 import { useTicketState, type TicketResult } from '../pay/ticketState.ts'
 import { digitsOf, getPayer, payerReady, type Payer } from '../pay/payer.ts'
 import { BANK_UNSET, deadlineFrom, dueText, remainText } from '../pay/deposit.ts'
-import { useBankAccount } from '../pay/bankAccount.ts'
 import { useReservation } from '../tickets/reservations.ts'
 import CancelBookingSheet from '../tickets/CancelBookingSheet.tsx'
 import PendingNotice from '../tickets/PendingNotice.tsx'
 import { useThisReservation, type Booked } from '../shows/thisReservation.ts'
 import { useStage } from '../shows/stage.ts'
-import { showFacts } from '../shows/showFacts.ts'
+import { usePublicShow } from '../shows/publicShow.ts'
 import NotSelling from '../shows/NotSelling.tsx'
 import glossSoft from '../assets/gloss-soft-accent.svg'
 import glossSpec from '../assets/gloss-spec-accent.svg'
@@ -46,18 +45,31 @@ const D3Deposit = () => {
   // 고를 게 하나뿐인데 탭을 보여 주면 고를 수 있는 것처럼 보입니다.
   const [pay, setPay] = useState<'transfer' | 'card'>('transfer')
   /**
-   * 이 공연이 누구 것이고 언제인지 — 둘 다 여기서 갈립니다.
+   * 이 공연이 누구 것이고 언제인지, 그리고 **돈을 어디로 보내는지** —
+   * 셋 다 서버에서 옵니다.
    *
-   * 계좌는 **공연을 연 동아리**의 것이어야 합니다. 인자 없이 부르면 보는
-   * 사람의 소속으로 떨어지는데, 입금 안내를 보는 사람은 예매자입니다.
-   * 그래서 테스트밴드 운영진이 멜로딕 공연을 예매하면 테스트밴드 계좌가
-   * 떴습니다 — **남의 공연 티켓값이 내 계좌로 들어옵니다.**
+   * 계좌는 **공연을 연 동아리**의 것이어야 합니다. 전에는 기기에 적힌
+   * 계좌를 보는 사람의 소속으로 찾았는데, 입금 안내를 보는 사람은
+   * 예매자입니다. 그래서 두 가지가 같이 났습니다 — 예매자 기기에는 그
+   * 동아리 계좌가 없어서 늘 「아직 등록 전」 이었고, 운영진이 남의 공연을
+   * 예매하면 **자기 계좌**가 떴습니다. 남의 공연 티켓값이 내 계좌로
+   * 들어옵니다.
+   *
+   * 지금은 공연을 읽을 때 주최 동아리 계좌가 같이 내려옵니다. 예매자는
+   * 그 동아리 부원이 아니라 동아리 쪽 길을 부를 수 없어서, 그게 유일한
+   * 길입니다.
    */
-  const { at, clubId: ownerClubId } = showFacts(showId)
+  const load = usePublicShow(showId)
+  const found = load.state === 'found' ? load : null
+  const at = found?.show.at
   const { stage } = useStage(showId, at)
 
-  // 운영진이 계좌를 적으면 그 자리에서 바뀝니다
-  const { bank, ready: BANK_READY } = useBankAccount(ownerClubId)
+  const bank = found?.bank ?? null
+  const BANK_READY = bank !== null
+  /** 누구 계좌인지 — 예매자는 「이 돈이 어디로 가나」 를 알아야 합니다 */
+  const hostName = found?.show.clubName ?? ''
+  /** 아직 불러오는 중 — 「등록 전」 이라고 단정하지 않습니다 */
+  const bankPending = load.state === 'loading'
 
   /**
    * 이 공연의 내 예매 — 서버에 남은 것입니다.
@@ -282,6 +294,9 @@ const D3Deposit = () => {
               「아직 등록 전」 이라고 말합니다 — 그럴듯한 번호를 띄워 두면
               누군가는 그리로 보냅니다. */}
           {pay === 'transfer' && BANK_READY && (
+          <>
+          {/* 어디로 가는 돈인지 적습니다. 공연을 연 동아리 계좌입니다 */}
+          <SectionHeader title="입금할 곳" aside={hostName || undefined} />
           <div className="lui-card d3__account">
             <div className="d3__row">
               <span className="d3__k">은행</span>
@@ -309,12 +324,20 @@ const D3Deposit = () => {
               </Button>
             </div>
           </div>
+          </>
           )}
 
+          {/* 계좌를 아직 못 받았을 때와 등록 전인 때는 다릅니다. 불러오는
+              중에 「등록 전」 이라고 하면, 멀쩡히 등록된 계좌를 두고
+              예매자가 이 화면을 떠납니다. */}
           {pay === 'transfer' && !BANK_READY && (
             <div className="lui-card d3__unset">
-              <p className="d3__unset-title">{BANK_UNSET.title}</p>
-              <p className="d3__unset-body">{BANK_UNSET.body}</p>
+              <p className="d3__unset-title">
+                {bankPending ? '입금 계좌를 불러오고 있어요' : BANK_UNSET.title}
+              </p>
+              <p className="d3__unset-body">
+                {bankPending ? '잠시만 기다려 주세요.' : BANK_UNSET.body}
+              </p>
             </div>
           )}
 

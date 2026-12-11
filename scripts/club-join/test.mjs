@@ -196,6 +196,38 @@ const bad = check('엉뚱한 주소를 넣으면', await call(tokenB, 'profile-s
 console.log('  버려짐 →', JSON.stringify({ instagram: bad.data.club.instagram, youtube: bad.data.club.youtube, foundedYear: bad.data.club.foundedYear }))
 check('부원이 읽는 건 됨', await call(tokenA, 'profile', { clubId }), 200)
 
+console.log('\n── 5.6 입금 계좌 ──')
+/*
+  계좌가 기기에만 있던 자리입니다. 예매자 기기에는 그 동아리 계좌가 없어서
+  입금 안내가 늘 「아직 등록 전」 이었고, 운영진이 폰을 바꾸면 사라졌습니다.
+
+  시험에 쓰는 은행은 「시험은행」 입니다 — 진짜와 구분이 되어야 합니다.
+*/
+check('부원이 계좌를 바꾸려 들면', await call(tokenA, 'bank-save', { clubId, name: '시험은행', account: '110-222-333444', holder: '노을' }), 403)
+check('계좌번호에 말이 섞이면', await call(tokenB, 'bank-save', { clubId, name: '시험은행', account: '계좌는 디엠으로', holder: '노을' }), 400)
+check('숫자가 너무 적으면', await call(tokenB, 'bank-save', { clubId, name: '시험은행', account: '1-2', holder: '노을' }), 400)
+check('예금주를 안 적으면', await call(tokenB, 'bank-save', { clubId, name: '시험은행', account: '110-222-333444', holder: '' }), 400)
+const bank = check('운영진이 계좌를 적으면', await call(tokenB, 'bank-save', { clubId, name: '시험은행', account: '110-222-333444', holder: '노을' }), 200)
+console.log('  →', JSON.stringify(bank.data.bank))
+const readBack = check('읽으면 그대로 있고', await call(tokenA, 'profile', { clubId }), 200)
+if (JSON.stringify(readBack.data.bank) !== JSON.stringify(bank.data.bank)) {
+  throw new Error('계좌가 서버에 안 남았습니다')
+}
+/*
+  `profile-save` 는 보낸 적 없는 칸을 빈 값으로 덮습니다. 계좌를 그쪽에
+  얹었다면 계좌만 고치러 온 운영진이 한 줄 소개를 같이 잃습니다. 그래서
+  action 을 따로 뒀고, 그게 지켜지는지 여기서 봅니다.
+*/
+check('소개를 다시 적고', await call(tokenB, 'profile-save', { clubId, intro: '2주에 한 번 합주합니다.', instagram: '@noeul_band' }), 200)
+check('계좌를 또 적어도', await call(tokenB, 'bank-save', { clubId, name: '시험은행', account: '110-222-333444', holder: '노을' }), 200)
+const keptIntro = check('소개는 그대로', await call(tokenA, 'profile', { clubId }), 200)
+if (!keptIntro.data.club.intro || !keptIntro.data.club.instagram) {
+  throw new Error('계좌를 적었더니 소개·링크가 지워졌습니다')
+}
+const cleared = check('계좌를 내리면', await call(tokenB, 'bank-save', { clubId, clear: true }), 200)
+if (cleared.data.bank !== null) throw new Error('내렸는데 남아 있습니다')
+check('다시 적어 둡니다', await call(tokenB, 'bank-save', { clubId, name: '시험은행', account: '110-222-333444', holder: '노을' }), 200)
+
 console.log('\n── 6. 학교 딱지 ──')
 check('학교 메일이 아니면', await call(tokenB, 'verify-school-send', { clubId, email: 'nuri@gmail.com' }), 400)
 check('부원이 인증을 걸면', await call(tokenA, 'verify-school-send', { clubId, email: 'a@kw.ac.kr' }), 403)
@@ -271,7 +303,21 @@ check('초안이라 예매도 안 받음', await callEv(null, 'reserve', { event
 check('운영진은 초안을 봄', await callEv(tokenA, 'get', { eventId: showId }), 200)
 
 check('예매 중으로 옮기기', await callEv(tokenA, 'club-set-stage', { clubId, eventId: showId, stage: 'selling' }), 200)
-check('이제 누구나 공연을 봄', await callEv(null, 'get', { eventId: showId }), 200)
+const open = check('이제 누구나 공연을 봄', await callEv(null, 'get', { eventId: showId }), 200)
+/*
+  예매자가 **돈을 보낼 곳**을 아는 길입니다.
+
+  예매자는 그 동아리 부원이 아니라 동아리 쪽 길(`profile`)을 부를 수
+  없습니다. 전에는 계좌가 운영진 기기에만 있어서, 예매자 화면의 입금
+  안내는 늘 「아직 등록 전」 이었습니다 — 돈 보낼 곳 없는 티켓을 팔던
+  셈입니다. 그래서 공연에 주최 동아리 계좌를 붙여 보냅니다.
+
+  쪽지 없이(`null`) 부르는 것이 요점입니다.
+*/
+if (!open.data.club || !open.data.club.bank || open.data.club.bank.account !== '110-222-333444') {
+  throw new Error('예매자가 주최 동아리 계좌를 못 봅니다: ' + JSON.stringify(open.data.club))
+}
+console.log('  예매자가 보는 계좌:', open.data.club.name, JSON.stringify(open.data.club.bank))
 
 // 부원 C 를 만듭니다. 승인까지
 const C = 'kakao_plain_member'

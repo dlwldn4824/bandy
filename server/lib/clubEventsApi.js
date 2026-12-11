@@ -12,6 +12,7 @@ import {
   CLUB_CONNECTIONS_COLLECTION,
   EVENT_RESERVATIONS_COLLECTION,
   normalizeCategory,
+  normalizeBank,
   normalizeStage,
   normalizePayState,
   statusForPayState,
@@ -174,6 +175,18 @@ async function handleGet(db, body, uid) {
         emblem: data.emblem || '',
         accent: data.accent || '',
         tagline: data.tagline || '',
+        /**
+         * 입금 계좌 — **예매자가 봐야 하는 값입니다.**
+         *
+         * 전에는 운영진 기기에만 있어서, 예매자 화면의 입금 안내는 늘
+         * 「아직 등록 전」 이었습니다. 돈을 보낼 곳이 없는 티켓을 팔던
+         * 셈입니다. 그래서 공연을 읽을 때 **그 공연을 연 동아리** 것을
+         * 하나만 같이 보냅니다 — 동아리 목록에 얹으면 한 번 부르는 것으로
+         * 모든 동아리 계좌가 쏟아집니다.
+         *
+         * 적는 쪽은 운영진만입니다 (`clubJoins` 의 `bank-save`).
+         */
+        bank: normalizeBank(data.bank),
       }
     }
   }
