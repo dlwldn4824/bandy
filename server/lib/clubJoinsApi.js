@@ -84,6 +84,7 @@ const USER_ACTIONS = new Set([
   'create',
   'profile',
   'profile-save',
+  'club-image',
   'verify-school-send',
   'verify-school-check',
   'mine',
@@ -108,6 +109,9 @@ const COSTLY_ACTIONS = new Set([
   'claim',
   'create',
   'profile-save',
+  // 남의 통에 파일을 쌓는 길입니다. 세어 두지 않으면 계정 하나로
+  // 사진을 계속 밀어 넣을 수 있습니다.
+  'club-image',
   'verify-school-send',
   'verify-school-check',
 ])
