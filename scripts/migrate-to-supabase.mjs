@@ -34,6 +34,10 @@ const COLLECTIONS = [
   'clubConnections', 'clubVerifications', 'eventReservations', 'bookings',
   'profileCards', 'profileExchanges', 'chat', 'meta', 'onlineUsers',
   'rateLimits',
+  // api 라우터가 쓰는 나머지. 첫 판에서 빠져 있었습니다 —
+  // emailAuthCodes·loginTokens 가 없으면 이메일 로그인이 죽습니다
+  'analytics_events', 'drinkOrders', 'emailAuthCodes', 'loginTokens',
+  'messages', 'songComments', 'userProfiles', 'guests_v2',
 ]
 
 const dry = process.argv.includes('--dry')
@@ -89,6 +93,20 @@ async function main() {
           찌꺼기라 아예 안 옮깁니다.
         */
         if (name === 'onlineUsers') {
+          skipped += 1
+          continue
+        }
+
+        /*
+          지나간 것은 안 옮깁니다.
+
+          loginTokens 24,422건은 한 번 쓰고 버리는 쪽지라 전부 만료됐고,
+          analytics_events 13,871건은 옛 앱의 기록입니다. 둘이 전체의
+          99% 입니다. 무료 플랜 500MB 를 지나간 것으로 채울 이유가 없습니다.
+
+          표는 만들어 두었으니 앞으로 들어오는 것은 정상으로 쌓입니다.
+        */
+        if (name === 'loginTokens' || name === 'analytics_events') {
           skipped += 1
           continue
         }

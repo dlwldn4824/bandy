@@ -44,6 +44,10 @@ const TABLES = new Set([
   'clubConnections', 'clubVerifications', 'eventReservations', 'bookings',
   'profileCards', 'profileExchanges', 'chat', 'meta', 'onlineUsers',
   'rateLimits', 'users',
+  // api 라우터가 쓰는 나머지 — 이 이름이 빠져 있으면 「모르는 모음」으로
+  // 던져서, 이메일 로그인(emailAuthCodes·loginTokens)까지 같이 죽습니다
+  'analytics_events', 'drinkOrders', 'emailAuthCodes', 'loginTokens',
+  'messages', 'songComments', 'userProfiles', 'guests_v2',
 ])
 
 function table(name) {

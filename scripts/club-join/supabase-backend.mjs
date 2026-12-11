@@ -41,6 +41,30 @@ async function wipe() {
   })
   await client.connect()
   try {
+    /*
+      진짜 데이터가 들어 있는 통은 안 비웁니다.
+
+      이 파일은 시작할 때 표를 전부 비웁니다. 이전이 끝난 뒤로는 그 통에
+      운영 데이터가 들어 있어서, 아무 생각 없이 시험을 돌리면 동아리와
+      공연이 통째로 사라집니다. 파이어스토어에 원본이 있어 되살릴 수는
+      있지만, 그 사이 운영은 빈 화면이 됩니다.
+
+      시험용 동아리(테스트대·남의대)가 아닌 동아리가 하나라도 있으면
+      멈춥니다. 정말 비우려면 ALLOW_WIPE=1 을 붙이세요.
+    */
+    if (process.env.ALLOW_WIPE !== '1') {
+      const { rows } = await client.query(
+        `select count(*)::int n from clubs
+          where data ->> 'university' not in ('테스트대', '남의대')`,
+      )
+      if (rows[0].n > 0) {
+        throw new Error(
+          `이 통에 진짜 동아리가 ${rows[0].n}개 있습니다. 시험은 표를 전부 비웁니다.\n` +
+            '시험용 통을 쓰거나, 정말 비우려면 ALLOW_WIPE=1 을 붙이세요.',
+        )
+      }
+    }
+
     const list = TABLES.map((t) => `"${t}"`).join(', ')
     await client.query(`truncate ${list}`)
   } finally {
