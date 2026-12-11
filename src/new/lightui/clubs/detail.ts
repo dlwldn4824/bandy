@@ -164,6 +164,47 @@ async function loadEvents(clubId: string) {
   }
 }
 
+/**
+ * 동아리 id 에서 학교와 이름을 되돌립니다.
+ *
+ * 서버는 id 를 `slugify(`${학교}-${이름}`)` 으로 만듭니다 — `광운대학교-노을`.
+ * 등록 전 동아리 페이지에는 그 id 밖에 없습니다. 그래서 거기서 「우리
+ * 동아리예요」 를 누른 사람에게 이름을 다시 받아 적게 했습니다. 한 글자만
+ * 달라도 다른 동아리가 생기는 자리라, 알고 있는 값을 되돌려 채워 줍니다.
+ *
+ * 되돌릴 단서가 없으면(`melodic` 처럼 영문 id) 비웁니다 — 지어내서
+ * 채우면 엉뚱한 이름으로 등록됩니다.
+ *
+ * @param mySchool 세션에 있는 내 학교. id 가 이 학교로 시작하면 그것이 참입니다
+ *   — 학교 이름에 띄어쓰기가 있으면(`서울 과학기술대학교`) id 안에서도
+ *   `-` 가 되어, 첫 `-` 로만 끊으면 학교가 「서울」 이 됩니다.
+ */
+export function clubIdParts(clubId: string, mySchool = ''): { school: string; name: string } {
+  let id = ''
+  try {
+    id = decodeURIComponent(clubId || '')
+  } catch {
+    id = clubId || ''
+  }
+  if (!id) return { school: '', name: '' }
+
+  const unslug = (v: string) => v.replace(/-+/g, ' ').trim()
+  const mine = mySchool.trim().toLowerCase().replace(/[^a-z0-9가-힣]+/g, '-')
+  if (mine && id.toLowerCase().startsWith(`${mine}-`)) {
+    return { school: mySchool.trim(), name: unslug(id.slice(mine.length + 1)) }
+  }
+
+  // 학교 이름으로 끝나는 토막이 앞에 있으면 거기서 끊습니다
+  const cut = id.indexOf('-')
+  const head = cut > 0 ? id.slice(0, cut) : ''
+  if (head && /(대학교|대학|학교|대)$/.test(head)) {
+    return { school: head, name: unslug(id.slice(cut + 1)) }
+  }
+
+  // 영문 id 는 사람이 적은 이름이 아니라 우리가 붙인 것입니다
+  return { school: '', name: /^[a-z0-9-]+$/i.test(id) ? '' : unslug(id) }
+}
+
 export function useClubDetail(clubId: string): ClubLoad {
   const [load, setLoad] = useState<ClubLoad>({ state: 'loading' })
 
