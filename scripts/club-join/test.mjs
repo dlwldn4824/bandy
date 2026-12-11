@@ -53,6 +53,14 @@ async function callEv(token, action, body = {}) {
   return out
 }
 let fails = 0
+
+/** 명단에서 한 사람의 역할만 꺼냅니다 — 「정말 그렇게 들어갔는가」 를 볼 때 */
+async function readMemberRole(clubId, userId) {
+  const token = issueSessionToken(userId)
+  const list = await call(token, 'members', { clubId })
+  return list.data.members?.find((m) => m.userId === userId)?.role ?? null
+}
+
 function check(label, r, want) {
   const ok = r.status === want
   if (!ok) fails++
@@ -345,6 +353,62 @@ const pendingH = inboxH.data.requests.find((r) => r.userId === H && r.state === 
 await call(tokenF, 'decide', { requestId: pendingH.id, state: 'approved' })
 check('부원은 자리를 못 읽음', await call(tokenH, 'invite', { clubId: inviteClub }), 403)
 check('부원은 자리를 못 잡음', await call(tokenH, 'invite', { clubId: inviteClub, role: 'manager' }), 403)
+if ((await readMemberRole(inviteClub, H)) !== 'member') { console.log('  ✗ 막혔는데 역할이 바뀌었습니다'); fails++ }
+else console.log('  막힌 뒤에도 H 는 부원 그대로')
+
+/*
+  잡아 둔 자리는 **한 번**입니다.
+
+  참여 코드는 동아리에 하나라 여러 사람이 같은 코드로 들어옵니다. 그게
+  맞습니다. 그런데 「운영진으로 받겠다」 까지 코드에 붙어 있으면 그 코드를
+  받은 사람이 전부 운영진이 됩니다. 그래서 자리는 코드가 아니라 따로 두고,
+  한 명을 그렇게 받으면 비웁니다. 아래가 그 확인입니다 — 자리를 한 번
+  잡아 두고 둘이 신청하면, 뒤에 받은 사람은 부원입니다.
+*/
+check('자리를 다시 잡아 두기', await call(tokenF, 'invite', { clubId: inviteClub, role: 'manager' }), 200)
+const I = 'kakao_invited_first'
+const J = 'kakao_invited_second'
+for (const who of [I, J]) {
+  await call(issueSessionToken(who), 'create', { kind: 'join', clubId: inviteClub, clubName: '초대시험동아리', school: '초대대', userName: who, userInitial: '초' })
+}
+const inboxIJ = await call(tokenF, 'inbox', { clubId: inviteClub })
+const reqI = inboxIJ.data.requests.find((r) => r.userId === I && r.state === 'pending')
+const reqJ = inboxIJ.data.requests.find((r) => r.userId === J && r.state === 'pending')
+
+// 첫 사람은 잡아 둔 자리로 들어갑니다 (화면이 운영진을 기본으로 골라 보냅니다)
+await call(tokenF, 'decide', { requestId: reqI.id, state: 'approved', role: 'manager' })
+const seatAfterI = await call(tokenF, 'invite', { clubId: inviteClub })
+if (seatAfterI.data.role !== 'member') { console.log('  ✗ 자리가 남아 있습니다:', seatAfterI.data.role); fails++ }
+else console.log('  첫 사람이 쓰고 나니 자리는 비었음')
+
+// 두 번째 사람은 같은 코드로 들어왔지만 부원입니다
+await call(tokenF, 'decide', { requestId: reqJ.id, state: 'approved' })
+if ((await readMemberRole(inviteClub, J)) !== 'member') { console.log('  ✗ 같은 코드로 들어온 두 번째 사람까지 운영진이 됐습니다'); fails++ }
+else console.log('  같은 코드로 들어온 두 번째 사람은 부원')
+
+console.log('\n── 15. 운영진 자리 넘기기 ──')
+/**
+ * 「내 운영진 자리 넘겨주는 건 어떻게 하나」.
+ *
+ * 화면(S26)은 한 번 누르면 **올리고 나서 내려갑니다**. 순서가 중요합니다 —
+ * 내가 먼저 내려가면 가운데에 운영진이 0명인 때가 생겨 서버가 막습니다.
+ * 넘긴 사람은 동아리에 **부원으로 남습니다** (나가는 것은 마이에 따로).
+ */
+const handOverClub = (await call(issueSessionToken('kakao_senior'), 'claim', { clubName: '넘기기시험동아리', school: '넘기기대', userName: '졸업생', userInitial: '졸' })).data.membership.clubId
+const senior = issueSessionToken('kakao_senior')
+const junior = 'kakao_junior'
+await call(issueSessionToken(junior), 'create', { kind: 'join', clubId: handOverClub, clubName: '넘기기시험동아리', school: '넘기기대', userName: '후배', userInitial: '후' })
+const inboxJr = await call(senior, 'inbox', { clubId: handOverClub })
+await call(senior, 'decide', { requestId: inboxJr.data.requests.find((r) => r.state === 'pending').id, state: 'approved' })
+
+check('내가 먼저 내려가는 것은 막힘', await call(senior, 'set-role', { clubId: handOverClub, userId: 'kakao_senior', role: 'member' }), 409)
+check('후배를 올리고', await call(senior, 'set-role', { clubId: handOverClub, userId: junior, role: 'manager' }), 200)
+check('내가 내려갑니다', await call(senior, 'set-role', { clubId: handOverClub, userId: 'kakao_senior', role: 'member' }), 200)
+if ((await readMemberRole(handOverClub, 'kakao_senior')) !== 'member') { console.log('  ✗ 넘긴 사람이 아직 운영진입니다'); fails++ }
+else console.log('  넘긴 사람은 부원으로 남음 (나간 것이 아닙니다)')
+if ((await readMemberRole(handOverClub, junior)) !== 'manager') { console.log('  ✗ 받은 사람이 운영진이 아닙니다'); fails++ }
+else console.log('  받은 사람이 운영진')
+check('내려온 사람은 이제 명단만 봅니다', await call(senior, 'invite', { clubId: handOverClub, role: 'manager' }), 403)
 
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)

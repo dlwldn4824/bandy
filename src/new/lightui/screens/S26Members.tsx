@@ -34,7 +34,7 @@ import './S26Members.css'
  */
 const S26Members = () => {
   const navigate = useNavigate()
-  const { members, managers, alone, promote, demote } = useMembers()
+  const { members, managers, alone, promote, demote, handOverSeat } = useMembers()
   const { pending } = useJoinInbox()
   const { membership, setMembership } = useMembership()
   /** 확인 시트에 올려 둔 사람. 올릴 건지 내릴 건지도 같이 */
@@ -47,6 +47,9 @@ const S26Members = () => {
    * 여는 것만으로 지워지면 안 됩니다.
    */
   const [invite, setInvite] = useState<{ as?: ClubRole } | null>(null)
+  /** 내 운영진 자리를 넘기는 시트. 고른 사람의 id 를 들고 있습니다 */
+  const [handing, setHanding] = useState(false)
+  const [heir, setHeir] = useState<string | null>(null)
 
   /**
    * 부르는 것은 운영진만 합니다 (서버도 같은 것을 봅니다 — `not_manager`).
@@ -57,6 +60,14 @@ const S26Members = () => {
 
   const mates = members.filter((m) => m.role === 'member')
   const lastOne = managers.length <= 1
+  /** 자리를 넘길 수 있는 사람 — 나 말고 이 동아리에 있는 사람 전부 */
+  const heirs = members.filter((m) => !m.me)
+  const picked = heirs.find((m) => m.id === heir)
+
+  const closeHandOver = () => {
+    setHanding(false)
+    setHeir(null)
+  }
 
   const row = (m: ClubMember) => {
     const isManager = m.role === 'manager'
@@ -142,6 +153,24 @@ const S26Members = () => {
           <SectionHeader title="운영진" aside={`${managers.length}명`} />
           <div className="lui-card s26__group">{managers.map(row)}</div>
 
+          {/*
+            「내 운영진 자리를 넘기려면 어떻게 하나」 에 답이 없었습니다. 길이
+            둘 있었는데 둘 다 이 화면에 그렇게 적혀 있지 않았습니다 — 한 명을
+            올리고 나를 내리는 두 걸음이거나, 마이에서 **나가면서** 넘기는 것.
+            졸업하는 집행부가 하려는 것은 보통 「넘기고 부원으로 남기」 입니다.
+          */}
+          {club && (
+            <>
+              <div className="s26__gap-14" />
+              <button type="button" className="s26__hand" onClick={() => setHanding(true)}>
+                <span className="s26__hand-title">내 운영진 자리 넘기기</span>
+                <span className="s26__hand-sub">
+                  고른 사람이 운영진이 되고, 나는 부원으로 돌아갑니다
+                </span>
+              </button>
+            </>
+          )}
+
           <div className="s26__gap-26" />
           <SectionHeader title="부원" aside={`${mates.length}명`} />
           {mates.length === 0 ? (
@@ -203,6 +232,77 @@ const S26Members = () => {
           </Button>
         </div>
       </Sheet>
+      {/* 넘기는 것은 내 권한이 사라지는 일입니다 — 누구에게 가는지까지 보고 누릅니다 */}
+      <Sheet
+        open={handing}
+        title={picked ? `${picked.name} 님에게 넘길까요?` : '누구에게 넘길까요?'}
+        onClose={closeHandOver}
+      >
+        <p className="lui-menu__note">
+          {heirs.length === 0
+            ? '아직 우리 동아리에 다른 사람이 없습니다. 먼저 부르고 나서 넘기세요 — 운영진이 0명이 되면 공연도 못 올리고 정산도 못 받습니다.'
+            : picked
+              ? `${picked.name} 님이 공연을 올리고 정산까지 하게 됩니다. 나는 부원으로 돌아가고 운영 화면이 닫힙니다. 동아리에서 나가는 것은 아닙니다.`
+              : '넘길 사람을 고르세요. 넘기면 나는 부원으로 돌아갑니다 — 동아리에서 나가는 것은 아닙니다.'}
+        </p>
+
+        {heirs.length > 0 && (
+          <div className="s26__heirs">
+            {heirs.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                className={`s26-heir${heir === m.id ? ' s26-heir--on' : ''}`}
+                onClick={() => setHeir(m.id)}
+                aria-pressed={heir === m.id}
+              >
+                <span className="s26-heir__avatar">{m.initial}</span>
+                <span className="s26-heir__main">
+                  <span className="s26-heir__name">{m.name}</span>
+                  <span className="s26-heir__sub">
+                    {m.role === 'manager' ? '운영진' : '부원'} · {m.sub}
+                  </span>
+                </span>
+                <span className="s26-heir__dot" aria-hidden />
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="s26__ask">
+          <Button variant="ghost" onClick={closeHandOver}>
+            그대로 두기
+          </Button>
+          {heirs.length === 0 ? (
+            /* 막다른 길을 두지 않습니다 — 넘길 사람이 없으면 부르는 데서 시작합니다 */
+            <Button
+              onClick={() => {
+                closeHandOver()
+                setInvite({ as: 'manager' })
+              }}
+            >
+              운영진 부르기
+            </Button>
+          ) : (
+            <Button
+              variant="danger"
+              disabled={!heir}
+              onClick={() => {
+                if (!heir) return
+                if (handOverSeat(heir) && membership) {
+                  setMembership({ ...membership, role: 'member' })
+                }
+                closeHandOver()
+                // 운영 화면이 닫힙니다 — 권한이 없는 화면에 남겨 두지 않습니다
+                navigate(P.me)
+              }}
+            >
+              넘기기
+            </Button>
+          )}
+        </div>
+      </Sheet>
+
       {club && (
         <InviteSheet
           clubId={club.clubId}
