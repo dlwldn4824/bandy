@@ -26,6 +26,7 @@ interface ServerClub {
   logoUrl?: string
   coverUrl?: string
   instagram?: string
+  youtube?: string
   videos?: { id: string; title?: string }[]
   followers?: number
   followersCapped?: boolean
@@ -67,6 +68,7 @@ function toDetail(c: ServerClub): ClubDetail {
     name: c.name,
     sub,
     instagram: c.instagram || '',
+    youtube: c.youtube || '',
     // 센 값만 씁니다. 부원 수를 안 적은 동아리에 숫자를 지어내지 않습니다.
     stats: [
       { k: '부원', v: c.memberCount == null ? '—' : String(c.memberCount) },
@@ -81,6 +83,20 @@ function toDetail(c: ServerClub): ClubDetail {
     past: [],
     pastCount: 0,
   }
+}
+
+/**
+ * 서버는 링크를 주소 통째로 둡니다 (`https://instagram.com/noeul_kw`).
+ * 화면은 `@아이디` 로 보여 줘야 해서 아이디만 떼어 냅니다.
+ *
+ * 전에는 화면이 이 값을 아이디로 여기고 앞에 주소를 또 붙였습니다 —
+ * `https://www.instagram.com/https://instagram.com/noeul_kw/` 가 되어
+ * 아무 데도 안 열렸습니다.
+ */
+export function handleOf(url: string): string {
+  if (!url) return ''
+  const m = url.match(/(?:instagram\.com|youtube\.com|youtu\.be)\/(?:channel\/|c\/|user\/)?@?([^/?#]+)/)
+  return m ? m[1] : url.replace(/^@/, '')
 }
 
 interface ServerEvent {

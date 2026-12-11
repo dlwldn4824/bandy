@@ -178,3 +178,6 @@
   overflow: hidden;
   word-break: keep-all;
 }
+
+/* 인스타·유튜브 */
+.s4__links { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }

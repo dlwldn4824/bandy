@@ -15,7 +15,7 @@ import { copyLink, shareBySms } from '../share/share.ts'
 import ReportMenu from '../safety/ReportMenu.tsx'
 import { clubFor, clubNotFound } from '../../mocks/bandyLight.ts'
 import { DEMO } from '../demo.ts'
-import { useClubDetail } from '../clubs/detail.ts'
+import { handleOf, useClubDetail } from '../clubs/detail.ts'
 import { useFollows } from '../clubs/follows.ts'
 import './S4Club.css'
 
@@ -154,16 +154,31 @@ const S4Club = () => {
           <div className="s4__gap-14" />
           <h1 className="s4__name">{c.name}</h1>
           <p className="s4__sub">{c.sub}</p>
-          {/* 인스타가 있는 동아리만 — 없으면 아예 그리지 않습니다 */}
-          {c.instagram && (
-            <a
-              className="s4__insta"
-              href={`https://www.instagram.com/${c.instagram}/`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Icon name="instagram" size={15} />@{c.instagram}
-            </a>
+          {/* 적어 둔 링크만 그립니다. 서버가 주소를 통째로 두므로 그대로
+              걸고, 글자로는 아이디만 보여 줍니다 */}
+          {(c.instagram || c.youtube) && (
+            <div className="s4__links">
+              {c.instagram && (
+                <a
+                  className="s4__insta"
+                  href={c.instagram}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Icon name="instagram" size={15} />@{handleOf(c.instagram)}
+                </a>
+              )}
+              {c.youtube && (
+                <a
+                  className="s4__insta"
+                  href={c.youtube}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  유튜브
+                </a>
+              )}
+            </div>
           )}
 
           <div className="s4__gap-26" />

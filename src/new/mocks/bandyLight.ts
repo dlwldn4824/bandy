@@ -545,6 +545,7 @@ export type ClubDetail = Omit<typeof clubDetail, 'upcoming' | 'instagram' | 'pas
   past: { id?: string; title: string; sub: string }[]
   /** 인스타그램 계정 (@ 없이). 없으면 링크를 그리지 않습니다 */
   instagram?: string
+  youtube?: string
   /** 올린 로고. 없으면 이름 첫 글자를 그립니다 */
   logo?: string
   /** 대표 영상 — 유튜브 id 와 제목. 썸네일 주소는 화면이 짓습니다 */
