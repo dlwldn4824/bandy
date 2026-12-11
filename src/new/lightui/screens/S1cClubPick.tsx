@@ -204,9 +204,18 @@ const S1cClubPick = () => {
               들어가는 게 맞는 길이라 그 버튼을 바로 둡니다. */}
           {taken && (
             <p className="s1c__empty">
-              <b>{taken.name}</b>
-              {topicParticle(taken.name)} 이미 있어요
-              {taken.university ? ` · ${taken.university}` : ''}.{' '}
+              {taken.sameSchool ? (
+                <>
+                  {taken.university}에 이미 <b>{taken.name}</b>
+                  {topicParticle(taken.name)} 있어요. 우리 동아리가 맞다면{' '}
+                </>
+              ) : (
+                <>
+                  <b>{taken.name}</b>
+                  {topicParticle(taken.name)} 이미 있어요
+                  {taken.university ? ` · ${taken.university}` : ''}.{' '}
+                </>
+              )}
               <button
                 type="button"
                 className="s1c__link"

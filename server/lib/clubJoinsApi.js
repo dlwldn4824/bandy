@@ -151,6 +151,20 @@ function serializeMember(data = {}) {
   }
 }
 
+/**
+ * 동아리 id — **학교까지 넣습니다.**
+ *
+ * 이름만 쓰면 광운대 「노을」 과 한양대 「노을」 이 같은 칸에 들어갑니다.
+ * 먼저 등록한 쪽이 이름을 가져가고 뒤에 온 학교는 자기 동아리를 못 만드는데,
+ * 두 동아리는 서로 아무 상관이 없습니다.
+ *
+ * 학교가 없는 밴드(직장인·연합·지역)는 이름만으로 잡습니다 — 그쪽은
+ * 가를 기준이 없습니다.
+ */
+function clubIdFor(school, clubName) {
+  return slugify(school ? `${school}-${clubName}` : clubName, 'club')
+}
+
 function membershipOf(clubId, clubName, row) {
   return {
     kind: row.kind === 'venue' ? 'venue' : 'club',
@@ -196,8 +210,8 @@ async function handleClaim(db, body, uid) {
   const clubName = normalizeText(body.clubName, 60)
   if (!clubName) return { status: 400, json: { ok: false, error: 'club_name_required' } }
 
-  const clubId = slugify(clubName, 'club')
   const school = normalizeText(body.school, 60)
+  const clubId = clubIdFor(school, clubName)
 
   const clubRef = db.collection(CLUBS_COLLECTION).doc(clubId)
   const existing = await clubRef.get()
@@ -217,7 +231,14 @@ async function handleClaim(db, body, uid) {
       json: {
         ok: false,
         error: 'name_taken',
-        club: { id: clubId, name: data.name || clubName, university: data.university || '', verified: data.verified === true },
+        club: {
+          id: clubId,
+          name: data.name || clubName,
+          university: data.university || '',
+          verified: data.verified === true,
+          // 학교까지 같아서 막힌 것인지 — 화면이 할 말이 달라집니다
+          sameSchool: Boolean(school) && (data.university || '') === school,
+        },
       },
     }
   }
@@ -364,6 +385,19 @@ async function handleMembership(db, _body, uid) {
   // 한 사람이 여러 동아리에 들 수 있지만 지금 화면은 하나만 씁니다 — 운영진 쪽을 먼저
   const rows = snap.docs.map((d) => d.data())
   const row = rows.find((r) => r.role === 'manager') || rows[0]
+
+  // 딱지는 동아리 문서에 있습니다 — 화면이 「인증하기」 를 띄울지 정합니다
+  let verified = false
+  let verifiedDomain = ''
+  if (row.kind !== 'venue') {
+    const club = await db.collection(CLUBS_COLLECTION).doc(row.clubId).get()
+    if (club.exists) {
+      const c = club.data() || {}
+      verified = c.verified === true
+      verifiedDomain = c.verifiedDomain || ''
+    }
+  }
+
   return {
     status: 200,
     json: {
@@ -374,6 +408,8 @@ async function handleMembership(db, _body, uid) {
         clubName: row.clubName || row.clubId,
         role: row.role === 'manager' ? 'manager' : 'member',
         code: joinCodeFor(row.clubId, row.clubName || row.clubId),
+        verified,
+        verifiedDomain,
       },
     },
   }

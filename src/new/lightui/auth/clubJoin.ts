@@ -211,7 +211,7 @@ export interface ClaimResult {
   ok: boolean
   membership?: Membership
   /** 이름이 이미 잡혀 있을 때, 그 동아리 */
-  taken?: { id: string; name: string; university: string; verified: boolean }
+  taken?: { id: string; name: string; university: string; verified: boolean; sameSchool: boolean }
 }
 
 export async function claimClub(req: { clubName: string; school: string }): Promise<ClaimResult> {
