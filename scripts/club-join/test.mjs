@@ -671,8 +671,8 @@ console.log('  ── 운영진이 예매자를 봅니다 ──')
 check('쪽지 없이 예매자 보기', await callEv(null, 'club-reservations', { clubId }), 403)
 check('남이 우리 예매자 보기', await callEv(tokenD, 'club-reservations', { clubId }), 403)
 check('자기 동아리 예매자는 봄 (아직 없음)', await callEv(tokenD, 'club-reservations', { clubId: otherClub }), 200)
-const seen = check('운영진이 예매자 보기', await callEv(tokenA, 'club-reservations', { clubId }), 200)
-const forShow = (seen.data.reservations ?? []).filter((r) => r.eventId === bookId)
+const guestList = check('운영진이 예매자 보기', await callEv(tokenA, 'club-reservations', { clubId }), 200)
+const forShow = (guestList.data.reservations ?? []).filter((r) => r.eventId === bookId)
 if (forShow.length !== 2) { console.log('  ✗ 이 공연 예매가 2건이어야 하는데', forShow.length); fails++ }
 else console.log('  이 공연 예매자:', forShow.map((r) => `${r.name} ${r.headcount}매(${r.payState})`).join(', '))
 if (!forShow.every((r) => r.phone && r.phone.length >= 10)) { console.log('  ✗ 운영진에게는 연락처가 와야 합니다 (입금 확인에 씁니다)'); fails++ }
