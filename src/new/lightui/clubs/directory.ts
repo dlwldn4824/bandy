@@ -45,27 +45,46 @@ function merge(server: KnownClub[]): KnownClub[] {
   return [...server, ...knownClubs.filter((c) => !ids.has(c.id) && !names.has(`${c.name}/${c.school ?? ''}`))]
 }
 
-/** 한 번 읽어 두고 화면끼리 같이 씁니다 */
-let cache: KnownClub[] | null = null
+/**
+ * 한 번 읽어 두고 화면끼리 같이 씁니다 — 거른 기준별로 따로.
+ *
+ * 하나로 두었더니, 학교로 거른 목록을 받은 뒤에 전체를 보려 해도 그
+ * 학교 것만 나왔습니다.
+ */
+const cache = new Map<string, KnownClub[]>()
 
-export function useClubDirectory(): KnownClub[] {
-  const [clubs, setClubs] = useState<KnownClub[]>(cache ?? (DEMO ? knownClubs : []))
+/**
+ * 동아리 목록.
+ *
+ * @param university 학교를 알면 넘깁니다. 서버가 그 학교만 읽어 옵니다 —
+ *   전에는 늘 모음 전체를 읽어 왔고, 동아리가 늘수록 느려지고 요금이
+ *   올랐습니다.
+ */
+export function useClubDirectory(university?: string): KnownClub[] {
+  const key = university || '*'
+  const [clubs, setClubs] = useState<KnownClub[]>(cache.get(key) ?? (DEMO ? knownClubs : []))
 
   useEffect(() => {
-    if (cache) return
+    const hit = cache.get(key)
+    if (hit) {
+      setClubs(hit)
+      return
+    }
     let alive = true
     const load = async () => {
       try {
         const res = await fetch('/api/clubs', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'list' }),
+          body: JSON.stringify(
+            university ? { action: 'list', university } : { action: 'list' },
+          ),
         })
         // API 가 없으면 SPA 폴백이 HTML 을 돌려줍니다 — 파싱이 터집니다
         const data = JSON.parse(await res.text()) as { ok?: boolean; clubs?: ServerClub[] }
         if (!data.ok || !Array.isArray(data.clubs)) return
         const merged = merge(data.clubs.map(toKnown))
-        cache = merged
+        cache.set(key, merged)
         if (alive) setClubs(merged)
       } catch {
         // 서버가 안 붙었으면 적어 둔 곳만 보여 줍니다
@@ -75,7 +94,7 @@ export function useClubDirectory(): KnownClub[] {
     return () => {
       alive = false
     }
-  }, [])
+  }, [key, university])
 
   return clubs
 }

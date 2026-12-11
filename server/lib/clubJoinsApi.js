@@ -6,6 +6,7 @@ import {
   slugify,
   CLUBS_COLLECTION,
   normalizeCategory,
+  rememberUniversity,
   serializeClub,
 } from './bandyCore.js'
 import crypto from 'crypto'
@@ -297,6 +298,10 @@ async function handleClaim(db, body, uid) {
     createdAt: now,
     updatedAt: now,
   })
+
+  // 학교 목록은 집계 문서에서 읽습니다 (`meta/clubIndex`). 적어 두지 않으면
+  // 새 학교가 탐색 화면의 학교 고르기에 안 뜹니다.
+  await rememberUniversity(db, school)
 
   await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, uid)).set({
     clubId,

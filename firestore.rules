@@ -89,6 +89,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // 집계 — 학교 목록처럼 모음 전체를 읽지 않으려고 적어 두는 것들.
+    // 서버만 적고 서버만 읽습니다.
+    match /meta/{document=**} {
+      allow read, write: if false;
+    }
+
     match /loginTokens/{document=**} {
       allow read, write: if false;
     }

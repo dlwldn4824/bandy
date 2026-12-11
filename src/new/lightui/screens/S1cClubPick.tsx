@@ -32,7 +32,7 @@ const S1cClubPick = () => {
 
   const [query, setQuery] = useState('')
   // 적어 둔 아홉 곳 + 서버에 올라간 동아리 (승인된 동아리가 여기로 들어옵니다)
-  const directory = useClubDirectory()
+  const directory = useClubDirectory(school)
   const matches = useMemo(() => findClubs(school, query, directory), [school, query, directory])
   const typed = query.trim()
 

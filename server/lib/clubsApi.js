@@ -13,6 +13,9 @@ import {
   serializeClubEvent,
   serializeConnection,
   slugify,
+  META_COLLECTION,
+  CLUB_INDEX_DOC,
+  rememberUniversity,
   generateManageCode,
   hashManageCode,
   verifyManageCode,
@@ -33,26 +36,86 @@ function matchesQuery(club, q) {
     .some((field) => String(field).toLowerCase().includes(needle))
 }
 
+/** 한 번에 내주는 동아리 수 */
+const LIST_LIMIT_DEFAULT = 60
+const LIST_LIMIT_MAX = 200
+
+/**
+ * 동아리 목록.
+ *
+ * 전에는 **모음 전체를 매번 읽고** 메모리에서 걸렀습니다. 동아리가 늘면
+ * 사람 수 × 동아리 수로 읽기가 늘어나는 모양입니다 — 만 명이 각자 한 번씩
+ * 열고 동아리가 500 곳이면 한 번에 500만 건이었습니다. 느려지는 건 물론이고
+ * 요금이 동아리 수에 비례해 올랐습니다.
+ *
+ * 그래서 거르기를 쿼리로 옮기고 상한을 달았습니다. **복합 지수가 필요한
+ * 모양은 피했습니다** — where 하나에 orderBy 를 붙이면 지수를 따로 만들어
+ * 배포해야 하고, 그걸 잊으면 운영에서 목록이 그냥 비어 버립니다. 거를 때는
+ * limit 까지만 받아 와 그 안에서 정렬합니다. 한 학교의 동아리가 상한을
+ * 넘는 일은 없습니다.
+ */
 async function handleList(db, body) {
   const category = body.category ? normalizeCategory(body.category) : ''
   const university = normalizeText(body.university, 60)
   const q = normalizeText(body.q, 60)
+  const limit = Math.min(
+    Math.max(normalizeCount(body.limit) || LIST_LIMIT_DEFAULT, 1),
+    LIST_LIMIT_MAX,
+  )
 
-  const snap = await db.collection(CLUBS_COLLECTION).get()
+  let query = db.collection(CLUBS_COLLECTION)
+  if (university) query = query.where('university', '==', university)
+  if (category) query = query.where('category', '==', category)
+
+  // 거르지 않을 때만 orderBy 를 씁니다 — 한 칸 정렬은 지수가 이미 있습니다.
+  // 거를 때 붙이면 복합 지수가 필요해집니다.
+  const snap = university || category
+    ? await query.limit(limit).get()
+    : await query.orderBy('connectionCount', 'desc').limit(limit).get()
+
   let clubs = snap.docs.map((d) => serializeClub(d.id, d.data()))
 
-  if (category) clubs = clubs.filter((c) => c.category === category)
-  if (university) clubs = clubs.filter((c) => c.university === university)
+  // 글자 찾기는 Firestore 가 못 합니다. 받아 온 범위 안에서만 거릅니다 —
+  // 상한을 넘는 동아리까지 뒤지지 않는다는 뜻입니다.
   if (q) clubs = clubs.filter((c) => matchesQuery(c, q))
 
   // 교류 연결이 많은 동아리를 먼저 — 탐색 첫 화면의 기본 정렬
   clubs.sort((a, b) => b.connectionCount - a.connectionCount || a.name.localeCompare(b.name, 'ko'))
 
-  const universities = Array.from(
-    new Set(snap.docs.map((d) => d.data()?.university).filter(Boolean))
-  ).sort((a, b) => String(a).localeCompare(String(b), 'ko'))
+  return {
+    status: 200,
+    json: {
+      ok: true,
+      clubs,
+      universities: await readUniversities(db, snap),
+      categories: CLUB_CATEGORIES,
+      /** 상한에 닿았으면 더 있다는 뜻입니다 */
+      truncated: snap.size >= limit,
+    },
+  }
+}
 
-  return { status: 200, json: { ok: true, clubs, universities, categories: CLUB_CATEGORIES } }
+/**
+ * 학교 목록.
+ *
+ * 전에는 동아리 문서 전체에서 뽑았습니다 — 목록을 거르든 말든 모음 전체를
+ * 읽어야 했던 이유가 이것이었습니다. 등록할 때 한 줄 적어 두는 쪽으로
+ * 바꿨습니다 (`meta/clubIndex`). 아직 없으면 지금 받아 온 것으로 답하고,
+ * 다음 등록에서 채워집니다.
+ */
+async function readUniversities(db, snap) {
+  try {
+    const doc = await db.collection(META_COLLECTION).doc(CLUB_INDEX_DOC).get()
+    const saved = doc.exists ? doc.data()?.universities : null
+    if (Array.isArray(saved) && saved.length > 0) {
+      return saved.filter(Boolean).sort((a, b) => String(a).localeCompare(String(b), 'ko'))
+    }
+  } catch {
+    /* 집계를 못 읽어도 목록은 내줍니다 */
+  }
+  return Array.from(new Set(snap.docs.map((d) => d.data()?.university).filter(Boolean))).sort(
+    (a, b) => String(a).localeCompare(String(b), 'ko'),
+  )
 }
 
 async function handleGet(db, body) {
@@ -187,6 +250,8 @@ async function handleAdminUpsert(db, body) {
   }
 
   await ref.set(payload, { merge: true })
+  // 학교 목록은 집계 문서에서 읽습니다. 적어 두지 않으면 거기에 안 뜹니다.
+  await rememberUniversity(db, payload.university)
   const saved = await ref.get()
 
   return {

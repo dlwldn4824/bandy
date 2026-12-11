@@ -8,6 +8,34 @@
 import crypto from 'crypto'
 
 export const CLUBS_COLLECTION = 'clubs'
+/**
+ * 집계 — 모음 전체를 읽지 않고도 답할 수 있는 것들을 적어 둡니다.
+ *
+ * 학교 목록이 첫 손님입니다. 전에는 동아리 문서를 전부 읽어 university 를
+ * 모아야 했고, 그래서 목록을 거르든 말든 전체 읽기가 따라왔습니다.
+ */
+export const META_COLLECTION = 'meta'
+export const CLUB_INDEX_DOC = 'clubIndex'
+
+/**
+ * 새 동아리의 학교를 집계에 한 줄 보탭니다.
+ *
+ * 등록하는 쪽에서 부릅니다. 실패해도 등록을 막지 않습니다 — 집계가
+ * 비면 목록 쪽이 받아 온 범위에서 뽑아 답합니다.
+ */
+export async function rememberUniversity(db, university) {
+  const name = typeof university === 'string' ? university.trim().slice(0, 60) : ''
+  if (!name) return
+  try {
+    const { FieldValue } = await import('firebase-admin/firestore')
+    await db
+      .collection(META_COLLECTION)
+      .doc(CLUB_INDEX_DOC)
+      .set({ universities: FieldValue.arrayUnion(name) }, { merge: true })
+  } catch {
+    /* 집계는 거들기만 합니다 */
+  }
+}
 export const CLUB_EVENTS_COLLECTION = 'clubEvents'
 export const CLUB_CONNECTIONS_COLLECTION = 'clubConnections'
 export const EVENT_RESERVATIONS_COLLECTION = 'eventReservations'
