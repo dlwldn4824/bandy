@@ -1,0 +1,154 @@
+import { useNavigate, useParams } from 'react-router-dom'
+import Phone from '../components/Phone.tsx'
+import TopBar from '../components/TopBar.tsx'
+import TabBar from '../components/TabBar.tsx'
+import SectionHeader from '../components/SectionHeader.tsx'
+import Button from '../components/Button.tsx'
+import { P } from '../paths.ts'
+import { getMyShow } from '../shows/myShows.ts'
+import { getMembership } from '../auth/membership.ts'
+import { showWhen } from '../calendar.ts'
+import { useClubReservations } from '../tickets/clubReservations.ts'
+import { COPY } from '../pay/ticketState.ts'
+import '../tickets/tickets.css'
+
+/**
+ * S35 예매자 — 운영진이 **누가 몇 장 예매했는지** 보는 자리.
+ *
+ * 예매는 서버에 남는데 그걸 읽는 화면이 없었습니다. 그래서 공연 날까지
+ * 운영진은 몇 명이 오는지 몰랐고, 입구에서 이름을 받아 적었습니다.
+ *
+ * 기기에 베껴 두지 않습니다 — 남의 이름과 연락처입니다.
+ */
+
+/** 01012345678 → 010-1234-5678. 모양이 다르면 그대로 보여 줍니다 */
+const phoneText = (phone: string) => {
+  const d = String(phone ?? '').replace(/\D/g, '')
+  if (d.length === 11) return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`
+  if (d.length === 10) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`
+  return phone
+}
+
+const bookedAt = (ms: number) => {
+  if (!ms) return ''
+  const d = new Date(ms)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())} 예매`
+}
+
+const S35Guests = () => {
+  const navigate = useNavigate()
+  const { showId = '' } = useParams()
+  const mine = getMyShow(showId)
+  /**
+   * 어느 동아리 공연인지. 공연에 적힌 주인을 먼저 봅니다 — 보는 사람의
+   * 소속으로 물으면 남의 공연 예매자를 달라고 하게 됩니다(서버가 403 으로
+   * 막지만, 막힌 까닭이 화면에서는 「운영진이 아니다」 로 보입니다).
+   */
+  const clubId = mine?.clubId || getMembership()?.clubId || ''
+  const { load, reload } = useClubReservations(clubId, showId)
+
+  return (
+    <Phone>
+      <TopBar back={P.showStage(showId)} title="예매자" />
+      <div className="lui-body">
+        <div className="s35">
+          <div className="s35__gap-14" />
+          <p className="s35__title">{mine?.title || '이 공연'}</p>
+          {mine?.at && <p className="s35__when">{`${showWhen(mine.at)} · ${mine.venue}`}</p>}
+
+          {load.state === 'loading' && (
+            <>
+              <div className="s35__gap-26" />
+              <p className="s35__empty">예매자를 불러오고 있어요.</p>
+            </>
+          )}
+
+          {load.state === 'error' && (
+            <>
+              <div className="s35__gap-26" />
+              {/* 왜 안 되는지와 무엇을 하면 되는지를 그 자리에서 */}
+              <p className="s35__bad" role="alert">
+                {load.message}
+              </p>
+              <div className="s35__gap-14" />
+              <Button variant="ghost" block onClick={reload}>
+                다시 불러오기
+              </Button>
+            </>
+          )}
+
+          {load.state === 'ready' && (
+            <>
+              <div className="s35__gap-22" />
+              <div className="lui-card s35__sum">
+                <span className="s35__sum-cell">
+                  <span className="s35__sum-k">예매</span>
+                  <span className="s35__sum-v">{load.summary.total}건</span>
+                </span>
+                <span className="s35__sum-cell">
+                  <span className="s35__sum-k">관객</span>
+                  <span className="s35__sum-v">{load.summary.headcount}명</span>
+                </span>
+                <span className="s35__sum-cell">
+                  <span className="s35__sum-k">취소</span>
+                  <span className="s35__sum-v">{load.summary.cancelled}건</span>
+                </span>
+              </div>
+
+              <div className="s35__gap-26" />
+              <SectionHeader
+                title="예매자"
+                aside={load.rows.length > 0 ? `${load.rows.length}명` : undefined}
+              />
+              <div className="s35__list">
+                {load.rows.length === 0 && (
+                  <p className="s35__empty">
+                    아직 예매한 사람이 없어요. 공연 상태에서 「알리기」 로 링크를 보내면 여기에
+                    쌓입니다.
+                  </p>
+                )}
+                {load.rows.map((row) => (
+                  <div
+                    key={row.id}
+                    className={`lui-card s35-row${row.payState === 'cancelled' ? ' s35-row--off' : ''}`}
+                  >
+                    <span className="s35-row__main">
+                      <span className="s35-row__name">
+                        {row.name} · {row.headcount}매
+                      </span>
+                      <span className="s35-row__sub">
+                        {phoneText(row.phone)}
+                        {row.createdAt ? ` · ${bookedAt(row.createdAt)}` : ''}
+                      </span>
+                    </span>
+                    <span className="lui-pill lui-pill--outline">{COPY[row.payState].pill}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="s35__gap-26" />
+              <Button variant="ghost" block onClick={reload}>
+                새로 불러오기
+              </Button>
+            </>
+          )}
+
+          <div className="s35__gap-26" />
+          <button
+            type="button"
+            className="s35__empty"
+            style={{ background: 'none', border: 0, textAlign: 'left', padding: 0 }}
+            onClick={() => navigate(P.deposits)}
+          >
+            입금 확인은 「입금 관리」 에서 합니다
+          </button>
+          <div className="s35__gap-26" />
+        </div>
+      </div>
+      <TabBar active="my" />
+    </Phone>
+  )
+}
+
+export default S35Guests

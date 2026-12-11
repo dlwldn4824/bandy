@@ -10,6 +10,16 @@ import Sheet from '../components/Sheet.tsx'
 import { P } from '../paths.ts'
 import { deposits, entryDesk as e } from '../../mocks/bandyLight.ts'
 import { freshClub, useIsDemoClub } from '../clubs/owner.ts'
+import {
+  deskFailMessage,
+  isToday,
+  markAttended,
+  useDesk,
+  type DeskRow,
+} from '../pay/clubDesk.ts'
+import { forget } from '../local/outbox.ts'
+import { useRemembered } from '../local/remember.ts'
+import { COPY } from '../pay/ticketState.ts'
 import scanFrame from '../assets/scan-frame.svg'
 import './S12Entry.css'
 import { DEMO } from '../demo.ts'
@@ -17,53 +27,121 @@ import { DEMO } from '../demo.ts'
 /**
  * S12 입장 관리 · QR — Figma 215:2
  *
- * 「이름으로 찾기」 는 누르면 아무 일도 없는 버튼이었습니다. 위 ⋯ 메뉴에는
- * 「QR 이 안 읽히면 이름으로 찾아 수동 입장 처리할 수 있습니다」 라고 적어
- * 두고요. QR 이 안 읽히는 건 현장에서 실제로 일어나는 일이라, 그때 할 수
- * 있는 게 없으면 줄이 섭니다.
+ * 입장시킨 기록이 `useState` 였습니다. 공연 당일 들여보낸 사람이 **화면 한
+ * 번 나가면 전부 날아갔고**, 잘못 들여보낸 사람을 되돌릴 길도 없었습니다.
+ * 입장은 여기서 끝나는 일이 아니라 정산과 다음 공연까지 가는 기록입니다.
+ *
+ * 그래서 둘을 지킵니다.
+ *
+ *   되돌리는 길   들여보낸 줄마다 「입장 취소」. 입구에서 남을 먼저
+ *                 들여보내는 일은 실제로 일어납니다
+ *   끊겨도 멈추지 않음  기기에 먼저 적고 연결되면 올립니다. 대신 **아직
+ *                 못 올린 건수를 그대로 보여 줍니다** — 공연장은 인터넷이
+ *                 잘 안 되고, 올라간 척하면 공연이 끝난 뒤에 기록이 없습니다
  *
  * 찾는 대상은 **입금이 끝난 사람**입니다. 확인 전인 사람도 같이 보여 주되
- * 입장은 막습니다 — 현장에서 「왜 안 되는지」 를 알아야 하니까요.
- *
- * 입장시키면 **위 숫자와 「방금 입장」 이 같이 움직입니다.** 시트 안에서만
- * 「완료」 가 되고 닫으면 아무것도 안 바뀌면, 입구에 선 사람은 처리가 됐는지
- * 알 수 없어 한 번 더 누릅니다.
+ * 입장은 막습니다 — 현장에서 「왜 안 되는지」 와 「어디서 푸는지」 를 같이
+ * 말해 줘야 줄이 서지 않습니다.
  */
+const hhmm = (ms: number | null | undefined) => {
+  if (!ms) return ''
+  const d = new Date(ms)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+/** 「일반 2매 · 19:02」 */
+const rowSub = (row: DeskRow) => {
+  const when = hhmm(row.attendedAt ?? row.pendingAt)
+  return [`일반 ${row.headcount}매`, when].filter(Boolean).join(' · ')
+}
+
 const S12Entry = () => {
   const navigate = useNavigate()
   const [finding, setFinding] = useState(false)
   const [q, setQ] = useState('')
-  const [entered, setEntered] = useState<string[]>([])
+  const { rows, shows, load, why, waiting, refused, reload } = useDesk()
   // 적어 둔 42명은 멜로딕의 11.22 공연 관객입니다 (clubs/owner.ts)
   const demo = useIsDemoClub()
-  const [recent, setRecent] = useState(demo ? e.recent : [])
 
-  const count = (demo ? e.entered : 0) + entered.length
-  const hhmm = () => {
-    const d = new Date()
-    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-  }
-  /** 수동 입장 — 목록과 숫자를 같이 움직입니다 */
-  const letIn = (row: { name: string; sub: string }) => {
-    setEntered((prev) => [...prev, row.name])
-    setRecent((prev) => [
-      { initial: row.name.slice(0, 1), name: row.name, sub: `${row.sub.split(' · ')[0]} · ${hhmm()}` },
-      ...prev,
-    ])
-  }
+  /**
+   * 오늘 공연만 봅니다. 입장 데스크는 공연 당일에 여는 화면인데 우리
+   * 동아리 예매를 통째로 그리면, 다음 달 공연 예매자가 오늘 입구에
+   * 서 있는 것처럼 보입니다.
+   */
+  const today = useMemo(() => shows.filter((s) => isToday(s.startsAt)), [shows])
+  const todayIds = useMemo(() => new Set(today.map((s) => s.id)), [today])
+  const live = today.length > 0
 
+  const mine = useMemo(
+    () => rows.filter((r) => todayIds.has(r.eventId)),
+    [rows, todayIds],
+  )
+  const entered = useMemo(
+    () =>
+      mine
+        .filter((r) => r.payState === 'entered')
+        .sort((a, b) => (b.attendedAt ?? b.pendingAt ?? 0) - (a.attendedAt ?? a.pendingAt ?? 0)),
+    [mine],
+  )
+
+  /**
+   * 적어 둔 공연을 보여 주는 길 — 오늘 공연이 서버에 없을 때만.
+   *
+   * 여기도 `useState` 였습니다. 데모로 보여 주다가 화면을 한 번 나가면
+   * 방금 들여보낸 사람이 사라졌습니다 (`local/remember.ts`).
+   */
+  const mock = demo && !live
+  const [mockIn, setMockIn] = useRemembered<string[]>('entry.mock', [])
+
+  const capacity = live ? today.reduce((sum, s) => sum + s.capacity, 0) : mock ? e.capacity : 0
+  const count = live ? entered.reduce((sum, r) => sum + r.headcount, 0) : mock ? e.entered + mockIn.length : 0
+
+  const recent = live
+    ? entered.slice(0, 8).map((r) => ({
+        key: r.id,
+        initial: r.name.slice(0, 1),
+        name: r.name,
+        sub: rowSub(r),
+        pending: r.pending === true,
+        undo: () => markAttended(r.id, false),
+      }))
+    : mock
+      ? [
+          ...mockIn.map((name) => ({
+            key: name,
+            initial: name.slice(0, 1),
+            name,
+            sub: '일반 1매',
+            pending: false,
+            undo: () => setMockIn(mockIn.filter((x) => x !== name)),
+          })),
+          ...e.recent.map((r) => ({
+            key: r.name,
+            initial: r.initial,
+            name: r.name,
+            sub: r.sub,
+            pending: false,
+            undo: undefined,
+          })),
+        ]
+      : []
+
+  /** 이름으로 찾기 — 오늘 예매한 사람 중에서 */
   const found = useMemo(() => {
     const needle = q.trim()
     if (!needle) return []
-    if (!demo) return []
-    const rows = [
-      // 적어 둔 예매자 명단입니다. 입장 데스크에서 이 이름을 찾으면
-      // 오지도 않은 사람을 들여보냅니다.
+    if (live) {
+      return mine
+        .filter((r) => r.name.includes(needle) && r.payState !== 'cancelled' && r.payState !== 'refunded')
+        .slice(0, 20)
+    }
+    if (!mock) return []
+    return [
+      // 적어 둔 예매자 명단입니다 — 서버에 오늘 공연이 없을 때만 섭니다
       ...(DEMO ? deposits.paid.map((r) => ({ ...r, ok: true })) : []),
       ...(DEMO ? deposits.needCheck.map((r) => ({ ...r, ok: false })) : []),
-    ]
-    return rows.filter((r) => r.name.includes(needle))
-  }, [q, demo])
+    ].filter((r) => r.name.includes(needle))
+  }, [q, live, mock, mine])
 
   return (
     <Phone>
@@ -75,7 +153,7 @@ const S12Entry = () => {
               { label: '입금 관리', to: P.deposits },
               {
                 label: '입장 안내',
-                note: 'QR 이 안 읽히면 이름으로 찾아 수동 입장 처리할 수 있습니다. 현장 판매는 입금 확인 뒤 바로 입장됩니다.',
+                note: 'QR 이 안 읽히면 이름으로 찾아 수동 입장 처리할 수 있습니다. 잘못 들여보냈으면 그 줄의 「입장 취소」 를 누르세요. 인터넷이 끊겨도 입장은 됩니다 — 기기에 적어 두고 연결되면 올라갑니다.',
               },
             ]}
           />
@@ -92,15 +170,75 @@ const S12Entry = () => {
             <div className="s12__count-top">
               <span>
                 <span className="s12__count-now">{count}</span>
-                <span className="s12__count-of">/ {demo ? e.capacity : 0}명 입장</span>
+                <span className="s12__count-of">/ {capacity}명 입장</span>
               </span>
               {/* 오늘 공연이 없으면 「진행 중」 이 아닙니다 */}
-              {demo && <span className="lui-pill lui-pill--lg">{e.badge}</span>}
+              {(live || mock) && <span className="lui-pill lui-pill--lg">{e.badge}</span>}
             </div>
             <span className="s12__bar">
-              <span style={{ width: `${demo ? Math.min(100, (count / e.capacity) * 100) : 0}%` }} />
+              <span style={{ width: `${capacity > 0 ? Math.min(100, (count / capacity) * 100) : 0}%` }} />
             </span>
+            {live && today.length === 1 && <span className="s12__which">{today[0].title}</span>}
+            {live && today.length > 1 && (
+              <span className="s12__which">오늘 공연 {today.length}개를 함께 받습니다</span>
+            )}
           </div>
+
+          {/* 아직 안 올라간 것 — 올라간 척하지 않습니다 */}
+          {waiting.length > 0 && (
+            <>
+              <div className="s12__gap-14" />
+              <div className="lui-card s12__queued">
+                <p className="s12__queued-title">아직 못 올린 입장 {waiting.length}건</p>
+                <p className="s12__queued-body">
+                  기기에는 적혔습니다. 연결되면 저절로 올라가요. 공연이 끝나기 전에 한 번은
+                  올라가야 정산에 들어갑니다.
+                </p>
+                <Button variant="ghost" size="sm" onClick={reload}>
+                  지금 올려 보기
+                </Button>
+              </div>
+            </>
+          )}
+
+          {/* 서버가 거절한 것 — 까닭과 할 일을 그 자리에서 */}
+          {refused.map((p) => (
+            <div key={p.id} className="lui-card s12__refused">
+              <p className="s12__refused-title">
+                {typeof p.body.reservationId === 'string'
+                  ? (rows.find((r) => r.id === p.body.reservationId)?.name ?? '예매 한 건')
+                  : '예매 한 건'}
+                {' — '}
+                올리지 못했어요
+              </p>
+              <p className="s12__refused-body">{deskFailMessage(p.error)}</p>
+              <div className="s12__refused-acts">
+                <Button variant="ghost" size="sm" onClick={() => navigate(P.deposits)}>
+                  입금 관리
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => forget(p.id)}>
+                  목록에서 지우기
+                </Button>
+              </div>
+            </div>
+          ))}
+
+          {/* 적어 둔 공연을 보여 주는 중이면 서버 얘기를 하지 않습니다 */}
+          {!mock && load === 'offline' && (
+            <>
+              <div className="s12__gap-14" />
+              <p className="s12__offline">
+                지금 연결이 안 돼서 마지막으로 받아 둔 명단을 보고 있어요. 입장 처리는 그대로
+                됩니다.
+              </p>
+            </>
+          )}
+          {!mock && load === 'refused' && (
+            <>
+              <div className="s12__gap-14" />
+              <p className="s12__offline">{deskFailMessage(why)}</p>
+            </>
+          )}
 
           <div className="s12__gap-26" />
           <SectionHeader title="방금 입장" aside={String(recent.length)} />
@@ -108,17 +246,27 @@ const S12Entry = () => {
             {recent.length === 0 && <p className="s12__empty">{freshClub.entryBody}</p>}
             {recent.map((row) => (
               <ListRow
-                key={row.name}
+                key={row.key}
                 avatar={row.initial}
                 title={row.name}
-                sub={row.sub}
-                slot={<span className="lui-pill lui-pill--lg lui-pill--outline">완료</span>}
+                sub={row.pending ? `${row.sub} · 아직 안 올라감` : row.sub}
+                slotInteractive
+                slot={
+                  row.undo ? (
+                    /* 되돌릴 수 없는 단추를 두지 않습니다 — 잘못 들여보낸 사람 */
+                    <button type="button" className="s12__undo" onClick={row.undo}>
+                      입장 취소
+                    </button>
+                  ) : (
+                    <span className="lui-pill lui-pill--lg lui-pill--outline">완료</span>
+                  )
+                }
               />
             ))}
           </div>
 
           {/* 잔여석도 멜로딕 공연의 것입니다 */}
-          {demo && (
+          {mock && (
             <>
               <div className="s12__gap-26" />
               <SectionHeader title="현장 판매" />
@@ -154,34 +302,83 @@ const S12Entry = () => {
           autoFocus
         />
         {q.trim() === '' ? (
-          <p className="lui-menu__note">예매할 때 적은 이름으로 찾습니다.</p>
+          <p className="lui-menu__note">
+            {live
+              ? '예매할 때 적은 이름으로 찾습니다. 오늘 공연 예매자만 나옵니다.'
+              : '예매할 때 적은 이름으로 찾습니다.'}
+          </p>
         ) : found.length === 0 ? (
           <p className="lui-menu__note">
             「{q.trim()}」 으로 예매한 사람이 없습니다. 다른 이름으로 샀을 수 있어요.
           </p>
         ) : (
           <div className="lui-card s12__found">
-            {found.map((r) => (
-              <ListRow
-                key={`${r.name}-${r.sub}`}
-                title={r.name}
-                sub={r.ok ? r.sub : `${r.sub} · 입금 확인 전`}
-                slot={
-                  entered.includes(r.name) ? (
-                    <span className="lui-pill lui-pill--lg lui-pill--outline">완료</span>
-                  ) : r.ok ? (
-                    <Button
-                      size="sm"
-                      onClick={() => letIn(r)}
-                    >
-                      입장
-                    </Button>
-                  ) : (
-                    <span className="s12__blocked">입금 확인 전</span>
-                  )
-                }
-              />
-            ))}
+            {live
+              ? (found as DeskRow[]).map((r) => (
+                  <ListRow
+                    key={r.id}
+                    title={r.name}
+                    sub={`일반 ${r.headcount}매 · ${COPY[r.payState].pill}${r.pending ? ' · 아직 안 올라감' : ''}`}
+                    slotInteractive
+                    slot={
+                      r.payState === 'entered' ? (
+                        <button type="button" className="s12__undo" onClick={() => markAttended(r.id, false)}>
+                          입장 취소
+                        </button>
+                      ) : r.payState === 'confirmed' ? (
+                        <Button size="sm" onClick={() => markAttended(r.id, true)}>
+                          입장
+                        </Button>
+                      ) : (
+                        /* 막는 데서 끝내지 않습니다 — 어디서 푸는지까지 */
+                        <button
+                          type="button"
+                          className="s12__blocked"
+                          onClick={() => {
+                            setFinding(false)
+                            navigate(P.deposits)
+                          }}
+                        >
+                          입금 확인하기
+                        </button>
+                      )
+                    }
+                  />
+                ))
+              : (found as { name: string; sub: string; ok: boolean }[]).map((r) => (
+                  <ListRow
+                    key={`${r.name}-${r.sub}`}
+                    title={r.name}
+                    sub={r.ok ? r.sub : `${r.sub} · 입금 확인 전`}
+                    slotInteractive
+                    slot={
+                      mockIn.includes(r.name) ? (
+                        <button
+                          type="button"
+                          className="s12__undo"
+                          onClick={() => setMockIn(mockIn.filter((x) => x !== r.name))}
+                        >
+                          입장 취소
+                        </button>
+                      ) : r.ok ? (
+                        <Button size="sm" onClick={() => setMockIn([r.name, ...mockIn])}>
+                          입장
+                        </Button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="s12__blocked"
+                          onClick={() => {
+                            setFinding(false)
+                            navigate(P.deposits)
+                          }}
+                        >
+                          입금 확인하기
+                        </button>
+                      )
+                    }
+                  />
+                ))}
           </div>
         )}
       </Sheet>

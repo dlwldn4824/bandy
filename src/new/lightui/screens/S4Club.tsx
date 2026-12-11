@@ -240,6 +240,9 @@ const S4Club = () => {
     )
   }
 
+  /* 서버에서 받은 것은 전부, 적어 둔 것은 하나뿐이라 그 하나 */
+  const ahead = c.upcomingAll ?? (c.upcoming ? [c.upcoming] : [])
+
   return (
     <Phone>
       <div className="lui-body">
@@ -599,30 +602,46 @@ const S4Club = () => {
             </>
           )}
 
+          {/*
+            다가오는 공연을 **전부** 세웁니다.
+
+            전에는 머리글이 1 또는 0 만 적고 줄도 하나만 그렸습니다. 공연
+            셋을 올린 동아리도 「1」 이었고, 나머지 둘은 동아리 페이지에
+            없는 공연이 됐습니다. 센 수와 그린 줄이 늘 같아야 합니다.
+
+            id 가 없는 줄은 누르지 않습니다 — 적어 둔 공연에는 id 가 없고,
+            전에는 그 자리에서 `glow` 로 떨어져 남의 공연이 열렸습니다.
+          */}
           <div className="s4__gap-26" />
-          <SectionHeader title="다가오는 공연" aside={c.upcoming ? '1' : '0'} />
+          <SectionHeader title="다가오는 공연" aside={String(ahead.length)} />
           <div className="lui-card s4__upcoming">
-            {c.upcoming ? (
+            {ahead.length === 0 && <p className="s4__empty">잡힌 공연이 아직 없어요.</p>}
+            {ahead.map((show) => (
               <ListRow
+                key={show.id ?? show.title}
                 avatar={
-                  c.upcoming.thumb ? (
-                    <img src={c.upcoming.thumb} alt="" />
+                  show.thumb ? (
+                    <img src={show.thumb} alt="" />
                   ) : (
                     <span className="s4__noposter" aria-hidden />
                   )
                 }
-                title={c.upcoming.title}
-                sub={c.upcoming.sub}
-                chevron
-                onClick={() => navigate(P.show(c.upcoming?.id ?? 'glow'))}
+                title={show.title}
+                sub={show.sub}
+                chevron={Boolean(show.id)}
+                onClick={show.id ? () => navigate(P.show(show.id as string)) : undefined}
               />
-            ) : (
-              <p className="s4__empty">잡힌 공연이 아직 없어요.</p>
-            )}
+            ))}
           </div>
 
+          {/*
+            머리글에 `pastCount` 를 적고 있었습니다. 그건 **전체 수**인데
+            목록은 여섯 개까지만 그립니다 — 「지난 공연 7」 아래에 둘만
+            서 있었습니다. 센 수는 그린 줄과 같게 두고, 더 있으면 아래
+            한 줄로 말합니다.
+          */}
           <div className="s4__gap-26" />
-          <SectionHeader title="지난 공연" aside={String(c.pastCount)} />
+          <SectionHeader title="지난 공연" aside={String(c.past.length)} />
           <div className="lui-card s4__past">
             {c.past.length === 0 && <p className="s4__empty">아직 올라온 공연 기록이 없어요.</p>}
             {c.past.map((show) => (
@@ -641,6 +660,11 @@ const S4Club = () => {
                 onClick={() => show.id && navigate(P.show(show.id))}
               />
             ))}
+            {c.pastCount > c.past.length && (
+              <p className="s4__empty">
+                이 밖에 {c.pastCount - c.past.length}개가 더 있어요. 최근 것부터 보여 줍니다.
+              </p>
+            )}
           </div>
         </div>
       </div>

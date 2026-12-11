@@ -67,7 +67,8 @@ const S6Proposal = () => {
           <SummaryBox items={pr.terms} />
 
           <div className="s6__gap-26" />
-          <SectionHeader title="하모닉의 지난 공연" aside={String(pr.pastCount)} />
+          {/* 적어 둔 `pastCount` 가 아니라 아래에 실제로 선 줄을 셉니다 */}
+          <SectionHeader title="하모닉의 지난 공연" aside={String(pr.past.length)} />
           <div className="lui-card s6__past">
             {pr.past.map((row) => (
               <ListRow

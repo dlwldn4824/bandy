@@ -9,9 +9,15 @@ import { getMembership } from '../auth/membership.ts'
  * 않습니다.
  *
  * 받는 쪽과 이으려면 서버가 있어야 합니다. 여기서는 **보낸 것을 기억**해서
- * 같은 날에 두 번 지원하지 않게 하고, 어디에 보냈는지 보여 줍니다.
+ * 같은 날에 두 번 지원하지 않게 하고, 어디에 보냈는지 보여 주고,
+ * **거둬들일 수 있게** 합니다.
+ *
+ * 거두는 길이 없을 때가 제일 나빴습니다. 한 번 누르면 「지원함」 이
+ * 영원히 박혀서, 공연 날짜가 바뀌어도 그 날에는 다시 지원할 수 없었고
+ * 잘못 누른 사람에게는 되돌릴 방법이 없었습니다.
  *
  * MOCK: 기기에만, 동아리별로 저장합니다 (clubs/owner.ts 와 같은 이유).
+ * 공연장 쪽에 아직 안 닿으니, 거두는 것도 이 기기 안에서 끝납니다.
  */
 
 export interface Application {
@@ -65,9 +71,22 @@ export function useApplications() {
   return {
     mine,
     applied: (dayId: string) => mine.some((a) => a.dayId === dayId),
+    find: (dayId: string) => mine.find((a) => a.dayId === dayId) ?? null,
     apply(dayId: string, showTitle: string) {
       if (mine.some((a) => a.dayId === dayId)) return
       current = [...current, { dayId, clubId, showTitle, at: new Date().toISOString() }]
+      publish()
+    },
+    /**
+     * 보낸 지원을 거둬들입니다.
+     *
+     * 되돌리는 길이 없었습니다. 한 번 누르면 「지원함」 이 영원히
+     * 박혀서, 공연 날짜가 바뀌거나 다른 날로 가고 싶어도 그 날에는
+     * 다시 지원할 수 없었습니다. 잘못 누른 사람에게는 되돌릴 방법이
+     * 아예 없었습니다 — 밴디에는 문의 창구도 없습니다.
+     */
+    cancel(dayId: string) {
+      current = current.filter((a) => !(a.dayId === dayId && a.clubId === clubId))
       publish()
     },
   }

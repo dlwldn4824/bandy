@@ -42,3 +42,15 @@
 [data-lui-theme='dark'] .p6-entry__text { color: var(--lui-body); }
 
 .p6__notice { font-size: 11.5px; line-height: 20.125px; color: var(--lui-sub-2); }
+
+/* 아직 아무도 안 적었을 때 · 서버에 못 닿았을 때 */
+.p6__none { font-size: 12.5px; line-height: 1.6; color: var(--lui-sub); word-break: keep-all; }
+.p6__failed {
+  font-size: 13px;
+  color: var(--lui-point, #e0443f);
+  margin: 0 0 8px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+/* 줄 옆의 신고 단추는 오른쪽 끝으로 */
+.p6-entry__head .reportbtn { margin-left: auto; }
