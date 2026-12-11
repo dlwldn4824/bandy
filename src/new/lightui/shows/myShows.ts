@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { useMembership, getMembership } from '../auth/membership.ts'
-import { callEvents, NoServerError } from '../auth/bandyApi.ts'
+import { callEvents, NoServerError, JoinApiError } from '../auth/bandyApi.ts'
 import { setStage } from './stage.ts'
 
 /**
@@ -135,6 +135,23 @@ export async function uploadPoster(file: File): Promise<string> {
   const data = await callEvents<{ poster?: string }>('club-poster-upload', { clubId, dataUrl })
   if (!data.poster) throw new Error('no_url')
   return data.poster
+}
+
+/**
+ * 포스터가 안 올라간 까닭을 사람 말로.
+ *
+ * 「다시 골라 주세요」 만 띄우면, 다시 골라도 안 되는 경우에 할 수 있는
+ * 게 없습니다. 저장소가 아직 안 켜진 것은 고르는 사람 잘못이 아닙니다.
+ */
+export function posterFailMessage(error: unknown): string {
+  const code = error instanceof JoinApiError ? error.code : ''
+  if (code === 'storage_not_configured') {
+    return '포스터 보관함이 아직 준비되지 않았어요. 포스터 없이 먼저 만들 수 있어요.'
+  }
+  if (code === 'image_too_large') return '사진이 너무 커요. 다른 사진으로 골라 주세요.'
+  if (code === 'not_an_image') return '사진 파일이 아니에요. 사진으로 골라 주세요.'
+  if (code === 'not_a_manager') return '운영진만 포스터를 올릴 수 있어요.'
+  return '포스터를 올리지 못했어요. 잠시 뒤 다시 골라 주세요.'
 }
 
 function shrink(file: File): Promise<string> {

@@ -10,7 +10,7 @@ import { P } from '../paths.ts'
 import { showForm as f } from '../../mocks/bandyLight.ts'
 import { useMembership } from '../auth/membership.ts'
 import { useIsDemoClub } from '../clubs/owner.ts'
-import { createShow, uploadPoster } from '../shows/myShows.ts'
+import { createShow, uploadPoster, posterFailMessage } from '../shows/myShows.ts'
 import './S10ShowNew.css'
 
 /**
@@ -69,7 +69,12 @@ const S10ShowNew = () => {
               setFailed('')
               void uploadPoster(file)
                 .then((url) => setPosterUrl(url))
-                .catch(() => setFailed('포스터를 올리지 못했어요. 다시 골라 주세요.'))
+                .catch((e) => {
+                  // 미리 보기도 지웁니다. 남겨 두면 포스터가 올라간 줄
+                  // 알고 만들기를 누르는데, 공연에는 안 붙습니다.
+                  setPoster(null)
+                  setFailed(posterFailMessage(e))
+                })
                 .finally(() => setUploading(false))
             }}
           />
