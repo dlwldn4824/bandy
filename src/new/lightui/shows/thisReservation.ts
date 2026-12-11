@@ -38,6 +38,24 @@ export interface DepositView {
 
 const DAY = ['일', '월', '화', '수', '목', '금', '토']
 
+/**
+ * 예매번호를 만듭니다.
+ *
+ * 예매 id 는 `공연id__전화번호` 입니다. 그 끝을 자르면 **전화번호 꼬리가
+ * 그대로 예매번호로** 나옵니다. 번호가 010-0000-0000 이면 예매번호가
+ * `00000000` 이고, 화면을 남에게 보여 주면 번호를 보여 주는 셈입니다.
+ *
+ * id 전체를 섞어 짧은 글자로 만듭니다. 같은 예매는 늘 같은 번호가 되고,
+ * 거꾸로 전화번호를 알아낼 수는 없습니다.
+ */
+function shortCode(id: string): string {
+  let h = 0
+  for (let i = 0; i < id.length; i += 1) {
+    h = (h * 31 + id.charCodeAt(i)) | 0
+  }
+  return Math.abs(h).toString(36).toUpperCase().padStart(6, '0').slice(0, 6)
+}
+
 function whenText(startsAt?: number): string {
   if (!startsAt) return ''
   const d = new Date(startsAt)
@@ -106,7 +124,7 @@ export function useThisReservation(showId: string, passed?: Booked): DepositView
     amountValue,
     amount: `${amountValue.toLocaleString('ko-KR')}원`,
     depositorName: found.name,
-    bookingNo: `예매번호 ${found.id.slice(-8)}`,
+    bookingNo: `예매번호 B-${shortCode(found.id)}`,
     title,
     detail: [
       { k: '공연', v: title },

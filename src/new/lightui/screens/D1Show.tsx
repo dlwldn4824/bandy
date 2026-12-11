@@ -50,6 +50,8 @@ const D1Show = () => {
   const { memberships, switchMembership } = useMembership()
   const [dirs, setDirs] = useState(false)
   const [share, setShare] = useState(false)
+  // 포스터를 크게 보기 — 공연 정보가 포스터에만 적혀 있는 경우가 많습니다
+  const [zoom, setZoom] = useState(false)
   /**
    * 우리가 만든 공연도 상세가 있어야 합니다. 예매를 열어 놓고 관객이
    * 눌렀더니 「그 공연을 찾을 수 없어요」 면 연 적이 없는 것과 같습니다.
@@ -165,7 +167,22 @@ const D1Show = () => {
     <Phone>
       <div className="lui-body">
         <div className={`d1__hero${s.hero ? '' : ' d1__hero--none'}`}>
-          {s.hero ? <img src={s.hero} alt="" /> : <span className="d1__hero-blank">포스터 없음</span>}
+          {s.hero ? (
+            /*
+              포스터에만 적힌 것이 많습니다 — 셋리스트, 입장료, 오시는 길.
+              윗부분만 잘려 보이면 읽을 수가 없어서 눌러 크게 봅니다.
+            */
+            <button
+              type="button"
+              className="d1__hero-open"
+              onClick={() => setZoom(true)}
+              aria-label="포스터 크게 보기"
+            >
+              <img src={s.hero} alt="" />
+            </button>
+          ) : (
+            <span className="d1__hero-blank">포스터 없음</span>
+          )}
           <button type="button" className="d1__round" onClick={() => goBack()} aria-label="뒤로">
             <Icon name="chevron-left" size={20} />
           </button>
@@ -301,6 +318,23 @@ const D1Show = () => {
           {s.notice && <p className="d1__notice">{s.notice}</p>}
         </div>
       </div>
+
+      {zoom && s.hero && (
+        // 아무 데나 눌러도 닫힙니다 — 크게 본 뒤 돌아갈 길이 하나뿐이면
+        // 뒤로가기로 공연을 통째로 나가게 됩니다
+        <div
+          className="d1-zoom"
+          role="dialog"
+          aria-modal="true"
+          aria-label="포스터"
+          onClick={() => setZoom(false)}
+        >
+          <img className="d1-zoom__img" src={s.hero} alt={`${s.titleLines[0]} 포스터`} />
+          <button type="button" className="d1-zoom__close" aria-label="닫기">
+            닫기
+          </button>
+        </div>
+      )}
 
       <DirectionsSheet venue={s.venue} open={dirs} onClose={() => setDirs(false)} />
       <ShareShowSheet showId={showId} open={share} onClose={() => setShare(false)} />
