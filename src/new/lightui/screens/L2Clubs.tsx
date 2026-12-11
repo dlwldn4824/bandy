@@ -138,7 +138,7 @@ const L2Clubs = () => {
                       onClick={() => navigate(P.clubOps)}
                     >
                       <span className="lui-darkcard__foot-text">
-                        <span className="lui-darkcard__strong">함께 설 팀 구하기</span> · 모집 · 제안
+                        <span className="lui-darkcard__strong">함께 공연할 팀 구하기</span> · 모집 · 제안
                       </span>
                       <Icon name="chevron-right" size={18} className="lui-darkcard__chev" />
                     </button>

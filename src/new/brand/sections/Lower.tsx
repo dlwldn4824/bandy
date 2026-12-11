@@ -40,7 +40,7 @@ export function Chapter() {
         <Rise delay={0.08}>
           <p>
             공연장은 비는 날에 수익이 없고, 밴드는 대관료 150만 원이 부담이라 무대에 못 섭니다.
-            BANDY는 그 빈 날에 밴드를 붙이고, 같이 설 팀과 보러 올 사람까지 모읍니다.
+            BANDY는 그 빈 날에 밴드를 붙이고, 함께 공연할 팀과 보러 올 사람까지 모읍니다.
             밴드는 팀당 5만 원만 냅니다.
           </p>
           <div className="b-chapter__acts">
@@ -175,7 +175,7 @@ export function MapConnect() {
   return (
     <section className="b-map" id="connect" ref={ref}>
       <div className="b-map__text">
-        <p className="b-kicker">같이 설 팀 찾기</p>
+        <p className="b-kicker">함께 공연할 팀 찾기</p>
         <h2 className="b-map__h">
           다른 학교 밴드와도
           <br />
@@ -265,7 +265,7 @@ export function MapConnect() {
             </div>
           </div>
           <div className="b-map__card-row">
-            <div><em>{picked.together}</em><span>함께 선 공연</span></div>
+            <div><em>{picked.together}</em><span>함께 공연</span></div>
             <div><em>{picked.cheer}</em><span>응원 간 공연</span></div>
             <div><em>{picked.meet}</em><span>만난 사람</span></div>
           </div>

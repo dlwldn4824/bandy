@@ -55,9 +55,9 @@ export interface Suggestion {
 function signals(c: ClubFacts, me: MyFacts): { score: number; reason: string }[] {
   const out: { score: number; reason: string }[] = []
 
-  // 함께 선 적이 있으면 그게 제일 센 근거입니다 — 이미 아는 사이니까요
+  // 함께 공연한 적이 있으면 그게 제일 센 근거입니다 — 이미 아는 사이니까요
   if (c.together > 0) {
-    out.push({ score: 5 + c.together, reason: `함께 선 공연 ${c.together}회` })
+    out.push({ score: 5 + c.together, reason: `함께 공연 ${c.together}회` })
   }
   // 우리 공연에 와 준 쪽도 셉니다. 먼저 온 쪽이 먼저 불러 주기 쉽습니다
   if (c.cameToOurs > 0) {

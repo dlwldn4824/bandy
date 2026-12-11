@@ -24,7 +24,7 @@ import {
 import './L2Clubs.css'
 
 /**
- * S25 함께 설 팀 — 모집 글과 제안.
+ * S25 함께 공연할 팀 — 모집 글과 제안.
  *
  * 전에는 동아리 탭(L2)에 있었습니다. 그런데 이건 **운영진이 하는 일**입니다.
  * 탭이 다섯 칸뿐이라, 관객이면서 부원인 사람이 「어느 탭에서 찾지」 하고
@@ -66,7 +66,7 @@ const S25ClubOps = () => {
 
   return (
     <Phone>
-      <TopBar title="함께 설 팀" back={P.console} />
+      <TopBar title="함께 공연할 팀" back={P.console} />
       <div className="lui-body">
         <div className="l2">
           <div className="l2__gap-14" />

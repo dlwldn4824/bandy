@@ -56,7 +56,7 @@ export default function Hero() {
 
       <motion.p className="b-hero__foot" {...rise(0.28)}>
         <b>BANDY는 대학 밴드 동아리의 공연 플랫폼입니다.</b>
-        공연장이 비는 날에 밴드를 연결하고, 같이 설 팀과 보러 올 사람까지 모읍니다. 노원 대학가에서
+        공연장이 비는 날에 밴드를 연결하고, 함께 공연할 팀과 보러 올 사람까지 모읍니다. 노원 대학가에서
         시작합니다.
       </motion.p>
     </section>

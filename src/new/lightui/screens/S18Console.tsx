@@ -99,7 +99,7 @@ const S18Console = () => {
           <MoreMenu
             items={[
               { label: '공연 만들기', to: P.showNew },
-              { label: '모집 글 쓰기', sub: '함께 설 팀 구하기', to: P.recruitNew },
+              { label: '모집 글 쓰기', sub: '함께 공연할 팀 구하기', to: P.recruitNew },
             ]}
           />
         }

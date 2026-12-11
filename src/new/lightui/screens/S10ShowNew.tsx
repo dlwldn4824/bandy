@@ -169,7 +169,7 @@ const S10ShowNew = () => {
           )}
 
           <div className="s10__gap-14" />
-          <span className="s10__label">함께 서는 팀</span>
+          <span className="s10__label">함께 공연하는 팀</span>
           <div className="lui-card s10__lineup">
             {(demo ? f.lineup : []).map((team) => (
               <ListRow

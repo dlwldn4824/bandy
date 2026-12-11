@@ -85,7 +85,7 @@ export const lightUiRoutes = [
       </ManagerOnly>
     } />,
   <Route key="ui-clubops" path="/ui/console/teams" element={
-      <ManagerOnly title="함께 설 팀" what="제안 주고받기">
+      <ManagerOnly title="함께 공연할 팀" what="제안 주고받기">
         <S25ClubOps />
       </ManagerOnly>
     } />,

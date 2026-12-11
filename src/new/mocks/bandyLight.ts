@@ -524,7 +524,7 @@ export const clubDetail = {
     { k: '교류 동아리', v: '6' },
   ],
   about:
-    '록과 시티팝을 주로 합니다. 학기마다 정기 공연을 열고, 다른 학교 동아리와 함께 서는 연합 공연을 1년에 두 번 정도 합니다.',
+    '록과 시티팝을 주로 합니다. 학기마다 정기 공연을 열고, 다른 학교 동아리와 함께 하는 연합 공연을 1년에 두 번 정도 합니다.',
   upcoming: {
     thumb: posters.draft,
     title: '멜로딕 단독 공연 〈겨울의 소리〉',
@@ -747,7 +747,7 @@ export const receivedProposals = {
       clubSub: '밴드 · 부원 12명 · 2시간 전',
       badge: '새 제안',
       badgeAccent: true,
-      title: '3월 연합 공연에 같이 서고 싶어요',
+      title: '3월 연합 공연에 같이 공연하고 싶어요',
       terms: [
         { k: '공연 예정일', v: '2026.03.14 (토)' },
         { k: '공연장', v: '라디오가가 · 밴디 빈 날' },
@@ -984,7 +984,7 @@ export const clubConsole = {
     { key: 'joins' as const, title: '들어온 신청', value: '기다리는 사람' },
     { key: 'members' as const, title: '부원', value: '운영진 권한 주기' },
     { key: 'venues' as const, title: '설 자리 찾기', value: '공연장 빈 날' },
-    { key: 'teams' as const, title: '함께 설 팀', value: '모집 · 제안 2건' },
+    { key: 'teams' as const, title: '함께 공연할 팀', value: '모집 · 제안 2건' },
     { key: 'run' as const, title: '공연 당일', value: '타임라인 · 공지' },
     { key: 'deposits' as const, title: '입금 관리', value: '확인 2건' },
     { key: 'entry' as const, title: '입장 관리', value: '공연 당일' },
@@ -1765,7 +1765,7 @@ export const inviteCard = {
 export const connections = {
   ownerName: '멜로딕',
   headline: ['멜로딕이 만난 밴드', '6팀'],
-  lead: '함께 선 공연과 응원하러 간 공연이 선으로 쌓입니다.',
+  lead: '함께 공연한 기록과 응원하러 간 공연이 선으로 쌓입니다.',
   /**
    * 관계 그래프 (React Flow).
    * 좌표는 일부러 완벽한 방사형이 아니라 조금 비뚤게 두었습니다 — 가지런하면 발표자료처럼 보입니다.
@@ -1782,7 +1782,7 @@ export const connections = {
     ],
   },
   legend: [
-    { label: '함께 선 공연', tone: 'strong' as const },
+    { label: '함께 공연', tone: 'strong' as const },
     { label: '응원만', tone: 'mid' as const },
     { label: '수락만', tone: 'weak' as const },
   ],
@@ -1896,7 +1896,7 @@ export const relationsByClub: Record<string, Relation> = {
       { strong: false, title: '손아름 단독 공연에 응원 방문', sub: '부원 6명 현장 체크인', at: '12.06' },
       { strong: false, title: '멜로딕 단독 공연에 손아름 방문', sub: '부원 2명 현장 체크인', at: '09.28' },
     ],
-    next: { title: '같이 설 기회 만들기', sub: '아직 함께 선 공연이 없습니다' },
+    next: { title: '같이 공연할 기회 만들기', sub: '아직 함께 공연한 적이 없습니다' },
     notice: NOTICE,
   },
   bluenote: {
@@ -1914,7 +1914,7 @@ export const relationsByClub: Record<string, Relation> = {
     log: [
       { strong: false, title: '멜로딕 단독 공연에 블루노트 방문', sub: '부원 4명 현장 체크인', at: '11.22' },
     ],
-    next: { title: '같이 설 기회 만들기', sub: '겨울 합동 공연 제안은 거절되었습니다' },
+    next: { title: '같이 공연할 기회 만들기', sub: '겨울 합동 공연 제안은 거절되었습니다' },
     notice: NOTICE,
   },
   soriul: {
@@ -1982,7 +1982,7 @@ export const connectionStages = {
 export const connected = {
   badge: '새로운 연결',
   headline: ['멜로딕과 렉사가', '연결되었어요'],
-  lines: ['이제 두 밴드의 공연이 서로에게 먼저 보입니다.', '함께 선 공연이 쌓일수록 선이 굵어져요.'],
+  lines: ['이제 두 밴드의 공연이 서로에게 먼저 보입니다.', '함께 공연한 횟수가 쌓일수록 선이 굵어져요.'],
   pair: ['멜', '렉'],
 }
 
@@ -2315,7 +2315,7 @@ export const clubFeed = {
   /** 다음 공연이 없는 동아리 자리에 넣는 말 */
   noNext: '다음 공연 준비 중',
 
-  /** 추천 — 찜한 동아리와 함께 선 적 있는 곳부터 */
+  /** 추천 — 찜한 동아리와 함께 공연한 적 있는 곳부터 */
   suggestTitle: '이런 동아리는 어때요',
   suggestNote: '찜한 동아리와 함께 섰던 곳입니다',
 }

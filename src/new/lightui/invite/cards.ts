@@ -40,7 +40,7 @@ const CARDS: Record<string, InviteCard> = {
       { k: '티켓', v: '12,000원 · 잔여 8석', accent: true },
     ],
     sender: { initial: '한', name: '한소은', role: '렉사 · 보컬' },
-    message: '“이번엔 멜로딕이랑 같이 서. 앞자리 맡아 둘게!”',
+    message: '“이번엔 멜로딕이랑 같이 공연해. 앞자리 맡아 둘게!”',
     social: '이 초대로 벌써 3명이 왔어요',
     notice: '로그인 없이 먼저 둘러볼 수 있어요.',
   },

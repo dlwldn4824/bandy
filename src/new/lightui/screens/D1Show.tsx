@@ -123,7 +123,7 @@ const D1Show = () => {
     ? { label: '아직 예매를 받지 않아요', on: false }
     : {
     draft: { label: '아직 열지 않았어요', on: false },
-    gathering: { label: '함께 설 팀을 모으는 중', on: false },
+    gathering: { label: '함께 공연할 팀을 모으는 중', on: false },
     selling: { label: '예매하기', on: true },
     closed: { label: '예매가 마감됐어요', on: false },
     today: { label: '오늘 공연이에요', on: true },
