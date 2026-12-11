@@ -1,20 +1,18 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { useMembership, getMembership } from '../auth/membership.ts'
+import { callEvents, NoServerError } from '../auth/bandyApi.ts'
 import { setStage } from './stage.ts'
 
 /**
- * 우리가 만든 공연.
+ * 우리가 만든 공연 — **서버에 남습니다.**
  *
- * 「공연 만들기」 는 끝에서 **멜로딕 단독 공연 상세**로 보냈습니다. 주소에
- * `glow` 가 박혀 있었거든요. 그래서 새 동아리가 공연을 만들면 남의 공연이
- * 열리고, 자기가 적은 것은 어디에도 안 남았습니다.
+ * 한동안 기기에만 적었습니다. 그래서 공연을 올린 사람 폰에서만 보이고,
+ * 관객도 같은 동아리 부원도 영원히 못 봤습니다. 링크를 보내면 상대
+ * 화면에는 「공연을 찾을 수 없어요」 가 떴고, 브라우저 기록을 지우면
+ * 공연이 통째로 사라졌습니다.
  *
- * 만든 공연이 실제로 생겨야 합니다 — 콘솔 목록에 서고, 공연 상태에서 예매를
- * 열 수 있고, 열면 관객이 상세를 봅니다. 그 셋이 안 이어지면 만들기는
- * 화면일 뿐입니다.
- *
- * MOCK: 기기에만 저장합니다. 동아리별로 나눠 두는 것은 `clubs/owner.ts` 와
- * 같은 이유입니다 — 주인 없는 데이터는 남의 화면에 섭니다.
+ * 기기에 베껴 두는 건 그대로 둡니다 — 들어오자마자 그릴 것이 있어야
+ * 목록이 한 번 비었다가 차지 않습니다. 참은 서버 쪽입니다.
  */
 
 export interface MyShow {
@@ -26,12 +24,42 @@ export interface MyShow {
   /** `YYYY-MM-DDTHH:mm` */
   at: string
   venue: string
-  /** 고른 포스터의 미리 보기 주소. 새로고침하면 사라집니다 */
+  /** 올려 둔 포스터 주소. 없으면 비어 있습니다 */
+  poster?: string
+}
+
+interface ServerEvent {
+  id: string
+  clubId?: string
+  clubName?: string
+  title?: string
+  startsAt?: number
+  venueName?: string
   poster?: string
 }
 
 const KEY = 'bandy.lightui.myShows'
 const listeners = new Set<() => void>()
+
+/** `2026-12-13T19:00` ↔ 밀리초. 서버는 숫자로, 화면은 글자로 다룹니다 */
+function toLocalInput(ms: number): string {
+  if (!ms) return ''
+  const d = new Date(ms)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+function fromServer(e: ServerEvent): MyShow {
+  return {
+    id: e.id,
+    clubId: e.clubId || '',
+    clubName: e.clubName || '',
+    title: e.title || '',
+    at: toLocalInput(e.startsAt || 0),
+    venue: e.venueName || '',
+    poster: e.poster || undefined,
+  }
+}
 
 function read(): MyShow[] {
   try {
@@ -69,21 +97,97 @@ function myClubId() {
   return getMembership()?.clubId ?? ''
 }
 
-/** 만든 공연 하나 — 주소로 찾습니다 */
+/** 만든 공연 하나 — 베껴 둔 것에서 찾습니다 */
 export function getMyShow(id: string): MyShow | null {
   return snapshot.find((show) => show.id === id) ?? null
 }
 
-export function createShow(draft: { title: string; at: string; venue: string; poster?: string }) {
-  const m = getMembership()
-  const show: MyShow = {
-    id: `own-${Date.now().toString(36)}`,
-    clubId: m?.clubId ?? '',
-    clubName: m?.clubName ?? '우리 동아리',
-    ...draft,
+let loadedFor = ''
+
+/** 우리 동아리 공연을 서버에서 받아 옵니다 */
+export async function loadMyShows(force = false) {
+  const clubId = myClubId()
+  if (!clubId) return
+  if (loadedFor === clubId && !force) return
+  try {
+    const data = await callEvents<{ events?: ServerEvent[] }>('list', { clubId })
+    const mine = (data.events ?? []).map(fromServer).filter((s) => s.clubId === clubId)
+    // 다른 동아리 것은 건드리지 않습니다 — 동아리를 둘 운영하면 둘 다 들고 있습니다
+    current = [...current.filter((s) => s.clubId !== clubId), ...mine]
+    loadedFor = clubId
+    publish()
+  } catch (e) {
+    if (!(e instanceof NoServerError)) console.warn('[myShows] 조회 실패', e)
   }
-  current = [...current, show]
+}
+
+/**
+ * 포스터 한 장을 올리고 주소를 받습니다.
+ *
+ * 브라우저에서 먼저 줄입니다. 요즘 폰 사진은 한 장에 5MB 가 넘는데,
+ * 서버리스 함수가 받을 수 있는 몸통이 그만큼 넉넉하지 않습니다. 긴 변
+ * 1400px, JPEG — 포스터를 화면에 띄우기에는 넉넉합니다.
+ */
+export async function uploadPoster(file: File): Promise<string> {
+  const clubId = myClubId()
+  if (!clubId) throw new Error('no_club')
+  const dataUrl = await shrink(file)
+  const data = await callEvents<{ poster?: string }>('club-poster-upload', { clubId, dataUrl })
+  if (!data.poster) throw new Error('no_url')
+  return data.poster
+}
+
+function shrink(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      URL.revokeObjectURL(url)
+      const max = 1400
+      const scale = Math.min(1, max / Math.max(img.width, img.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(img.width * scale)
+      canvas.height = Math.round(img.height * scale)
+      const ctx = canvas.getContext('2d')
+      if (!ctx) {
+        reject(new Error('no_canvas'))
+        return
+      }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+      resolve(canvas.toDataURL('image/jpeg', 0.82))
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      reject(new Error('not_an_image'))
+    }
+    img.src = url
+  })
+}
+
+export async function createShow(draft: {
+  title: string
+  at: string
+  venue: string
+  poster?: string
+}): Promise<MyShow> {
+  const m = getMembership()
+  const clubId = m?.clubId ?? ''
+  if (!clubId) throw new Error('no_club')
+
+  const data = await callEvents<{ event?: ServerEvent }>('club-upsert-event', {
+    clubId,
+    clubName: m?.clubName ?? '',
+    title: draft.title,
+    startsAt: draft.at ? new Date(draft.at).getTime() : 0,
+    venueName: draft.venue,
+    poster: draft.poster ?? '',
+  })
+  if (!data.event) throw new Error('no_event')
+
+  const show = fromServer(data.event)
+  current = [...current.filter((s) => s.id !== show.id), show]
   publish()
+
   /**
    * 만들자마자 파는 게 아닙니다. 적어 두지 않으면 단계가 「예매 중」 으로
    * 시작하는데, 그러면 갖춘 것도 없는 공연이 곧바로 둘러보기에 섭니다 —
@@ -93,9 +197,22 @@ export function createShow(draft: { title: string; at: string; venue: string; po
   return show
 }
 
+export async function deleteShow(id: string) {
+  const clubId = myClubId()
+  if (!clubId) return
+  await callEvents('club-delete-event', { clubId, eventId: id })
+  current = current.filter((s) => s.id !== id)
+  publish()
+}
+
 export function useMyShows() {
   const all = useSyncExternalStore(subscribe, get, get)
   const { membership } = useMembership()
   const clubId = membership?.clubId ?? myClubId()
+
+  useEffect(() => {
+    void loadMyShows()
+  }, [clubId])
+
   return all.filter((show) => show.clubId === clubId)
 }

@@ -128,7 +128,7 @@ function safeId(value) {
   return `${kept}-${tag}`
 }
 
-function memberDocId(clubId, userId) {
+export function memberDocId(clubId, userId) {
   return `${safeId(clubId)}__${safeId(userId)}`
 }
 

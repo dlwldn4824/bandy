@@ -25,3 +25,12 @@
   margin-top: 10px;
   font-size: 12.5px; font-weight: 600; color: var(--lui-accent);
 }
+
+/* 포스터나 저장이 실패했을 때 — 버튼 바로 위에 */
+.s10__failed {
+  font-size: 13px;
+  color: var(--lui-point, #e0443f);
+  margin: 0 0 8px;
+  line-height: 1.5;
+  word-break: keep-all;
+}

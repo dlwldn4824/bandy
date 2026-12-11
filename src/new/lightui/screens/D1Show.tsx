@@ -14,6 +14,8 @@ import { useGoBack } from '../useGoBack.ts'
 import { showDetailFor, showMissing, mapShows } from '../../mocks/bandyLight.ts'
 import { useStage } from '../shows/stage.ts'
 import { getMyShow } from '../shows/myShows.ts'
+import { usePublicShow } from '../shows/publicShow.ts'
+import { DEMO } from '../demo.ts'
 import { showWhen } from '../calendar.ts'
 import ShareShowSheet from '../share/ShareShowSheet.tsx'
 import mapVenue from '../assets/map-venue.svg'
@@ -41,7 +43,15 @@ const D1Show = () => {
    * 눌렀더니 「그 공연을 찾을 수 없어요」 면 연 적이 없는 것과 같습니다.
    * 아직 적은 것이 제목·일시·공연장뿐이라 그만큼만 그립니다.
    */
-  const mine = getMyShow(showId)
+  /**
+   * 내 기기에 베껴 둔 것 먼저, 없으면 서버에 물어봅니다.
+   *
+   * 베껴 둔 것만 보고 있었습니다. 그러니 예매 링크를 받은 관객에게는
+   * 늘 「찾을 수 없어요」 였습니다.
+   */
+  const cached = getMyShow(showId)
+  const remote = usePublicShow(showId)
+  const mine = cached ?? (remote.state === 'found' ? remote.show : null)
   const s = mine
     ? {
         id: mine.id,
@@ -62,9 +72,25 @@ const D1Show = () => {
         remain: '',
         thin: true,
       }
-    : showDetailFor(showId)
+    : DEMO
+      ? showDetailFor(showId)
+      : null
   const at = mine?.at ?? mapShows.find((show) => show.id === showId)?.at
   const { stage } = useStage(showId, at)
+
+  // 아직 물어보는 중입니다. 여기서 「없어요」 라고 하면 있는 공연도 한 번은
+  // 없다고 했다가 뒤늦게 바뀝니다 — 관객은 그 사이에 닫습니다.
+  if (!s && remote.state === 'loading') {
+    return (
+      <Phone>
+        <div className="lui-body">
+          <div className="d1-missing">
+            <p className="d1-missing__body">불러오는 중…</p>
+          </div>
+        </div>
+      </Phone>
+    )
+  }
 
   // 모르는 공연이면 없다고 말합니다 — 남의 공연을 보여 주지 않습니다
   if (!s) {

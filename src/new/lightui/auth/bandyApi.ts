@@ -77,6 +77,49 @@ interface ApiShape {
  * `token` 을 따로 주면 그걸 씁니다 — 운영자 쪽지로 생성 신청을 확인하는
  * 자리(`admin-*`)에서만 그렇습니다. 보통은 로그인 쪽지를 씁니다.
  */
+/**
+ * 공연 쪽 길. `/api/club-joins` 와 같은 모양이고 주소만 다릅니다.
+ *
+ * 한 함수로 합치려다 두었습니다 — 합치면 호출할 때마다 어느 주소인지
+ * 적어야 하고, 적는 걸 빠뜨리면 엉뚱한 곳으로 갑니다.
+ */
+export async function callEvents<T extends ApiShape>(
+  action: string,
+  body: Record<string, unknown> = {},
+): Promise<T> {
+  const token = getAuthToken()
+
+  let res: Response
+  try {
+    res = await fetch('/api/club-events', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ action, ...body }),
+    })
+  } catch {
+    throw new NoServerError()
+  }
+
+  // API 가 아예 없으면 SPA 폴백이 HTML 을 돌려줍니다 — JSON 파싱이 터집니다
+  const text = await res.text()
+  let data: ApiShape
+  try {
+    data = JSON.parse(text) as ApiShape
+  } catch {
+    throw new NoServerError()
+  }
+
+  if (!res.ok || !data.ok) {
+    const code = String(data.error ?? 'server_error')
+    if (code === 'server_not_configured') throw new NoServerError()
+    throw new JoinApiError(code, data.detail ?? null)
+  }
+  return data as T
+}
+
 export async function callJoins<T extends ApiShape>(
   action: string,
   body: Record<string, unknown> = {},

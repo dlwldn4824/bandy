@@ -20,6 +20,7 @@ process.env.ADMIN_TOKEN_SECRET = 'local-test-secret-for-join-flow'
 
 const BASE = new URL('../../server/lib/', import.meta.url).href
 const { handleClubJoinsRequest } = await import(`${BASE}clubJoinsApi.js`)
+const { handleClubEventsRequest } = await import(`${BASE}clubEventsApi.js`)
 const { issueSessionToken } = await import(`${BASE}sessionToken.js`)
 const { issueAdminToken } = await import(`${BASE}adminToken.js`)
 
@@ -37,6 +38,18 @@ async function call(token, action, body = {}) {
     json(data) { out.data = data; return res },
   }
   await handleClubJoinsRequest(req, res)
+  return out
+}
+
+/** 공연 쪽 길 — 같은 신원을 쓰는지 보려고 같은 토큰으로 부릅니다 */
+async function callEv(token, action, body = {}) {
+  const req = { method: 'POST', headers: { authorization: token ? `Bearer ${token}` : '' }, body: { action, ...body } }
+  let out = {}
+  const res = {
+    status(code) { out.status = code; return res },
+    json(data) { out.data = data; return res },
+  }
+  await handleClubEventsRequest(req, res)
   return out
 }
 let fails = 0
@@ -156,6 +169,45 @@ if (f3.data.clubs?.length !== 0) { console.log('  ✗ 안 지워짐:', f3.data.c
 else console.log('  비었음')
 check('없는 것을 언팔로우해도 성공', await call(tokenA, 'unfollow', { clubId: 'other-club' }), 200)
 check('clubId 없이 팔로우', await call(tokenA, 'follow', {}), 400)
+
+console.log('\n── 10. 공연 올리기 — 운영진만, 서버에 ──')
+const ev1 = check('운영진(A)이 공연을 올림', await callEv(tokenA, 'club-upsert-event', { clubId, title: '겨울의 소리', startsAt: Date.now() + 7 * 86400000, venueName: '학생회관' }), 200)
+const showId = ev1.data.event?.id
+console.log('  id:', showId)
+
+// 같은 제목으로 한 번 더 — 덮어쓰지 않아야 합니다
+const ev2 = await callEv(tokenA, 'club-upsert-event', { clubId, title: '겨울의 소리', startsAt: Date.now() + 14 * 86400000, venueName: '학생회관' })
+if (ev2.data.event?.id === showId) { console.log('  ✗ 같은 제목이 앞 공연을 덮어썼습니다'); fails++ }
+else console.log('  같은 제목이어도 다른 공연:', ev2.data.event?.id)
+
+const listed = check('목록에 둘', await callEv(tokenA, 'list', { clubId }), 200)
+if (listed.data.events?.length !== 2) { console.log('  ✗ 2건이어야 하는데', listed.data.events?.length); fails++ }
+
+check('로그인 안 한 사람도 공연을 봄', await callEv(null, 'get', { eventId: showId }), 200)
+
+// 부원 C 를 만듭니다 — 승인까지
+const C = 'kakao_plain_member'
+const tokenC = issueSessionToken(C)
+await call(tokenC, 'create', { kind: 'join', clubId, clubName: '테스트동아리', school: '테스트대', userName: '부원', userInitial: '부' })
+const inboxC = await call(tokenA, 'inbox', { clubId })
+const pendingC = inboxC.data.requests.find((r) => r.userId === C && r.state === 'pending')
+await call(tokenA, 'decide', { requestId: pendingC.id, state: 'approved' })
+
+check('부원은 공연을 못 올림', await callEv(tokenC, 'club-upsert-event', { clubId, title: '몰래 올린 공연', startsAt: Date.now() + 86400000 }), 403)
+check('부원은 공연을 못 지움', await callEv(tokenC, 'club-delete-event', { clubId, eventId: showId }), 403)
+check('남이 우리 공연을 못 지움', await callEv(tokenB, 'club-delete-event', { clubId: 'other-club', eventId: showId }), 404)
+check('쪽지 없이 올리기', await callEv(null, 'club-upsert-event', { clubId, title: 'x', startsAt: Date.now() + 86400000 }), 403)
+
+console.log('\n── 11. 포스터 주소 ──')
+const badPoster = await callEv(tokenA, 'club-upsert-event', { clubId, eventId: showId, title: '겨울의 소리', startsAt: Date.now() + 7 * 86400000, poster: 'https://evil.example.com/track.gif' })
+if (badPoster.data.event?.poster) { console.log('  ✗ 남의 서버 주소가 들어갔습니다:', badPoster.data.event.poster); fails++ }
+else console.log('  남의 서버 주소는 버려짐')
+const good = 'https://firebasestorage.googleapis.com/v0/b/x.firebasestorage.app/o/posters%2Fa%2Fb.jpg?alt=media&token=t'
+const okPoster = await callEv(tokenA, 'club-upsert-event', { clubId, eventId: showId, title: '겨울의 소리', startsAt: Date.now() + 7 * 86400000, poster: good })
+if (okPoster.data.event?.poster !== good) { console.log('  ✗ 우리 주소가 잘렸습니다:', okPoster.data.event?.poster); fails++ }
+else console.log('  우리 주소는 통째로 남음 (전에는 8글자로 잘렸습니다)')
+
+check('운영진이 공연을 지움', await callEv(tokenA, 'club-delete-event', { clubId, eventId: showId }), 200)
 
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)

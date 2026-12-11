@@ -35,20 +35,31 @@ function docRef(col, id) {
   }
 }
 
-function query(col, filters) {
+function query(col, filters, opts = {}) {
   return {
     where(field, _op, value) {
-      return query(col, [...filters, [field, value]])
+      return query(col, [...filters, [field, value]], opts)
+    },
+    limit(n) {
+      return query(col, filters, { ...opts, limit: n })
+    },
+    orderBy(field, dir) {
+      return query(col, filters, { ...opts, order: [field, dir === 'desc' ? -1 : 1] })
     },
     async get() {
-      const docs = []
+      let docs = []
       for (const [key, data] of store) {
         if (!key.startsWith(`${col}/`)) continue
         if (filters.every(([f, v]) => data[f] === v)) {
           docs.push({ id: key.slice(col.length + 1), data: () => ({ ...data }) })
         }
       }
-      return { docs, empty: docs.length === 0 }
+      if (opts.order) {
+        const [f, dir] = opts.order
+        docs.sort((a, b) => ((a.data()[f] ?? 0) > (b.data()[f] ?? 0) ? dir : -dir))
+      }
+      if (opts.limit != null) docs = docs.slice(0, opts.limit)
+      return { docs, empty: docs.length === 0, size: docs.length }
     },
   }
 }
@@ -59,6 +70,8 @@ export function getAdminDb() {
       return {
         doc: (id) => docRef(col, id),
         where: (f, o, v) => query(col, []).where(f, o, v),
+        limit: (n) => query(col, []).limit(n),
+        orderBy: (f, d) => query(col, []).orderBy(f, d),
         get: () => query(col, []).get(),
       }
     },
@@ -73,6 +86,30 @@ export function getAdminDb() {
         update: (ref, patch) => ref.update(patch),
         delete: (ref) => ref.delete(),
       })
+    },
+  }
+}
+
+/**
+ * 파일 통 흉내.
+ *
+ * 올린 파일을 메모리에 들고만 있습니다. 시험에서 보려는 건 **누가 올릴
+ * 수 있는가**이지, 바이트가 어디에 떨어지는가가 아닙니다.
+ */
+const files = new Map()
+
+export function getAdminBucket() {
+  return {
+    name: 'test-bucket.firebasestorage.app',
+    file(name) {
+      return {
+        async save(bytes, opts) {
+          files.set(name, { bytes, opts })
+        },
+        async delete() {
+          files.delete(name)
+        },
+      }
     },
   }
 }

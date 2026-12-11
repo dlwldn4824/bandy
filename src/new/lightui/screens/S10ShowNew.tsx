@@ -10,7 +10,7 @@ import { P } from '../paths.ts'
 import { showForm as f } from '../../mocks/bandyLight.ts'
 import { useMembership } from '../auth/membership.ts'
 import { useIsDemoClub } from '../clubs/owner.ts'
-import { createShow } from '../shows/myShows.ts'
+import { createShow, uploadPoster } from '../shows/myShows.ts'
 import './S10ShowNew.css'
 
 /**
@@ -32,6 +32,11 @@ const S10ShowNew = () => {
   const [place, setPlace] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const [poster, setPoster] = useState<string | null>(null)
+  /** 올라간 포스터의 진짜 주소. 미리 보기(blob:)는 이 기기에서만 열립니다 */
+  const [posterUrl, setPosterUrl] = useState<string | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [failed, setFailed] = useState('')
   const [title, setTitle] = useState('')
   const [at, setAt] = useState('')
   // 적어 둔 렉사·하모닉은 멜로딕이 부른 팀입니다 (clubs/owner.ts)
@@ -55,7 +60,17 @@ const S10ShowNew = () => {
             hidden
             onChange={(e) => {
               const file = e.target.files?.[0]
-              if (file) setPoster(URL.createObjectURL(file))
+              if (!file) return
+              // 미리 보기는 바로, 올리기는 뒤에서. 먼저 올리고 기다리게
+              // 하면 고른 게 맞는지도 모른 채 멈춰 있습니다.
+              setPoster(URL.createObjectURL(file))
+              setPosterUrl(null)
+              setUploading(true)
+              setFailed('')
+              void uploadPoster(file)
+                .then((url) => setPosterUrl(url))
+                .catch(() => setFailed('포스터를 올리지 못했어요. 다시 골라 주세요.'))
+                .finally(() => setUploading(false))
             }}
           />
           <button
@@ -179,22 +194,37 @@ const S10ShowNew = () => {
       </div>
 
       <div className="lui-bottombar">
+        {failed && <p className="s10__failed">{failed}</p>}
         <Button
           block
-          disabled={!ready}
+          disabled={!ready || uploading || saving}
           onClick={() => {
-            const made = createShow({
+            setFailed('')
+            setSaving(true)
+            void createShow({
               title: title.trim(),
               at,
               // 밴디 연결은 아직 자리가 없는 상태입니다 — 비워 둬야
               // 「열기 전에 갖춰야 할 것」 이 공연장을 빠진 것으로 셉니다
               venue: venue === 'own' ? place.trim() : '',
-              poster: poster ?? undefined,
+              // 미리 보기 주소(blob:)가 아니라 올라간 주소를 보냅니다.
+              // 미리 보기는 이 기기, 이 탭에서만 열립니다.
+              poster: posterUrl ?? undefined,
             })
-            navigate(P.showStage(made.id))
+              .then((made) => navigate(P.showStage(made.id)))
+              .catch(() => setFailed('공연을 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.'))
+              .finally(() => setSaving(false))
           }}
         >
-          {ready ? '만들기' : venue === 'own' && title.trim() && at ? '공연장을 적어 주세요' : '공연명과 일시를 적어 주세요'}
+          {uploading
+            ? '포스터 올리는 중…'
+            : saving
+              ? '만드는 중…'
+              : ready
+                ? '만들기'
+                : venue === 'own' && title.trim() && at
+                  ? '공연장을 적어 주세요'
+                  : '공연명과 일시를 적어 주세요'}
         </Button>
       </div>
     </Phone>

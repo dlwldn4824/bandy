@@ -1,5 +1,8 @@
 import { getAdminDb, mapFirestoreError } from './firebaseAdmin.js'
 import { verifyAdminToken, getBearerToken } from './adminToken.js'
+import { verifySessionToken } from './sessionToken.js'
+import { bytesFromDataUrl, sniff, putPoster, removePoster, MAX_BYTES } from './posterUpload.js'
+import { CLUB_MEMBERS_COLLECTION, memberDocId } from './clubJoinsApi.js'
 import { normalizeName, normalizePhone } from './guestNormalize.js'
 import { checkRateLimit, recordRateLimitFailure, getClientIp } from './rateLimit.js'
 import {
@@ -25,6 +28,7 @@ const CLUB_ACTIONS = new Set([
   'mark-attended',
   'club-upsert-event',
   'club-delete-event',
+  'club-poster-upload',
 ])
 const ADMIN_ACTIONS = new Set(['upsert', 'delete', 'all-reservations', 'stats'])
 
@@ -43,12 +47,22 @@ async function handleList(db, body) {
   const q = normalizeText(body.q, 60).toLowerCase()
   const includePast = body.includePast === true
 
-  const snap = await db.collection(CLUB_EVENTS_COLLECTION).get()
-  let events = snap.docs.map((d) => serializeClubEvent(d.id, d.data()))
+  /**
+   * 모음 전체를 매번 읽고 메모리에서 걸렀습니다. 사람 수 × 공연 수로
+   * 읽기가 늘어나는 모양입니다 — 동아리 목록에서 고친 것과 같은 자리입니다.
+   *
+   * 거를 때는 **복합 지수가 필요 없는 모양**으로 둡니다. where 에 orderBy
+   * 를 붙이면 지수를 따로 만들어 배포해야 하고, 그걸 잊으면 운영에서
+   * 목록이 그냥 비어 버립니다 — 에러도 안 납니다.
+   */
+  const limit = Math.min(Math.max(normalizeCount(body.limit) || 100, 1), 300)
+  let query = db.collection(CLUB_EVENTS_COLLECTION)
+  if (clubId) query = query.where('clubId', '==', clubId)
+  if (category) query = query.where('category', '==', category)
+  if (university) query = query.where('university', '==', university)
 
-  if (category) events = events.filter((e) => e.category === category)
-  if (clubId) events = events.filter((e) => e.clubId === clubId)
-  if (university) events = events.filter((e) => e.university === university)
+  const snap = await query.limit(limit).get()
+  let events = snap.docs.map((d) => serializeClubEvent(d.id, d.data()))
   if (q) {
     events = events.filter((e) =>
       [e.title, e.clubName, e.university, e.venueName, e.description, ...(e.tags || [])]
@@ -312,7 +326,21 @@ async function handleCancel(db, body) {
   return { status: 200, json: { ok: true, cancelled: true } }
 }
 
-async function requireClubAccess(db, body) {
+/**
+ * 이 동아리 일을 해도 되는 사람인가.
+ *
+ * 길이 둘입니다.
+ *
+ *   운영진 코드   옛 현장 앱이 쓰던 길. 코드를 아는 사람이 곧 운영진입니다
+ *   세션 토큰     지금 앱이 쓰는 길. 로그인한 사람이 clubMembers 에서
+ *                 운영진인지 봅니다
+ *
+ * 코드만 보고 있었습니다. 그런데 지금 앱에서 등록한 동아리에는 코드가
+ * 아예 없습니다 (`handleClaim` 이 안 만듭니다). 그래서 운영진이 자기
+ * 공연을 올리려 하면 「운영진 코드가 틀렸습니다」 가 났습니다 — 받은 적도
+ * 없는 코드입니다.
+ */
+async function requireClubAccess(db, body, uid) {
   const clubId = normalizeText(body.clubId, 80)
   if (!clubId) return { error: { status: 400, json: { ok: false, error: 'invalid_club_id' } } }
 
@@ -322,15 +350,25 @@ async function requireClubAccess(db, body) {
   const snap = await db.collection(CLUBS_COLLECTION).doc(clubId).get()
   if (!snap.exists) return { error: { status: 404, json: { ok: false, error: 'club_not_found' } } }
 
-  const code = normalizeText(body.manageCode, 32)
-  if (!verifyManageCode(clubId, code, snap.data()?.manageCodeHash)) {
-    return { error: { status: 403, json: { ok: false, error: 'invalid_manage_code' } } }
+  if (uid) {
+    const member = await db
+      .collection(CLUB_MEMBERS_COLLECTION)
+      .doc(memberDocId(clubId, uid))
+      .get()
+    // 부원이 아니라 **운영진**이어야 합니다. 부원이 공연을 올리고 지우면
+    // 승인이라는 게 아무 뜻도 없어집니다.
+    if (member.exists && member.data()?.role === 'manager') return { clubId, uid }
   }
-  return { clubId }
+
+  const code = normalizeText(body.manageCode, 32)
+  if (code && verifyManageCode(clubId, code, snap.data()?.manageCodeHash)) {
+    return { clubId }
+  }
+  return { error: { status: 403, json: { ok: false, error: 'not_a_manager' } } }
 }
 
-async function handleClubReservations(db, body) {
-  const access = await requireClubAccess(db, body)
+async function handleClubReservations(db, body, uid) {
+  const access = await requireClubAccess(db, body, uid)
   if (access.error) return access.error
 
   const snap = await db
@@ -359,8 +397,8 @@ async function handleClubReservations(db, body) {
   return { status: 200, json: { ok: true, reservations, summary } }
 }
 
-async function handleMarkAttended(db, body) {
-  const access = await requireClubAccess(db, body)
+async function handleMarkAttended(db, body, uid) {
+  const access = await requireClubAccess(db, body, uid)
   if (access.error) return access.error
 
   const id = normalizeText(body.reservationId, 200)
@@ -390,6 +428,29 @@ async function handleMarkAttended(db, body) {
   }
 }
 
+/**
+ * 포스터 주소.
+ *
+ * `normalizeText(body.poster, 8)` 이었습니다 — 여덟 글자. 이모지 한 자를
+ * 두려던 자리인 것 같은데, 주소를 넣으면 `https://` 만 남고 잘렸습니다.
+ * 저장한 쪽은 올렸다고 알고, 보는 쪽에는 아무것도 안 떴습니다.
+ *
+ * **우리 저장소 주소만 받습니다.** 아무 주소나 받아 두면 남의 서버 그림이
+ * 관객 화면에서 열립니다 — 그 서버는 누가 언제 봤는지 다 알게 됩니다.
+ */
+function posterUrl(value) {
+  const raw = typeof value === 'string' ? value.trim().slice(0, 500) : ''
+  if (!raw) return ''
+  try {
+    const u = new URL(raw)
+    if (u.protocol !== 'https:') return ''
+    if (u.hostname !== 'firebasestorage.googleapis.com') return ''
+    return raw
+  } catch {
+    return ''
+  }
+}
+
 function buildEventPayload(body, club) {
   const title = normalizeText(body.title, 80)
   if (!title) return { error: 'invalid_title' }
@@ -411,7 +472,7 @@ function buildEventPayload(body, club) {
       venueAddress: normalizeText(body.venueAddress, 160),
       price: normalizeCount(body.price, { max: 1000000, fallback: 0 }),
       capacity: normalizeCount(body.capacity, { max: 100000, fallback: 0 }),
-      poster: normalizeText(body.poster, 8),
+      poster: posterUrl(body.poster),
       accent: normalizeText(body.accent, 16) || club?.accent || '',
       tags: normalizeTags(body.tags),
       hubPath: normalizeText(body.hubPath, 120),
@@ -429,7 +490,11 @@ async function upsertEvent(db, body) {
   const built = buildEventPayload(body, club)
   if (built.error) return { status: 400, json: { ok: false, error: built.error } }
 
-  const id = normalizeText(body.eventId || body.id, 120) || slugify(built.payload.title, 'event')
+  // 제목만으로 id 를 지으면 **같은 제목의 공연이 서로를 덮어씁니다.**
+  // 「정기 공연」 을 해마다 올리는 동아리에게는 그게 보통입니다.
+  // 고치는 건 id 를 적어 보낼 때고, 새로 만들 때는 겹치지 않게 둡니다.
+  const given = normalizeText(body.eventId || body.id, 120)
+  const id = given || randomId(slugify(built.payload.title, 'event'))
   const ref = db.collection(CLUB_EVENTS_COLLECTION).doc(id)
   const existing = await ref.get()
 
@@ -456,8 +521,8 @@ async function upsertEvent(db, body) {
   return { status: 200, json: { ok: true, event: serializeClubEvent(saved.id, saved.data()) } }
 }
 
-async function handleClubUpsertEvent(db, body) {
-  const access = await requireClubAccess(db, body)
+async function handleClubUpsertEvent(db, body, uid) {
+  const access = await requireClubAccess(db, body, uid)
   if (access.error) return access.error
   return upsertEvent(db, body)
 }
@@ -469,8 +534,13 @@ async function deleteEvent(db, body) {
   const ref = db.collection(CLUB_EVENTS_COLLECTION).doc(id)
   const snap = await ref.get()
   const clubId = snap.exists ? snap.data()?.clubId : ''
+  const poster = snap.exists ? snap.data()?.poster : ''
 
   await ref.delete()
+
+  // 공연을 지우면 포스터도 같이. 안 지우면 아무도 안 보는 그림이 요금만
+  // 쓰면서 남고, 주소를 아는 사람에게는 계속 열립니다.
+  await removePoster(poster)
 
   if (clubId) {
     const countSnap = await db.collection(CLUB_EVENTS_COLLECTION).where('clubId', '==', clubId).get()
@@ -483,8 +553,40 @@ async function deleteEvent(db, body) {
   return { status: 200, json: { ok: true, deleted: true } }
 }
 
-async function handleClubDeleteEvent(db, body) {
-  const access = await requireClubAccess(db, body)
+/**
+ * 포스터 한 장을 올립니다.
+ *
+ * 공연을 만들기 **전에** 올리고 주소만 받아 둡니다. 그래야 포스터를
+ * 고르고 다시 생각해도 빈 공연이 안 남습니다.
+ */
+async function handleClubPosterUpload(db, body, uid) {
+  const access = await requireClubAccess(db, body, uid)
+  if (access.error) return access.error
+
+  const bytes = bytesFromDataUrl(body.dataUrl)
+  if (!bytes) return { status: 400, json: { ok: false, error: 'invalid_image' } }
+  if (bytes.length > MAX_BYTES) {
+    return { status: 413, json: { ok: false, error: 'image_too_large', maxBytes: MAX_BYTES } }
+  }
+
+  // 적어 보낸 타입이 아니라 앞머리 바이트를 봅니다. .jpg 라고 적힌 실행
+  // 파일을 받아 두면, 나중에 그 주소를 누가 어디에 쓸지 모릅니다.
+  const kind = sniff(bytes)
+  if (!kind) return { status: 400, json: { ok: false, error: 'not_an_image' } }
+
+  try {
+    const url = await putPoster(access.clubId, bytes, kind)
+    return { status: 200, json: { ok: true, poster: url } }
+  } catch (error) {
+    if (error?.code === 'not_configured') {
+      return { status: 503, json: { ok: false, error: 'storage_not_configured' } }
+    }
+    throw error
+  }
+}
+
+async function handleClubDeleteEvent(db, body, uid) {
+  const access = await requireClubAccess(db, body, uid)
   if (access.error) return access.error
 
   const id = normalizeText(body.eventId || body.id, 120)
@@ -570,12 +672,17 @@ export async function handleClubEventsRequest(req, res) {
     return res.status(400).json({ ok: false, error: 'unknown_action' })
   }
 
-  const hasAdminToken = verifyAdminToken(getBearerToken(req))
+  const bearer = getBearerToken(req)
+  const hasAdminToken = verifyAdminToken(bearer)
   if (isAdmin && !hasAdminToken) {
     return res.status(401).json({ ok: false, error: 'unauthorized' })
   }
   // 동아리 액션은 운영진 코드 또는 플랫폼 관리자 토큰으로 수행
   if (isClub && hasAdminToken) body.__adminOverride = true
+
+  // 지금 앱의 신원. 몸통에 적어 보낸 userId 는 쓰지 않습니다 — 적어 보내는
+  // 대로 믿으면 아무나 남의 동아리 운영진이라고 말할 수 있습니다.
+  const uid = hasAdminToken ? null : verifySessionToken(bearer)
 
   let db
   try {
@@ -604,16 +711,19 @@ export async function handleClubEventsRequest(req, res) {
         result = await handleCancel(db, body)
         break
       case 'club-reservations':
-        result = await handleClubReservations(db, body)
+        result = await handleClubReservations(db, body, uid)
         break
       case 'mark-attended':
-        result = await handleMarkAttended(db, body)
+        result = await handleMarkAttended(db, body, uid)
         break
       case 'club-upsert-event':
-        result = await handleClubUpsertEvent(db, body)
+        result = await handleClubUpsertEvent(db, body, uid)
+        break
+      case 'club-poster-upload':
+        result = await handleClubPosterUpload(db, body, uid)
         break
       case 'club-delete-event':
-        result = await handleClubDeleteEvent(db, body)
+        result = await handleClubDeleteEvent(db, body, uid)
         break
       case 'upsert':
         result = await upsertEvent(db, body)
