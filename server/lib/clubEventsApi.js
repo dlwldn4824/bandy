@@ -823,7 +823,18 @@ async function handleClubPosterUpload(db, body, uid) {
     if (error?.code === 'not_configured') {
       return { status: 503, json: { ok: false, error: 'storage_not_configured' } }
     }
-    throw error
+    /*
+      저장소가 거절한 까닭을 그대로 돌려줍니다.
+
+      전에는 통째로 500 이 나가서, 통 이름이 틀린 건지 열쇠가 틀린 건지
+      파일이 큰 건지 밖에서는 알 길이 없었습니다. 여기까지 온 사람은 이미
+      그 동아리 운영진이고(requireClubAccess), 돌려주는 것은 우리 저장소가
+      한 말이라 남의 것이 섞이지 않습니다.
+    */
+    return {
+      status: 502,
+      json: { ok: false, error: 'storage_failed', detail: String(error?.message || error).slice(0, 300) },
+    }
   }
 }
 
