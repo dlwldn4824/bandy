@@ -299,9 +299,10 @@ const S11Deposits = () => {
               {mock && (
                 <>
                   <div className="s11__gap-26" />
+                  {/* 적어 둔 「1건」 을 적고 있었습니다 — 아래 줄에서 셉니다 */}
                   <div className="s11__sec">
                     <span className="s11__sec-title">기한이 지난 예매</span>
-                    <span className="s11__sec-aside">{d.expiredCount}</span>
+                    <span className="s11__sec-aside">{d.expired.length}건</span>
                   </div>
                   <div className="s11__gap-6" />
                   {d.expired.map((row) => (
@@ -314,9 +315,13 @@ const S11Deposits = () => {
 
           {filter === 'paid' && (
             <>
+              {/* 「최근 3건만 보여 줍니다」 라고 적혀 있었습니다. 세 건이라고
+                  말해 놓고 다섯 줄이 서는 날이 있었습니다 — 센 수를 적습니다 */}
               <div className="s11__sec">
                 <span className="s11__sec-title">입금이 끝난 예매</span>
-                <span className="s11__sec-aside">{mock ? d.paidMore : ''}</span>
+                <span className="s11__sec-aside">
+                  {(mock ? mockPaid.length : server.paid.length)}건
+                </span>
               </div>
               <div className="s11__gap-6" />
               {counts.paid === 0 ? (
