@@ -11,6 +11,8 @@ import DirectionsSheet from '../components/DirectionsSheet.tsx'
 import { P } from '../paths.ts'
 import { useGoBack } from '../useGoBack.ts'
 import { showLiveFor, showMissing } from '../../mocks/bandyLight.ts'
+import { usePublicShow } from '../shows/publicShow.ts'
+import { showWhen } from '../calendar.ts'
 import ShareShowSheet from '../share/ShareShowSheet.tsx'
 import './P1ShowLive.css'
 
@@ -20,6 +22,16 @@ import './P1ShowLive.css'
  * 어느 공연을 열어도 멜로딕 11.22 의 순서와 셋리스트가 나왔습니다. 12월
  * 부산 공연에도 「19:00 멜로딕 · 광운대 · 3곡」 에 「지금 무대」 까지
  * 붙어 있었습니다. 남의 순서를 빌려다 놓으면 관객이 그 시각에 맞춰 옵니다.
+ *
+ * 그 뒤로는 **적어 둔 공연만** 알고 있었습니다. 내 티켓과 티켓 상세가 둘 다
+ * 「공연 정보 · 셋리스트」 라고 적힌 길로 여기를 가리키는데, 진짜로 예매한
+ * 사람이 그 길을 누르면 「공연을 찾을 수 없어요」 가 떴습니다 — 셋리스트를
+ * 보려고 누른 자리에서 공연이 통째로 없다고 한 셈입니다.
+ *
+ * 서버에서 그 공연을 읽습니다. 셋리스트는 `description` 에 줄바꿈으로
+ * 들어 있습니다 — 운영진이 「공연 정보 수정」 에서 적는 그 칸입니다.
+ * 곡마다 번호를 매기거나 누가 부르는지를 **지어내지 않습니다.** 적힌
+ * 그대로 줄을 지켜 보여 줍니다.
  */
 const P1ShowLive = () => {
   const navigate = useNavigate()
@@ -33,7 +45,53 @@ const P1ShowLive = () => {
     없으면 없다고 해야 합니다.
   */
   const { showId = '' } = useParams()
-  const s = showLiveFor(showId)
+  const mock = showLiveFor(showId)
+  const remote = usePublicShow(showId)
+  const fresh = remote.state === 'found' ? remote.show : null
+  const sale = remote.state === 'found' ? remote.sale : null
+  /** 운영진이 적어 둔 공연 소개 · 셋리스트 — 줄을 그대로 지킵니다 */
+  const about = sale?.description ?? ''
+
+  /*
+    서버에 있는 공연이면 그것이 참입니다. 적어 둔 것은 데모에서만
+    남습니다 — 순서(타임라인)와 「할 수 있는 것」 은 아직 서버에 없는
+    값이라, 있는 쪽에서만 그립니다.
+  */
+  const s = fresh
+    ? {
+        hero: fresh.poster ?? '',
+        badges: mock?.badges ?? [],
+        titleLines: [fresh.title, ''] as [string, string],
+        when: [showWhen(fresh.at), fresh.venue].filter(Boolean).join(' · '),
+        entry: mock?.entry ?? { title: '입장 코드 보기', sub: '내 티켓에서 QR 을 엽니다' },
+        timeline: mock?.timeline ?? [],
+        setlistOwner: mock?.setlistOwner ?? '',
+        setlist: mock?.setlist ?? [],
+        canDo: mock?.canDo ?? [],
+        venue: {
+          name: fresh.venue,
+          address: sale?.venueAddress ?? '',
+          lat: mock?.venue.lat ?? 37.5665,
+          lng: mock?.venue.lng ?? 126.978,
+        },
+        notice: about ? '' : '순서와 셋리스트는 주최 동아리가 올리면 여기에 뜹니다.',
+      }
+    : mock
+
+  // 아직 물어보는 중입니다. 여기서 「없어요」 라고 하면 있는 공연도 한 번은
+  // 없다고 했다가 뒤늦게 바뀝니다.
+  if (!s && remote.state === 'loading') {
+    return (
+      <Phone>
+        <div className="lui-body">
+          <div className="p1">
+            <div className="p1__gap-26" />
+            <p className="p1-missing__body">불러오는 중…</p>
+          </div>
+        </div>
+      </Phone>
+    )
+  }
 
   if (!s) {
     return (
@@ -149,6 +207,15 @@ const P1ShowLive = () => {
             </>
           )}
 
+          {/* 운영진이 적어 둔 그대로. 번호도 부르는 사람도 지어내지 않습니다 */}
+          {about && (
+            <>
+              <div className="p1__gap-26" />
+              <SectionHeader title="공연 소개 · 셋리스트" />
+              <p className="p1__about">{about}</p>
+            </>
+          )}
+
           {s.setlist.length > 0 && (
             <>
           <div className="p1__gap-26" />
@@ -202,8 +269,14 @@ const P1ShowLive = () => {
             />
           </div>
 
+          {/* 할 말이 없으면 빈 줄을 두지 않습니다 */}
+          {s.notice && (
+            <>
+              <div className="p1__gap-26" />
+              <p className="p1__notice">{s.notice}</p>
+            </>
+          )}
           <div className="p1__gap-26" />
-          <p className="p1__notice">{s.notice}</p>
         </div>
       </div>
 

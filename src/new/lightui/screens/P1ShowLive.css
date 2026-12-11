@@ -96,3 +96,11 @@
   font-size: 12.5px;
   color: var(--lui-sub-2);
 }
+
+/* 운영진이 적어 둔 공연 소개 · 셋리스트 — 줄바꿈을 그대로 지킵니다 */
+.p1__about {
+  font-size: 13.5px;
+  line-height: 24.3px;
+  color: var(--lui-body);
+  white-space: pre-wrap;
+}

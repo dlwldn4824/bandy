@@ -97,3 +97,13 @@
 .d4-missing__title { font-size: 15px; font-weight: 700; color: var(--lui-ink); }
 .d4-missing__body { font-size: 12.5px; line-height: 1.75; color: var(--lui-sub); word-break: keep-all; }
 .d4-missing .lui-btn { margin-top: 4px; height: 42px; padding: 0 16px; border-radius: 12px; font-size: 13px; }
+
+/* 예매한 사람이 보는 공연 소개 · 셋리스트 — 줄바꿈을 그대로 지킵니다 */
+.d4-about { padding: 16px; }
+.d4-about__text {
+  font-size: 13.5px;
+  line-height: 23px;
+  color: var(--lui-body);
+  white-space: pre-wrap;
+  margin: 0;
+}
