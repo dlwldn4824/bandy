@@ -119,5 +119,32 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // 가입 — 신청·부원·학교 인증. 전부 서버 API 전용입니다.
+    // 신청함에는 이름과 학교가, 인증에는 학교 메일 주소가 들어갑니다.
+    match /clubJoins/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /clubMembers/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /clubVerifications/{document=**} {
+      allow read, write: if false;
+    }
+
+    // 로그인 코드 — 읽히면 남의 계정으로 들어갑니다
+    match /emailAuthCodes/{document=**} {
+      allow read, write: if false;
+    }
+
+    // 여기 적지 않은 모음은 전부 막습니다.
+    //
+    // 적지 않으면 기본이 거절이라 지금도 막히지만, 그건 **빠뜨린 것과
+    // 막은 것이 같아 보인다**는 뜻이기도 합니다. 새 기능이 새 모음을
+    // 만들었을 때 아무도 눈치채지 못합니다. 한 줄 적어 둡니다.
+    match /{document=**} {
+      allow read, write: if false;
+    }
   }
 }

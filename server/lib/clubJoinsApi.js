@@ -9,6 +9,7 @@ import {
   serializeClub,
 } from './bandyCore.js'
 import crypto from 'crypto'
+import { getClientIp, checkRateLimit, recordRateLimitFailure } from './rateLimit.js'
 import {
   SCHOOL_MAIL_RE,
   CODE_TTL_MS,
@@ -77,6 +78,25 @@ const USER_ACTIONS = new Set([
   'claim-venue',
 ])
 const ADMIN_ACTIONS = new Set(['admin-verifications'])
+
+/** 메일을 보내거나 문서를 만드는 길 — 세어 둡니다 */
+const COSTLY_ACTIONS = new Set([
+  'claim',
+  'create',
+  'profile-save',
+  'verify-school-send',
+  'verify-school-check',
+])
+
+const RATE_LIMITS = {
+  // 남의 주소로 메일이 나가는 유일한 길입니다
+  'verify-school-send': { maxFailures: 5, windowMs: 60 * 60 * 1000 },
+  // 코드를 맞혀 보는 길 — 동아리마다 다섯 번 틀리면 코드가 버려지지만,
+  // 동아리를 갈아 가며 맞히는 것은 여기서 막습니다
+  'verify-school-check': { maxFailures: 20, windowMs: 60 * 60 * 1000 },
+  // 동아리·신청을 끝없이 찍어 내지 못하게
+  default: { maxFailures: 40, windowMs: 15 * 60 * 1000 },
+}
 
 /**
  * Firestore 문서 id 로 쓸 수 있게 다듬습니다.
@@ -875,6 +895,27 @@ export async function handleClubJoinsRequest(req, res) {
     if (!uid) return res.status(401).json({ ok: false, error: 'unauthorized' })
   } else if (!verifyAdminToken(bearer)) {
     return res.status(401).json({ ok: false, error: 'unauthorized' })
+  }
+
+  /**
+   * 값이 드는 길에는 한 시간에 몇 번인지 셉니다.
+   *
+   * `verify-school-send` 가 특히 그렇습니다 — 아무나 가입해서 동아리를
+   * 등록하면, 그 뒤로는 **우리 서버가 남의 ac.kr 주소로 메일을 보내는
+   * 도구**가 됩니다. 동아리마다 60초 간격을 두긴 했지만 동아리는 얼마든지
+   * 만들 수 있으니, 사람(IP)을 기준으로 한 번 더 셉니다.
+   *
+   * 쪽지를 맞춘 뒤에 셉니다. 쪽지가 없으면 위에서 이미 돌아갔고, 메일을
+   * 보내려는 사람은 어차피 가입한 사람이라 거기서는 걸러지지 않습니다.
+   */
+  if (COSTLY_ACTIONS.has(action)) {
+    const ip = getClientIp(req)
+    const limit = RATE_LIMITS[action] ?? RATE_LIMITS.default
+    const gate = await checkRateLimit(`clubJoins_${action}`, ip, limit)
+    if (!gate.allowed) {
+      return res.status(429).json({ ok: false, error: 'too_many_requests' })
+    }
+    await recordRateLimitFailure(`clubJoins_${action}`, ip, limit)
   }
 
   let db

@@ -62,6 +62,18 @@ export function getAdminDb() {
         get: () => query(col, []).get(),
       }
     },
+    /**
+     * 속도 제한이 트랜잭션으로 셉니다. 여기선 한 줄로 도니까 그냥
+     * 읽고 쓰면 됩니다 — 겹칠 일이 없습니다.
+     */
+    async runTransaction(fn) {
+      return fn({
+        get: (ref) => ref.get(),
+        set: (ref, data) => ref.set(data),
+        update: (ref, patch) => ref.update(patch),
+        delete: (ref) => ref.delete(),
+      })
+    },
   }
 }
 
