@@ -7,11 +7,13 @@ import SectionHeader from '../components/SectionHeader.tsx'
 import ListRow from '../components/ListRow.tsx'
 import Face from '../components/Face.tsx'
 import Button from '../components/Button.tsx'
+import Icon from '../components/Icon.tsx'
 import Sheet from '../components/Sheet.tsx'
+import InviteSheet from '../clubs/InviteSheet.tsx'
 import { P } from '../paths.ts'
 import { useJoinInbox } from '../auth/joinInbox.ts'
 import { useMembers } from '../auth/members.ts'
-import { useMembership } from '../auth/membership.ts'
+import { useMembership, type ClubRole } from '../auth/membership.ts'
 import { getSession } from '../auth/kakao.ts'
 import { membersCopy as t, type ClubMember } from '../../mocks/bandyLight.ts'
 import './S26Members.css'
@@ -25,17 +27,47 @@ import './S26Members.css'
  *
  * 규칙 하나만 지킵니다. 운영진은 0명이 될 수 없습니다. 마지막 한 명을 내리는
  * 길은 막고, 나가려는 사람에게는 넘길 사람을 먼저 고르게 합니다(S14).
+ *
+ * **부르는 것도 여기서 합니다.** 전에는 「마이 > 내 동아리의 참여 코드를
+ * 단톡에 올려 주세요」 라고 다른 화면을 가리키기만 했습니다. 부원이 없는
+ * 동아리가 이 화면에 와서 할 수 있는 일이 없었습니다 — 코드가 여기 없으니까요.
  */
 const S26Members = () => {
   const navigate = useNavigate()
-  const { members, managers, alone, promote, demote } = useMembers()
+  const { members, managers, alone, promote, demote, handOverSeat } = useMembers()
   const { pending } = useJoinInbox()
   const { membership, setMembership } = useMembership()
   /** 확인 시트에 올려 둔 사람. 올릴 건지 내릴 건지도 같이 */
   const [ask, setAsk] = useState<{ m: ClubMember; to: 'manager' | 'member' } | null>(null)
+  /**
+   * 초대 시트. null 이면 닫혀 있습니다.
+   *
+   * `as` 는 「운영진 부르기」 처럼 **이미 정하고 들어온** 자리에서만 들고
+   * 옵니다. 그냥 열 때는 비워 둡니다 — 잡아 둔 자리가 있으면 그게 보여야지,
+   * 여는 것만으로 지워지면 안 됩니다.
+   */
+  const [invite, setInvite] = useState<{ as?: ClubRole } | null>(null)
+  /** 내 운영진 자리를 넘기는 시트. 고른 사람의 id 를 들고 있습니다 */
+  const [handing, setHanding] = useState(false)
+  const [heir, setHeir] = useState<string | null>(null)
+
+  /**
+   * 부르는 것은 운영진만 합니다 (서버도 같은 것을 봅니다 — `not_manager`).
+   * 참여 코드는 소속에 들어 있습니다(`membership.ts`) — 여기서 다시 만들지
+   * 않습니다. 기기마다 다른 코드가 나오면 아무 뜻이 없습니다.
+   */
+  const club = membership?.kind === 'club' && membership.role === 'manager' ? membership : null
 
   const mates = members.filter((m) => m.role === 'member')
   const lastOne = managers.length <= 1
+  /** 자리를 넘길 수 있는 사람 — 나 말고 이 동아리에 있는 사람 전부 */
+  const heirs = members.filter((m) => !m.me)
+  const picked = heirs.find((m) => m.id === heir)
+
+  const closeHandOver = () => {
+    setHanding(false)
+    setHeir(null)
+  }
 
   const row = (m: ClubMember) => {
     const isManager = m.role === 'manager'
@@ -78,6 +110,27 @@ const S26Members = () => {
         <div className="s26">
           <div className="s26__gap-14" />
 
+          {/* 부르는 자리를 맨 위에 둡니다. 코드가 마이 > 내 동아리에만 있어서,
+              부원을 부르려면 이 화면에서 나가야 했습니다 */}
+          {club && (
+            <>
+              <button
+                type="button"
+                className="lui-card s26-invite"
+                onClick={() => setInvite({})}
+              >
+                <span className="s26-invite__text">
+                  <span className="s26-invite__title">부원 부르기</span>
+                  <span className="s26-invite__sub">
+                    참여 코드 {club.code} · 복사해서 단톡에 올리기
+                  </span>
+                </span>
+                <Icon name="chevron-right" size={18} className="s26-invite__chev" />
+              </button>
+              <div className="s26__gap-26" />
+            </>
+          )}
+
           {/* 운영진이 한 명이면 그 사람이 사라질 때 동아리가 잠깁니다.
               겁주려는 게 아니라 졸업 시즌마다 실제로 일어나는 일입니다 */}
           {alone && (
@@ -85,6 +138,13 @@ const S26Members = () => {
               <div className="lui-card s26-alone">
                 <p className="s26-alone__title">{t.aloneTitle}</p>
                 <p className="s26-alone__body">{t.aloneBody(managers[0]?.name ?? '운영진')}</p>
+                {/* 「한 명 더 올려 두세요」 라고만 하면, 올릴 사람이 없는 동아리는
+                    할 수 있는 일이 없습니다. 아직 없는 사람을 부르는 길을 둡니다 */}
+                {club && (
+                  <Button variant="ghost" onClick={() => setInvite({ as: 'manager' })}>
+                    운영진 부르기
+                  </Button>
+                )}
               </div>
               <div className="s26__gap-26" />
             </>
@@ -93,6 +153,24 @@ const S26Members = () => {
           <SectionHeader title="운영진" aside={`${managers.length}명`} />
           <div className="lui-card s26__group">{managers.map(row)}</div>
 
+          {/*
+            「내 운영진 자리를 넘기려면 어떻게 하나」 에 답이 없었습니다. 길이
+            둘 있었는데 둘 다 이 화면에 그렇게 적혀 있지 않았습니다 — 한 명을
+            올리고 나를 내리는 두 걸음이거나, 마이에서 **나가면서** 넘기는 것.
+            졸업하는 집행부가 하려는 것은 보통 「넘기고 부원으로 남기」 입니다.
+          */}
+          {club && (
+            <>
+              <div className="s26__gap-14" />
+              <button type="button" className="s26__hand" onClick={() => setHanding(true)}>
+                <span className="s26__hand-title">내 운영진 자리 넘기기</span>
+                <span className="s26__hand-sub">
+                  고른 사람이 운영진이 되고, 나는 부원으로 돌아갑니다
+                </span>
+              </button>
+            </>
+          )}
+
           <div className="s26__gap-26" />
           <SectionHeader title="부원" aside={`${mates.length}명`} />
           {mates.length === 0 ? (
@@ -100,13 +178,17 @@ const S26Members = () => {
               <p className="s26-empty__body">
                 {pending.length > 0
                   ? `아직 부원이 없습니다. 신청한 ${pending.length}명을 받아 주면 여기에 섭니다.`
-                  : '아직 부원이 없습니다. 마이 > 내 동아리의 참여 코드를 동아리 단톡에 올려 주세요.'}
+                  : '아직 부원이 없습니다. 아래에서 참여 코드를 보내면 들어올 수 있습니다.'}
               </p>
-              {pending.length > 0 && (
-                <Button variant="ghost" onClick={() => navigate(P.joinRequests)}>
-                  들어온 신청 보기
-                </Button>
-              )}
+              {/* 막다른 길을 두지 않습니다 — 보고 있는 자리에서 부를 수 있어야 합니다 */}
+              <div className="s26-empty__acts">
+                {pending.length > 0 && (
+                  <Button variant="ghost" onClick={() => navigate(P.joinRequests)}>
+                    들어온 신청 보기
+                  </Button>
+                )}
+                {club && <Button onClick={() => setInvite({})}>부원 부르기</Button>}
+              </div>
             </div>
           ) : (
             <div className="lui-card s26__group">{mates.map(row)}</div>
@@ -150,6 +232,87 @@ const S26Members = () => {
           </Button>
         </div>
       </Sheet>
+      {/* 넘기는 것은 내 권한이 사라지는 일입니다 — 누구에게 가는지까지 보고 누릅니다 */}
+      <Sheet
+        open={handing}
+        title={picked ? `${picked.name} 님에게 넘길까요?` : '누구에게 넘길까요?'}
+        onClose={closeHandOver}
+      >
+        <p className="lui-menu__note">
+          {heirs.length === 0
+            ? '아직 우리 동아리에 다른 사람이 없습니다. 먼저 부르고 나서 넘기세요 — 운영진이 0명이 되면 공연도 못 올리고 정산도 못 받습니다.'
+            : picked
+              ? `${picked.name} 님이 공연을 올리고 정산까지 하게 됩니다. 나는 부원으로 돌아가고 운영 화면이 닫힙니다. 동아리에서 나가는 것은 아닙니다.`
+              : '넘길 사람을 고르세요. 넘기면 나는 부원으로 돌아갑니다 — 동아리에서 나가는 것은 아닙니다.'}
+        </p>
+
+        {heirs.length > 0 && (
+          <div className="s26__heirs">
+            {heirs.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                className={`s26-heir${heir === m.id ? ' s26-heir--on' : ''}`}
+                onClick={() => setHeir(m.id)}
+                aria-pressed={heir === m.id}
+              >
+                <span className="s26-heir__avatar">{m.initial}</span>
+                <span className="s26-heir__main">
+                  <span className="s26-heir__name">{m.name}</span>
+                  <span className="s26-heir__sub">
+                    {m.role === 'manager' ? '운영진' : '부원'} · {m.sub}
+                  </span>
+                </span>
+                <span className="s26-heir__dot" aria-hidden />
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="s26__ask">
+          <Button variant="ghost" onClick={closeHandOver}>
+            그대로 두기
+          </Button>
+          {heirs.length === 0 ? (
+            /* 막다른 길을 두지 않습니다 — 넘길 사람이 없으면 부르는 데서 시작합니다 */
+            <Button
+              onClick={() => {
+                closeHandOver()
+                setInvite({ as: 'manager' })
+              }}
+            >
+              운영진 부르기
+            </Button>
+          ) : (
+            <Button
+              variant="danger"
+              disabled={!heir}
+              onClick={() => {
+                if (!heir) return
+                if (handOverSeat(heir) && membership) {
+                  setMembership({ ...membership, role: 'member' })
+                }
+                closeHandOver()
+                // 운영 화면이 닫힙니다 — 권한이 없는 화면에 남겨 두지 않습니다
+                navigate(P.me)
+              }}
+            >
+              넘기기
+            </Button>
+          )}
+        </div>
+      </Sheet>
+
+      {club && (
+        <InviteSheet
+          clubId={club.clubId}
+          clubName={club.clubName}
+          code={club.code}
+          defaultRole={invite?.as}
+          open={invite !== null}
+          onClose={() => setInvite(null)}
+        />
+      )}
       {/* 운영 화면의 집은 마이 > 운영입니다 — 들어온 길과 켜진 탭이 같아야 합니다 */}
       <TabBar active="my" />
     </Phone>
