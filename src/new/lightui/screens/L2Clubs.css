@@ -379,3 +379,10 @@
   color: var(--lui-fg, #111);
   white-space: nowrap;
 }
+
+/* 내 학교에 등록된 동아리가 없을 때 — 안내가 아니라 권유라서 버튼까지
+   한 상자에 둡니다 */
+.l2-first { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; padding: 18px 16px; }
+.l2-first__title { font-size: 14.5px; line-height: 1.6; color: var(--lui-ink); }
+.l2-first__title b { font-weight: 800; }
+.l2-first__body { font-size: 12px; line-height: 1.85; color: var(--lui-sub); }

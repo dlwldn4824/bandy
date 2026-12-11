@@ -12,7 +12,9 @@ import { agoText, useClubNews } from '../clubs/news.ts'
 import { clubFeed, showRun } from '../../mocks/bandyLight.ts'
 import { DEMO } from '../demo.ts'
 import { useFollows } from '../clubs/follows.ts'
-import { clubFacts, myFacts } from '../../mocks/auth.ts'
+import { useClubDirectoryLoad } from '../clubs/directory.ts'
+import { getSession } from '../auth/kakao.ts'
+import { clubFacts, findClubs, myFacts } from '../../mocks/auth.ts'
 import { recommendClubs } from '../recommend.ts'
 import './L2Clubs.css'
 
@@ -37,6 +39,31 @@ const L2Clubs = () => {
    * 글쓰기 화면을 따로 만들면 아무도 안 쓰니 목록 바로 위에 한 줄 칸을 둡니다.
    */
   const { mine: myWords, remove } = useClubNews()
+
+  /**
+   * 내 학교에 등록된 동아리가 하나도 없는 사람.
+   *
+   * 지금 올라온 동아리는 광운대학교 두 곳뿐입니다. 다른 학교 사람이 가입을
+   * 마치고 이 탭에 들어오면 소식도 추천도 찜한 곳도 없어서, 아무것도 없는
+   * 화면 하나를 보고 나갔습니다 — 등록하는 길이 화면 어디에도 없었습니다.
+   *
+   * 묻는 중인지 구별해야 합니다. 그냥 빈 목록으로 보면 노을이 있는
+   * 광운대학교 학생에게도 이 권유가 한 번 번쩍입니다.
+   */
+  const mySchool = getSession()?.school?.trim() ?? ''
+  const { clubs: directory, loading: schoolLoading } = useClubDirectoryLoad(mySchool || undefined)
+  /*
+    학교로 한 번 더 거릅니다. 서버는 학교로 좁혀 주지만, 서버가 안 붙은
+    자리에서는 적어 둔 아홉 곳이 그대로 들어옵니다 — 그걸 세면 어느
+    학교 사람에게도 「이미 있다」 가 됩니다. 가입 화면과 같은 기준을
+    씁니다.
+  */
+  const schoolClubs = useMemo(
+    () => (mySchool ? findClubs(mySchool, '', directory) : []),
+    [mySchool, directory],
+  )
+  const schoolEmpty =
+    myClubs.length === 0 && !!mySchool && !schoolLoading && schoolClubs.length === 0
 
   /**
    * 팔로우한 동아리 — 서버에 남은 것입니다.
@@ -85,6 +112,25 @@ const L2Clubs = () => {
               <Icon name="search" size={18} />
             </button>
           </div>
+
+          {/* 내 학교에 아직 아무도 없을 때 — 비어 있다고 적는 대신 권유합니다.
+              「첫 번째」 만 내밀면 떠안는 일처럼 들려서, 등록이 뭘 해 주는지
+              한 줄 같이 둡니다. */}
+          {schoolEmpty && (
+            <>
+              <div className="l2__gap-14" />
+              <div className="lui-card l2-first">
+                <p className="l2-first__title">
+                  <b>{mySchool}</b>의 첫 번째 밴드가 되어 보시는 건 어떨까요?
+                </p>
+                <p className="l2-first__body">
+                  등록해 두면 공연과 교류 기록이 동아리 페이지에 쌓입니다. 뒤에 들어오는
+                  부원도 여기서 우리 동아리를 찾습니다.
+                </p>
+                <Button onClick={() => navigate(P.clubPick(mySchool))}>동아리 등록하기</Button>
+              </div>
+            </>
+          )}
 
           {/* 동아리에 든 사람에게만 — 관객에게는 운영 자리를 아예 안 그립니다.
               「운영진만 할 수 있어요」 를 띄우는 것보다 낫습니다. 가입 입구에서
