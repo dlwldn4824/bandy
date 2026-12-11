@@ -42,6 +42,8 @@ const { bucketNameOrEmpty: storageHost, clubFolder } = await import(`${BASE}post
 const ourPoster = (folder, clubId, file) =>
   `https://${storageHost()}/storage/v1/object/public/bandy/${folder}/${clubFolder(clubId)}/${file}`
 const { handleClubEventsRequest } = await import(`${BASE}clubEventsApi.js`)
+const { handleClubConnectionsRequest } = await import(`${BASE}clubConnectionsApi.js`)
+const { handleClubsRequest } = await import(`${BASE}clubsApi.js`)
 const { issueSessionToken } = await import(`${BASE}sessionToken.js`)
 const { issueAdminToken } = await import(`${BASE}adminToken.js`)
 
@@ -73,6 +75,35 @@ async function callEv(token, action, body = {}) {
   await handleClubEventsRequest(req, res)
   return out
 }
+/**
+ * 교류 쪽 길. 동아리끼리 연결을 맺는 자리입니다.
+ *
+ * 공연과 같은 쪽지를 씁니다 — 전에는 이 길만 옛 운영진 코드를 봤고, 앱으로
+ * 등록한 동아리에는 그 코드가 없어서 운영진이 아무것도 할 수 없었습니다.
+ */
+async function callConn(token, action, body = {}) {
+  const req = { method: 'POST', headers: { authorization: token ? `Bearer ${token}` : '' }, body: { action, ...body } }
+  let out = {}
+  const res = {
+    status(code) { out.status = code; return res },
+    json(data) { out.data = data; return res },
+  }
+  await handleClubConnectionsRequest(req, res)
+  return out
+}
+
+/** 동아리 쪽 길 — 운영진 코드를 새로 내주는 자리에만 씁니다 */
+async function callClubs(token, action, body = {}) {
+  const req = { method: 'POST', headers: { authorization: token ? `Bearer ${token}` : '' }, body: { action, ...body } }
+  let out = {}
+  const res = {
+    status(code) { out.status = code; return res },
+    json(data) { out.data = data; return res },
+  }
+  await handleClubsRequest(req, res)
+  return out
+}
+
 let fails = 0
 
 /** 명단에서 한 사람의 역할만 꺼냅니다 — 「정말 그렇게 들어갔는가」 를 볼 때 */
@@ -550,6 +581,81 @@ else console.log('  넘긴 사람은 부원으로 남음 (나간 것이 아닙�
 if ((await readMemberRole(handOverClub, junior)) !== 'manager') { console.log('  ✗ 받은 사람이 운영진이 아닙니다'); fails++ }
 else console.log('  받은 사람이 운영진')
 check('내려온 사람은 이제 명단만 봅니다', await call(senior, 'invite', { clubId: handOverClub, role: 'manager' }), 403)
+
+console.log('\n── 17. 교류 — 동아리끼리 잇기 ──')
+/**
+ * 서버에는 신청·받은함·응답·물리기가 다 있었는데, 신원을 **옛 운영진
+ * 코드**로만 봤습니다. 앱으로 등록한 동아리에는 그 코드가 아예 없어서,
+ * 받은 적 없는 코드를 내라는 말이 됐습니다 — 운영진이 자기 동아리 교류를
+ * 걸 수가 없었습니다. 공연 쪽과 같은 쪽지를 보게 맞췄습니다.
+ *
+ * 여기서 보는 것: 운영진만 걸고 받는다, 자기 동아리에는 못 건다, 두 번
+ * 걸리지 않는다, 수락하면 양쪽이 서로를 교류 동아리로 센다, 그리고 **옛
+ * 코드 길도 그대로 된다**.
+ */
+const hello = '겨울 연합공연 같이 하실래요? 저희가 공연장을 잡아 뒀습니다.'
+
+check('쪽지 없이 신청', await callConn(null, 'request', { fromClubId: clubId, toClubId: otherClub, message: hello }), 403)
+check('부원이 신청', await callConn(tokenC, 'request', { fromClubId: clubId, toClubId: otherClub, message: hello }), 403)
+check('남의 동아리 이름으로 신청', await callConn(tokenC, 'request', { fromClubId: otherClub, toClubId: clubId, message: hello }), 403)
+check('우리 동아리에 신청', await callConn(tokenA, 'request', { fromClubId: clubId, toClubId: clubId, message: hello }), 400)
+check('없는 동아리에 신청', await callConn(tokenA, 'request', { fromClubId: clubId, toClubId: 'no-such-club', message: hello }), 404)
+check('한마디가 너무 짧으면', await callConn(tokenA, 'request', { fromClubId: clubId, toClubId: otherClub, message: '하이' }), 400)
+
+const asked = check('운영진이 신청', await callConn(tokenA, 'request', { fromClubId: clubId, toClubId: otherClub, message: hello }), 200)
+const connId = asked.data.connection?.id
+console.log('  연결 id:', connId, '· 상태:', asked.data.connection?.status)
+check('같은 곳에 또 신청', await callConn(tokenA, 'request', { fromClubId: clubId, toClubId: otherClub, message: hello }), 409)
+check('받은 쪽이 거꾸로 신청해도 막힘', await callConn(tokenD, 'request', { fromClubId: otherClub, toClubId: clubId, message: hello }), 409)
+
+check('남이 우리 받은함을 열기', await callConn(tokenA, 'inbox', { clubId: otherClub }), 403)
+const inboxD = check('받은함(D)', await callConn(tokenD, 'inbox', { clubId: otherClub }), 200)
+if (inboxD.data.received?.length !== 1) { console.log('  ✗ 받은 신청이 1건이어야 하는데', inboxD.data.received?.length); fails++ }
+else console.log('  받은 신청:', inboxD.data.received[0].fromClubName, '·', inboxD.data.received[0].message.slice(0, 12) + '…')
+const sentA = check('보낸함(A)', await callConn(tokenA, 'inbox', { clubId }), 200)
+if (sentA.data.sent?.length !== 1) { console.log('  ✗ 보낸 신청이 1건이어야 하는데', sentA.data.sent?.length); fails++ }
+else console.log('  보낸 신청 상태:', sentA.data.sent[0].status)
+
+check('신청한 쪽이 자기 신청을 수락', await callConn(tokenA, 'respond', { connectionId: connId, decision: 'accept' }), 403)
+check('없는 결정', await callConn(tokenD, 'respond', { connectionId: connId, decision: '해킹' }), 400)
+check('받은 쪽이 수락', await callConn(tokenD, 'respond', { connectionId: connId, decision: 'accept' }), 200)
+check('이미 맺었는데 또 신청', await callConn(tokenA, 'request', { fromClubId: clubId, toClubId: otherClub, message: hello }), 409)
+
+// 수락하면 양쪽의 교류 수가 다시 집계됩니다 — 화면의 「교류 동아리」 숫자입니다
+const counted = await callClubs(null, 'list', { limit: 200 })
+const countOf = (id) => counted.data.clubs?.find((x) => x.id === id)?.connectionCount
+if (countOf(clubId) !== 1 || countOf(otherClub) !== 1) {
+  console.log('  ✗ 양쪽이 1곳이어야 하는데', countOf(clubId), countOf(otherClub)); fails++
+} else console.log('  양쪽 교류 동아리 수: 1 · 1')
+
+console.log('  ── 거절과 재신청 ──')
+const thirdClub = (await call(issueSessionToken('kakao_third'), 'claim', { clubName: '세번째동아리', school: '세번째대', userName: '셋', userInitial: '셋' })).data.membership.clubId
+const tokenT = issueSessionToken('kakao_third')
+const refused = check('세번째 동아리에 신청', await callConn(tokenA, 'request', { fromClubId: clubId, toClubId: thirdClub, message: hello }), 200)
+check('거절', await callConn(tokenT, 'respond', { connectionId: refused.data.connection.id, decision: 'decline' }), 200)
+const afterNo = await callConn(tokenA, 'inbox', { clubId })
+const declined = afterNo.data.sent?.find((x) => x.toClubId === thirdClub)
+if (declined?.status !== 'declined') { console.log('  ✗ 거절이 보낸함에 안 적혔습니다:', declined?.status); fails++ }
+else console.log('  보낸함에 「거절됨」 으로 남음')
+check('거절된 뒤 다시 신청은 됩니다', await callConn(tokenA, 'request', { fromClubId: clubId, toClubId: thirdClub, message: hello }), 200)
+
+console.log('  ── 물리기 ──')
+const toWithdraw = (await callConn(tokenA, 'inbox', { clubId })).data.sent.find((x) => x.toClubId === thirdClub)
+check('받은 쪽이 남의 신청을 물리기', await callConn(tokenT, 'withdraw', { connectionId: toWithdraw.id }), 403)
+check('신청한 쪽이 물리기', await callConn(tokenA, 'withdraw', { connectionId: toWithdraw.id }), 200)
+const gone = await callConn(tokenT, 'inbox', { clubId: thirdClub })
+if (gone.data.received?.length !== 0) { console.log('  ✗ 물린 신청이 받은함에 남았습니다:', gone.data.received?.length); fails++ }
+else console.log('  받은함에서 사라짐')
+
+console.log('  ── 옛 운영진 코드 길 ──')
+/**
+ * 앱이 생기기 전에 등록한 동아리는 쪽지가 아니라 코드로 들어옵니다.
+ * 새 길을 더하면서 이 길이 끊기면, 그 동아리들은 교류를 못 겁니다.
+ */
+const issued = check('밴디가 코드를 새로 내줌', await callClubs(admin, 'reset-manage-code', { clubId: thirdClub }), 200)
+check('코드로 신청 (쪽지 없이)', await callConn(null, 'request', { fromClubId: thirdClub, toClubId: otherClub, message: hello, manageCode: issued.data.manageCode }), 200)
+check('틀린 코드', await callConn(null, 'inbox', { clubId: thirdClub, manageCode: 'WRONG9' }), 403)
+check('맞는 코드로 받은함', await callConn(null, 'inbox', { clubId: thirdClub, manageCode: issued.data.manageCode }), 200)
 
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)

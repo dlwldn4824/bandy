@@ -550,6 +550,11 @@ export type ClubDetail = Omit<typeof clubDetail, 'upcoming' | 'instagram' | 'pas
   logo?: string
   /** 대표 영상 — 유튜브 id 와 제목. 썸네일 주소는 화면이 짓습니다 */
   videos?: { id: string; title?: string }[]
+  /**
+   * 교류를 맺은 동아리. 서버는 **수락된 것만** 내줍니다 — 기다리는 신청과
+   * 거절된 신청은 그 동아리 운영진만 봅니다.
+   */
+  connected?: { id: string; name: string; initial: string; sub: string }[]
 }
 
 /**

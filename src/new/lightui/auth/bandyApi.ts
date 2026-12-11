@@ -120,6 +120,47 @@ export async function callEvents<T extends ApiShape>(
   return data as T
 }
 
+/**
+ * 교류 쪽 길 (`/api/club-connections`).
+ *
+ * 공연 쪽과 모양이 같고 주소만 다릅니다. 신원은 로그인 쪽지로 봅니다 —
+ * 서버가 그 쪽지의 uid 로 「이 동아리 운영진인가」 를 확인합니다.
+ */
+export async function callConnections<T extends ApiShape>(
+  action: string,
+  body: Record<string, unknown> = {},
+): Promise<T> {
+  const token = getAuthToken()
+  if (!token) throw new NoServerError()
+
+  let res: Response
+  try {
+    res = await fetch('/api/club-connections', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ action, ...body }),
+    })
+  } catch {
+    throw new NoServerError()
+  }
+
+  // API 가 아예 없으면 SPA 폴백이 HTML 을 돌려주고, JSON 파싱이 터집니다
+  const text = await res.text()
+  let data: ApiShape
+  try {
+    data = JSON.parse(text) as ApiShape
+  } catch {
+    throw new NoServerError()
+  }
+
+  if (!res.ok || !data.ok) {
+    const code = String(data.error ?? 'server_error')
+    if (code === 'server_not_configured') throw new NoServerError()
+    throw new JoinApiError(code, data.detail ?? null)
+  }
+  return data as T
+}
+
 export async function callJoins<T extends ApiShape>(
   action: string,
   body: Record<string, unknown> = {},
