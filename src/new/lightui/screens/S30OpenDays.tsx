@@ -83,7 +83,10 @@ const S30OpenDays = () => {
             </div>
           ) : (
             <div className="s30__list">
-              {openDays.map((day) => {
+              {/* 실제로 있는 공연장 이름에 날짜·정원·수수료를 붙여 적어
+                  두었습니다. 없는 날을 잡으려 들 수 있어 데모에서만 섭니다.
+                  공연장이 날을 올리는 길이 생기면 그걸 읽습니다. */}
+              {(demo ? openDays : []).map((day) => {
                 const done = applied(day.id)
                 return (
                   <div key={day.id} className="lui-card s30-day">

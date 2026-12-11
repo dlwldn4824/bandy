@@ -65,7 +65,12 @@ const S11Deposits = () => {
   const movedToPaid = live.filter((r) => confirmed.includes(r.name) || r.state === '입금 확인됨')
   const refunded = demo ? d.refunded : []
   const paid = demo
-    ? [...movedToPaid.map((r) => ({ ...r, reported: false, state: '입금 완료' })), ...d.paid]
+    ? [
+        ...movedToPaid.map((r) => ({ ...r, reported: false, state: '입금 완료' })),
+        // 적어 둔 「입금 완료」 넷이 그대로 섰습니다. 운영진이 보면 돈이
+        // 들어온 줄 압니다 — 들어온 적이 없습니다.
+        ...(demo ? d.paid : []),
+      ]
     : []
 
   const counts: Record<FilterKey, number> = {

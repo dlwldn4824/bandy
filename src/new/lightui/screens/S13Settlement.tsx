@@ -14,6 +14,7 @@ import { useBankAccount } from '../pay/bankAccount.ts'
 import { freshClub, useIsDemoClub } from '../clubs/owner.ts'
 import { useSettleRequest, whenText } from '../pay/settleRequest.ts'
 import './S13Settlement.css'
+import { DEMO } from '../demo.ts'
 
 /**
  * S13 정산 — Figma 216:2
@@ -95,7 +96,9 @@ const S13Settlement = () => {
           <div className="s13__gap-26" />
           <SectionHeader title="어디로 얼마가 가나" />
           <div className="lui-meters">
-            {s.shares.map((row) => (
+            {/* 적어 둔 배분표입니다. 매출도 수수료도 센 값이 아닙니다 —
+                공연을 서버에서 읽어 오는 길이 아직 없습니다. */}
+            {(DEMO ? s.shares : []).map((row) => (
               <div key={row.k} className="lui-meter">
                 <span className="lui-meter__k">{row.k}</span>
                 <span className="lui-meter__track">

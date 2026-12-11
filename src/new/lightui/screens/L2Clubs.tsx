@@ -10,6 +10,8 @@ import { P } from '../paths.ts'
 import { useMembership } from '../auth/membership.ts'
 import { agoText, useClubNews, WORD_MAX } from '../clubs/news.ts'
 import { clubFeed, showRun } from '../../mocks/bandyLight.ts'
+import { DEMO } from '../demo.ts'
+import { useFollows } from '../clubs/follows.ts'
 import { clubFacts, myFacts } from '../../mocks/auth.ts'
 import { recommendClubs } from '../recommend.ts'
 import './L2Clubs.css'
@@ -35,10 +37,28 @@ const L2Clubs = () => {
   const { mine: myWords, post, remove } = useClubNews()
   const [word, setWord] = useState('')
 
-  const following = clubFeed.following
+  /**
+   * 팔로우한 동아리 — 서버에 남은 것입니다.
+   *
+   * 적어 둔 여섯 곳을 세우고 있었습니다. 눌러 들어가면 없는 동아리였고,
+   * 「다음 공연」 포스터도 적어 둔 것이었습니다. 공연을 서버에서 읽어 오는
+   * 길은 아직 없어서, 지금은 이름과 「공연 준비 중」 까지만 참입니다.
+   */
+  const { following: followed } = useFollows()
+  const following = DEMO
+    ? clubFeed.following
+    : followed.map((c) => ({
+        id: c.clubId,
+        name: c.clubName,
+        initial: c.clubName.slice(0, 1),
+        sub: '',
+        next: null as (typeof clubFeed.following)[number]['next'] | null,
+      }))
+
   // 「같은 장르 · 3km」 를 목에 적어 두는 대신 사실에서 계산합니다.
   // 근거가 모자라면 이유를 지어내지 않고 「아직 아는 게 적어서」 라고 말합니다.
-  const suggestions = useMemo(() => recommendClubs(clubFacts, myFacts), [])
+  // 추천은 적어 둔 동아리 아홉 곳을 밑감으로 씁니다 — 데모에서만 섭니다.
+  const suggestions = useMemo(() => (DEMO ? recommendClubs(clubFacts, myFacts) : []), [])
 
   return (
     <Phone>
@@ -85,22 +105,29 @@ const L2Clubs = () => {
                   </span>
                 </button>
 
-                <span className="lui-darkcard__line" />
-                <button
-                  type="button"
-                  className="lui-darkcard__foot lui-darkcard__hit"
-                  // 「다음 공연」 은 부원도 보는 줄입니다. P.run 은 운영진
-                  // 전용이라 부원이 누르면 게이트를 만납니다 — B1 을 고치기
-                  // 전에는 부원이 아예 없어서 드러나지 않던 자리입니다.
-                  onClick={() =>
-                    navigate(isManager ? P.run(showRun.showId) : P.show(showRun.showId))
-                  }
-                >
-                  <span className="lui-darkcard__foot-text">
-                    <span className="lui-darkcard__strong">다음 공연</span> · {showRun.when}
-                  </span>
-                  <Icon name="chevron-right" size={18} className="lui-darkcard__chev" />
-                </button>
+                {/* 「다음 공연」 은 적어 둔 공연 하나를 가리키고 있었습니다.
+                    공연을 서버에서 읽어 오는 길이 아직 없어서, 데모 밖에서는
+                    가리킬 공연이 없습니다 — 줄 자체를 세우지 않습니다. */}
+                {DEMO && (
+                  <>
+                    <span className="lui-darkcard__line" />
+                    <button
+                      type="button"
+                      className="lui-darkcard__foot lui-darkcard__hit"
+                      // 「다음 공연」 은 부원도 보는 줄입니다. P.run 은 운영진
+                      // 전용이라 부원이 누르면 게이트를 만납니다 — B1 을 고치기
+                      // 전에는 부원이 아예 없어서 드러나지 않던 자리입니다.
+                      onClick={() =>
+                        navigate(isManager ? P.run(showRun.showId) : P.show(showRun.showId))
+                      }
+                    >
+                      <span className="lui-darkcard__foot-text">
+                        <span className="lui-darkcard__strong">다음 공연</span> · {showRun.when}
+                      </span>
+                      <Icon name="chevron-right" size={18} className="lui-darkcard__chev" />
+                    </button>
+                  </>
+                )}
 
                 {isManager && (
                   <>
@@ -177,7 +204,9 @@ const L2Clubs = () => {
               </div>
             ))}
             {/* 동아리에 없는 사람에게 「우리 동아리」 소식은 남의 것입니다 */}
-            {clubFeed.news
+            {/* 적어 둔 소식입니다. 「멜로딕이 공연을 올렸어요」 를 실제로 쓰는
+                사람에게 보여 주면 없는 공연을 보러 갑니다. */}
+            {(DEMO ? clubFeed.news : [])
               .filter((n) => inClub || n.source !== 'mine')
               .map((n) => (
               <button

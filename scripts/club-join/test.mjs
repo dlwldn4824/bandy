@@ -136,5 +136,26 @@ console.log('\n── 8. 이미 부원인데 또 신청 ──')
 const again = check('create(A) 다시', await call(tokenA, 'create', { kind: 'join', clubId, clubName: '테스트동아리', school: '테스트대' }), 200)
 console.log('  alreadyMember:', again.data.alreadyMember)
 
+console.log('\n── 9. 팔로우 — 부원과 다른 길 ──')
+check('처음엔 아무것도 안 챔', await call(tokenA, 'following', {}), 200)
+check('팔로우', await call(tokenA, 'follow', { clubId: 'other-club', clubName: '남의동아리' }), 200)
+const f1 = check('목록에 뜸', await call(tokenA, 'following', {}), 200)
+if (f1.data.clubs?.length !== 1) { console.log('  ✗ 1곳이어야 하는데', f1.data.clubs?.length); fails++ }
+else console.log('  1곳:', f1.data.clubs[0].clubName)
+check('두 번 눌러도 하나', await call(tokenA, 'follow', { clubId: 'other-club', clubName: '남의동아리' }), 200)
+const f2 = await call(tokenA, 'following', {})
+if (f2.data.clubs?.length !== 1) { console.log('  ✗ 두 번 담겼습니다:', f2.data.clubs?.length); fails++ }
+else console.log('  두 번 눌러도 1곳')
+check('팔로우해도 부원은 아님', await call(tokenA, 'membership', {}), 200)
+const m = await call(tokenA, 'membership', {})
+if (m.data.memberships?.some((x) => x.clubId === 'other-club')) { console.log('  ✗ 팔로우가 소속이 됐습니다'); fails++ }
+else console.log('  소속에는 안 들어감')
+check('언팔로우', await call(tokenA, 'unfollow', { clubId: 'other-club' }), 200)
+const f3 = await call(tokenA, 'following', {})
+if (f3.data.clubs?.length !== 0) { console.log('  ✗ 안 지워짐:', f3.data.clubs?.length); fails++ }
+else console.log('  비었음')
+check('없는 것을 언팔로우해도 성공', await call(tokenA, 'unfollow', { clubId: 'other-club' }), 200)
+check('clubId 없이 팔로우', await call(tokenA, 'follow', {}), 400)
+
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)

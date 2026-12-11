@@ -49,6 +49,15 @@ import {
 export const CLUB_JOINS_COLLECTION = 'clubJoins'
 export const CLUB_MEMBERS_COLLECTION = 'clubMembers'
 export const CLUB_VERIFY_COLLECTION = 'clubVerifications'
+export const CLUB_FOLLOWS_COLLECTION = 'clubFollows'
+
+/**
+ * 한 사람이 팔로우할 수 있는 동아리 수.
+ *
+ * 막으려는 건 사람이 아니라 끝없이 밀어 넣는 쪽입니다. 동아리를 삼백 곳
+ * 넘게 챙겨 보는 사람은 없습니다.
+ */
+const FOLLOW_LIMIT = 300
 
 /**
  * 운영진 수 한도.
@@ -77,11 +86,15 @@ const USER_ACTIONS = new Set([
   'hand-over-and-leave',
   'leave',
   'claim-venue',
+  'follow',
+  'unfollow',
+  'following',
 ])
 const ADMIN_ACTIONS = new Set(['admin-verifications'])
 
 /** 메일을 보내거나 문서를 만드는 길 — 세어 둡니다 */
 const COSTLY_ACTIONS = new Set([
+  'follow',
   'claim',
   'create',
   'profile-save',
@@ -395,6 +408,68 @@ async function handleMine(db, body, uid) {
   }
 
   return { status: 200, json: { ok: true, request: top } }
+}
+
+/** 팔로우 문서 이름 — 같은 사람이 같은 동아리를 두 번 담지 않게 */
+function followDocId(uid, clubId) {
+  return `${uid}__${clubId}`
+}
+
+/**
+ * 팔로우 — 부원이 되는 것과 다릅니다.
+ *
+ * 부원은 승인이 필요하고 운영 화면이 열립니다. 팔로우는 소식만 받는
+ * 것이어서 누구 허락도 필요 없습니다. 섞으면 「팔로우했는데 왜 공연을
+ * 못 올리나」 가 되거나, 더 나쁘게는 눌러서 부원이 됩니다.
+ */
+async function handleFollow(db, body, uid) {
+  const clubId = normalizeText(body.clubId, 80)
+  if (!clubId) return { status: 400, json: { ok: false, error: 'club_id_required' } }
+
+  const mine = await db
+    .collection(CLUB_FOLLOWS_COLLECTION)
+    .where('userId', '==', uid)
+    .get()
+  const already = mine.docs.some((d) => d.data()?.clubId === clubId)
+  if (!already && mine.size >= FOLLOW_LIMIT) {
+    return { status: 409, json: { ok: false, error: 'follow_limit' } }
+  }
+
+  await db
+    .collection(CLUB_FOLLOWS_COLLECTION)
+    .doc(followDocId(uid, clubId))
+    .set(
+      {
+        userId: uid,
+        clubId,
+        clubName: normalizeText(body.clubName, 60),
+        followedAt: Date.now(),
+      },
+      { merge: true },
+    )
+
+  return { status: 200, json: { ok: true, following: true } }
+}
+
+async function handleUnfollow(db, body, uid) {
+  const clubId = normalizeText(body.clubId, 80)
+  if (!clubId) return { status: 400, json: { ok: false, error: 'club_id_required' } }
+  // 없는 것을 지워도 성공입니다 — 두 번 눌러도 같은 결과여야 합니다
+  await db.collection(CLUB_FOLLOWS_COLLECTION).doc(followDocId(uid, clubId)).delete()
+  return { status: 200, json: { ok: true, following: false } }
+}
+
+async function handleFollowing(db, _body, uid) {
+  const snap = await db
+    .collection(CLUB_FOLLOWS_COLLECTION)
+    .where('userId', '==', uid)
+    .get()
+  const clubs = snap.docs
+    .map((d) => d.data() || {})
+    .filter((r) => r.clubId)
+    .map((r) => ({ clubId: r.clubId, clubName: r.clubName || r.clubId, followedAt: r.followedAt || 0 }))
+    .sort((a, b) => b.followedAt - a.followedAt)
+  return { status: 200, json: { ok: true, clubs } }
 }
 
 async function handleCancel(db, body, uid) {
@@ -959,6 +1034,15 @@ export async function handleClubJoinsRequest(req, res) {
         break
       case 'mine':
         result = await handleMine(db, body, uid)
+        break
+      case 'follow':
+        result = await handleFollow(db, body, uid)
+        break
+      case 'unfollow':
+        result = await handleUnfollow(db, body, uid)
+        break
+      case 'following':
+        result = await handleFollowing(db, body, uid)
         break
       case 'cancel':
         result = await handleCancel(db, body, uid)

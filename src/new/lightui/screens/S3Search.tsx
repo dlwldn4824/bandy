@@ -8,6 +8,7 @@ import { P } from '../paths.ts'
 import { search as s } from '../../mocks/bandyLight.ts'
 import { DEMO } from '../demo.ts'
 import { useClubDirectory } from '../clubs/directory.ts'
+import { useFollows } from '../clubs/follows.ts'
 import { clubPlace } from '../../mocks/auth.ts'
 import './S3Search.css'
 
@@ -33,7 +34,9 @@ const S3Search = () => {
 
   /** 많이 찾는 검색어 — 셀 길이 아직 없습니다. 지어낸 순위를 세우지 않습니다. */
   const trending = DEMO ? s.trending : []
-  const [following, setFollowing] = useState<string[]>([])
+  // 팔로우는 서버에 남습니다. 전에는 화면 안에만 있어서 나갔다 오면
+  // 눌린 적이 없는 것처럼 보였습니다.
+  const { isFollowing, toggle, busy, signedIn } = useFollows()
 
   return (
     <Phone>
@@ -87,20 +90,21 @@ const S3Search = () => {
                   <button
                     type="button"
                     className={`lui-pill lui-pill--lg${
-                      following.includes(club.id) ? ' lui-pill--ink' : ' lui-pill--outline'
+                      isFollowing(club.id) ? ' lui-pill--ink' : ' lui-pill--outline'
                     }`}
-                    aria-pressed={following.includes(club.id)}
+                    aria-pressed={isFollowing(club.id)}
+                    disabled={busy === club.id}
                     onClick={(e) => {
                       // 행 전체가 동아리로 가는 버튼이라, 팔로우는 그 위에서 멈춰 세웁니다
                       e.stopPropagation()
-                      setFollowing((prev) =>
-                        prev.includes(club.id)
-                          ? prev.filter((id) => id !== club.id)
-                          : [...prev, club.id],
-                      )
+                      if (!signedIn) {
+                        navigate(P.start())
+                        return
+                      }
+                      void toggle(club.id, club.name)
                     }}
                   >
-                    {following.includes(club.id) ? '팔로잉' : '팔로우'}
+                    {isFollowing(club.id) ? '팔로잉' : '팔로우'}
                   </button>
                 }
                 slotInteractive

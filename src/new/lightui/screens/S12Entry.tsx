@@ -12,6 +12,7 @@ import { deposits, entryDesk as e } from '../../mocks/bandyLight.ts'
 import { freshClub, useIsDemoClub } from '../clubs/owner.ts'
 import scanFrame from '../assets/scan-frame.svg'
 import './S12Entry.css'
+import { DEMO } from '../demo.ts'
 
 /**
  * S12 입장 관리 · QR — Figma 215:2
@@ -56,8 +57,10 @@ const S12Entry = () => {
     if (!needle) return []
     if (!demo) return []
     const rows = [
-      ...deposits.paid.map((r) => ({ ...r, ok: true })),
-      ...deposits.needCheck.map((r) => ({ ...r, ok: false })),
+      // 적어 둔 예매자 명단입니다. 입장 데스크에서 이 이름을 찾으면
+      // 오지도 않은 사람을 들여보냅니다.
+      ...(DEMO ? deposits.paid.map((r) => ({ ...r, ok: true })) : []),
+      ...(DEMO ? deposits.needCheck.map((r) => ({ ...r, ok: false })) : []),
     ]
     return rows.filter((r) => r.name.includes(needle))
   }, [q, demo])
