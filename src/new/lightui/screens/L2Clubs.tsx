@@ -11,10 +11,13 @@ import { useMembership } from '../auth/membership.ts'
 import { agoText, useClubNews } from '../clubs/news.ts'
 import { clubFeed, showRun } from '../../mocks/bandyLight.ts'
 import { DEMO } from '../demo.ts'
+import Face from '../components/Face.tsx'
 import { useFollows } from '../clubs/follows.ts'
 import { useClubDirectoryLoad } from '../clubs/directory.ts'
+import { useClubLogos } from '../clubs/logos.ts'
+import { usePublicShows, type PublicShow } from '../shows/publicShows.ts'
 import { getSession } from '../auth/kakao.ts'
-import { clubFacts, findClubs, myFacts } from '../../mocks/auth.ts'
+import { clubFacts, clubPlace, findClubs, myFacts } from '../../mocks/auth.ts'
 import { recommendClubs } from '../recommend.ts'
 import './L2Clubs.css'
 
@@ -29,6 +32,26 @@ import './L2Clubs.css'
  * 다음 공연, 활동 소식, 추천. 부원·운영진에게는 맨 위에 우리 동아리로
  * 들어가는 줄 하나만 더 둡니다.
  */
+/** 한 줄로 그리는 동아리 — 적어 둔 것과 서버에서 온 것이 같은 모양입니다 */
+interface FollowCard {
+  id: string
+  name: string
+  initial: string
+  /** 올린 로고. 없으면 첫 글자를 그립니다 */
+  logo: string
+  sub: string
+  next: { title: string; when: string; venue: string; poster: string } | null
+}
+
+const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토']
+
+/** `12.26 (금) 19:00` — 카드가 앞 토막만 잘라 씁니다 */
+function whenLine(ms: number): string {
+  const d = new Date(ms)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getMonth() + 1}.${d.getDate()} (${WEEKDAY[d.getDay()]}) ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
 const L2Clubs = () => {
   const navigate = useNavigate()
   const { memberships, inClub, isManager, switchMembership } = useMembership()
@@ -73,13 +96,46 @@ const L2Clubs = () => {
    * 길은 아직 없어서, 지금은 이름과 「공연 준비 중」 까지만 참입니다.
    */
   const { following: followed } = useFollows()
-  const real = followed.map((c) => ({
-    id: c.clubId,
-    name: c.clubName,
-    initial: c.clubName.slice(0, 1),
-    sub: '',
-    next: null as (typeof clubFeed.following)[number]['next'] | null,
-  }))
+  const logoOf = useClubLogos()
+  /**
+   * 동아리마다 **다음 공연**.
+   *
+   * 이 탭의 큰 자리는 포스터인데, 공연을 서버에서 읽는 길이 없던 동안에는
+   * 데모에서만 포스터가 섰습니다. 실제로 쓰는 사람에게는 이름만 작게 붙은
+   * 줄 하나가 전부였습니다 — 「정신없다」 고 뺀 칸이 아니라, 채울 것이
+   * 없어서 비어 있던 칸입니다. 이제 서버가 공연을 줍니다.
+   */
+  const { shows: allShows } = usePublicShows()
+  const nextShowOf = useMemo(() => {
+    const now = Date.now()
+    const ahead = allShows
+      .filter((s) => s.clubId && s.startsAt >= now - 12 * 60 * 60 * 1000)
+      .sort((a, b) => a.startsAt - b.startsAt)
+    const first = new Map<string, PublicShow>()
+    ahead.forEach((s) => {
+      if (!first.has(s.clubId)) first.set(s.clubId, s)
+    })
+    return (clubId: string) => first.get(clubId) ?? null
+  }, [allShows])
+
+  const real: FollowCard[] = followed.map((c) => {
+    const next = nextShowOf(c.clubId)
+    return {
+      id: c.clubId,
+      name: c.clubName,
+      initial: c.clubName.slice(0, 1),
+      logo: logoOf(c.clubId),
+      sub: '',
+      next: next
+        ? {
+            title: next.title,
+            when: whenLine(next.startsAt),
+            venue: next.venueName,
+            poster: next.poster,
+          }
+        : null,
+    }
+  })
   /*
     실제 팔로우가 **먼저**입니다.
 
@@ -88,7 +144,16 @@ const L2Clubs = () => {
     말했습니다 — 같은 것을 두 화면이 다르게 셌습니다. 적어 둔 세 곳은
     팔로우가 하나도 없는 데모 화면을 채울 때만 씁니다.
   */
-  const following = real.length > 0 || !DEMO ? real : clubFeed.following
+  const following: FollowCard[] =
+    real.length > 0 || !DEMO
+      ? real
+      : clubFeed.following.map((c) => ({ ...c, logo: '' }))
+
+  /** 내 동아리의 다음 공연 — 여럿이면 제일 가까운 것 */
+  const myNext = myClubs
+    .map((m) => nextShowOf(m.clubId))
+    .filter((s): s is PublicShow => s !== null)
+    .sort((a, b) => a.startsAt - b.startsAt)[0]
 
   /* 공연이 잡힌 곳과 아직 없는 곳 — 그리는 크기가 다릅니다 */
   const withShow = following.filter((c) => c.next)
@@ -101,7 +166,39 @@ const L2Clubs = () => {
   // 「같은 장르 · 3km」 를 목에 적어 두는 대신 사실에서 계산합니다.
   // 근거가 모자라면 이유를 지어내지 않고 「아직 아는 게 적어서」 라고 말합니다.
   // 추천은 적어 둔 동아리 아홉 곳을 밑감으로 씁니다 — 데모에서만 섭니다.
-  const suggestions = useMemo(() => (DEMO ? recommendClubs(clubFacts, myFacts) : []), [])
+  const demoSuggestions = useMemo(() => (DEMO ? recommendClubs(clubFacts, myFacts) : []), [])
+  /**
+   * 추천은 적어 둔 동아리 아홉 곳으로만 만들었습니다 — 데모 밖에서는 빈
+   * 목록이라 칸째 사라졌습니다.
+   *
+   * 서버가 아는 것으로 만듭니다: **같은 학교에 등록된 다른 동아리**.
+   * 「같은 장르 · 3km」 처럼 셀 수 없는 말은 쓰지 않습니다. 근거는 서버가
+   * 센 값(올린 공연 수 · 부원 수)뿐이고, 없으면 안 적습니다.
+   */
+  const myIds = new Set(myClubs.map((m) => m.clubId))
+  const followedIds = new Set(followed.map((c) => c.clubId))
+  const realSuggestions = useMemo(
+    () =>
+      schoolClubs
+        .filter((c) => !myIds.has(c.id) && !followedIds.has(c.id))
+        .slice(0, 3)
+        .map((c) => ({
+          club: { id: c.id, name: c.name, initial: c.name.slice(0, 1), logo: c.logo ?? '' },
+          reasons: [
+            '같은 학교',
+            ...(c.events ? [`공연 ${c.events}회`] : []),
+            ...(c.members ? [`부원 ${c.members}명`] : []),
+          ].slice(0, 2),
+          sub: clubPlace(c),
+        })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [schoolClubs, myClubs, followed],
+  )
+  const suggestions =
+    realSuggestions.length > 0
+      ? realSuggestions
+      : demoSuggestions.map((s) => ({ ...s, club: { ...s.club, logo: '' } }))
+  const suggestFromSchool = realSuggestions.length > 0
 
   return (
     <Phone>
@@ -173,7 +270,9 @@ const L2Clubs = () => {
                       }}
                     >
                       <span className="lui-darkcard__head">
-                        <span className="lui-darkcard__avatar">{m.clubName.slice(0, 1)}</span>
+                        <span className="lui-darkcard__avatar">
+                          <Face initial={m.clubName.slice(0, 1)} src={logoOf(m.clubId)} />
+                        </span>
                         <span className="lui-darkcard__main">
                           <span className="lui-darkcard__name">{m.clubName}</span>
                           <span className="lui-darkcard__sub">
@@ -187,10 +286,14 @@ const L2Clubs = () => {
                   </Fragment>
                 ))}
 
-                {/* 「다음 공연」 은 적어 둔 공연 하나를 가리키고 있었습니다.
-                    공연을 서버에서 읽어 오는 길이 아직 없어서, 데모 밖에서는
-                    가리킬 공연이 없습니다 — 줄 자체를 세우지 않습니다. */}
-                {DEMO && (
+                {/*
+                  「다음 공연」 은 적어 둔 공연 하나를 가리키고 있었습니다.
+                  서버에서 읽는 길이 없어 데모에서만 섰고, 실제로 공연을
+                  올린 동아리에게도 이 줄이 없었습니다. 이제 우리 동아리가
+                  올린 공연 중 제일 가까운 것을 가리킵니다. 올린 것이 없으면
+                  줄을 안 세웁니다 — 없는 공연을 가리키지 않습니다.
+                */}
+                {(myNext || DEMO) && (
                   <>
                     <span className="lui-darkcard__line" />
                     <button
@@ -199,12 +302,14 @@ const L2Clubs = () => {
                       // 「다음 공연」 은 부원도 보는 줄입니다. P.run 은 운영진
                       // 전용이라 부원이 누르면 게이트를 만납니다 — B1 을 고치기
                       // 전에는 부원이 아예 없어서 드러나지 않던 자리입니다.
-                      onClick={() =>
-                        navigate(isManager ? P.run(showRun.showId) : P.show(showRun.showId))
-                      }
+                      onClick={() => {
+                        const id = myNext ? myNext.id : showRun.showId
+                        navigate(isManager ? P.run(id) : P.show(id))
+                      }}
                     >
                       <span className="lui-darkcard__foot-text">
-                        <span className="lui-darkcard__strong">다음 공연</span> · {showRun.when}
+                        <span className="lui-darkcard__strong">다음 공연</span> ·{' '}
+                        {myNext ? `${whenLine(myNext.startsAt)} · ${myNext.title}` : showRun.when}
                       </span>
                       <Icon name="chevron-right" size={18} className="lui-darkcard__chev" />
                     </button>
@@ -296,7 +401,12 @@ const L2Clubs = () => {
             aside="더보기"
             onAside={() => navigate(P.search)}
           />
-          <p className="l2__note">{clubFeed.suggestNote}</p>
+          {/* 무엇을 보고 고른 줄인지 — 근거가 바뀌면 이 문장도 바뀝니다 */}
+          <p className="l2__note">
+            {suggestFromSchool
+              ? `${mySchool}에 등록된 다른 동아리입니다`
+              : clubFeed.suggestNote}
+          </p>
           <div className="l2__gap-12" />
           <div className="l2__sug">
             {suggestions.map(({ club, reasons, sub }) => (
@@ -307,7 +417,9 @@ const L2Clubs = () => {
                 onClick={() => navigate(P.club(club.id))}
               >
                 <span className="l2-sug__head">
-                  <span className="l2-sug__avatar">{club.initial}</span>
+                  <span className="l2-sug__avatar">
+                    <Face initial={club.initial} src={club.logo} />
+                  </span>
                   <span className="l2-sug__who">
                     <span className="l2-sug__name">{club.name}</span>
                     <span className="l2-sug__sub">{sub}</span>
@@ -370,7 +482,9 @@ const L2Clubs = () => {
                     >
                       <span className="l2-fav__poster">
                         {club.next?.poster ? <img src={club.next.poster} alt="" /> : null}
-                        <span className="l2-fav__badge">{club.initial}</span>
+                        <span className="l2-fav__badge">
+                          <Face initial={club.initial} src={club.logo} />
+                        </span>
                       </span>
                       <span className="l2-fav__name">{club.name}</span>
                       <span className="l2-fav__when">
@@ -390,7 +504,9 @@ const L2Clubs = () => {
                       className="l2-mini"
                       onClick={() => navigate(P.club(club.id))}
                     >
-                      <span className="l2-mini__avatar">{club.initial}</span>
+                      <span className="l2-mini__avatar">
+                        <Face initial={club.initial} src={club.logo} />
+                      </span>
                       <span className="l2-mini__name">{club.name}</span>
                     </button>
                   ))}
