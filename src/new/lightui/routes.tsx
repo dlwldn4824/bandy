@@ -24,6 +24,7 @@ import S5Recruit from './screens/S5Recruit.tsx'
 import S6Proposal from './screens/S6Proposal.tsx'
 import S9Chat from './screens/S9Chat.tsx'
 import S10ShowNew from './screens/S10ShowNew.tsx'
+import S10bShowEdit from './screens/S10bShowEdit.tsx'
 import S11Deposits from './screens/S11Deposits.tsx'
 import S13Settlement from './screens/S13Settlement.tsx'
 import L3Venue from './screens/L3Venue.tsx'
@@ -129,10 +130,9 @@ export const lightUiRoutes = [
         <S10ShowNew />
       </ManagerOnly>
     } />,
-  // 고치기는 같은 화면입니다 — 적는 칸이 같아서 둘로 두면 한쪽만 고치게 됩니다
   <Route key="ui-show-edit" path="/ui/show/:showId/edit" element={
-      <ManagerOnly title="공연 고치기" what="공연 고치기">
-        <S10ShowNew />
+      <ManagerOnly title="공연 정보 수정" what="공연 정보 수정">
+        <S10bShowEdit />
       </ManagerOnly>
     } />,
   <Route key="ui-show-guests" path="/ui/show/:showId/guests" element={
