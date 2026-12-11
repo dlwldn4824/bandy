@@ -173,3 +173,18 @@
   font-weight: 600;
   cursor: pointer;
 }
+
+/*
+  찜한 상태.
+
+  이 칸이 비어 있었습니다. 누르면 값은 바뀌는데 보이는 것이 그대로라,
+  사용자에게는 버튼이 안 먹는 것과 똑같았습니다. 하트를 채워서 눌린
+  것을 눈으로 알게 합니다.
+*/
+.d1__round--on {
+  background: var(--lui-accent);
+  color: #fff;
+}
+.d1__round--on svg {
+  fill: currentColor;
+}
