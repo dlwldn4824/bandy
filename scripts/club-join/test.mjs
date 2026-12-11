@@ -18,8 +18,29 @@
 process.env.SESSION_TOKEN_SECRET = 'local-test-secret-for-join-flow'
 process.env.ADMIN_TOKEN_SECRET = 'local-test-secret-for-join-flow'
 
+/*
+  포스터 주소를 거르는 쪽이 연결 주소에서 프로젝트 이름을 읽습니다.
+  시험이 진짜 통에 올리지는 않지만, 설정이 없으면 모든 주소를 버리므로
+  「우리 주소는 받는다」 를 볼 수 없습니다. 가짜 주소를 하나 둡니다 —
+  슈퍼베이스 모드로 돌 때는 진짜 값이 이미 들어 있어 건드리지 않습니다.
+*/
+if (!process.env.SUPABASE_DB_URL) {
+  process.env.SUPABASE_DB_URL =
+    'postgresql://postgres.testproject:x@aws-1-ap-northeast-2.pooler.supabase.com:5432/postgres'
+}
+
 const BASE = new URL('../../server/lib/', import.meta.url).href
 const { handleClubJoinsRequest } = await import(`${BASE}clubJoinsApi.js`)
+const { bucketNameOrEmpty: storageHost, clubFolder } = await import(`${BASE}posterUpload.js`)
+/**
+ * 우리 통의 주소를 짓습니다.
+ *
+ * 통 이름이나 칸 이름을 여기 박아 두면 저장소를 옮길 때 같이 틀어집니다.
+ * 특히 칸 이름은 동아리 id 를 그대로 쓰지 않습니다 — 슈퍼베이스가 파일
+ * 이름에 한글을 안 받아서 ASCII 로 바꿔 씁니다.
+ */
+const ourPoster = (folder, clubId, file) =>
+  `https://${storageHost()}/storage/v1/object/public/bandy/${folder}/${clubFolder(clubId)}/${file}`
 const { handleClubEventsRequest } = await import(`${BASE}clubEventsApi.js`)
 const { issueSessionToken } = await import(`${BASE}sessionToken.js`)
 const { issueAdminToken } = await import(`${BASE}adminToken.js`)
@@ -208,18 +229,18 @@ console.log('\n── 11. 포스터 주소 ──')
 const badPoster = await callEv(tokenA, 'club-upsert-event', { clubId, eventId: showId, title: '겨울의 소리', startsAt: Date.now() + 7 * 86400000, poster: 'https://evil.example.com/track.gif' })
 if (badPoster.data.event?.poster) { console.log('  ✗ 남의 서버 주소가 들어갔습니다:', badPoster.data.event.poster); fails++ }
 else console.log('  남의 서버 주소는 버려짐')
-const good = `https://firebasestorage.googleapis.com/v0/b/test-bucket.firebasestorage.app/o/${encodeURIComponent(`posters/${clubId}/b.jpg`)}?alt=media&token=t`
+const good = ourPoster('posters', clubId, 'b.jpg')
 const okPoster = await callEv(tokenA, 'club-upsert-event', { clubId, eventId: showId, title: '겨울의 소리', startsAt: Date.now() + 7 * 86400000, poster: good })
 if (okPoster.data.event?.poster !== good) { console.log('  ✗ 우리 주소가 잘렸습니다:', okPoster.data.event?.poster); fails++ }
 else console.log('  우리 주소는 통째로 남음 (전에는 8글자로 잘렸습니다)')
 
 check('운영진이 공연을 지움', await callEv(tokenA, 'club-delete-event', { clubId, eventId: showId }), 200)
 
-// 남의 Firebase 프로젝트 통도 같은 호스트를 씁니다
-const otherBucket = `https://firebasestorage.googleapis.com/v0/b/attacker.firebasestorage.app/o/${encodeURIComponent(`posters/${clubId}/x.jpg`)}?alt=media&token=t`
+// 남의 슈퍼베이스 프로젝트도 모양이 똑같습니다 — 호스트만 보면 통과합니다
+const otherBucket = `https://attacker.supabase.co/storage/v1/object/public/bandy/posters/${clubFolder(clubId)}/x.jpg`
 const ob = await callEv(tokenA, 'club-upsert-event', { clubId, eventId: showId, title: '겨울의 소리', startsAt: Date.now() + 7 * 86400000, poster: otherBucket })
 if (ob.data.event?.poster) { console.log('  ✗ 남의 통 주소가 들어갔습니다:', ob.data.event.poster); fails++ }
-else console.log('  남의 Firebase 통 주소는 버려짐')
+else console.log('  남의 슈퍼베이스 통 주소는 버려짐')
 
 console.log('\n── 12. 남의 동아리 것에 손대기 ──')
 /**
@@ -246,7 +267,7 @@ else console.log('  주인 그대로')
 check('남이 우리 공연을 지우기', await callEv(tokenD, 'club-delete-event', { clubId: otherClub, eventId: victimId }), 403)
 
 // 남의 칸에 있는 포스터 주소를 자기 공연에 적어 두고 지우면, 남의 포스터가 같이 날아갔습니다
-const stolen = `https://firebasestorage.googleapis.com/v0/b/test-bucket.firebasestorage.app/o/${encodeURIComponent(`posters/${clubId}/ours.jpg`)}?alt=media&token=t`
+const stolen = ourPoster('posters', clubId, 'ours.jpg')
 const sneaky = await callEv(tokenD, 'club-upsert-event', { clubId: otherClub, title: '내 공연', startsAt: Date.now() + 86400000, poster: stolen })
 if (sneaky.data.event?.poster) { console.log('  ✗ 남의 칸 포스터 주소가 들어갔습니다:', sneaky.data.event.poster); fails++ }
 else console.log('  남의 칸 포스터 주소는 버려짐')

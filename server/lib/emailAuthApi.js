@@ -137,34 +137,35 @@ async function sendCode(req, res) {
   return res.status(200).json({ success: true, delivered: true })
 }
 
-async function verifyCode(req, res) {
-  const email = String(req.body?.email || '').trim().toLowerCase()
-  const code = String(req.body?.code || '').trim()
+/**
+ * 보낸 코드와 맞춰 보고, 맞으면 버립니다.
+ *
+ * **로그인과 「내 메일 확인」 둘이 같이 씁니다.** 로그인은 이게 맞으면
+ * 쪽지를 내주고, 메일 확인은 이미 로그인한 사람의 줄에 확인한 때를 적습니다.
+ * 코드를 맞춰 보는 규칙(만기·시도 횟수·시간 일정한 비교)을 한 군데만
+ * 두려고 떼어 냈습니다 — 두 벌이면 한쪽만 고치는 날이 옵니다.
+ *
+ * 쪽지는 여기서 안 내줍니다. 부르는 쪽이 자기 신원으로 알아서 합니다.
+ */
+export async function consumeEmailCode(db, rawEmail, rawCode) {
+  const email = String(rawEmail || '').trim().toLowerCase()
+  const code = String(rawCode || '').trim()
   if (!EMAIL_RE.test(email) || !/^\d{6}$/.test(code)) {
-    return res.status(400).json({ success: false, error: 'invalid_input' })
-  }
-
-  let db
-  try {
-    db = getAdminDb()
-  } catch {
-    return res.status(503).json({ success: false, error: 'server_not_configured' })
+    return { ok: false, status: 400, error: 'invalid_input' }
   }
 
   const ref = db.collection(COLLECTION).doc(docIdFor(email))
   const snap = await ref.get()
-  if (!snap.exists) {
-    return res.status(400).json({ success: false, error: 'no_pending_code' })
-  }
+  if (!snap.exists) return { ok: false, status: 400, error: 'no_pending_code' }
 
   const data = snap.data() || {}
   if (Date.now() > (data.expiresAt ?? 0)) {
     await ref.delete()
-    return res.status(400).json({ success: false, error: 'expired' })
+    return { ok: false, status: 400, error: 'expired' }
   }
   if ((data.attempts ?? 0) >= MAX_ATTEMPTS) {
     await ref.delete()
-    return res.status(429).json({ success: false, error: 'too_many_attempts' })
+    return { ok: false, status: 429, error: 'too_many_attempts' }
   }
 
   // 길이가 같은 두 해시를 시간 일정하게 견줍니다 — 글자별로 비교하면
@@ -175,16 +176,32 @@ async function verifyCode(req, res) {
 
   if (!ok) {
     await ref.update({ attempts: (data.attempts ?? 0) + 1 })
-    return res.status(400).json({ success: false, error: 'wrong_code' })
+    return { ok: false, status: 400, error: 'wrong_code' }
   }
 
   // 한 번 쓴 코드는 바로 버립니다
   await ref.delete()
+  return { ok: true, email }
+}
+
+async function verifyCode(req, res) {
+  let db
+  try {
+    db = getAdminDb()
+  } catch {
+    return res.status(503).json({ success: false, error: 'server_not_configured' })
+  }
+
+  const out = await consumeEmailCode(db, req.body?.email, req.body?.code)
+  if (!out.ok) return res.status(out.status).json({ success: false, error: out.error })
+
   await resetRateLimit('emailAuthSendIp', getClientIp(req))
 
   // 클라이언트가 쓰는 id 와 같은 값으로 서명합니다 (`email:<주소>`) — 다르면
   // 로그인한 사람과 신청한 사람이 서버에서 다른 사람이 됩니다.
-  return res.status(200).json({ success: true, email, token: issueSessionToken(`email:${email}`) })
+  return res
+    .status(200)
+    .json({ success: true, email: out.email, token: issueSessionToken(`email:${out.email}`) })
 }
 
 export async function handleEmailAuthRequest(req, res, action) {

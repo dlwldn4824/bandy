@@ -3,6 +3,8 @@
 .ob { display: flex; flex-direction: column; padding: 0 20px; }
 .ob__gap-14 { height: 14px; }
 .ob__gap-26 { height: 26px; }
+/* 연락처 두 칸 사이 — 같은 묶음이라 칸 사이보다 좁습니다 */
+.ob__gap-16 { height: 16px; }
 .ob__title { font-size: 21px; font-weight: 800; line-height: 28.98px; letter-spacing: -0.525px; color: var(--lui-ink); }
 .ob__lead { font-size: 13px; color: var(--lui-sub); }
 .ob__label { font-size: 12px; font-weight: 700; color: var(--lui-body); padding-bottom: 7px; }

@@ -323,6 +323,9 @@ interface ServerUser {
   who?: string
   school?: string
   department?: string
+  email?: string
+  emailVerifiedAt?: string | null
+  phone?: string
   onboarded?: boolean
 }
 
@@ -355,6 +358,9 @@ export async function pullProfile(): Promise<BandyUser | null> {
     school: saved.school ?? here.school,
     department: saved.department ?? here.department,
     onboarded: saved.onboarded ?? here.onboarded,
+    email: saved.email || here.email,
+    emailVerifiedAt: saved.emailVerifiedAt ?? null,
+    phone: saved.phone || here.phone,
   }
   merged.initial = (merged.nickname || '·').slice(0, 1)
   write(merged)
@@ -372,6 +378,9 @@ export function pushProfile(user: {
   who?: string | null
   school?: string
   department?: string
+  email?: string
+  phone?: string
+  agreed?: boolean
   onboarded?: boolean
 }) {
   const body: Record<string, unknown> = {}
@@ -380,6 +389,9 @@ export function pushProfile(user: {
   if (user.school !== undefined) body.school = user.school
   if (user.department !== undefined) body.department = user.department
   if (user.onboarded !== undefined) body.onboarded = user.onboarded
+  if (user.email !== undefined) body.email = user.email
+  if (user.phone !== undefined) body.phone = user.phone
+  if (user.agreed) body.agreed = true
 
   void callJoins('me-save', body).catch(() => {
     /* 서버가 없어도 기기 안에는 적혀 있습니다 */

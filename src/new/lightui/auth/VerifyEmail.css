@@ -1,0 +1,31 @@
+.vmail { padding: 0 0 8px; }
+.vmail__why {
+  margin: 0 0 18px;
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: var(--lui-ink-3, #8a8f98);
+}
+.vmail__gap { height: 12px; }
+.vmail__note {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--lui-ink-3, #8a8f98);
+}
+.vmail__err {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--lui-red, #e4483d);
+}
+.vmail__again {
+  display: block;
+  width: 100%;
+  margin: 14px 0 0;
+  padding: 10px;
+  border: 0;
+  background: none;
+  font-size: 13.5px;
+  color: var(--lui-ink-3, #8a8f98);
+  cursor: pointer;
+}

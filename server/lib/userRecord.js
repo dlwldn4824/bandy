@@ -12,6 +12,12 @@
 
 export const USERS_COLLECTION = 'users'
 
+/** 전화번호에서 숫자만 남깁니다 — 「010-1234-5678」 도 「01012345678」 도 같은 값이 됩니다 */
+function digits(value, max) {
+  if (typeof value !== 'string') return ''
+  return value.replace(/\D/g, '').slice(0, max)
+}
+
 /** 글자 칸 다듬기 — 길이를 막고 앞뒤 공백을 떼어 냅니다 */
 function text(value, max) {
   if (typeof value !== 'string') return ''
@@ -41,6 +47,12 @@ export async function touchUser(db, { id, nickname, profileImage }) {
       who: '',
       school: '',
       department: '',
+      email: '',
+      emailVerifiedAt: null,
+      phone: '',
+      phoneVerifiedAt: null,
+      agreedTermsAt: null,
+      agreedPrivacyAt: null,
       onboarded: false,
       createdAt: now,
       updatedAt: now,
@@ -89,6 +101,25 @@ export async function saveUser(db, uid, body) {
   if (body.school !== undefined) patch.school = text(body.school, 60)
   if (body.department !== undefined) patch.department = text(body.department, 60)
   if (body.onboarded !== undefined) patch.onboarded = !!body.onboarded
+  if (body.email !== undefined) patch.email = text(body.email, 120).toLowerCase()
+  if (body.phone !== undefined) patch.phone = digits(body.phone, 11)
+
+  /*
+    동의한 때를 적습니다.
+
+    전에는 온보딩에서 체크만 받고 **어디에도 안 남겼습니다.** 브라우저
+    임시 저장에 있다가 사라졌습니다. 분쟁이 나면 「받았다」 를 보일 수
+    있어야 하는 자리입니다.
+
+    때는 **서버 시계**로 적습니다. 브라우저가 보낸 시각은 기기 시계를
+    바꾸면 같이 바뀝니다. 그리고 한 번 적힌 것은 다시 안 덮습니다 —
+    처음 동의한 때가 남아야 뜻이 있습니다.
+  */
+  if (body.agreed) {
+    const before = snap.exists ? snap.data() || {} : {}
+    if (!before.agreedTermsAt) patch.agreedTermsAt = now
+    if (!before.agreedPrivacyAt) patch.agreedPrivacyAt = now
+  }
 
   if (!snap.exists) {
     const fresh = {
@@ -98,6 +129,12 @@ export async function saveUser(db, uid, body) {
       who: '',
       school: '',
       department: '',
+      email: '',
+      emailVerifiedAt: null,
+      phone: '',
+      phoneVerifiedAt: null,
+      agreedTermsAt: null,
+      agreedPrivacyAt: null,
       onboarded: false,
       createdAt: now,
       ...patch,
@@ -108,4 +145,32 @@ export async function saveUser(db, uid, body) {
 
   await ref.update(patch)
   return { ...(snap.data() || {}), ...patch }
+}
+
+/**
+ * 로그인한 사람의 메일 주소를 확인합니다.
+ *
+ * 코드 보내기는 `/api/auth/email/send` 를 그대로 씁니다 — 주소로 여섯
+ * 자리를 보내는 일이라 신원과 상관이 없습니다. 맞춰 보는 것도 같은
+ * 규칙(`consumeEmailCode`)을 씁니다.
+ *
+ * 다른 것은 **맞은 뒤에 하는 일**입니다. 로그인 길은 `email:<주소>` 로
+ * 서명한 쪽지를 내주는데, 카카오로 들어온 사람이 그 쪽지를 받으면
+ * 서버에서 **다른 사람**이 됩니다. 여기서는 쪽지를 안 내주고, 지금
+ * 로그인한 줄에 주소와 확인한 때만 적습니다.
+ */
+export async function verifyMyEmail(db, uid, body) {
+  const { consumeEmailCode } = await import('./emailAuthApi.js')
+  const out = await consumeEmailCode(db, body.email, body.code)
+  if (!out.ok) return { status: out.status, json: { ok: false, error: out.error } }
+
+  const now = new Date()
+  const ref = db.collection(USERS_COLLECTION).doc(uid)
+  const snap = await ref.get()
+
+  const patch = { email: out.email, emailVerifiedAt: now, updatedAt: now }
+  if (snap.exists) await ref.update(patch)
+  else await ref.set({ id: uid, nickname: '', createdAt: now, ...patch })
+
+  return { status: 200, json: { ok: true, user: { ...(snap.data() || {}), ...patch } } }
 }

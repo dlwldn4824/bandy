@@ -12,6 +12,7 @@ import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
 import { getSession, signOut } from '../auth/kakao.ts'
 import DeleteAccount from '../auth/DeleteAccount.tsx'
+import VerifyEmail from '../auth/VerifyEmail.tsx'
 import { useBlocked } from '../safety/report.ts'
 import { useRole } from '../auth/role.ts'
 import { useMembership } from '../auth/membership.ts'
@@ -141,6 +142,7 @@ const S14Me = () => {
   }, [leaveOpen, leaveClubId])
 
   const session = getSession()
+  const [verifying, setVerifying] = useState(false)
   const profileSub =
     [session?.school, session?.department].filter(Boolean).join(' · ') ||
     session?.email ||
@@ -334,6 +336,29 @@ const S14Me = () => {
                 </span>
               </div>
             </div>
+            {/*
+              메일 주소.
+
+              전에는 이 줄이 없었습니다. 카카오로 들어온 사람은 메일을
+              적을 데가 아예 없었고, 그래서 카카오를 못 쓰게 되면 들어올
+              길이 없었습니다. 예매 확인과 영수증도 보낼 곳이 없었고요.
+
+              확인했는지를 값에 적습니다 — 적어 두기만 하고 확인은 안 한
+              주소는 「보냈는데 안 왔다」 가 되기 때문입니다.
+            */}
+            {session && (
+              <MenuRow
+                title="메일 주소"
+                value={
+                  session.emailVerifiedAt
+                    ? session.email || '확인함'
+                    : session.email
+                      ? '확인 필요'
+                      : '없음'
+                }
+                onClick={() => setVerifying(true)}
+              />
+            )}
             {me.settings.map((raw) => {
               const row =
                 raw.title === '계좌 · 환불 정보'
@@ -506,6 +531,7 @@ const S14Me = () => {
         </Button>
       </Sheet>
 
+      <VerifyEmail open={verifying} onClose={() => setVerifying(false)} />
       <DeleteAccount open={delOpen} onClose={() => setDelOpen(false)} />
       <TabBar active="my" />
     </Phone>
