@@ -5,6 +5,7 @@ import TopBar from '../components/TopBar'
 import Button from '../components/Button'
 import Icon from '../components/Icon'
 import { P } from '../paths'
+import { topicParticle } from '../korean.ts'
 import { findClubs, clubPlace, matchesCode, type KnownClub } from '../../mocks/auth'
 import { rememberClubJoin, claimClub, type ClaimResult } from '../auth/clubJoin'
 import { useClubDirectory } from '../clubs/directory.ts'
@@ -203,7 +204,9 @@ const S1cClubPick = () => {
               들어가는 게 맞는 길이라 그 버튼을 바로 둡니다. */}
           {taken && (
             <p className="s1c__empty">
-              <b>{taken.name}</b> 은(는) 이미 있어요{taken.university ? ` · ${taken.university}` : ''}.{' '}
+              <b>{taken.name}</b>
+              {topicParticle(taken.name)} 이미 있어요
+              {taken.university ? ` · ${taken.university}` : ''}.{' '}
               <button
                 type="button"
                 className="s1c__link"

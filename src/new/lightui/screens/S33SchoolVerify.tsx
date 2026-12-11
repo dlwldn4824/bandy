@@ -6,6 +6,7 @@ import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
 import { useMembership, setMembership } from '../auth/membership.ts'
 import { callJoins, JoinApiError, NoServerError } from '../auth/bandyApi.ts'
+import { objectParticle } from '../korean.ts'
 import './S33SchoolVerify.css'
 
 /**
@@ -128,7 +129,8 @@ const S33SchoolVerify = () => {
           <h1 className="s33__title">
             학교 메일로
             <br />
-            <b>{membership.clubName}</b> 을(를) 확인합니다
+            <b>{membership.clubName}</b>
+            {objectParticle(membership.clubName)} 확인합니다
           </h1>
           <p className="s13__lead s33__lead">
             학교 딱지가 붙으면 부원이 우리 동아리를 찾을 때 헷갈리지 않습니다.

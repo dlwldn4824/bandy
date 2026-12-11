@@ -26,3 +26,8 @@ export function withParticle(word: string) {
 export function subjectParticle(word: string) {
   return hasFinalConsonant(word) ? '이' : '가'
 }
+
+/** 을 / 를 */
+export function objectParticle(word: string) {
+  return hasFinalConsonant(word) ? '을' : '를'
+}
