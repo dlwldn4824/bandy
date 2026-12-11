@@ -68,10 +68,15 @@ const S7Tickets = () => {
           <div className="s7__gap-14" />
           <div className="s7__head">
             <h1 className="s7__title">내 티켓</h1>
-            {/* 「전체 5장」 도 적어 둔 값이었습니다 — 셉니다 */}
-            <span className="lui-pill lui-pill--lg lui-pill--outline">
-              {all.length === 0 ? '없음' : `전체 ${all.length}장`}
-            </span>
+            {/* 「전체 5장」 도 적어 둔 값이었습니다 — 셉니다.
+                한 장도 없으면 아예 뺍니다. 빈 자리에 「없음」 만 떠 있으면
+                그게 무엇의 없음인지 알 수 없고, 아래 본문이 이미
+                「예정된 공연이 없어요」 라고 말하고 있습니다. */}
+            {all.length > 0 && (
+              <span className="lui-pill lui-pill--lg lui-pill--outline">
+                전체 {all.length}장
+              </span>
+            )}
           </div>
 
           <div className="s7__gap-14" />
