@@ -1,4 +1,7 @@
-.s34 { padding: 8px 0 40px; }
+/* 좌우가 0 이었습니다. 제목도 라벨도 화면 끝에 붙어 있었고, 입력칸만
+   안쪽으로 들어가 보여서 글자가 칸 밖으로 새어 나온 것처럼 보였습니다.
+   다른 화면과 같은 20px 입니다. */
+.s34 { padding: 8px 20px 40px; }
 .s34__title { font-size: 24px; font-weight: 700; letter-spacing: -0.04em; margin: 0 0 8px; }
 .s34__lead { font-size: 13px; color: var(--lui-sub, #8a8f98); line-height: 1.7; margin: 0 0 22px; word-break: keep-all; }
 .s34__area { min-height: 112px; resize: vertical; line-height: 1.7; padding-top: 12px; }
