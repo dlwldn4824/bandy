@@ -7,6 +7,7 @@ import { P } from '../paths.ts'
 import { myTickets as t } from '../../mocks/bandyLight.ts'
 import { useTicketStates, COPY } from '../pay/ticketState.ts'
 import { useMyReservations } from '../tickets/reservations.ts'
+import { whenText, isToday } from '../shows/myTickets.ts'
 import { isDemoUser } from '../clubs/owner.ts'
 import './S7Tickets.css'
 
@@ -26,15 +27,6 @@ interface Row {
   urgent?: boolean
   /** 공연 당일이면 티켓 대신 공연 정보로 갑니다 */
   today?: boolean
-}
-
-/** 서버가 준 밀리초를 사람이 읽는 글자로 */
-const whenText = (ms: number) => {
-  if (!ms) return '일시 미정'
-  const d = new Date(ms)
-  const p = (n: number) => String(n).padStart(2, '0')
-  const week = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()]
-  return `${p(d.getMonth() + 1)}.${p(d.getDate())} (${week}) ${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
 /**
@@ -63,28 +55,41 @@ const S7Tickets = () => {
   /**
    * 서버에 남은 내 예매. **이게 참입니다.**
    *
-   * 전에는 적어 둔 다섯 장(데모 계정 것)밖에 없었습니다. 진짜로 예매한
-   * 사람의 티켓은 어디에도 안 보였고, 브라우저 기록을 지우면 사라졌습니다.
-   * 이름과 연락처가 같으면 다른 기기에서도 같은 목록이 뜹니다.
+   * 전에는 이 화면이 적어 둔 다섯 장만 들고 있었고 그마저 데모 계정에만
+   * 보여 줬습니다. 진짜로 예매한 사람은 빈 목록을 봤습니다 — 예매는 됐는데
+   * 「내 티켓」 이 비어 있으면 안 된 것으로 읽습니다.
+   *
+   * 받아 오는 자리는 `tickets/reservations.ts` 하나입니다. 두 군데서
+   * 부르면 같은 걸 두 번 묻고, 둘의 답이 다를 때 어느 쪽을 그릴지
+   * 정해진 데가 없습니다. 거기가 못 올린 예매도 같이 들고 있습니다.
    */
   const { items: mine, offline } = useMyReservations()
 
-  const now = Date.now()
   const real: Row[] = mine.map((r) => ({
     id: r.eventId,
     tab:
       r.payState === 'cancelled'
         ? 'cancelled'
         : // 공연이 끝난 뒤 반나절은 아직 「예정」 으로 둡니다 (서버 목록과 같은 기준)
-          r.startsAt && r.startsAt < now - 12 * 60 * 60 * 1000
+          r.startsAt && r.startsAt < Date.now() - 12 * 60 * 60 * 1000
           ? 'past'
           : 'upcoming',
-    title: r.eventTitle || '예매한 공연',
+    title: r.eventTitle || r.clubName || '예매한 공연',
     when: whenText(r.startsAt),
-    what: `일반 ${r.headcount}매`,
-    // 올라가지 못한 예매에 「입금 전」 을 붙이면 들어간 줄로 읽힙니다
-    badge: r.pending ? (r.failed ? '들어가지 못함' : '서버에 올리는 중') : COPY[r.payState].pill,
-    urgent: r.pending || r.payState === 'waiting',
+    what: `${r.headcount}매`,
+    /**
+     * 못 올린 예매에 「입금 전」 을 붙이면 자리가 잡힌 줄로 읽힙니다.
+     * 입금 전이면 그걸 먼저 말합니다 — 그냥 오면 안 됩니다.
+     */
+    badge: r.pending
+      ? r.failed
+        ? '들어가지 못함'
+        : '서버에 올리는 중'
+      : isToday(r.startsAt) && r.payState !== 'waiting'
+        ? '오늘'
+        : COPY[r.payState].pill,
+    urgent: r.pending || r.payState === 'waiting' || isToday(r.startsAt),
+    today: isToday(r.startsAt),
   }))
 
   const demoRows: Row[] = (demo ? t.items : []).map((item) =>

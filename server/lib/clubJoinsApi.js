@@ -103,6 +103,8 @@ const USER_ACTIONS = new Set([
   'decide',
   'members',
   'set-role',
+  // 부원·운영진 초대 — 받을 자리를 미리 잡아 둡니다
+  'invite',
   'hand-over-and-leave',
   'leave',
   'claim-venue',
@@ -630,6 +632,15 @@ async function handleDecide(db, body, uid) {
       role,
       joinedAt: Date.now(),
     })
+
+    // 잡아 둔 운영진 자리를 썼으면 비웁니다 — 다음 신입까지 운영진이 되면 안 됩니다
+    if (role === 'manager') {
+      try {
+        await db.collection(CLUBS_COLLECTION).doc(req.clubId).update({ inviteRole: '' })
+      } catch {
+        // 동아리 문서가 없는 자리도 있습니다. 받는 것은 이미 끝났으니 막지 않습니다
+      }
+    }
   }
 
   return { status: 200, json: { ok: true, request: serializeJoin(id, { ...req, state, reason, decidedAt }) } }
@@ -1372,6 +1383,72 @@ async function handleAdminVerifications(db) {
   return { status: 200, json: { ok: true, verifications: list, unverified } }
 }
 
+/* ─────────────────────────── 초대 ─────────────────────────── */
+
+/**
+ * 부원·운영진 초대 — **받을 자리를 미리 잡아 둡니다.**
+ *
+ * 부르는 사람이 고를 것은 하나입니다 — **이 사람을 부원으로 받을지 운영진으로
+ * 받을지.** 그런데 코드를 나눠 만들지는 않습니다. 코드가 둘이 되면 어느 것을
+ * 단톡에 올렸는지 아무도 기억하지 못하고, 운영진 코드가 한 번 단톡에 올라가면
+ * 그 방에 있는 사람 전부가 운영진으로 들어올 수 있습니다.
+ *
+ * 그래서 코드는 동아리에 하나로 두고, **부르는 쪽**이 「다음에 들어오는 사람은
+ * 운영진으로 받겠다」 를 동아리 문서에 적어 둡니다(`inviteRole`). 승인 화면
+ * (S27)이 그걸 읽어 기본값을 운영진으로 두고, 그렇게 한 명을 받으면 비웁니다 —
+ * 다음 신입까지 운영진이 되면 안 됩니다. 받는 자리에서 사람이 다시 고르는 것은
+ * 그대로입니다. 자동으로 운영진이 되는 길은 어디에도 없습니다.
+ *
+ * 새 모음을 만들지 않고 동아리 문서에 한 칸으로 둡니다. 슈퍼베이스 어댑터는
+ * 적어 둔 표 이름만 받아서(`supabaseDb.js`), 모음을 더하면 그 표를 만들기
+ * 전까지 「모르는 모음」 으로 던집니다 — 승인까지 같이 죽습니다. 이 칸은
+ * `serializeClub` 이 내보내지 않으니 밖으로 나가지도 않습니다.
+ *
+ * 역할을 안 보내면 읽기입니다. 읽기도 쓰기도 **그 동아리 운영진만** 합니다.
+ * 남의 동아리에 운영진 자리를 잡아 둘 수 있으면, 거기에 신청 한 번으로 남의
+ * 동아리 운영진이 되는 길이 열립니다.
+ */
+async function handleInvite(db, body, uid) {
+  const clubId = normalizeText(body.clubId, 80)
+  if (!clubId) return { status: 400, json: { ok: false, error: 'club_id_required' } }
+
+  const mine = await readMember(db, clubId, uid)
+  if (!mine || mine.role !== 'manager') {
+    return { status: 403, json: { ok: false, error: 'not_manager' } }
+  }
+
+  const clubRef = db.collection(CLUBS_COLLECTION).doc(clubId)
+  const snap = await clubRef.get()
+  // 공연장 자리에는 동아리 문서가 없습니다. 없는 문서에 set 으로 적으면
+  // 이름도 없는 동아리가 목록에 생깁니다 — 없다고 말하는 쪽이 맞습니다
+  if (!snap.exists) return { status: 404, json: { ok: false, error: 'club_not_found' } }
+  const club = snap.data() || {}
+
+  // 코드는 소속이 들고 있는 값과 같아야 합니다 — 화면이 보여 주는 코드가 그것입니다
+  const code = joinCodeFor(clubId, mine.clubName || club.name || clubId)
+  const held = club.inviteRole === 'manager' ? 'manager' : 'member'
+
+  // 역할이 없으면 읽기 — 초대 시트를 열 때 지금 무엇이 잡혀 있는지를 봅니다
+  if (body.role === undefined || body.role === null || body.role === '') {
+    return { status: 200, json: { ok: true, code, role: held } }
+  }
+
+  const role = body.role === 'manager' ? 'manager' : 'member'
+
+  // 자리가 이미 찼으면 잡아 둬도 받지 못합니다. 받을 때 말하는 대신 지금 말합니다
+  if (role === 'manager' && held !== 'manager') {
+    const managers = (await listMembers(db, clubId)).filter((r) => r.role === 'manager')
+    if (managers.length >= MANAGER_LIMIT) {
+      return { status: 409, json: { ok: false, error: 'manager_limit', limit: MANAGER_LIMIT } }
+    }
+  }
+
+  // 부원으로 부르는 것이 원래 길입니다 — 잡아 둔 자리를 비웁니다.
+  // updatedAt 은 건드리지 않습니다. 동아리를 고친 게 아니라 부를 사람을 정한 것입니다
+  await clubRef.update({ inviteRole: role === 'manager' ? 'manager' : '' })
+  return { status: 200, json: { ok: true, code, role } }
+}
+
 /* ─────────────────────────── 입구 ─────────────────────────── */
 
 export async function handleClubJoinsRequest(req, res) {
@@ -1481,6 +1558,9 @@ export async function handleClubJoinsRequest(req, res) {
         break
       case 'members':
         result = await handleMembers(db, body, uid)
+        break
+      case 'invite':
+        result = await handleInvite(db, body, uid)
         break
       case 'set-role':
         result = await handleSetRole(db, body, uid)

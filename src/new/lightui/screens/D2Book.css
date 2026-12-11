@@ -33,3 +33,12 @@
   font-size: 11.5px; font-weight: 700; color: var(--lui-ink);
   text-decoration: underline; text-underline-offset: 2px;
 }
+
+/* 예매가 안 됐을 때 — 버튼 바로 위에 둡니다. 멀면 왜 안 넘어가는지 모릅니다 */
+.d2__failed {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--lui-red, #e4483d);
+  text-align: center;
+}

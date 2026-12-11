@@ -13,6 +13,7 @@ import { getMembership } from '../auth/membership.ts'
 import { reserve, reserveFailMessage } from '../tickets/reservations.ts'
 import { booking } from '../../mocks/bandyLight.ts'
 import { useStage } from '../shows/stage.ts'
+import { usePublicShow } from '../shows/publicShow.ts'
 import { showFacts } from '../shows/showFacts.ts'
 import NotSelling from '../shows/NotSelling.tsx'
 import './D2Book.css'
@@ -38,6 +39,20 @@ const D2Book = () => {
    */
   const { at } = showFacts(showId)
   const { stage } = useStage(showId, at)
+
+  /*
+    가격은 **그 공연 것**을 씁니다.
+
+    전에는 목에서 읽었습니다. 공연이 뭐든 15,000원에 수수료가 붙었고,
+    무료 공연에도 그렇게 떴습니다. 돈을 받는 화면에 적힌 숫자가 공연과
+    다르면 그건 그냥 틀린 것입니다.
+
+    옵션(굿즈·음료)은 아직 공연마다 받는 자리가 없어서 목에 있는
+    것을 그대로 씁니다. 그 자리가 생기면 여기도 같이 옮깁니다.
+  */
+  const load = usePublicShow(showId)
+  const unitPrice = load.state === 'found' ? load.sale.price : 0
+  const seatsLeft = load.state === 'found' ? load.sale.seatsLeft : null
 
   // 공연을 만든 쪽이 연 것만 팝니다
   const offered = booking.addons.filter((a) => a.open)
@@ -65,10 +80,15 @@ const D2Book = () => {
   const digits = phone.replace(/\D/g, '')
   const ready = name.trim().length > 0 && digits.length >= 10
 
-  const ticketTotal = tickets * booking.ticket.price
+  const ticketTotal = tickets * unitPrice
   const addonTotal = offered.reduce((sum, a) => sum + a.price * (addons[a.id] ?? 0), 0)
-  const fee = tickets * booking.feePerTicket
+  // 공짜 공연에는 수수료를 안 붙입니다 — 0원짜리에 수수료만 받는 꼴이 됩니다
+  const fee = unitPrice > 0 ? tickets * booking.feePerTicket : 0
   const total = ticketTotal + addonTotal + fee
+
+  // 자리를 정해 둔 공연만 남은 수를 말합니다 (capacity 가 0 이면 무제한)
+  const seatNote =
+    seatsLeft === null ? '' : seatsLeft > 0 ? `${seatsLeft}자리 남았어요` : '자리가 찼어요'
 
   if (stage !== 'selling') return <NotSelling showId={showId} stage={stage} />
 
@@ -90,7 +110,12 @@ const D2Book = () => {
           </div>
 
           <div className="d2__gap" />
-          <SectionHeader title="매수" aside={`1인 최대 ${booking.maxPerPerson}매`} />
+          {/* 자리를 정해 둔 공연이면 몇 자리 남았는지 여기서 말합니다 —
+              다 고르고 누른 뒤에 「찼어요」 가 뜨면 늦습니다 */}
+          <SectionHeader
+            title="매수"
+            aside={seatNote || `1인 최대 ${booking.maxPerPerson}매`}
+          />
           <div className="lui-card d2__option">
             <div className="d2__opt-row">
               <div className="d2__opt-main">
@@ -218,7 +243,7 @@ const D2Book = () => {
         {/* 막힌 까닭은 그 자리에서 — 자리가 찼는지, 마감됐는지, 서버가
             안 받았는지를 말해 줘야 다음에 할 일이 생깁니다 */}
         {failed && (
-          <p className="d2__bad" role="alert">
+          <p className="d2__failed" role="alert">
             {failed}
           </p>
         )}
@@ -233,10 +258,18 @@ const D2Book = () => {
             setFailed('')
             setSending(true)
             /**
-             * 예매는 **서버에 남습니다.** 예전에는 여기서 바로 입금
-             * 안내로 넘어갔고, 서버에는 아무것도 남지 않았습니다 —
-             * 관객 폰에만 적힌 예매라 운영진은 누가 오는지 몰랐고
-             * 브라우저 기록을 지우면 티켓이 사라졌습니다.
+             * 예매를 **서버에 남깁니다.**
+             *
+             * 전에는 여기서 계좌 화면으로 넘어가기만 했습니다. 관객 화면에는
+             * 「예매했다」 고 떴는데 서버에는 아무것도 없어서, 운영진이 명단을
+             * 열면 비어 있었습니다. 공연 날 입구에서야 알게 되는 빈 칸입니다.
+             *
+             * 로그인은 안 봅니다 — 이름과 번호로 자리를 잡습니다. 그래야
+             * 포스터에 적은 「계정 없이 예매」 가 말이 됩니다.
+             *
+             * 부르는 자리를 `tickets/reservations.ts` 에 둡니다. 거기가
+             * 서버에 못 걸었을 때 기기 사본을 만들고(그리고 **올라간 척하지
+             * 않고**), 같은 예매를 두 번 보내지 않게 막는 자리입니다.
              */
             void reserve({
               eventId: showId,
@@ -245,6 +278,7 @@ const D2Book = () => {
               headcount: tickets,
               // 교류로 들어온 관객인지 세는 값입니다 (관객이 든 동아리)
               sourceClubId: getMembership()?.clubId ?? '',
+              eventTitle: load.state === 'found' ? load.show.title : '',
               startsAt: at ? new Date(at).getTime() : 0,
             })
               .then(() => {
