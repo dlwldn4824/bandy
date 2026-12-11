@@ -194,20 +194,28 @@ const S10ShowNew = () => {
             </>
           )}
 
-          {past ? (
-            /* 셋리스트가 그 공연의 기록입니다. 한 줄에 한 곡 */
-            <>
-              <div className="s10__gap-14" />
-              <span className="s10__label">셋리스트</span>
-              <textarea
-                className="lui-input s10__area"
-                value={setlist}
-                onChange={(e) => setSetlist(e.target.value.slice(0, 2000))}
-                placeholder={'예)\n1. 페퍼톤스 — 행운을 빌어요\n2. 나상현씨밴드 — 찬란'}
-              />
-              <p className="s10__hint">{setlist.length} / 2000자 · 한 줄에 한 곡</p>
-            </>
-          ) : (
+          {/*
+            셋리스트를 적을 칸이 아예 없었습니다. 서버는 `description` 을
+            진작 받고 있었고 공연 상세도 그걸 그려 주는데, **적는 자리만**
+            없어서 어느 공연에도 셋리스트가 안 들어갔습니다.
+
+            앞으로 올 공연에도 받습니다. 보통은 공연이 가까워져야 곡이
+            정해지니, 지금 비워 두고 나중에 고쳐도 된다고 적어 둡니다.
+          */}
+          <div className="s10__gap-14" />
+          <span className="s10__label">{past ? '셋리스트' : '공연 소개 · 셋리스트'}</span>
+          <textarea
+            className="lui-input s10__area"
+            value={setlist}
+            onChange={(e) => setSetlist(e.target.value.slice(0, 2000))}
+            placeholder={'예)\n입장료 무료\n\n1. 페퍼톤스 — 행운을 빌어요\n2. 나상현씨밴드 — 찬란'}
+          />
+          <p className="s10__hint">
+            {setlist.length} / 2000자 · 한 줄에 한 곡
+            {past ? '' : ' · 곡이 정해지면 「공연 정보 수정」 에서 채울 수 있어요'}
+          </p>
+
+          {!past && (
             <>
               <div className="s10__gap-14" />
               <span className="s10__label">함께 공연하는 팀</span>
@@ -260,7 +268,7 @@ const S10ShowNew = () => {
               // 「열기 전에 갖춰야 할 것」 이 공연장을 빠진 것으로 셉니다
               venue: past || venue === 'own' ? place.trim() : '',
               venueAddress: past ? address.trim() : undefined,
-              description: past ? setlist.trim() : undefined,
+              description: setlist.trim(),
               // 올린 순간 이미 끝난 공연입니다. 초안으로 두면 우리만
               // 보여서 동아리 페이지의 「지난 공연」 에 안 뜹니다.
               stage: past ? 'closed' : 'draft',

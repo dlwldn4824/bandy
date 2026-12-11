@@ -15,6 +15,7 @@ import { P } from '../paths.ts'
 import { ticketFor, ticketMissing, showLiveFor } from '../../mocks/bandyLight.ts'
 import { useTicketState } from '../pay/ticketState.ts'
 import { useReservation } from '../tickets/reservations.ts'
+import { usePublicShow } from '../shows/publicShow.ts'
 import CancelBookingSheet from '../tickets/CancelBookingSheet.tsx'
 import PendingNotice from '../tickets/PendingNotice.tsx'
 import { CANCEL_RULES, cancelBlock } from '../tickets/reservations.ts'
@@ -67,6 +68,16 @@ const D4Ticket = () => {
    */
   const { reservation } = useReservation(showId)
   const blocked = cancelBlock(reservation)
+  /**
+   * 예매하면 셋리스트가 보여야 합니다.
+   *
+   * 「공연 정보 · 셋리스트」 블록은 **적어 둔 순서가 있을 때만** 떴습니다.
+   * 진짜로 예매한 사람의 티켓에는 적어 둔 순서가 없으니 그 블록이 아예
+   * 안 나왔고, 셋리스트를 볼 길이 한 군데도 없었습니다. 운영진이 적은
+   * 것은 서버의 `description` 에 있습니다 — 여기서 읽습니다.
+   */
+  const remote = usePublicShow(showId)
+  const about = remote.state === 'found' ? remote.sale.description : ''
 
   // 없는 티켓이면 없다고 말합니다 — 남의 티켓을 보여 주지 않습니다
   if (!t && !reservation) {
@@ -149,6 +160,21 @@ const D4Ticket = () => {
 
             <div className="d4__gap-26" />
             <p className="d4__guide">{copy.guide}</p>
+
+            {/* 적힌 그대로. 곡 번호도 부르는 사람도 지어내지 않습니다 */}
+            {about && (
+              <>
+                <div className="d4__gap-26" />
+                <SectionHeader
+                  title="공연 소개 · 셋리스트"
+                  aside="공연 정보"
+                  onAside={() => navigate(P.live(showId))}
+                />
+                <div className="lui-card d4-about">
+                  <p className="d4-about__text">{about}</p>
+                </div>
+              </>
+            )}
 
             <div className="d4__gap-26" />
             <SectionHeader title="예매 취소" aside={blocked ? '지금은 안 돼요' : '직접 할 수 있어요'} />
