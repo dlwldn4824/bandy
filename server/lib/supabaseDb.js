@@ -1,0 +1,302 @@
+/**
+ * 슈퍼베이스(포스트그레스)를 파이어스토어처럼 보이게 하는 어댑터.
+ *
+ * 서버는 파이어스토어 모양으로 7,975줄입니다. 부르는 자리를 전부 고쳐
+ * 쓰면 오래 걸리고, 한 군데만 틀려도 운영에서 조용히 빕니다. 그래서
+ * 모양을 그대로 두고 밑을 바꿉니다.
+ *
+ * 실제로 쓰는 것은 좁습니다 (세어 봤습니다):
+ *   collection/get 158, doc 110, set 82, where 37, delete 25,
+ *   update 18, runTransaction 14, limit 9, batch 9, add 7,
+ *   getAll 3, orderBy 2. 하위 모음 없음.
+ *
+ * supabase-js 가 아니라 `pg` 를 씁니다. supabase-js 는 REST 라
+ * 트랜잭션이 안 되는데, 우리는 열네 군데서 씁니다 — 예매 자리 세기처럼
+ * 둘이 동시에 들어오면 틀려지는 자리들입니다.
+ *
+ * 날짜: Date 를 ISO 글자로 적습니다. bandyCore 의 toMillis 가 글자도
+ * 읽으므로 (Date.parse) 읽는 쪽은 그대로입니다.
+ */
+
+let pg = null
+let pool = null
+
+async function getPool() {
+  if (pool) return pool
+  if (!pg) pg = await import('pg')
+  const url = process.env.SUPABASE_DB_URL
+  if (!url) throw new Error('SUPABASE_DB_URL 이 없습니다')
+  pool = new pg.default.Pool({
+    connectionString: url,
+    // 서버리스라 한 번 깨어날 때 하나면 충분합니다. 많이 열면 슈퍼베이스가
+    // 먼저 막습니다
+    max: 1,
+    idleTimeoutMillis: 10000,
+    connectionTimeoutMillis: 10000,
+    ssl: { rejectUnauthorized: false },
+  })
+  return pool
+}
+
+/** 표 이름은 우리가 적은 것만 받습니다 — 밖에서 온 글자를 넣지 않습니다 */
+const TABLES = new Set([
+  'clubs', 'clubEvents', 'clubMembers', 'clubJoins', 'clubFollows',
+  'clubConnections', 'clubVerifications', 'eventReservations', 'bookings',
+  'profileCards', 'profileExchanges', 'chat', 'meta', 'onlineUsers',
+  'rateLimits', 'users',
+])
+
+function table(name) {
+  if (!TABLES.has(name)) throw new Error(`모르는 모음: ${name}`)
+  return `"${name}"`
+}
+
+/** Date 를 ISO 글자로. 중첩된 것까지 내려갑니다 */
+function toJson(value) {
+  if (value instanceof Date) return value.toISOString()
+  if (Array.isArray(value)) return value.map(toJson)
+  if (value && typeof value === 'object') {
+    // 파이어스토어 Timestamp 가 섞여 들어올 수 있습니다
+    if (typeof value.toDate === 'function') return value.toDate().toISOString()
+    const out = {}
+    for (const [k, v] of Object.entries(value)) {
+      if (v === undefined) continue // 파이어스토어도 undefined 는 안 적습니다
+      out[k] = toJson(v)
+    }
+    return out
+  }
+  return value
+}
+
+/** 파이어스토어 스냅샷 모양 */
+function snap(id, row) {
+  const data = row ? row.data : null
+  return {
+    id,
+    exists: !!row,
+    data: () => (data ? { ...data } : undefined),
+    get: (field) => (data ? data[field] : undefined),
+  }
+}
+
+function queryResult(rows) {
+  const docs = rows.map((r) => snap(r.id, r))
+  return { docs, empty: docs.length === 0, size: docs.length, forEach: (f) => docs.forEach(f) }
+}
+
+/* ─────────────────────── 거르기 ─────────────────────── */
+
+/**
+ * where 를 SQL 로.
+ *
+ * `==` 와 `array-contains` 만 씁니다 (서른일곱 군데 중 서른다섯과 둘).
+ * 다른 연산자가 들어오면 조용히 넘기지 않고 멈춥니다 — 조용히 넘기면
+ * 거르지 않은 목록이 맞는 답인 척 돌아옵니다.
+ *
+ * 값은 jsonb 끼리 견줍니다. `->>` 로 글자만 보면 숫자 10 과 글자 "10"
+ * 이 같아지고, 불리언과 null 도 뭉개집니다.
+ */
+function whereSql(filters, params) {
+  const parts = []
+  for (const [field, op, value] of filters) {
+    const useOp = op === undefined ? '==' : op
+    if (useOp === '==') {
+      params.push(field)
+      const fieldIdx = params.length
+      params.push(JSON.stringify(toJson(value) ?? null))
+      parts.push(`data -> $${fieldIdx}::text = $${params.length}::jsonb`)
+    } else if (useOp === 'array-contains') {
+      params.push(field)
+      const fieldIdx = params.length
+      params.push(JSON.stringify([toJson(value)]))
+      parts.push(`data -> $${fieldIdx}::text @> $${params.length}::jsonb`)
+    } else {
+      throw new Error(`아직 못 다루는 연산자: ${useOp}`)
+    }
+  }
+  return parts.length ? `where ${parts.join(' and ')}` : ''
+}
+
+function buildSelect(name, filters, opts) {
+  const params = []
+  const where = whereSql(filters, params)
+  let sql = `select id, data from ${table(name)} ${where}`
+  if (opts.order) {
+    const [field, dir] = opts.order
+    params.push(field)
+    sql += ` order by data -> $${params.length}::text ${dir === 'desc' ? 'desc' : 'asc'}`
+  }
+  if (opts.limit != null) {
+    params.push(opts.limit)
+    sql += ` limit $${params.length}`
+  }
+  return { sql, params }
+}
+
+/* ─────────────────────── 쓰기 ─────────────────────── */
+
+async function run(client, sql, params) {
+  const c = client || (await getPool())
+  return c.query(sql, params)
+}
+
+async function setDoc(client, name, id, data, options) {
+  const merge = options && options.merge === true
+  const json = JSON.stringify(toJson(data))
+  if (merge) {
+    // 파이어스토어의 merge 는 **얕은** 덮어쓰기입니다. || 가 바로 그겁니다
+    await run(
+      client,
+      `insert into ${table(name)} (id, data) values ($1, $2::jsonb)
+       on conflict (id) do update set data = ${table(name)}.data || excluded.data`,
+      [id, json],
+    )
+  } else {
+    await run(
+      client,
+      `insert into ${table(name)} (id, data) values ($1, $2::jsonb)
+       on conflict (id) do update set data = excluded.data`,
+      [id, json],
+    )
+  }
+}
+
+async function updateDoc(client, name, id, data) {
+  const res = await run(
+    client,
+    `update ${table(name)} set data = data || $2::jsonb where id = $1 returning id`,
+    [id, JSON.stringify(toJson(data))],
+  )
+  if (res.rowCount === 0) {
+    // 파이어스토어 update 는 문서가 없으면 던집니다. 그 차이에 기대는
+    // 자리가 있을 수 있으니 똑같이 던집니다
+    const e = new Error(`NOT_FOUND: ${name}/${id}`)
+    e.code = 5
+    throw e
+  }
+}
+
+/* ─────────────────────── 참조 ─────────────────────── */
+
+function docRef(name, id, client) {
+  return {
+    id,
+    _collection: name,
+    _id: id,
+    path: `${name}/${id}`,
+    async get() {
+      const res = await run(client, `select id, data from ${table(name)} where id = $1`, [id])
+      return snap(id, res.rows[0] || null)
+    },
+    set: (data, options) => setDoc(client, name, id, data, options),
+    update: (data) => updateDoc(client, name, id, data),
+    delete: () => run(client, `delete from ${table(name)} where id = $1`, [id]),
+  }
+}
+
+function query(name, filters, opts, client) {
+  return {
+    where: (f, op, v) => query(name, [...filters, [f, op, v]], opts, client),
+    limit: (n) => query(name, filters, { ...opts, limit: n }, client),
+    orderBy: (f, dir) => query(name, filters, { ...opts, order: [f, dir] }, client),
+    async get() {
+      const { sql, params } = buildSelect(name, filters, opts)
+      const res = await run(client, sql, params)
+      return queryResult(res.rows)
+    },
+  }
+}
+
+function randomDocId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 10)
+}
+
+function collection(name, client) {
+  return {
+    doc: (id) => docRef(name, id === undefined ? randomDocId() : id, client),
+    where: (f, op, v) => query(name, [[f, op, v]], {}, client),
+    limit: (n) => query(name, [], { limit: n }, client),
+    orderBy: (f, dir) => query(name, [], { order: [f, dir] }, client),
+    get: () => query(name, [], {}, client).get(),
+    async add(data) {
+      const id = randomDocId()
+      await setDoc(client, name, id, data)
+      return docRef(name, id, client)
+    },
+  }
+}
+
+/* ─────────────────────── 바깥에 내보내는 것 ─────────────────────── */
+
+export function getSupabaseDb() {
+  return {
+    collection: (name) => collection(name, null),
+
+    async getAll(...refs) {
+      const out = []
+      for (const r of refs) out.push(await r.get())
+      return out
+    },
+
+    /**
+     * 트랜잭션. 파이어스토어는 읽기를 먼저 다 하고 쓰기를 뒤에 몰아
+     * 하지만, 포스트그레스는 그럴 필요가 없습니다. 같은 연결 안에서
+     * 그냥 순서대로 합니다.
+     *
+     * 되돌리기(retry)는 안 합니다 — 파이어스토어가 되돌리던 자리를
+     * 여기서는 행 잠금이 막습니다.
+     */
+    async runTransaction(fn) {
+      const p = await getPool()
+      const client = await p.connect()
+      try {
+        await client.query('begin')
+        const tx = {
+          get: (ref) => docRef(ref._collection, ref._id, client).get(),
+          set: (ref, data, options) => setDoc(client, ref._collection, ref._id, data, options),
+          update: (ref, data) => updateDoc(client, ref._collection, ref._id, data),
+          delete: (ref) =>
+            run(client, `delete from ${table(ref._collection)} where id = $1`, [ref._id]),
+        }
+        const result = await fn(tx)
+        await client.query('commit')
+        return result
+      } catch (e) {
+        await client.query('rollback').catch(() => {})
+        throw e
+      } finally {
+        client.release()
+      }
+    },
+
+    /** 묶음 쓰기. 한 트랜잭션으로 보냅니다 */
+    batch() {
+      const ops = []
+      return {
+        set: (ref, data, options) => ops.push(['set', ref, data, options]),
+        update: (ref, data) => ops.push(['update', ref, data]),
+        delete: (ref) => ops.push(['delete', ref]),
+        async commit() {
+          const p = await getPool()
+          const client = await p.connect()
+          try {
+            await client.query('begin')
+            for (const [kind, ref, data, options] of ops) {
+              if (kind === 'set') await setDoc(client, ref._collection, ref._id, data, options)
+              else if (kind === 'update') await updateDoc(client, ref._collection, ref._id, data)
+              else {
+                await run(client, `delete from ${table(ref._collection)} where id = $1`, [ref._id])
+              }
+            }
+            await client.query('commit')
+          } catch (e) {
+            await client.query('rollback').catch(() => {})
+            throw e
+          } finally {
+            client.release()
+          }
+        },
+      }
+    },
+  }
+}

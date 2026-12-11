@@ -1,6 +1,7 @@
 import { initializeApp, cert, getApps } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { getStorage } from 'firebase-admin/storage'
+import { getSupabaseDb } from './supabaseDb.js'
 
 let cachedDb = null
 let cachedBucket = null
@@ -23,8 +24,23 @@ function bucketName(serviceAccount) {
  * FIREBASE_SERVICE_ACCOUNT 환경 변수(서비스 계정 키 JSON 문자열 또는 base64)를
  * 사용해 firebase-admin을 초기화하고 Firestore 인스턴스를 반환합니다.
  */
+/**
+ * 어느 데이터베이스를 쓸지.
+ *
+ * `DB_BACKEND=supabase` 면 슈퍼베이스로 갑니다. 안 적으면 지금까지처럼
+ * 파이어스토어입니다.
+ *
+ * 스위치를 여기 둔 까닭은, 서버 스물세 파일이 전부 이 함수 하나를
+ * 부르기 때문입니다. 여기서 갈아끼우면 부르는 자리는 한 줄도 안
+ * 바뀌고, 뭔가 틀어지면 환경 변수 하나로 되돌아옵니다.
+ */
 export function getAdminDb() {
   if (cachedDb) return cachedDb
+
+  if (process.env.DB_BACKEND === 'supabase') {
+    cachedDb = getSupabaseDb()
+    return cachedDb
+  }
 
   if (!getApps().length) {
     const raw = process.env.FIREBASE_SERVICE_ACCOUNT

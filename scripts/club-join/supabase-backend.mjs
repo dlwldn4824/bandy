@@ -1,0 +1,84 @@
+/**
+ * 같은 시험을 **진짜 포스트그레스**에 돌립니다.
+ *
+ * `stub-firestore.mjs` 와 같은 자리에 끼워집니다. 다른 점은 메모리 Map
+ * 대신 슈퍼베이스에 붙는다는 것뿐이고, 시험 파일은 한 줄도 안 바뀝니다.
+ *
+ * 왜 이게 필요한가: 어댑터가 「파이어스토어처럼 움직인다」는 말은
+ * 돌려 봐야 참입니다. merge 가 얕은지, update 가 없는 문서에 던지는지,
+ * 트랜잭션이 정말 되돌아가는지는 읽어서는 모릅니다. 흉내 데이터베이스가
+ * merge 를 무시해서 시험 열네 건이 엉뚱하게 틀렸던 적이 있습니다.
+ *
+ * 쓰는 법:
+ *   SUPABASE_DB_URL='postgresql://…' npm run test:club-join:supabase
+ *
+ * **빈 데이터베이스에만 돌리세요.** 시작할 때 표를 비웁니다.
+ */
+
+import { getSupabaseDb } from '../../server/lib/supabaseDb.js'
+
+const TABLES = [
+  'clubs', 'clubEvents', 'clubMembers', 'clubJoins', 'clubFollows',
+  'clubConnections', 'clubVerifications', 'eventReservations', 'bookings',
+  'profileCards', 'profileExchanges', 'chat', 'meta', 'onlineUsers',
+  'rateLimits', 'users',
+]
+
+let db = null
+
+/** 시험을 시작하기 전에 비웁니다 — 지난 회차가 남아 있으면 답이 달라집니다 */
+async function wipe() {
+  const pg = await import('pg')
+  const client = new pg.default.Client({
+    connectionString: process.env.SUPABASE_DB_URL,
+    ssl: { rejectUnauthorized: false },
+  })
+  await client.connect()
+  try {
+    const list = TABLES.map((t) => `"${t}"`).join(', ')
+    await client.query(`truncate ${list}`)
+  } finally {
+    await client.end()
+  }
+}
+
+if (!process.env.SUPABASE_DB_URL) {
+  throw new Error('SUPABASE_DB_URL 이 없습니다. 빈 시험용 데이터베이스를 가리켜야 합니다')
+}
+await wipe()
+
+export function getAdminDb() {
+  if (!db) db = getSupabaseDb()
+  return db
+}
+
+/* 사진 저장소는 이 시험의 관심사가 아닙니다 — 메모리로 흉내 냅니다 */
+const files = new Map()
+
+export function getAdminBucket() {
+  return {
+    name: 'test-bucket.firebasestorage.app',
+    file(name) {
+      return {
+        async save(bytes, opts) {
+          files.set(name, { bytes, opts })
+        },
+        async delete() {
+          files.delete(name)
+        },
+      }
+    },
+  }
+}
+
+export function mapFirestoreError(e) {
+  return String(e)
+}
+
+/** Node 가 `firebaseAdmin.js` 를 찾을 때 이 파일을 내줍니다 */
+export async function resolve(specifier, context, next) {
+  if (specifier.endsWith('firebaseAdmin.js')) {
+    return next(import.meta.url, context)
+  }
+  return next(specifier, context)
+}

@@ -1,0 +1,109 @@
+/**
+ * 파이어스토어 → 슈퍼베이스로 옮깁니다.
+ *
+ *   FIREBASE_SERVICE_ACCOUNT='…' SUPABASE_DB_URL='…' npm run db:migrate
+ *
+ * 몇 번을 돌려도 같은 결과입니다 (문서 id 로 덮어씁니다). 그래서 먼저
+ * 한 번 옮겨 두고, 옮기는 동안 들어온 것만 나중에 다시 돌리면 됩니다.
+ *
+ * 파이어스토어는 **아무것도 안 지웁니다.** 옮긴 뒤에도 그대로 있고,
+ * `DB_BACKEND` 를 지우면 바로 돌아갑니다. 되돌아갈 길을 없애고 옮기면
+ * 뭔가 틀어졌을 때 할 수 있는 게 없습니다.
+ *
+ * `--dry` 를 붙이면 세어만 보고 아무것도 안 적습니다.
+ */
+
+import pg from 'pg'
+
+const COLLECTIONS = [
+  'clubs', 'clubEvents', 'clubMembers', 'clubJoins', 'clubFollows',
+  'clubConnections', 'clubVerifications', 'eventReservations', 'bookings',
+  'profileCards', 'profileExchanges', 'chat', 'meta', 'onlineUsers',
+  'rateLimits',
+]
+
+const dry = process.argv.includes('--dry')
+
+/** 파이어스토어 Timestamp 를 ISO 글자로. 어댑터가 적는 모양과 같아야 합니다 */
+function plain(value) {
+  if (value === null || value === undefined) return null
+  if (typeof value.toDate === 'function') return value.toDate().toISOString()
+  if (value instanceof Date) return value.toISOString()
+  if (Array.isArray(value)) return value.map(plain)
+  if (typeof value === 'object') {
+    const out = {}
+    for (const [k, v] of Object.entries(value)) {
+      if (v === undefined) continue
+      out[k] = plain(v)
+    }
+    return out
+  }
+  return value
+}
+
+async function main() {
+  const { getAdminDb } = await import('../server/lib/firebaseAdmin.js')
+  // 옮기는 쪽은 언제나 파이어스토어를 읽어야 합니다
+  if (process.env.DB_BACKEND === 'supabase') {
+    throw new Error('DB_BACKEND=supabase 인 채로는 옮길 수 없습니다. 그 변수를 빼고 돌리세요')
+  }
+  const fs = getAdminDb()
+
+  let client = null
+  if (!dry) {
+    if (!process.env.SUPABASE_DB_URL) throw new Error('SUPABASE_DB_URL 이 없습니다')
+    client = new pg.Client({
+      connectionString: process.env.SUPABASE_DB_URL,
+      ssl: { rejectUnauthorized: false },
+    })
+    await client.connect()
+  }
+
+  const tally = []
+  try {
+    for (const name of COLLECTIONS) {
+      const snap = await fs.collection(name).get()
+      let moved = 0
+      let skipped = 0
+
+      for (const doc of snap.docs) {
+        const data = plain(doc.data() || {})
+
+        /*
+          onlineUsers 는 문서 이름이 전화번호입니다. 그대로 옮기면 새
+          데이터베이스에서도 사람 전화번호가 키로 남습니다. 옛 기능의
+          찌꺼기라 아예 안 옮깁니다.
+        */
+        if (name === 'onlineUsers') {
+          skipped += 1
+          continue
+        }
+
+        if (!dry) {
+          await client.query(
+            `insert into "${name}" (id, data) values ($1, $2::jsonb)
+             on conflict (id) do update set data = excluded.data`,
+            [doc.id, JSON.stringify(data)],
+          )
+        }
+        moved += 1
+      }
+
+      tally.push({ name, moved, skipped })
+      const note = skipped ? ` (${skipped}건 건너뜀)` : ''
+      console.log(`  ${name.padEnd(20)} ${String(moved).padStart(5)}건${note}`)
+    }
+  } finally {
+    if (client) await client.end()
+  }
+
+  const total = tally.reduce((n, t) => n + t.moved, 0)
+  console.log(`\n${dry ? '세어만 봤습니다' : '옮겼습니다'} — 모두 ${total}건`)
+  if (dry) console.log('실제로 옮기려면 --dry 를 빼고 다시 돌리세요.')
+  else console.log('파이어스토어는 그대로 있습니다. 되돌리려면 DB_BACKEND 를 지우세요.')
+}
+
+main().catch((e) => {
+  console.error('\n못 옮겼습니다:', e.message)
+  process.exit(1)
+})

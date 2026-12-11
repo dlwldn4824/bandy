@@ -26,12 +26,18 @@ export const CLUB_INDEX_DOC = 'clubIndex'
 export async function rememberUniversity(db, university) {
   const name = typeof university === 'string' ? university.trim().slice(0, 60) : ''
   if (!name) return
+  /*
+    전에는 FieldValue.arrayUnion 을 썼습니다. 그건 파이어스토어만 아는
+    물건이라, 데이터베이스를 바꾸면 여기만 조용히 안 됩니다. 읽고 더해서
+    적습니다 — 집계라 둘이 동시에 들어와 하나 빠져도 괜찮습니다.
+  */
   try {
-    const { FieldValue } = await import('firebase-admin/firestore')
-    await db
-      .collection(META_COLLECTION)
-      .doc(CLUB_INDEX_DOC)
-      .set({ universities: FieldValue.arrayUnion(name) }, { merge: true })
+    const ref = db.collection(META_COLLECTION).doc(CLUB_INDEX_DOC)
+    const snap = await ref.get()
+    const before = (snap.exists && snap.data()?.universities) || []
+    if (Array.isArray(before) && before.includes(name)) return
+    const next = Array.isArray(before) ? [...before, name] : [name]
+    await ref.set({ universities: next }, { merge: true })
   } catch {
     /* 집계는 거들기만 합니다 */
   }

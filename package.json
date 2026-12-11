@@ -12,7 +12,9 @@
     "preview": "vite preview",
     "prebuild": "node scripts/build-legal-pages.mjs",
     "check:routes": "node scripts/check-routes.mjs",
-    "test:club-join": "node --import ./scripts/club-join/register.mjs scripts/club-join/test.mjs"
+    "test:club-join": "node --import ./scripts/club-join/register.mjs scripts/club-join/test.mjs",
+    "test:club-join:supabase": "node --import ./scripts/club-join/register-supabase.mjs scripts/club-join/test.mjs",
+    "db:migrate": "node scripts/migrate-to-supabase.mjs"
   },
   "dependencies": {
     "@emailjs/browser": "^4.4.1",
@@ -28,6 +30,7 @@
     "lenis": "^1.3.3",
     "motion": "^14.14.0",
     "nodemailer": "^10.6.6",
+    "pg": "^8.23.1",
     "qrcode.react": "^4.2.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
