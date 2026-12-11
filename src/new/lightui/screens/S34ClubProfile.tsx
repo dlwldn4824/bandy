@@ -263,7 +263,7 @@ const S34ClubProfile = () => {
           <div className="s34__videos">
             <span className="lui-field__label">대표 영상</span>
             <p className="s34__hint">
-              유튜브 주소를 붙여 넣으세요. 여섯 개까지 걸 수 있고, 맨 앞 것이 표지로 섭니다.
+              유튜브 주소를 붙여 넣으세요. 여섯 개까지 등록할 수 있고, 맨 앞 영상이 표지가 됩니다.
             </p>
             {videos.length > 0 && (
               <div className="s34__vlist">
@@ -317,7 +317,7 @@ const S34ClubProfile = () => {
                     setVideoBox('')
                   }}
                 >
-                  걸기
+                  등록
                 </button>
               </div>
             )}
