@@ -64,6 +64,7 @@ const S11Deposits = () => {
   // 확인을 누르면 그만큼 「입금 완료」 쪽으로 옮겨 갑니다
   const movedToPaid = live.filter((r) => confirmed.includes(r.name) || r.state === '입금 확인됨')
   const refunded = demo ? d.refunded : []
+  const expired = demo ? d.expired : []
   const paid = demo
     ? [
         ...movedToPaid.map((r) => ({ ...r, reported: false, state: '입금 완료' })),
@@ -144,12 +145,13 @@ const S11Deposits = () => {
               )}
 
               <div className="s11__gap-26" />
+              {/* 적어 둔 「1건」 을 적고 있었습니다 — 아래 줄에서 셉니다 */}
               <div className="s11__sec">
                 <span className="s11__sec-title">기한이 지난 예매</span>
-                <span className="s11__sec-aside">{demo ? d.expiredCount : '0건'}</span>
+                <span className="s11__sec-aside">{expired.length}건</span>
               </div>
               <div className="s11__gap-6" />
-              {(demo ? d.expired : []).map((row) => (
+              {expired.map((row) => (
                 <Row key={row.name} row={row} />
               ))}
             </>
@@ -157,9 +159,11 @@ const S11Deposits = () => {
 
           {filter === 'paid' && (
             <>
+              {/* 「최근 3건만 보여 줍니다」 라고 적혀 있었습니다. 세 건이라고
+                  말해 놓고 다섯 줄이 서는 날이 있었습니다 — 센 수를 적습니다 */}
               <div className="s11__sec">
                 <span className="s11__sec-title">입금이 끝난 예매</span>
-                <span className="s11__sec-aside">{d.paidMore}</span>
+                <span className="s11__sec-aside">{paid.length}건</span>
               </div>
               <div className="s11__gap-6" />
               {paid.length === 0 ? (

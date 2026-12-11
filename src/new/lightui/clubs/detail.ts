@@ -81,6 +81,7 @@ function toDetail(c: ServerClub): ClubDetail {
     about: c.intro || c.tagline || '',
     videos: Array.isArray(c.videos) ? c.videos : [],
     upcoming: null,
+    upcomingAll: [],
     past: [],
     pastCount: 0,
   }
@@ -144,7 +145,8 @@ async function loadEvents(clubId: string) {
     body: JSON.stringify({ action: 'list', clubId, includePast: true, limit: 100 }),
   })
   const data = JSON.parse(await res.text()) as { ok?: boolean; events?: ServerEvent[] }
-  if (!data.ok || !Array.isArray(data.events)) return { upcoming: null, past: [], pastCount: 0 }
+  if (!data.ok || !Array.isArray(data.events))
+    return { upcoming: null, upcomingAll: [], past: [], pastCount: 0 }
 
   const now = Date.now()
   const sorted = [...data.events].sort((a, b) => (a.startsAt || 0) - (b.startsAt || 0))
@@ -152,14 +154,18 @@ async function loadEvents(clubId: string) {
   const done = sorted.filter((e) => (e.startsAt || 0) < now).reverse()
 
   const next = ahead[0]
+  const card = (e: ServerEvent, past: boolean) => ({
+    id: e.id,
+    thumb: e.poster || '',
+    title: e.title || '',
+    sub: eventSub(e, past),
+  })
   return {
-    upcoming: next
-      ? { id: next.id, thumb: next.poster || '', title: next.title || '', sub: eventSub(next, false) }
-      : null,
-    past: done
-      .slice(0, 6)
-      // 포스터를 안 들고 오면 지난 공연이 글자 줄로만 남습니다
-      .map((e) => ({ id: e.id, thumb: e.poster || '', title: e.title || '', sub: eventSub(e, true) })),
+    upcoming: next ? card(next, false) : null,
+    // 하나만 돌려주면 화면이 「다가오는 공연 1」 이라고 적습니다 — 전부 줍니다
+    upcomingAll: ahead.map((e) => card(e, false)),
+    // 포스터를 안 들고 오면 지난 공연이 글자 줄로만 남습니다
+    past: done.slice(0, 6).map((e) => card(e, true)),
     pastCount: done.length,
   }
 }

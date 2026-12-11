@@ -18,6 +18,9 @@ import { useRole } from '../auth/role.ts'
 import { useMembership } from '../auth/membership.ts'
 import { useMembers, fetchLeavePlan, type LeavePlan } from '../auth/members.ts'
 import { useClubJoin } from '../auth/clubJoin.ts'
+import { useFollows } from '../clubs/follows.ts'
+import { useLikes } from '../likes.ts'
+import { useMyTickets } from '../shows/myTickets.ts'
 import { isDemoUser } from '../clubs/owner.ts'
 import { myTickets } from '../../mocks/bandyLight.ts'
 import { membersCopy } from '../../mocks/bandyLight.ts'
@@ -117,6 +120,22 @@ const S14Me = () => {
   const sent = useClubJoin()
   /** 예매·찜·팔로우는 사람에게 붙습니다 — 적어 둔 수는 데모 계정 것입니다 */
   const mine = isDemoUser()
+  /**
+   * 「예매 · 찜 · 팔로우」 세 줄.
+   *
+   * 셋 다 적어 둔 수(`me.booking`)를 그대로 보여 주고 있었습니다. 팔로우한
+   * 동아리가 둘인 사람에게도 0 이 떴고(적어 둔 8 은 데모 계정 것이라 가려
+   * 놓고 그 자리를 0 으로 채웠습니다), 예매가 셋인 사람에게도 0건이었습니다.
+   * 셋 다 실제로 세는 데서 가져옵니다.
+   *
+   * 가는 곳도 셋이 모두 내 티켓이었습니다 — 제목이 약속하는 곳으로 갑니다.
+   */
+  const { following } = useFollows()
+  const { count: likeCount } = useLikes()
+  const serverTickets = useMyTickets()
+  const ticketCount =
+    (serverTickets.state === 'done' ? serverTickets.tickets.length : 0) +
+    (mine ? myTickets.items.length : 0)
   const [delOpen, setDelOpen] = useState(false)
   const { count: blockedCount } = useBlocked()
   const [soon, setSoon] = useState<{ title: string; text: string } | null>(null)
@@ -274,22 +293,25 @@ const S14Me = () => {
           <div className="s14__gap-26" />
           <SectionHeader title="예매" />
           <div className="lui-card s14__menu">
-            {/* 「예매 내역 12건」 도 적어 둔 값이라, 티켓이 없는 사람에게도
-                12건이라고 말했습니다. 목록에서 셉니다 (clubs/owner.ts) */}
-            {me.booking.map((row) => (
-              <MenuRow
-                key={row.title}
-                title={row.title}
-                value={
-                  row.title === '예매 내역'
-                    ? `${mine ? myTickets.items.length : 0}건`
-                    : mine
-                      ? row.value
-                      : '0'
-                }
-                onClick={() => navigate(P.tickets)}
-              />
-            ))}
+            {/* 적어 둔 수(`me.booking`)가 아니라 센 수입니다. 하나도 없으면
+                「0건」 보다 「없음」 이 읽기 쉽습니다 — 아래 「차단한 사람」 과
+                같은 규칙입니다 */}
+            <MenuRow
+              title="예매 내역"
+              value={ticketCount > 0 ? `${ticketCount}건` : '없음'}
+              onClick={() => navigate(P.tickets)}
+            />
+            <MenuRow
+              title="찜한 공연"
+              value={likeCount > 0 ? `${likeCount}개` : '없음'}
+              onClick={() => navigate(P.likes)}
+            />
+            {/* 팔로우한 동아리는 동아리 탭에 모여 있습니다 */}
+            <MenuRow
+              title="팔로우한 동아리"
+              value={following.length > 0 ? `${following.length}곳` : '없음'}
+              onClick={() => navigate(P.clubs)}
+            />
           </div>
 
           <div className="s14__gap-26" />

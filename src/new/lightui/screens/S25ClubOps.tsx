@@ -193,8 +193,11 @@ const RecruitTab = () => {
               <br />
               {club.lines[1]}
             </span>
-            <Button variant="ghost" onClick={() => navigate(P.club(club.name))}>
-              제안
+            {/* 단추에 「제안」 이라고 적어 놓고 동아리 페이지로 보냈습니다.
+                제안을 보내는 길은 모집 글(S5)뿐이라, 하는 일에 이름을
+                맞춥니다. id 도 이름이 아니라 동아리 id 를 씁니다 */}
+            <Button variant="ghost" onClick={() => navigate(P.club(club.id))}>
+              동아리 보기
             </Button>
           </div>
         ))}
@@ -471,8 +474,10 @@ const SentTab = () => {
       <button type="button" className="lui-card l2-more" onClick={() => navigate(P.search)}>
         <span className="l2-more__plus">+</span>
         <span className="l2-post__who">
-          <span className="l2-post__club">{sent.more?.title ?? '함께 공연할 팀 찾기'}</span>
-          <span className="l2-post__clubsub">{sent.more?.sub ?? '동아리를 찾아 제안을 보냅니다'}</span>
+          <span className="l2-post__club">{sent.more?.title ?? '다른 동아리 찾아보기'}</span>
+          <span className="l2-post__clubsub">
+            {sent.more?.sub ?? '등록된 동아리를 이름으로 찾습니다'}
+          </span>
         </span>
         <Icon name="chevron-right" size={18} className="l2-more__chev" />
       </button>

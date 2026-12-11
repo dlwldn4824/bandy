@@ -38,6 +38,7 @@ import S3Search from './screens/S3Search.tsx'
 import S7Tickets from './screens/S7Tickets.tsx'
 import S8Notifications from './screens/S8Notifications.tsx'
 import S14Me from './screens/S14Me.tsx'
+import S24Likes from './screens/S24Likes.tsx'
 import S20Legal from './screens/S20Legal.tsx'
 import S21Email from './screens/S21Email.tsx'
 import S22Blocked from './screens/S22Blocked.tsx'
@@ -178,6 +179,7 @@ export const lightUiRoutes = [
   <Route key="ui-kakao-return" path="/ui/auth/kakao" element={<S1cKakaoReturn />} />,
   <Route key="ui-search" path="/ui/search" element={<S3Search />} />,
   <Route key="ui-tickets" path="/ui/tickets" element={<S7Tickets />} />,
+  <Route key="ui-likes" path="/ui/likes" element={<S24Likes />} />,
   <Route key="ui-notis" path="/ui/notifications" element={<S8Notifications />} />,
   <Route key="ui-me" path="/ui/me" element={<S14Me />} />,
   <Route key="ui-invite" path="/ui/invite" element={<S15Invite />} />,
