@@ -1059,3 +1059,18 @@ textarea.lui-input {
     font-size: 16px;
   }
 }
+
+/* 배포된 곳에서 데모를 켜 둔 동안 — 눈에 띄어야 제 몫을 합니다 */
+.lui-demobar {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  background: #17181c;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-align: center;
+  padding: 7px 12px;
+}
+.lui-demobar a { color: #fff; text-decoration: underline; }

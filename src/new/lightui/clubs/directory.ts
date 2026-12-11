@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { DEMO } from '../demo.ts'
 import { knownClubs, type KnownClub } from '../../mocks/auth.ts'
 
 /**
@@ -38,6 +39,9 @@ function merge(server: KnownClub[]): KnownClub[] {
   const ids = new Set(server.map((c) => c.id))
   const names = new Set(server.map((c) => `${c.name}/${c.school ?? ''}`))
   // 서버 것을 먼저 — 같은 동아리가 양쪽에 있으면 서버 쪽이 참입니다
+  // 적어 둔 아홉 곳은 데모에서만 섞습니다. 배포된 곳에서 섞으면 받아 줄
+  // 운영진이 없는 동아리로 신청이 갑니다.
+  if (!DEMO) return server
   return [...server, ...knownClubs.filter((c) => !ids.has(c.id) && !names.has(`${c.name}/${c.school ?? ''}`))]
 }
 
@@ -45,7 +49,7 @@ function merge(server: KnownClub[]): KnownClub[] {
 let cache: KnownClub[] | null = null
 
 export function useClubDirectory(): KnownClub[] {
-  const [clubs, setClubs] = useState<KnownClub[]>(cache ?? knownClubs)
+  const [clubs, setClubs] = useState<KnownClub[]>(cache ?? (DEMO ? knownClubs : []))
 
   useEffect(() => {
     if (cache) return

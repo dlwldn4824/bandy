@@ -9,6 +9,7 @@ import ListRow from '../components/ListRow.tsx'
 import { P } from '../paths.ts'
 import { connections as c } from '../../mocks/bandyLight.ts'
 import { useMembership } from '../auth/membership.ts'
+import { DEMO } from '../demo.ts'
 import ConnectionGraph from '../components/ConnectionGraph.tsx'
 import Sheet from '../components/Sheet.tsx'
 import Button from '../components/Button.tsx'
@@ -30,7 +31,7 @@ const C1Connections = () => {
   const navigate = useNavigate()
   const { membership } = useMembership()
   /** 기록이 생기면 여기에 들어옵니다 — 지금은 만드는 길이 없습니다 */
-  const rows: typeof c.list = []
+  const rows: typeof c.list = DEMO ? c.list : []
   const owner = membership?.kind === 'club' ? membership.clubName : ''
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [saving, setSaving] = useState(false)

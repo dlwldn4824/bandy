@@ -228,15 +228,24 @@ export interface KnownClub {
 }
 
 /**
- * 등록된 동아리 — **서버에서 옵니다** (`lightui/clubs/directory.ts`).
+ * 적어 둔 동아리 — **데모에서만 씁니다** (`lightui/demo.ts`).
  *
- * 전에는 아홉 곳을 적어 뒀습니다. 멜로딕·블루노트·렉사 같은 이름이었고,
- * 실제로 쓰는 사람에게는 「우리 학교 동아리」 로 보였습니다. 그중 하나로
- * 참여 신청을 보내면 받아 줄 운영진이 없어서 영영 기다립니다.
- *
- * 비워 둡니다. 동아리는 등록한 사람이 생기는 대로 서버 목록에 섭니다.
+ * 배포된 곳에서는 `clubs/directory.ts` 가 이 목록을 섞지 않습니다. 멜로딕·
+ * 블루노트·렉사로 참여 신청을 보내면 받아 줄 운영진이 없어서 영영
+ * 기다립니다. 실제 목록은 서버에서 옵니다.
  */
-export const knownClubs: KnownClub[] = []
+export const knownClubs: KnownClub[] = [
+  { id: 'melodic', name: '멜로딕', school: '광운대학교', members: 18, since: '2008', code: 'MELODIC26' },
+  { id: 'bluenote', name: '블루노트', school: '광운대학교', members: 12, since: '2015', code: 'BLUENOTE26' },
+  { id: 'lexa', name: '렉사', school: '한양대학교', members: 24, since: '2011', code: 'LEXA26' },
+  { id: 'harmonic', name: '하모닉', school: '삼육대학교', members: 15, since: '2013', code: 'HARMONIC26' },
+  { id: 'acappella', name: '아카펠라', school: '서울여자대학교', members: 11, since: '2017', code: 'ACAPPELLA26' },
+  { id: 'soriul', name: '소리울', school: '서울여자대학교', members: 9, since: '2019', code: 'SORIUL26' },
+  { id: 'sonareum', name: '손아름', school: '인덕대학교', members: 14, since: '2012', code: 'SONAREUM26' },
+  // 학교가 없는 동아리도 있습니다 — 연합 · 직장인 · 지역 밴드
+  { id: 'nowon-union', name: '노원 연합밴드', school: null, area: '노원 연합', members: 31, since: '2020', code: 'NOWON26' },
+  { id: 'after6', name: '애프터식스', school: null, area: '직장인 밴드 · 공릉', members: 8, since: '2022', code: 'AFTER626' },
+]
 
 const normalize = (v: string) => v.replace(/\s+/g, '').toLowerCase()
 

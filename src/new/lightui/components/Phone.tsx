@@ -1,5 +1,6 @@
 import { ReactNode, useEffect } from 'react'
 import { applyTheme, useTheme } from '../theme.ts'
+import { DEMO_IS_LOUD } from '../demo.ts'
 import '../styles/base.css'
 
 /**
@@ -29,6 +30,14 @@ const Phone = ({ children, className }: PhoneProps) => {
 
   return (
     <div className={`lui${className ? ` ${className}` : ''}`}>
+      {/* 배포된 곳에서 ?demo=1 로 켜 둔 동안에는 그렇다고 적습니다.
+          적어 두지 않으면, 보여 주려고 켠 것을 보고 「공연이 42건이나
+          올라와 있네」 라고 읽습니다. */}
+      {DEMO_IS_LOUD && (
+        <div className="lui-demobar">
+          적어 둔 데이터로 보는 중 · <a href="?demo=0">끄기</a>
+        </div>
+      )}
       {children}
     </div>
   )

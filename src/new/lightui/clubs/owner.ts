@@ -1,20 +1,35 @@
+import { useMembership } from '../auth/membership.ts'
+import { getSession } from '../auth/kakao.ts'
+import { mockKakaoUser } from '../../mocks/auth.ts'
+import { DEMO } from '../demo.ts'
+
 /**
- * **데모는 꺼졌습니다.**
+ * 적어 둔 목에는 주인이 없습니다.
  *
- * 공연 42건·부원 다섯·입금 35건·정산 694,000원은 전부 적어 둔 값이었고,
- * 멜로딕 것이었습니다. 실제로 쓰는 사람에게 남의 숫자가 보이면 그 QR 을
- * 입구에서 내밀고, 그 계좌로 입금을 기다립니다.
+ * 공연 42건·부원 다섯·입금 35건·정산 694,000원은 전부 **멜로딕 것**인데
+ * 어디에도 그렇게 적혀 있지 않습니다. 그래서 블루노트를 새로 만들어
+ * 들어가면 남의 예매 42건이 내 운영 화면에 뜹니다.
  *
- * 함수를 지우지 않고 `false` 로 둡니다 — 호출하는 자리가 스무 곳이라
- * 한꺼번에 들어내면 어느 화면이 왜 비었는지 알 수 없게 됩니다. 빈 화면에
- * 쓸 말은 아래 `freshClub`·`freshVenue` 에 있습니다.
+ * 목을 동아리별로 늘리는 대신 **주인을 한 줄 적습니다.** 그리고 그 전에,
+ * 데모가 켜져 있는지부터 봅니다 — 배포된 곳에서는 꺼져 있습니다(`demo.ts`).
  */
+
+/** 적어 둔 목이 누구 것인지 */
+const DEMO_CLUB_ID = 'melodic'
+const DEMO_VENUE = '라디오가가'
+
+/** 지금 보고 있는 사람이 그 동아리 사람인가 */
 export function useIsDemoClub() {
-  return false
+  const { membership } = useMembership()
+  if (!DEMO) return false
+  return membership?.kind !== 'venue' && (membership?.clubId ?? DEMO_CLUB_ID) === DEMO_CLUB_ID
 }
 
 export function useIsDemoVenue() {
-  return false
+  const { membership } = useMembership()
+  if (!DEMO) return false
+  if (membership?.kind !== 'venue') return true
+  return membership.clubName === DEMO_VENUE
 }
 
 /** 갓 만든 동아리가 보게 되는 말 */
@@ -41,10 +56,12 @@ export const freshVenue = {
 /**
  * 티켓은 **사람** 것입니다.
  *
- * 적어 둔 티켓 다섯 장은 데모 계정(이지우) 것이었습니다. 어제 가입한
- * 사람에게 티켓이 없는 건 사실입니다 — 남의 티켓을 보여 주면 그 QR 을
- * 입구에서 내밀게 됩니다.
+ * 적어 둔 티켓 다섯 장은 데모 계정(이지우) 것입니다. 어제 가입한 사람에게
+ * 티켓이 없는 건 사실입니다 — 남의 티켓을 보여 주면 그 QR 을 입구에서
+ * 내밀게 됩니다.
  */
 export function isDemoUser() {
-  return false
+  if (!DEMO) return false
+  const me = getSession()
+  return me === null || me.id === mockKakaoUser.id
 }
