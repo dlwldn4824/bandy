@@ -105,13 +105,27 @@ export function getMyShow(id: string): MyShow | null {
 
 let loadedFor = ''
 
-/** 우리 동아리 공연을 서버에서 받아 옵니다 */
+/**
+ * 우리 동아리 공연을 서버에서 받아 옵니다.
+ *
+ * includePast 를 줍니다. 안 주면 서버가 지난 공연을 빼고 주는데, 그건
+ * 관객이 보는 목록의 규칙입니다. 공연 관리는 운영진이 자기가 한 일을
+ * 보는 자리라, 끝난 공연이 거기서 사라지면 안 됩니다.
+ *
+ * 실제로 Melodic 은 올린 공연 넷이 다 지난 것이어서, 공연 관리가
+ * 「아직 올린 공연이 없어요」로 떴습니다. 노을은 앞으로 올 공연이 하나
+ * 있어서 그것만 보였습니다. 정산도 후기도 끝난 뒤에 하는 일인데
+ * 끝나자마자 목록에서 빠졌습니다.
+ */
 export async function loadMyShows(force = false) {
   const clubId = myClubId()
   if (!clubId) return
   if (loadedFor === clubId && !force) return
   try {
-    const data = await callEvents<{ events?: ServerEvent[] }>('list', { clubId })
+    const data = await callEvents<{ events?: ServerEvent[] }>('list', {
+      clubId,
+      includePast: true,
+    })
     const mine = (data.events ?? []).map(fromServer).filter((s) => s.clubId === clubId)
     // 동아리를 둘 운영하면 둘 다 들고 있어야 하니, 다른 동아리 것은 그대로 둡니다
     current = [...current.filter((s) => s.clubId !== clubId), ...mine]
