@@ -1,7 +1,3 @@
-import { useEffect, useState } from 'react'
-import { callEvents } from '../auth/bandyApi.ts'
-import { getSession } from '../auth/kakao.ts'
-
 /**
  * 내가 예매한 것을 서버에서 받아 옵니다.
  *
@@ -27,46 +23,18 @@ export interface ServerTicket {
   venueName?: string
 }
 
-type Load =
-  | { state: 'off' }
-  | { state: 'loading' }
-  | { state: 'done'; tickets: ServerTicket[] }
-
-export function useMyTickets(): Load {
-  const [load, setLoad] = useState<Load>({ state: 'off' })
-
-  const session = getSession()
-  const name = session?.nickname ?? ''
-  const phone = session?.phone ?? ''
-
-  useEffect(() => {
-    // 이름과 번호가 둘 다 있어야 찾을 수 있습니다
-    if (!name.trim() || (phone || '').replace(/\D/g, '').length < 9) {
-      setLoad({ state: 'off' })
-      return
-    }
-    let alive = true
-    setLoad({ state: 'loading' })
-    const run = async () => {
-      try {
-        const data = await callEvents<{ reservations?: ServerTicket[] }>('my-reservations', {
-          name,
-          phone,
-        })
-        if (alive) setLoad({ state: 'done', tickets: data.reservations ?? [] })
-      } catch {
-        // 서버가 안 닿아도 화면은 떠야 합니다 — 적어 둔 것이 있으면 그게 보입니다
-        if (alive) setLoad({ state: 'off' })
-      }
-    }
-    void run()
-    return () => {
-      alive = false
-    }
-  }, [name, phone])
-
-  return load
-}
+/**
+ * 받아 오는 자리는 `tickets/reservations.ts` 하나입니다.
+ *
+ * 여기에도 같은 조회(`useMyTickets`)가 있었습니다. 두 군데서 부르면 화면
+ * 하나가 같은 것을 두 번 묻고, 둘의 답이 다를 때(한쪽은 못 받았을 때)
+ * 어느 쪽을 그릴지 정해진 데가 없습니다. 그래서 조회는 그쪽으로 모으고,
+ * 여기는 **화면 글자 만드는 함수**만 남겼습니다 — 모양을 거기서 다시
+ * 짜면 같은 줄이 두 가지 모양으로 뜹니다.
+ *
+ * 서버가 **이름과 번호**로 찾는 것은 그대로입니다 (`my-reservations`).
+ * 로그인을 안 봅니다 — 계정 없이 예매하는 길을 열어 두었기 때문입니다.
+ */
 
 const DAY = ['일', '월', '화', '수', '목', '금', '토']
 

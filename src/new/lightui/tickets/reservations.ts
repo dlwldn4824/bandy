@@ -1,0 +1,445 @@
+import { useEffect, useSyncExternalStore } from 'react'
+import { callEvents, JoinApiError, NoServerError } from '../auth/bandyApi.ts'
+import { getSession } from '../auth/kakao.ts'
+import { set as setTicketState, type PayState } from '../pay/ticketState.ts'
+
+/**
+ * 관객의 예매. **서버에 남습니다.**
+ *
+ * 한동안 예매가 기기에만 적혔습니다. 그래서 이렇게 됐습니다.
+ *
+ *   관객이 예매해도 → 운영진은 누가 왔는지 영영 모릅니다
+ *   브라우저 기록을 지우면 → 티켓이 통째로 사라집니다
+ *   폰을 바꾸면 → 어제 산 티켓을 찾을 길이 없습니다
+ *
+ * 서버 쪽 길은 처음부터 있었고 부르는 데가 없었습니다. 여기가 그 자리입니다.
+ *
+ * 기기에 베껴 두는 것은 그대로 둡니다 — 화면을 열자마자 그릴 것이 있어야
+ * 티켓이 한 번 비었다가 차지 않습니다. **참은 서버 쪽입니다.** 그래서 서버가
+ * 안 될 때 만든 사본에는 `pending` 을 세워 두고, 화면이 그걸 숨기지 않습니다.
+ * 올라간 척하면 관객은 예매된 줄 알고 공연장에 옵니다.
+ *
+ * 신원은 **이름과 연락처**입니다 (서버 `handleMyReservations`·`handleCancel`).
+ * 로그인 쪽지가 아닙니다 — 로그인 없이도 예매되는 길을 열어 두었기
+ * 때문입니다. 그래서 예매할 때 적은 이름과 연락처를 들고 있다가 그걸로
+ * 다시 찾습니다. 그 둘이 같으면 다른 기기에서도 같은 티켓이 보입니다.
+ */
+
+/** 서버가 돌려주는 예매 한 건 (`serializeReservation`) */
+interface ServerReservation {
+  id: string
+  eventId?: string
+  eventTitle?: string
+  clubId?: string
+  clubName?: string
+  name?: string
+  phone?: string
+  headcount?: number
+  payState?: string
+  startsAt?: number | null
+  createdAt?: number | null
+}
+
+export interface Reservation {
+  /** 서버가 준 예매 번호. 아직 못 올린 사본은 `device:<공연>` 입니다 */
+  id: string
+  eventId: string
+  eventTitle: string
+  clubId: string
+  clubName: string
+  name: string
+  phone: string
+  headcount: number
+  payState: PayState
+  /** 공연 시각 (밀리초). 모르면 0 */
+  startsAt: number
+  createdAt: number
+  /** 아직 서버에 안 올라간 기기 사본 — 화면에 그대로 적습니다 */
+  pending?: boolean
+  /** 서버가 거절한 까닭 (마감·매진 등). 사본을 지우기 전에 알려 줍니다 */
+  failed?: string
+}
+
+/** 예매할 때 적은 이름과 연락처 — 이 둘이 티켓을 찾는 열쇠입니다 */
+export interface Booker {
+  name: string
+  phone: string
+}
+
+const KEY = 'bandy.lightui.reservations'
+const BOOKER_KEY = 'bandy.lightui.booker'
+
+const PAY_STATES: PayState[] = ['waiting', 'reported', 'confirmed', 'entered', 'cancelled']
+
+const digits = (phone: string) => String(phone ?? '').replace(/\D/g, '')
+
+/** 서버에 못 걸었을 때 — 부르는 쪽이 기기 사본으로 물러납니다 */
+export class BusyError extends Error {
+  constructor() {
+    super('busy')
+    this.name = 'BusyError'
+  }
+}
+
+function toPayState(value: unknown): PayState {
+  return PAY_STATES.includes(value as PayState) ? (value as PayState) : 'waiting'
+}
+
+function fromServer(r: ServerReservation): Reservation {
+  return {
+    id: r.id,
+    eventId: r.eventId || '',
+    eventTitle: r.eventTitle || '',
+    clubId: r.clubId || '',
+    clubName: r.clubName || '',
+    name: r.name || '',
+    phone: digits(r.phone || ''),
+    headcount: r.headcount && r.headcount > 0 ? r.headcount : 1,
+    payState: toPayState(r.payState),
+    startsAt: r.startsAt || 0,
+    createdAt: r.createdAt || 0,
+  }
+}
+
+interface Snapshot {
+  items: Reservation[]
+  /** 서버에 못 물어봤습니다 — 지금 보이는 건 기기 사본뿐입니다 */
+  offline: boolean
+}
+
+function read(): Reservation[] {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (raw) return JSON.parse(raw) as Reservation[]
+  } catch {
+    /* 사생활 보호 모드 등 */
+  }
+  return []
+}
+
+let current: Snapshot = { items: read(), offline: false }
+let snapshot = current
+const listeners = new Set<() => void>()
+
+function publish() {
+  snapshot = current
+  try {
+    localStorage.setItem(KEY, JSON.stringify(current.items))
+  } catch {
+    /* 저장이 막혀도 이번 세션 동안은 동작합니다 */
+  }
+  listeners.forEach((fn) => fn())
+}
+
+function subscribe(fn: () => void) {
+  listeners.add(fn)
+  return () => {
+    listeners.delete(fn)
+  }
+}
+
+const get = () => snapshot
+
+function put(next: Reservation) {
+  current = {
+    ...current,
+    items: [...current.items.filter((r) => r.eventId !== next.eventId), next],
+  }
+  publish()
+}
+
+function drop(eventId: string) {
+  current = { ...current, items: current.items.filter((r) => r.eventId !== eventId) }
+  publish()
+}
+
+export function getBooker(): Booker | null {
+  try {
+    const raw = localStorage.getItem(BOOKER_KEY)
+    if (raw) {
+      const saved = JSON.parse(raw) as Booker
+      if (saved?.name && digits(saved.phone).length >= 9) {
+        return { name: saved.name.trim(), phone: digits(saved.phone) }
+      }
+    }
+  } catch {
+    /* 사생활 보호 모드 등 */
+  }
+  /**
+   * 적어 둔 것이 없으면 로그인에서 가져옵니다. 로그인한 사람의 티켓이
+   * 다른 기기에서도 보여야 하는데, 그 기기에는 예매할 때 적은 것이
+   * 없습니다. 이름은 닉네임, 연락처는 예매할 때 저장해 둔 값입니다.
+   */
+  const me = getSession()
+  const phone = digits(me?.phone ?? '')
+  if (me?.nickname && phone.length >= 9) return { name: me.nickname.trim(), phone }
+  return null
+}
+
+export function saveBooker(who: Booker) {
+  try {
+    localStorage.setItem(
+      BOOKER_KEY,
+      JSON.stringify({ name: who.name.trim(), phone: digits(who.phone) }),
+    )
+  } catch {
+    /* 저장이 막히면 이번 탭에서만 다시 묻습니다 */
+  }
+}
+
+/** 같은 예매가 두 번 들어가지 않게 — 같은 공연·같은 연락처는 한 번만 보냅니다 */
+const inFlight = new Set<string>()
+
+interface ReserveInput {
+  eventId: string
+  name: string
+  phone: string
+  headcount: number
+  /** 관객이 속한 동아리 — 교류로 들어온 관객인지 세는 데 씁니다 */
+  sourceClubId?: string
+  /** 서버에 못 올렸을 때 사본에 적어 둘 것 */
+  eventTitle?: string
+  startsAt?: number
+}
+
+/** 서버에만 보냅니다. 못 걸면 `NoServerError` 가 그대로 올라옵니다 */
+async function sendReserve(input: ReserveInput): Promise<Reservation> {
+  const phone = digits(input.phone)
+  const name = input.name.trim()
+  const key = `${input.eventId}|${phone}`
+  if (inFlight.has(key)) throw new BusyError()
+  inFlight.add(key)
+  try {
+    const data = await callEvents<{ reservation?: ServerReservation }>('reserve', {
+      eventId: input.eventId,
+      name,
+      phone,
+      headcount: input.headcount,
+      ...(input.sourceClubId ? { sourceClubId: input.sourceClubId } : {}),
+    })
+    if (!data.reservation) throw new JoinApiError('no_reservation')
+    const saved = fromServer(data.reservation)
+    put(saved)
+    // 서버가 말한 상태를 기기 사본에도 옮겨 둡니다 — QR 은 이 값으로 열립니다
+    setTicketState(saved.eventId, saved.payState)
+    return saved
+  } finally {
+    inFlight.delete(key)
+  }
+}
+
+/**
+ * 예매 한 건. 서버가 받아 주면 그 예매 번호가 참이고, 서버에 못 걸면
+ * 기기 사본을 두되 **아직 안 올라갔다는 것을 숨기지 않습니다.**
+ */
+export async function reserve(
+  input: ReserveInput,
+): Promise<{ at: 'server' | 'device'; reservation: Reservation }> {
+  const phone = digits(input.phone)
+  const name = input.name.trim()
+  saveBooker({ name, phone })
+  try {
+    return { at: 'server', reservation: await sendReserve(input) }
+  } catch (e) {
+    if (!(e instanceof NoServerError)) throw e
+    const copy: Reservation = {
+      id: `device:${input.eventId}`,
+      eventId: input.eventId,
+      eventTitle: input.eventTitle ?? '',
+      clubId: '',
+      clubName: '',
+      name,
+      phone,
+      headcount: input.headcount,
+      payState: 'waiting',
+      startsAt: input.startsAt ?? 0,
+      createdAt: Date.now(),
+      pending: true,
+    }
+    put(copy)
+    return { at: 'device', reservation: copy }
+  }
+}
+
+/**
+ * 못 올린 사본을 다시 보냅니다.
+ *
+ * 서버의 예매는 **한 공연 · 한 연락처 = 한 예약** 이라(`reservationId`)
+ * 같은 것을 두 번 보내도 두 건이 되지 않습니다. 그래서 다시 보내는 것이
+ * 안전합니다.
+ */
+export async function pushPending(): Promise<void> {
+  const waiting = snapshot.items.filter((r) => r.pending && !r.failed)
+  for (const r of waiting) {
+    try {
+      await sendReserve({
+        eventId: r.eventId,
+        name: r.name,
+        phone: r.phone,
+        headcount: r.headcount,
+        eventTitle: r.eventTitle,
+        startsAt: r.startsAt,
+      })
+    } catch (e) {
+      if (e instanceof NoServerError || e instanceof BusyError) return
+      // 서버가 거절했습니다 (마감·매진 등). 올라간 척하지 않고 까닭을 남깁니다
+      put({ ...r, failed: e instanceof JoinApiError ? e.code : 'server_error' })
+    }
+  }
+}
+
+/** 올라가지 못한 사본을 관객이 치웁니다 — 서버에는 없는 예매입니다 */
+export function forgetPending(eventId: string) {
+  const r = snapshot.items.find((x) => x.eventId === eventId)
+  if (!r?.pending) return
+  drop(eventId)
+  setTicketState(eventId, 'cancelled')
+}
+
+let loadedFor = ''
+
+/**
+ * 내 예매를 서버에서 받아 옵니다 — 어느 기기에서든 같은 티켓이 보이게.
+ */
+export async function loadMyReservations(force = false) {
+  const who = getBooker()
+  if (!who) return
+  const key = `${who.name}|${who.phone}`
+  if (loadedFor === key && !force) return
+  try {
+    const data = await callEvents<{ reservations?: ServerReservation[] }>('my-reservations', {
+      name: who.name,
+      phone: who.phone,
+    })
+    const mine = (data.reservations ?? []).map(fromServer)
+    const onServer = new Set(mine.map((r) => r.eventId))
+    current = {
+      items: [
+        // 다른 신원으로 적어 둔 사본은 그대로 둡니다 (기기를 같이 쓰는 경우)
+        ...current.items.filter((r) => r.phone !== who.phone && !r.pending),
+        // 아직 서버에 없는 사본은 남겨 둡니다 — 지우면 「예매한 적 없음」 이 됩니다
+        ...current.items.filter((r) => r.pending && !onServer.has(r.eventId)),
+        ...mine,
+      ],
+      offline: false,
+    }
+    loadedFor = key
+    publish()
+    mine.forEach((r) => setTicketState(r.eventId, r.payState))
+    void pushPending()
+  } catch (e) {
+    if (e instanceof NoServerError) {
+      current = { ...current, offline: true }
+      publish()
+      return
+    }
+    console.warn('[reservations] 조회 실패', e)
+  }
+}
+
+/**
+ * 예매 취소.
+ *
+ * 서버가 받아 준 뒤에만 취소로 적습니다. 못 걸었는데 취소로 적어 두면
+ * 관객은 취소된 줄 알고, 서버에는 자리가 그대로 잡혀 있습니다.
+ */
+export async function cancelReservation(eventId: string): Promise<void> {
+  const r = snapshot.items.find((x) => x.eventId === eventId)
+  if (!r) throw new JoinApiError('reservation_not_found')
+  if (r.pending) {
+    // 서버에 올라간 적이 없으니 취소할 것도 없습니다. 사본만 치웁니다
+    forgetPending(eventId)
+    return
+  }
+  await callEvents('cancel', { eventId, name: r.name, phone: r.phone })
+  put({ ...r, payState: 'cancelled' })
+  setTicketState(eventId, 'cancelled')
+}
+
+/**
+ * 취소할 수 없는 때. **화면에 미리 적어 두고**, 막혔으면 그 자리에서 까닭을
+ * 말합니다 — 「문의해 주세요」 로 넘길 창구가 밴디에는 없습니다.
+ */
+export const CANCEL_RULES = [
+  '입장 처리 전이면 언제든 스스로 취소할 수 있어요.',
+  '취소하면 자리가 바로 풀립니다. 같은 공연을 다시 예매하려면 자리가 남아 있어야 해요.',
+  '공연 3일 전까지 취소하면 보낸 돈을 전액 돌려받습니다. 그 뒤에는 자리는 풀리지만 돈을 돌려받지 못할 수 있어요.',
+]
+
+export function cancelBlock(r: Reservation | null): string | null {
+  if (!r) return '이 공연의 예매를 찾지 못했어요. 내 티켓에서 다시 찾아보세요.'
+  if (r.payState === 'cancelled') return '이미 취소한 예매예요.'
+  if (r.payState === 'entered') {
+    return '입장 처리가 끝난 티켓은 취소할 수 없어요. 이미 들어간 기록이 남아 있습니다.'
+  }
+  return null
+}
+
+export function reserveFailMessage(error: unknown): string {
+  if (error instanceof BusyError) return '예매를 보내고 있어요. 잠시만 기다려 주세요.'
+  const code = error instanceof JoinApiError ? error.code : ''
+  if (code === 'sold_out') return '자리가 다 찼어요. 매수를 줄이거나 다른 공연을 골라 주세요.'
+  if (code === 'not_selling_draft') return '아직 예매를 열지 않은 공연이에요.'
+  if (code === 'not_selling_gathering') return '아직 설 팀을 모으는 중이라 예매를 받지 않아요.'
+  if (code === 'not_selling_closed' || code === 'event_closed') return '예매가 마감된 공연이에요.'
+  if (code === 'not_selling_today' || code === 'not_selling_done') {
+    return '예매가 끝난 공연이에요. 현장 입장은 공연장에서 확인해 주세요.'
+  }
+  if (code === 'event_not_found') return '그 공연을 찾지 못했어요. 주소가 바뀌었을 수 있어요.'
+  if (code === 'rate_limited') return '예매를 너무 여러 번 눌렀어요. 10분 뒤에 다시 해 주세요.'
+  if (code === 'invalid_payload') return '이름과 연락처를 다시 확인해 주세요.'
+  return '예매를 보내지 못했어요. 잠시 뒤 다시 눌러 주세요.'
+}
+
+export function cancelFailMessage(error: unknown): string {
+  if (error instanceof NoServerError) {
+    return '서버에 연결하지 못해 취소하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'
+  }
+  const code = error instanceof JoinApiError ? error.code : ''
+  if (code === 'reservation_not_found') {
+    return '그 예매를 찾지 못했어요. 이름이나 연락처가 예매할 때와 다를 수 있어요.'
+  }
+  return '취소하지 못했어요. 잠시 뒤 다시 눌러 주세요.'
+}
+
+/** 서버가 거절한 사본 — 왜 안 들어갔는지 그 자리에서 말합니다 */
+export function pendingFailMessage(r: Reservation): string {
+  return reserveFailMessage(new JoinApiError(r.failed ?? 'server_error'))
+}
+
+/**
+ * 지금 보고 있는 사람의 예매만 고릅니다.
+ *
+ * 한 기기로 둘이 예매할 수 있습니다 (친구 폰을 빌리는 일). 베껴 둔 것을
+ * 그대로 그리면 **남의 이름과 매수가 내 티켓에 뜹니다.** 신원은 서버와
+ * 같은 기준으로 봅니다 — 이름과 연락처 둘 다.
+ */
+function onlyMine(items: Reservation[]): Reservation[] {
+  const who = getBooker()
+  if (!who) return []
+  return items.filter((r) => r.phone === who.phone && r.name === who.name)
+}
+
+export function useMyReservations() {
+  const all = useSyncExternalStore(subscribe, get, get)
+  useEffect(() => {
+    void loadMyReservations()
+  }, [])
+  return {
+    items: onlyMine(all.items),
+    offline: all.offline,
+    reload: () => loadMyReservations(true),
+  }
+}
+
+/** 이 공연의 내 예매 하나 */
+export function useReservation(eventId: string) {
+  const all = useSyncExternalStore(subscribe, get, get)
+  useEffect(() => {
+    void loadMyReservations()
+  }, [])
+  return {
+    reservation: onlyMine(all.items).find((r) => r.eventId === eventId) ?? null,
+    offline: all.offline,
+  }
+}

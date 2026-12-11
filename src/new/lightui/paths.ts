@@ -70,6 +70,8 @@ export const P = {
   showNew: '/ui/show/new',                              // S10
   /** 공연이 지금 어디쯤인지 — 초안·팀 모으는 중·예매 중·마감 */
   showStage: (id: string) => `/ui/show/${id}/stage`,   // S28
+  /** 이 공연을 누가 몇 장 예매했는지 — 운영진만 */
+  showGuests: (id: string) => `/ui/show/${id}/guests`, // S35
   run: (id: string) => `/ui/show/${id}/run`,            // S19 공연 당일 운영 (타임라인·공지)
   /** 입금 계좌 — 예매자가 돈을 보낼 곳. 없으면 예매를 못 엽니다 */
   bankAccount: '/ui/console/account',                   // S29

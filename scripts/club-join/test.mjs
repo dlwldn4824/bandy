@@ -551,5 +551,99 @@ if ((await readMemberRole(handOverClub, junior)) !== 'manager') { console.log(' 
 else console.log('  받은 사람이 운영진')
 check('내려온 사람은 이제 명단만 봅니다', await call(senior, 'invite', { clubId: handOverClub, role: 'manager' }), 403)
 
+console.log('\n── 17. 예매 — 화면이 부르는 길 ──')
+/**
+ * 서버에는 예매가 다 만들어져 있었는데 **화면이 하나도 부르지 않았습니다.**
+ * 그래서 관객이 예매해도 그 사람 폰에만 남고, 운영진은 누가 오는지 영영
+ * 몰랐습니다. 화면이 부르기 시작했으니 여기서 세 가지를 봅니다.
+ *
+ *   남의 예매를 못 보는가 · 남의 예매를 못 취소하는가 ·
+ *   로그인 안 한 사람이 예매할 수 있는가 (지금 규칙은 **된다** 입니다 —
+ *   포스터에 「NO SIGN-UP」 이라고 적어 두었고, PUBLIC_ACTIONS 에 있습니다)
+ */
+// 속도 제한은 IP 하나로 셉니다. 앞 절에서 이미 여러 번 불렀으니 이 절은 0부터
+const { resetRateLimit } = await import(`${BASE}rateLimit.js`)
+await resetRateLimit('club-event-reserve', 'unknown')
+await resetRateLimit('club-event-lookup', 'unknown')
+
+const bookId = (
+  await callEv(tokenA, 'club-upsert-event', {
+    clubId,
+    title: '예매 시험',
+    startsAt: Date.now() + 15 * 86400000,
+    venueName: '소극장',
+    capacity: 4,
+  })
+).data.event.id
+await callEv(tokenA, 'club-set-stage', { clubId, eventId: bookId, stage: 'selling' })
+
+check('이름 없이 예매', await callEv(null, 'reserve', { eventId: bookId, phone: '01020001000' }), 400)
+check('연락처가 짧으면', await callEv(null, 'reserve', { eventId: bookId, name: '관객', phone: '0102' }), 400)
+const r1 = check('로그인 없이 예매 (지금 규칙: 됩니다)', await callEv(null, 'reserve', { eventId: bookId, name: '한관객', phone: '01020001000', headcount: 2 }), 200)
+if (r1.data.reservation?.headcount !== 2) { console.log('  ✗ 매수가 2매여야 하는데', r1.data.reservation?.headcount); fails++ }
+if (r1.data.seatsLeft !== 2) { console.log('  ✗ 남은 자리가 2석이어야 하는데', r1.data.seatsLeft); fails++ }
+else console.log('  남은 자리:', r1.data.seatsLeft)
+
+// 두 번 눌러도 두 건이 되지 않아야 합니다 — 돈이 걸린 자리입니다
+const r2 = check('같은 사람이 또 예매', await callEv(null, 'reserve', { eventId: bookId, name: '한관객', phone: '01020001000', headcount: 2 }), 200)
+if (r2.data.updated !== true) { console.log('  ✗ 새 건이 아니라 같은 건을 고쳐야 합니다'); fails++ }
+const mine1 = check('내 예매 조회', await callEv(null, 'my-reservations', { name: '한관객', phone: '01020001000' }), 200)
+if (mine1.data.reservations?.length !== 1) { console.log('  ✗ 1건이어야 하는데', mine1.data.reservations?.length); fails++ }
+else console.log('  두 번 눌러도 1건')
+
+check('정원을 넘으면', await callEv(null, 'reserve', { eventId: bookId, name: '늦은사람', phone: '01020002000', headcount: 3 }), 409)
+const r3 = check('남은 자리만큼은 받음', await callEv(null, 'reserve', { eventId: bookId, name: '늦은사람', phone: '01020002000', headcount: 2 }), 200)
+if (r3.data.seatsLeft !== 0) { console.log('  ✗ 다 찼으면 0석이어야 하는데', r3.data.seatsLeft); fails++ }
+
+console.log('  ── 남의 예매는 안 보입니다 ──')
+const other = check('이름이 다르면 (전화는 같게)', await callEv(null, 'my-reservations', { name: '아무개', phone: '01020001000' }), 200)
+if (other.data.reservations?.length !== 0) { console.log('  ✗ 남의 예매가 보였습니다:', JSON.stringify(other.data.reservations)); fails++ }
+else console.log('  이름이 다르면 빈 목록')
+const other2 = check('전화가 다르면', await callEv(null, 'my-reservations', { name: '한관객', phone: '01099998888' }), 200)
+if (other2.data.reservations?.length !== 0) { console.log('  ✗ 남의 예매가 보였습니다'); fails++ }
+else console.log('  전화가 다르면 빈 목록')
+
+console.log('  ── 남의 예매는 못 취소합니다 ──')
+check('이름이 다른 취소', await callEv(null, 'cancel', { eventId: bookId, name: '아무개', phone: '01020001000' }), 404)
+const stillThere = await callEv(null, 'my-reservations', { name: '한관객', phone: '01020001000' })
+if (stillThere.data.reservations?.[0]?.payState !== 'waiting') { console.log('  ✗ 남이 눌러서 상태가 바뀌었습니다:', stillThere.data.reservations?.[0]?.payState); fails++ }
+else console.log('  예매는 그대로')
+check('없는 예매 취소', await callEv(null, 'cancel', { eventId: bookId, name: '한관객', phone: '01077770000' }), 404)
+
+console.log('  ── 운영진이 예매자를 봅니다 ──')
+check('쪽지 없이 예매자 보기', await callEv(null, 'club-reservations', { clubId }), 403)
+check('남이 우리 예매자 보기', await callEv(tokenD, 'club-reservations', { clubId }), 403)
+check('자기 동아리 예매자는 봄 (아직 없음)', await callEv(tokenD, 'club-reservations', { clubId: otherClub }), 200)
+const seen = check('운영진이 예매자 보기', await callEv(tokenA, 'club-reservations', { clubId }), 200)
+const forShow = (seen.data.reservations ?? []).filter((r) => r.eventId === bookId)
+if (forShow.length !== 2) { console.log('  ✗ 이 공연 예매가 2건이어야 하는데', forShow.length); fails++ }
+else console.log('  이 공연 예매자:', forShow.map((r) => `${r.name} ${r.headcount}매(${r.payState})`).join(', '))
+if (!forShow.every((r) => r.phone && r.phone.length >= 10)) { console.log('  ✗ 운영진에게는 연락처가 와야 합니다 (입금 확인에 씁니다)'); fails++ }
+const headcount = forShow.reduce((sum, r) => sum + r.headcount, 0)
+if (headcount !== 4) { console.log('  ✗ 관객 수가 4명이어야 하는데', headcount); fails++ }
+else console.log('  관객 수:', headcount)
+
+console.log('  ── 본인 취소 ──')
+check('본인이 취소', await callEv(null, 'cancel', { eventId: bookId, name: '한관객', phone: '01020001000' }), 200)
+const afterCancel = await callEv(null, 'my-reservations', { name: '한관객', phone: '01020001000' })
+if (afterCancel.data.reservations?.[0]?.payState !== 'cancelled') { console.log('  ✗ 취소가 안 적혔습니다:', afterCancel.data.reservations?.[0]?.payState); fails++ }
+else console.log('  내 목록에 취소로 적힘')
+check('두 번 취소해도 같은 답', await callEv(null, 'cancel', { eventId: bookId, name: '한관객', phone: '01020001000' }), 200)
+// 취소하면 자리가 풀립니다 — 화면에 그렇게 적어 두었습니다
+const reopened = check('풀린 자리에 새 예매', await callEv(null, 'reserve', { eventId: bookId, name: '다음사람', phone: '01020003000', headcount: 2 }), 200)
+if (reopened.data.seatsLeft !== 0) { console.log('  ✗ 자리가 안 풀렸습니다:', reopened.data.seatsLeft); fails++ }
+else console.log('  취소한 2석이 다시 팔림')
+const sum2 = await callEv(tokenA, 'club-reservations', { clubId })
+const cancelledSeen = (sum2.data.reservations ?? []).filter((r) => r.eventId === bookId && r.payState === 'cancelled')
+if (cancelledSeen.length !== 1) { console.log('  ✗ 취소한 건이 운영진 목록에 1건 남아야 합니다:', cancelledSeen.length); fails++ }
+else console.log('  운영진 목록에도 취소로 남음')
+
+console.log('  ── 마감한 공연 ──')
+await callEv(tokenA, 'club-set-stage', { clubId, eventId: bookId, stage: 'closed' })
+check('마감 뒤에는 안 받음', await callEv(null, 'reserve', { eventId: bookId, name: '늦둥이', phone: '01020004000' }), 409)
+check('마감 뒤에도 내 티켓은 보임', await callEv(null, 'my-reservations', { name: '다음사람', phone: '01020003000' }), 200)
+check('마감 뒤에도 취소는 됨', await callEv(null, 'cancel', { eventId: bookId, name: '다음사람', phone: '01020003000' }), 200)
+
+
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)
