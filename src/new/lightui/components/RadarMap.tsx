@@ -32,12 +32,17 @@ interface RadarMapProps {
   sweepOnMount?: boolean
   /** 스윕이 끝났을 때 */
   onDone?: () => void
+  /**
+   * 핀을 찍을지. 그림 속 핀이 늘 다섯 개 박혀 있었습니다. 밑에서는
+   * 「공연 0개」 라고 하는데 지도에는 다섯 군데가 떠 있었습니다.
+   */
+  pins?: boolean
   /** 미니맵 대신 다른 지도를 깔고 싶을 때 (S2 처럼) */
   children?: React.ReactNode
   className?: string
 }
 
-const RadarMap = ({ sweepOnMount = true, onDone, children, className }: RadarMapProps) => {
+const RadarMap = ({ sweepOnMount = true, pins = true, onDone, children, className }: RadarMapProps) => {
   const reduced = useReducedMotion()
   const ref = useRef<HTMLDivElement>(null)
   const [armed, setArmed] = useState(!sweepOnMount)
@@ -131,7 +136,7 @@ const RadarMap = ({ sweepOnMount = true, onDone, children, className }: RadarMap
         preserveAspectRatio="none"
         aria-hidden
       >
-        {MAP_PINS.map((pin) => (
+        {(pins ? MAP_PINS : []).map((pin) => (
           <g
             key={`${pin.cx}-${pin.cy}`}
             className="lui-radar__pin"

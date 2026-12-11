@@ -169,7 +169,7 @@ const L1Home = () => {
           <SectionHeader title="내 주변" aside="지도로 보기" onAside={() => goView('map')} />
 
           <div className="lui-card l1__map">
-            <RadarMap className="l1__map-canvas" onDone={() => setCounted(true)} />
+            <RadarMap className="l1__map-canvas" pins={near.shows > 0} onDone={() => setCounted(true)} />
             <ListRow
               className="l1__map-row"
               title={
