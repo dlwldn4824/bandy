@@ -7,7 +7,7 @@
   글자라 한 덩어리로 읽혔습니다 — 「공연 관리」 와 「노을」 사이에 선이
   없으니, 제목이 두 줄인지 동아리를 고르는 자리인지 구분이 안 됐습니다.
 */
-.s18 { display: flex; flex-direction: column; padding: 14px 20px 20px; }
+.s18 { display: flex; flex-direction: column; padding: 24px 20px 20px; }
 .s18__gap-6 { height: 6px; }
 .s18__gap-22 { height: 22px; }
 .s18__gap-26 { height: 26px; }
