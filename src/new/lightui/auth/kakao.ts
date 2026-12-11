@@ -323,6 +323,9 @@ interface ServerUser {
   who?: string
   school?: string
   department?: string
+  email?: string
+  emailVerifiedAt?: string | null
+  phone?: string
   onboarded?: boolean
 }
 
@@ -355,6 +358,9 @@ export async function pullProfile(): Promise<BandyUser | null> {
     school: saved.school ?? here.school,
     department: saved.department ?? here.department,
     onboarded: saved.onboarded ?? here.onboarded,
+    email: saved.email || here.email,
+    emailVerifiedAt: saved.emailVerifiedAt ?? null,
+    phone: saved.phone || here.phone,
   }
   merged.initial = (merged.nickname || '·').slice(0, 1)
   write(merged)

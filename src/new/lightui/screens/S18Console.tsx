@@ -97,8 +97,31 @@ const S18Console = () => {
     total: 0,
     urgent: false,
   }))
-  const upcoming = [...made, ...(demo ? c.upcoming : [])]
-  const past = demo ? c.past : []
+  /*
+    끝난 공연을 「끝난 공연」 칸으로 보냅니다.
+
+    전에는 서버에서 온 공연을 전부 「다가오는 공연」에 넣고, 「끝난 공연」
+    칸은 데모일 때만 채웠습니다. 실제 동아리에게 그 칸은 늘 비어 있었고,
+    서버가 지난 공연을 빼고 주고 있었으니 아무도 눈치채지 못했습니다.
+    Melodic 은 올린 공연 넷이 다 지난 것이어서 공연 관리가 통째로
+    「아직 올린 공연이 없어요」로 떴습니다.
+
+    가르는 기준은 제 날짜 계산이 아니라 stage.ts 의 단계입니다. 거기서
+    이미 「날이 지났으면 무엇을 눌러 뒀든 정산」이라고 정하고 있어서,
+    여기서 날짜를 또 따지면 두 곳의 기준이 어긋날 수 있습니다. 공연
+    당일(today)은 아직 할 일이 남은 날이라 다가오는 쪽에 둡니다.
+
+    끝난 쪽은 최근 것이 위로 옵니다 — 정산과 후기는 방금 끝난 공연에
+    할 일이지, 재작년 공연에 할 일이 아닙니다.
+  */
+  const ended = made.filter((s) => stageOf(s) === 'settling')
+  const upcoming = [...made.filter((s) => stageOf(s) !== 'settling'), ...(demo ? c.upcoming : [])]
+  const past = [
+    ...[...ended]
+      .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
+      .map((s) => ({ ...s, state: STAGE[stageOf(s)].label })),
+    ...(demo ? c.past : []),
+  ]
 
   return (
     <Phone>

@@ -60,17 +60,23 @@ const cache = new Map<string, KnownClub[]>()
  *   전에는 늘 모음 전체를 읽어 왔고, 동아리가 늘수록 느려지고 요금이
  *   올랐습니다.
  */
-export function useClubDirectory(university?: string): KnownClub[] {
+export function useClubDirectoryLoad(university?: string): {
+  clubs: KnownClub[]
+  loading: boolean
+} {
   const key = university || '*'
   const [clubs, setClubs] = useState<KnownClub[]>(cache.get(key) ?? (DEMO ? knownClubs : []))
+  const [loading, setLoading] = useState(!cache.has(key))
 
   useEffect(() => {
     const hit = cache.get(key)
     if (hit) {
       setClubs(hit)
+      setLoading(false)
       return
     }
     let alive = true
+    setLoading(true)
     const load = async () => {
       try {
         const res = await fetch('/api/clubs', {
@@ -88,6 +94,8 @@ export function useClubDirectory(university?: string): KnownClub[] {
         if (alive) setClubs(merged)
       } catch {
         // 서버가 안 붙었으면 적어 둔 곳만 보여 줍니다
+      } finally {
+        if (alive) setLoading(false)
       }
     }
     void load()
@@ -96,5 +104,17 @@ export function useClubDirectory(university?: string): KnownClub[] {
     }
   }, [key, university])
 
-  return clubs
+  return { clubs, loading }
+}
+
+/**
+ * 「다 읽어 봤는데 없다」 와 「아직 읽는 중」 은 다릅니다.
+ *
+ * 목록만 돌려줬더니, 읽어 오기 전의 빈 배열과 정말 없는 것이 구별되지
+ * 않았습니다. 그래서 노을이 있는 광운대학교 학생에게도 「첫 번째 밴드가
+ * 되어 보세요」 가 한 번 번쩍였습니다. 묻는 중인지 알아야 하는 화면은
+ * `useClubDirectoryLoad` 를 씁니다.
+ */
+export function useClubDirectory(university?: string): KnownClub[] {
+  return useClubDirectoryLoad(university).clubs
 }

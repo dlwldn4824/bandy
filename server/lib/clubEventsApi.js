@@ -1,7 +1,7 @@
 import { getAdminDb, mapFirestoreError } from './firebaseAdmin.js'
 import { verifyAdminToken, getBearerToken } from './adminToken.js'
 import { verifySessionToken } from './sessionToken.js'
-import { bytesFromDataUrl, sniff, putPoster, removePoster, bucketNameOrEmpty, MAX_BYTES } from './posterUpload.js'
+import { bytesFromDataUrl, sniff, putPoster, removePoster, storageUrlFor, MAX_BYTES } from './posterUpload.js'
 import { CLUB_MEMBERS_COLLECTION, memberDocId } from './clubJoinsApi.js'
 import { normalizeName, normalizePhone } from './guestNormalize.js'
 import { checkRateLimit, recordRateLimitFailure, getClientIp } from './rateLimit.js'
@@ -543,22 +543,16 @@ function posterUrl(value, clubId) {
       return /^\/vi\/[A-Za-z0-9_-]{11}\/[a-z0-9]+\.jpg$/.test(u.pathname) ? raw : ''
     }
 
-    if (u.hostname !== 'firebasestorage.googleapis.com') return ''
+    /*
+      나머지는 우리 저장소 주소만. 판단은 posterUpload 에 맡깁니다.
 
-    // /v0/b/<통 이름>/o/<이름이 퍼센트로 적힌 경로>
-    const m = /^\/v0\/b\/([^/]+)\/o\/(.+)$/.exec(u.pathname)
-    if (!m) return ''
-
-    // 호스트만 보면 모자랍니다. firebasestorage.googleapis.com 은 Firebase
-    // 프로젝트 전부가 같이 쓰는 주소라, 남이 자기 프로젝트 통을 적어 두면
-    // 그대로 통과했습니다. 그 통은 그 사람 것이니 그림을 언제든 바꿀 수
-    // 있고, 관객이 언제 봤는지도 그 사람 기록에 남습니다.
-    const ours = bucketNameOrEmpty()
-    if (!ours || m[1] !== ours) return ''
-
-    const name = decodeURIComponent(m[2])
-    if (!clubId || !name.startsWith(`posters/${clubId}/`)) return ''
-    return raw
+      전에는 같은 확인을 여기서 한 번 더 적어 뒀습니다. 저장소를
+      파이어베이스에서 슈퍼베이스로 옮길 때 이 자리가 옛 주소를 보는 채로
+      남아서, 새로 올린 포스터가 전부 버려질 뻔했습니다. 한 군데서만
+      정하면 다음에 또 옮겨도 여기는 안 고쳐도 됩니다.
+    */
+    if (!clubId) return ''
+    return storageUrlFor(raw, clubId)
   } catch {
     return ''
   }
@@ -829,7 +823,18 @@ async function handleClubPosterUpload(db, body, uid) {
     if (error?.code === 'not_configured') {
       return { status: 503, json: { ok: false, error: 'storage_not_configured' } }
     }
-    throw error
+    /*
+      저장소가 거절한 까닭을 그대로 돌려줍니다.
+
+      전에는 통째로 500 이 나가서, 통 이름이 틀린 건지 열쇠가 틀린 건지
+      파일이 큰 건지 밖에서는 알 길이 없었습니다. 여기까지 온 사람은 이미
+      그 동아리 운영진이고(requireClubAccess), 돌려주는 것은 우리 저장소가
+      한 말이라 남의 것이 섞이지 않습니다.
+    */
+    return {
+      status: 502,
+      json: { ok: false, error: 'storage_failed', detail: String(error?.message || error).slice(0, 300) },
+    }
   }
 }
 

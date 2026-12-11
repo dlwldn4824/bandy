@@ -18,9 +18,20 @@ export const P = {
   onboarding: (as?: JoinSide) =>
     as ? `/ui/start/profile?as=${as}` : '/ui/start/profile',  // 온보딩 (Figma 프레임 없음)
   kakaoReturn: '/ui/auth/kakao',                        // 카카오가 돌려보내는 자리
-  /** 우리 동아리 찾기 — 있으면 부원으로, 없으면 새로 만들기 */
-  clubPick: (school?: string) =>
-    school ? `/ui/start/club?school=${encodeURIComponent(school)}` : '/ui/start/club',
+  /**
+   * 우리 동아리 찾기 — 있으면 부원으로, 없으면 새로 만들기.
+   *
+   * `name` 은 등록 전 동아리 페이지에서 넘어올 때 씁니다. 거기서는 이름을
+   * 이미 알고 있는데, 안 넘기면 보고 있던 사람이 그 이름을 다시 받아
+   * 적어야 했습니다 — 한 글자만 달라도 다른 동아리가 생깁니다.
+   */
+  clubPick: (school?: string, name?: string) => {
+    const q = [
+      school ? `school=${encodeURIComponent(school)}` : '',
+      name ? `name=${encodeURIComponent(name)}` : '',
+    ].filter(Boolean)
+    return q.length ? `/ui/start/club?${q.join('&')}` : '/ui/start/club'
+  },
   clubJoinSent: '/ui/start/club/sent',                  // 신청 보냄 · 승인 대기
   /** 카카오 말고 하나 더 — 애플 4.8 과 심사자 로그인 때문에 필요합니다 */
   email: (as?: JoinSide) => (as ? `/ui/start/email?as=${as}` : '/ui/start/email'),

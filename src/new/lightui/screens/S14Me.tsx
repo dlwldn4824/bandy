@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import TabBar from '../components/TabBar.tsx'
@@ -12,10 +12,11 @@ import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
 import { getSession, signOut } from '../auth/kakao.ts'
 import DeleteAccount from '../auth/DeleteAccount.tsx'
+import VerifyEmail from '../auth/VerifyEmail.tsx'
 import { useBlocked } from '../safety/report.ts'
 import { useRole } from '../auth/role.ts'
 import { useMembership } from '../auth/membership.ts'
-import { useMembers } from '../auth/members.ts'
+import { useMembers, fetchLeavePlan, type LeavePlan } from '../auth/members.ts'
 import { useClubJoin } from '../auth/clubJoin.ts'
 import { isDemoUser } from '../clubs/owner.ts'
 import { myTickets } from '../../mocks/bandyLight.ts'
@@ -78,10 +79,15 @@ const SETTING_TO: Record<string, string> = {
  * 사람은 한 번 누르고, 안 되는 걸 확인하고, 다음에 또 누릅니다. 이제
  * 줄 자체를 안 그립니다 — 생기면 그때 나타납니다.
  */
-const SETTING_SOON: Record<string, string> = {
-  문의하기:
-    '문의 창구를 준비 중입니다. 급한 일은 공연을 연 동아리에 바로 연락해 주세요. 연락처는 공연 화면에 있습니다.',
-}
+/*
+  「문의하기」 가 여기 있었습니다. 누르면 「문의 창구를 준비 중입니다」 가
+  떴는데, 밴디에는 문의 창구가 없으니 그 줄은 영영 준비 중입니다. 줄 자체를
+  뺐습니다 — 없는 창구로 보내느니 안 보냅니다.
+
+  칸은 남겨 둡니다. 갈 데가 생기기 전에 이름만 먼저 붙는 줄이 또 생기면
+  여기에 적습니다.
+*/
+const SETTING_SOON: Record<string, string> = {}
 const S14Me = () => {
   const navigate = useNavigate()
   const { mode, resolved, setMode } = useTheme()
@@ -93,8 +99,17 @@ const S14Me = () => {
   // 마지막 운영진이 그냥 나가면 공연도 못 올리고 정산도 못 받는 동아리가 남습니다
   const { members, alone, handOverAndLeave } = useMembers()
   const [heir, setHeir] = useState<string | null>(null)
-  const mustHandOver = isManager && alone
   const heirs = members.filter((m) => !m.me)
+  /**
+   * 나가면 동아리도 닫히는가.
+   *
+   * 서버가 세어 준 것이 참입니다. 안 붙어 있으면 명단만 보고 판단합니다 —
+   * 넘길 사람이 아무도 없다는 건 곧 나 혼자라는 뜻입니다.
+   */
+  const [leavePlan, setLeavePlan] = useState<LeavePlan | null>(null)
+  const closesClub = leavePlan?.closesClub ?? heirs.length === 0
+  // 막는 건 넘길 상대가 실제로 있을 때만입니다
+  const mustHandOver = !closesClub && isManager && alone
   /**
    * 보낸 신청 — 한 번 떠나면 돌아올 길이 없던 화면입니다.
    * 확인 코드(`BANDY-xxxxxx`)도 그 화면에만 있어서, 뒤로 나가면 끝이었습니다.
@@ -113,7 +128,21 @@ const S14Me = () => {
    * jiwoo@kw.ac.kr」 이 떴습니다. 학교를 묻지 않은 직장인에게는 묻지도 않은
    * 학교가, 모든 사람에게는 남의 이메일이 보였습니다.
    */
+  /* 시트를 열 때 물어봅니다 — 누른 뒤에 「동아리도 닫힙니다」 를 알면 늦습니다 */
+  const leaveClubId = inClub ? (membership?.clubId ?? '') : ''
+  useEffect(() => {
+    if (!leaveOpen || !leaveClubId) return
+    let alive = true
+    void fetchLeavePlan(leaveClubId).then((plan) => {
+      if (alive) setLeavePlan(plan)
+    })
+    return () => {
+      alive = false
+    }
+  }, [leaveOpen, leaveClubId])
+
   const session = getSession()
+  const [verifying, setVerifying] = useState(false)
   const profileSub =
     [session?.school, session?.department].filter(Boolean).join(' · ') ||
     session?.email ||
@@ -209,7 +238,9 @@ const S14Me = () => {
                 sub={
                   mustHandOver
                     ? '마지막 운영진이라 넘길 사람을 먼저 골라야 합니다'
-                    : '나가면 운영 화면이 닫히고 관객으로 돌아갑니다'
+                    : closesClub
+                      ? '부원이 나 하나라 동아리도 같이 닫힙니다'
+                      : '나가면 운영 화면이 닫히고 관객으로 돌아갑니다'
                 }
                 chevron
                 onClick={() => setLeaveOpen(true)}
@@ -305,6 +336,29 @@ const S14Me = () => {
                 </span>
               </div>
             </div>
+            {/*
+              메일 주소.
+
+              전에는 이 줄이 없었습니다. 카카오로 들어온 사람은 메일을
+              적을 데가 아예 없었고, 그래서 카카오를 못 쓰게 되면 들어올
+              길이 없었습니다. 예매 확인과 영수증도 보낼 곳이 없었고요.
+
+              확인했는지를 값에 적습니다 — 적어 두기만 하고 확인은 안 한
+              주소는 「보냈는데 안 왔다」 가 되기 때문입니다.
+            */}
+            {session && (
+              <MenuRow
+                title="메일 주소"
+                value={
+                  session.emailVerifiedAt
+                    ? session.email || '확인함'
+                    : session.email
+                      ? '확인 필요'
+                      : '없음'
+                }
+                onClick={() => setVerifying(true)}
+              />
+            )}
             {me.settings.map((raw) => {
               const row =
                 raw.title === '계좌 · 환불 정보'
@@ -371,14 +425,42 @@ const S14Me = () => {
       </div>
       <Sheet
         open={leaveOpen}
-        title={mustHandOver ? membersCopy.handover.title : '동아리에서 나갈까요?'}
+        title={
+          closesClub
+            ? membersCopy.closing.title
+            : mustHandOver
+              ? membersCopy.handover.title
+              : '동아리에서 나갈까요?'
+        }
         onClose={() => setLeaveOpen(false)}
       >
-        {mustHandOver ? (
+        {closesClub ? (
+          /* 넘길 사람이 없으면 막지 않습니다 — 무슨 일이 생기는지 적고 보냅니다 */
           <>
             <p className="lui-menu__note">
-              {heirs.length === 0 ? membersCopy.handover.none : membersCopy.handover.body}
+              {membersCopy.closing.body(
+                leavePlan?.clubName ?? membership?.clubName ?? '이 동아리',
+                leavePlan?.eventCount ?? 0,
+              )}
             </p>
+            <div className="s14__leave">
+              <Button variant="ghost" onClick={() => setLeaveOpen(false)}>
+                그대로 두기
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  setMembership(null)
+                  setLeaveOpen(false)
+                }}
+              >
+                {membersCopy.closing.cta}
+              </Button>
+            </div>
+          </>
+        ) : mustHandOver ? (
+          <>
+            <p className="lui-menu__note">{membersCopy.handover.body}</p>
             {heirs.length > 0 && (
               <div className="s14__heirs">
                 {heirs.map((m) => (
@@ -449,6 +531,7 @@ const S14Me = () => {
         </Button>
       </Sheet>
 
+      <VerifyEmail open={verifying} onClose={() => setVerifying(false)} />
       <DeleteAccount open={delOpen} onClose={() => setDelOpen(false)} />
       <TabBar active="my" />
     </Phone>

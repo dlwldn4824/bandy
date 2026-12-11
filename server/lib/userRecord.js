@@ -146,3 +146,31 @@ export async function saveUser(db, uid, body) {
   await ref.update(patch)
   return { ...(snap.data() || {}), ...patch }
 }
+
+/**
+ * 로그인한 사람의 메일 주소를 확인합니다.
+ *
+ * 코드 보내기는 `/api/auth/email/send` 를 그대로 씁니다 — 주소로 여섯
+ * 자리를 보내는 일이라 신원과 상관이 없습니다. 맞춰 보는 것도 같은
+ * 규칙(`consumeEmailCode`)을 씁니다.
+ *
+ * 다른 것은 **맞은 뒤에 하는 일**입니다. 로그인 길은 `email:<주소>` 로
+ * 서명한 쪽지를 내주는데, 카카오로 들어온 사람이 그 쪽지를 받으면
+ * 서버에서 **다른 사람**이 됩니다. 여기서는 쪽지를 안 내주고, 지금
+ * 로그인한 줄에 주소와 확인한 때만 적습니다.
+ */
+export async function verifyMyEmail(db, uid, body) {
+  const { consumeEmailCode } = await import('./emailAuthApi.js')
+  const out = await consumeEmailCode(db, body.email, body.code)
+  if (!out.ok) return { status: out.status, json: { ok: false, error: out.error } }
+
+  const now = new Date()
+  const ref = db.collection(USERS_COLLECTION).doc(uid)
+  const snap = await ref.get()
+
+  const patch = { email: out.email, emailVerifiedAt: now, updatedAt: now }
+  if (snap.exists) await ref.update(patch)
+  else await ref.set({ id: uid, nickname: '', createdAt: now, ...patch })
+
+  return { status: 200, json: { ok: true, user: { ...(snap.data() || {}), ...patch } } }
+}

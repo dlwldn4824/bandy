@@ -129,6 +129,35 @@ async function hydrateMembers(clubId: string) {
   }
 }
 
+/**
+ * 나가기 전에 서버가 세어 주는 것 — 동아리가 같이 닫히는가.
+ *
+ * 부원이 나 하나면 나가는 순간 동아리도 닫힙니다(`leave`). 그 사실을
+ * 누르기 전에 알려 줘야 해서, 동아리 이름과 올려 둔 공연 개수를 미리
+ * 받아 옵니다. 서버가 안 붙어 있으면 null 이고, 화면은 명단만 보고
+ * 「나 혼자인가」 를 판단합니다.
+ */
+export interface LeavePlan {
+  clubId: string
+  clubName: string
+  /** 나가면 동아리도 같이 닫힙니다 */
+  closesClub: boolean
+  eventCount: number
+  /** 부원이 남았는데 운영진이 나뿐 — 넘길 사람을 먼저 골라야 합니다 */
+  handOverFirst: boolean
+}
+
+export async function fetchLeavePlan(clubId: string): Promise<LeavePlan | null> {
+  if (!clubId || !hasAuthToken()) return null
+  try {
+    const data = await callJoins<{ plan: LeavePlan }>('leave-preview', { clubId })
+    return data.plan
+  } catch (e) {
+    if (!(e instanceof NoServerError)) console.warn('[members] 나가기 미리 보기 실패', e)
+    return null
+  }
+}
+
 export function useMembers() {
   const stored = useSyncExternalStore(subscribe, get, get)
   const fromApi = useSyncExternalStore(subscribeServer, () => serverSnapshot, () => serverSnapshot)

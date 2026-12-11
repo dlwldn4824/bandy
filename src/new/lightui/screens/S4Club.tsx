@@ -9,6 +9,7 @@ import Button from '../components/Button.tsx'
 import Icon from '../components/Icon.tsx'
 import MoreMenu from '../components/MoreMenu.tsx'
 import { P } from '../paths.ts'
+import { topicParticle } from '../korean.ts'
 import { useGoBack } from '../useGoBack.ts'
 import { useMembership } from '../auth/membership.ts'
 import { copyLink, shareBySms } from '../share/share.ts'
@@ -16,7 +17,8 @@ import ReportMenu from '../safety/ReportMenu.tsx'
 import InviteSheet from '../clubs/InviteSheet.tsx'
 import { clubFor, clubNotFound } from '../../mocks/bandyLight.ts'
 import { DEMO } from '../demo.ts'
-import { handleOf, useClubDetail } from '../clubs/detail.ts'
+import { clubIdParts, handleOf, useClubDetail } from '../clubs/detail.ts'
+import { getSession } from '../auth/kakao.ts'
 import { useFollows } from '../clubs/follows.ts'
 import { agoText, useClubNews, WORD_MAX } from '../clubs/news.ts'
 import './S4Club.css'
@@ -31,6 +33,8 @@ const S4Club = () => {
    * 보통 **부원을 부르는** 일입니다. 그래서 운영진에게는 초대도 같이 둡니다.
    */
   const [inviting, setInviting] = useState(false)
+  /* 링크를 복사했는지 말해 주지 않으면 눌린 줄 모르고 또 누릅니다 */
+  const [copied, setCopied] = useState(false)
   const goBack = useGoBack()
   /*
     주소에 공연이 없을 때 데모 공연으로 떨어지고 있었습니다. 길이
@@ -105,23 +109,113 @@ const S4Club = () => {
     )
   }
 
-  // 밴디에 아직 등록하지 않은 동아리 — 없는 정보를 지어내지 않고 그렇다고 말합니다
+  /*
+    밴디에 아직 등록하지 않은 동아리.
+
+    전에는 「아는 동아리면 운영진에게 알려 주세요」 로 끝났습니다. 보고 있는
+    사람이 할 수 있는 일이 하나도 없는 화면이라, 아는 동아리를 찾아 들어온
+    사람이 거기서 멈췄습니다.
+
+    이을 길은 세 가지뿐이고 셋 다 이미 있는 길입니다 —
+
+      내가 그 동아리 사람  → 등록 (이름·학교를 채워서 S1c 로)
+      같이 공연한 동아리    → 등록 화면이 바로 열리는 링크를 보내기
+      내 동아리 운영진      → 같이 선 공연을 우리 기록에 남기기 (S10)
+
+    교류 신청(`clubConnections`)은 양쪽이 서버에 있어야 걸립니다. 없는
+    동아리로는 못 보내니, 여기서 「연결했어요」 라고 말하지 않습니다.
+  */
   if (!c) {
-    const guessedName = /^[a-z0-9-]+$/i.test(clubId) ? null : decodeURIComponent(clubId)
+    // id 는 `slugify(`${학교}-${이름}`)` 입니다 — 알고 있는 값을 되돌려 씁니다
+    const { school: idSchool, name: idName } = clubIdParts(clubId, getSession()?.school ?? '')
+    const toRegister = P.clubPick(idSchool || getSession()?.school || undefined, idName || undefined)
+    const registerLink = `${window.location.origin}${toRegister}`
+    /* 운영 화면은 운영진만 열립니다 — 부원·관객에게 그 줄을 세우면 게이트를 만납니다 */
+    const managesSome = memberships.some((m) => m.kind === 'club' && m.role === 'manager')
+
     return (
       <Phone>
-        <TopBar title={guessedName ?? '동아리'} />
+        <TopBar title={idName || '동아리'} />
         <div className="lui-body">
           <div className="s4-none">
             <span className="s4-none__mark">
               <Icon name="search" size={22} />
             </span>
-            <p className="s4-none__title">{clubNotFound.title}</p>
+            <p className="s4-none__title">
+              {idName ? `${idName}${topicParticle(idName)} ` : ''}
+              {clubNotFound.title}
+            </p>
             <p className="s4-none__body">{clubNotFound.body}</p>
+          </div>
+
+          <div className="s4-doors">
+            <button type="button" className="lui-card s4-door" onClick={() => navigate(toRegister)}>
+              <span className="s4-door__main">
+                <span className="s4-door__title">우리 동아리예요</span>
+                <span className="s4-door__sub">
+                  {idName
+                    ? '이름과 학교가 채워진 채로 열립니다 · 바로 내 동아리가 됩니다'
+                    : '이름을 적으면 바로 내 동아리가 됩니다'}
+                </span>
+              </span>
+              <Icon name="chevron-right" size={18} className="s4-door__chev" />
+            </button>
+
+            <div className="lui-card s4-door s4-door--open">
+              <span className="s4-door__main">
+                <span className="s4-door__title">같이 공연한 동아리예요</span>
+                <span className="s4-door__sub">
+                  등록 화면이 바로 열리는 링크입니다. 받은 쪽이 이름을 다시 적을 일은
+                  없습니다.
+                </span>
+              </span>
+              <span className="s4-door__acts">
+                <button
+                  type="button"
+                  className="s4-door__act"
+                  onClick={() =>
+                    shareBySms(
+                      `${idName || '우리 동아리'} 밴디에 등록하면 공연이랑 교류 기록이 여기 쌓여!`,
+                      registerLink,
+                    )
+                  }
+                >
+                  문자로 보내기
+                </button>
+                <button
+                  type="button"
+                  className="s4-door__act"
+                  onClick={async () => {
+                    const r = await copyLink(registerLink)
+                    setCopied(r === 'copied')
+                  }}
+                >
+                  {copied ? '복사했어요' : '링크 복사'}
+                </button>
+              </span>
+            </div>
+
+            {/* 「연결」 을 이 자리에서 걸 수는 없습니다. 대신 우리 쪽 기록은
+                지금 남길 수 있고, 그건 상대가 등록하기를 기다리지 않습니다. */}
+            {managesSome && (
+              <button
+                type="button"
+                className="lui-card s4-door"
+                onClick={() => navigate(P.showNew)}
+              >
+                <span className="s4-door__main">
+                  <span className="s4-door__title">같이 선 공연을 우리 기록에 남기기</span>
+                  <span className="s4-door__sub">
+                    포스터와 날짜를 올리면 우리 동아리 페이지에 남습니다.
+                  </span>
+                </span>
+                <Icon name="chevron-right" size={18} className="s4-door__chev" />
+              </button>
+            )}
           </div>
         </div>
         <div className="lui-bottombar">
-          <Button block onClick={() => navigate(P.search)}>
+          <Button variant="ghost" block onClick={() => navigate(P.search)}>
             {clubNotFound.cta}
           </Button>
         </div>

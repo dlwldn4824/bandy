@@ -336,8 +336,12 @@
 .l2__posts:empty,
 .l2__suggest:empty { display: none; }
 
-/* 탭 바로 밑에 머리글이 붙어 있었습니다 */
-.lui-utabs + * { margin-top: 6px; }
+/* 탭 바로 밑에 머리글이 붙어 있었습니다.
+
+   6px 으로는 아직 붙어 보였습니다. 탭의 밑줄과 머리글의 굵은 글자가
+   둘 다 선처럼 읽혀서, 사이가 좁으면 어디까지가 탭인지 흐려집니다.
+   전역 선택자라 「함께 공연할 팀」 같은 다른 탭 화면에도 같이 듭니다. */
+.lui-utabs + * { margin-top: 20px; }
 
 /* 공연이 아직 없는 찜한 동아리 — 포스터 자리를 비워 두지 않고 이름만 작게.
    빈 포스터 칸은 이 줄에서 제일 큰 자리를 「없다」 는 말로 채웁니다 */
@@ -375,3 +379,10 @@
   color: var(--lui-fg, #111);
   white-space: nowrap;
 }
+
+/* 내 학교에 등록된 동아리가 없을 때 — 안내가 아니라 권유라서 버튼까지
+   한 상자에 둡니다 */
+.l2-first { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; padding: 18px 16px; }
+.l2-first__title { font-size: 14.5px; line-height: 1.6; color: var(--lui-ink); }
+.l2-first__title b { font-weight: 800; }
+.l2-first__body { font-size: 12px; line-height: 1.85; color: var(--lui-sub); }

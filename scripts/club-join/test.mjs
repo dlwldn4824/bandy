@@ -18,8 +18,29 @@
 process.env.SESSION_TOKEN_SECRET = 'local-test-secret-for-join-flow'
 process.env.ADMIN_TOKEN_SECRET = 'local-test-secret-for-join-flow'
 
+/*
+  포스터 주소를 거르는 쪽이 연결 주소에서 프로젝트 이름을 읽습니다.
+  시험이 진짜 통에 올리지는 않지만, 설정이 없으면 모든 주소를 버리므로
+  「우리 주소는 받는다」 를 볼 수 없습니다. 가짜 주소를 하나 둡니다 —
+  슈퍼베이스 모드로 돌 때는 진짜 값이 이미 들어 있어 건드리지 않습니다.
+*/
+if (!process.env.SUPABASE_DB_URL) {
+  process.env.SUPABASE_DB_URL =
+    'postgresql://postgres.testproject:x@aws-1-ap-northeast-2.pooler.supabase.com:5432/postgres'
+}
+
 const BASE = new URL('../../server/lib/', import.meta.url).href
 const { handleClubJoinsRequest } = await import(`${BASE}clubJoinsApi.js`)
+const { bucketNameOrEmpty: storageHost, clubFolder } = await import(`${BASE}posterUpload.js`)
+/**
+ * 우리 통의 주소를 짓습니다.
+ *
+ * 통 이름이나 칸 이름을 여기 박아 두면 저장소를 옮길 때 같이 틀어집니다.
+ * 특히 칸 이름은 동아리 id 를 그대로 쓰지 않습니다 — 슈퍼베이스가 파일
+ * 이름에 한글을 안 받아서 ASCII 로 바꿔 씁니다.
+ */
+const ourPoster = (folder, clubId, file) =>
+  `https://${storageHost()}/storage/v1/object/public/bandy/${folder}/${clubFolder(clubId)}/${file}`
 const { handleClubEventsRequest } = await import(`${BASE}clubEventsApi.js`)
 const { issueSessionToken } = await import(`${BASE}sessionToken.js`)
 const { issueAdminToken } = await import(`${BASE}adminToken.js`)
@@ -216,18 +237,18 @@ console.log('\n── 11. 포스터 주소 ──')
 const badPoster = await callEv(tokenA, 'club-upsert-event', { clubId, eventId: showId, title: '겨울의 소리', startsAt: Date.now() + 7 * 86400000, poster: 'https://evil.example.com/track.gif' })
 if (badPoster.data.event?.poster) { console.log('  ✗ 남의 서버 주소가 들어갔습니다:', badPoster.data.event.poster); fails++ }
 else console.log('  남의 서버 주소는 버려짐')
-const good = `https://firebasestorage.googleapis.com/v0/b/test-bucket.firebasestorage.app/o/${encodeURIComponent(`posters/${clubId}/b.jpg`)}?alt=media&token=t`
+const good = ourPoster('posters', clubId, 'b.jpg')
 const okPoster = await callEv(tokenA, 'club-upsert-event', { clubId, eventId: showId, title: '겨울의 소리', startsAt: Date.now() + 7 * 86400000, poster: good })
 if (okPoster.data.event?.poster !== good) { console.log('  ✗ 우리 주소가 잘렸습니다:', okPoster.data.event?.poster); fails++ }
 else console.log('  우리 주소는 통째로 남음 (전에는 8글자로 잘렸습니다)')
 
 check('운영진이 공연을 지움', await callEv(tokenA, 'club-delete-event', { clubId, eventId: showId }), 200)
 
-// 남의 Firebase 프로젝트 통도 같은 호스트를 씁니다
-const otherBucket = `https://firebasestorage.googleapis.com/v0/b/attacker.firebasestorage.app/o/${encodeURIComponent(`posters/${clubId}/x.jpg`)}?alt=media&token=t`
+// 남의 슈퍼베이스 프로젝트도 모양이 똑같습니다 — 호스트만 보면 통과합니다
+const otherBucket = `https://attacker.supabase.co/storage/v1/object/public/bandy/posters/${clubFolder(clubId)}/x.jpg`
 const ob = await callEv(tokenA, 'club-upsert-event', { clubId, eventId: showId, title: '겨울의 소리', startsAt: Date.now() + 7 * 86400000, poster: otherBucket })
 if (ob.data.event?.poster) { console.log('  ✗ 남의 통 주소가 들어갔습니다:', ob.data.event.poster); fails++ }
-else console.log('  남의 Firebase 통 주소는 버려짐')
+else console.log('  남의 슈퍼베이스 통 주소는 버려짐')
 
 console.log('\n── 12. 남의 동아리 것에 손대기 ──')
 /**
@@ -254,7 +275,7 @@ else console.log('  주인 그대로')
 check('남이 우리 공연을 지우기', await callEv(tokenD, 'club-delete-event', { clubId: otherClub, eventId: victimId }), 403)
 
 // 남의 칸에 있는 포스터 주소를 자기 공연에 적어 두고 지우면, 남의 포스터가 같이 날아갔습니다
-const stolen = `https://firebasestorage.googleapis.com/v0/b/test-bucket.firebasestorage.app/o/${encodeURIComponent(`posters/${clubId}/ours.jpg`)}?alt=media&token=t`
+const stolen = ourPoster('posters', clubId, 'ours.jpg')
 const sneaky = await callEv(tokenD, 'club-upsert-event', { clubId: otherClub, title: '내 공연', startsAt: Date.now() + 86400000, poster: stolen })
 if (sneaky.data.event?.poster) { console.log('  ✗ 남의 칸 포스터 주소가 들어갔습니다:', sneaky.data.event.poster); fails++ }
 else console.log('  남의 칸 포스터 주소는 버려짐')
@@ -303,7 +324,127 @@ const one = after.data.reservations?.[0]
 if (one && one.payState !== 'cancelled') { console.log('  ✗ 취소가 payState 에 안 적혔습니다:', one.payState); fails++ }
 else console.log('  취소도 두 칸에 같이')
 
-console.log('\n── 14. 초대 — 부를 때 운영진 자리를 잡아 둡니다 ──')
+
+console.log('\n── 14. 계정 삭제 ──')
+/**
+ * 전에는 삭제가 화면에서 로그아웃하는 것뿐이었습니다. 서버에는 소속·
+ * 팔로우·예매가 그대로 남았습니다. 여기서 보는 것은 둘입니다 —
+ * **혼자 만든 동아리는 같이 지워지는가**, **부원이 있으면 남는가.**
+ */
+
+// 혼자 만든 동아리. 부원이 나 하나라 넘겨줄 사람이 없습니다.
+const E = 'kakao_solo_owner'
+const tokenE = issueSessionToken(E)
+const solo = check('E 가 혼자 동아리를 등록', await call(tokenE, 'claim', { clubName: '혼자밴드', school: '혼자대', userName: '혼자', userInitial: '혼' }), 200)
+const soloId = solo.data.membership.clubId
+await call(tokenE, 'me-save', { nickname: '혼자', school: '혼자대', onboarded: true })
+await callEv(tokenE, 'club-upsert-event', { clubId: soloId, title: '혼자 공연', startsAt: Date.now() + 10 * 86400000 })
+await callEv(tokenE, 'club-upsert-event', { clubId: soloId, title: '혼자 공연 둘', startsAt: Date.now() + 20 * 86400000 })
+await call(tokenE, 'follow', { clubId, clubName: '테스트동아리' })
+// 남이 그 동아리를 챔하고, 참여 신청도 보내 뒀습니다
+await call(tokenC, 'follow', { clubId: soloId, clubName: '혼자밴드' })
+await call(tokenC, 'create', { kind: 'join', clubId: soloId, clubName: '혼자밴드', school: '혼자대', userName: '부원', userInitial: '부' })
+
+const mineBefore = await callEv(tokenE, 'list', { clubId: soloId })
+if (mineBefore.data.events?.length !== 2) { console.log('  ✗ 지우기 전 공연이 2건이어야 하는데', mineBefore.data.events?.length); fails++ }
+
+const pre = check('삭제 전에 미리 보기', await call(tokenE, 'delete-account-preview'), 200)
+console.log('  →', JSON.stringify(pre.data.preview))
+const going = pre.data.preview.clubsRemoved
+if (going?.length !== 1 || going[0].clubId !== soloId) { console.log('  ✗ 같이 지워질 동아리가 안 잡혔습니다'); fails++ }
+else if (going[0].eventCount !== 2) { console.log('  ✗ 공연 개수가 2개여야 하는데', going[0].eventCount); fails++ }
+else console.log(`  같이 지워짐: ${going[0].clubName} · 공연 ${going[0].eventCount}개`)
+if (pre.data.preview.follows !== 1) { console.log('  ✗ 팔로우 1곳이어야 하는데', pre.data.preview.follows); fails++ }
+
+check('E 가 계정을 지움', await call(tokenE, 'delete-account'), 200)
+
+check('지운 뒤 내 줄 (users)', await call(tokenE, 'me'), 200)
+const meGone = await call(tokenE, 'me')
+if (meGone.data.user !== null) { console.log('  ✗ users 줄이 남았습니다:', JSON.stringify(meGone.data.user)); fails++ }
+else console.log('  users 줄 지워짐')
+const mGone = await call(tokenE, 'membership')
+if (mGone.data.memberships?.length !== 0) { console.log('  ✗ 소속이 남았습니다:', mGone.data.memberships?.length); fails++ }
+else console.log('  소속 지워짐')
+const fGone = await call(tokenE, 'following')
+if (fGone.data.clubs?.length !== 0) { console.log('  ✗ 팔로우가 남았습니다:', fGone.data.clubs?.length); fails++ }
+else console.log('  팔로우 지워짐')
+
+// 동아리 문서가 정말 지워졌는지 — 같은 이름을 다시 등록할 수 있어야 합니다
+const G = 'kakao_rebuilder'
+const tokenG = issueSessionToken(G)
+const retaken = check('같은 이름을 다시 등록 (동아리 문서가 지워졌습니다)', await call(tokenG, 'claim', { clubName: '혼자밴드', school: '혼자대', userName: '새주인', userInitial: '새' }), 200)
+if (retaken.data.membership?.clubId !== soloId) { console.log('  ✗ 같은 자리가 아닙니다:', retaken.data.membership?.clubId); fails++ }
+const evGone = await callEv(tokenG, 'list', { clubId: soloId })
+if (evGone.data.events?.length !== 0) { console.log('  ✗ 공연이 남았습니다:', evGone.data.events?.length); fails++ }
+else console.log('  그 동아리의 공연도 같이 지워짐')
+const inboxGone = await call(tokenG, 'inbox', { clubId: soloId })
+if (inboxGone.data.requests?.length !== 0) { console.log('  ✗ 죽은 신청이 남았습니다:', inboxGone.data.requests?.length); fails++ }
+else console.log('  갈 곳 없는 신청도 같이 지워짐')
+const cFollows = await call(tokenC, 'following')
+if (cFollows.data.clubs?.some((x) => x.clubId === soloId)) { console.log('  ✗ 지워진 동아리를 아직 챔하고 있습니다'); fails++ }
+else console.log('  그 동아리를 챔한 기록도 같이 지워짐')
+
+console.log('  ── 부원이 있으면 동아리는 남습니다 ──')
+// C 는 「테스트동아리」 의 그냥 부원입니다. 운영진이 여럿 남아 있습니다.
+await callEv(null, 'reserve', { eventId: liveId, name: '부원', phone: '01077778888' })
+const preC = check('부원 C 의 미리 보기', await call(tokenC, 'delete-account-preview', { phone: '010-7777-8888' }), 200)
+console.log('  →', JSON.stringify(preC.data.preview))
+if (preC.data.preview.clubsRemoved?.length !== 0) { console.log('  ✗ 부원이 있는 동아리가 지워질 목록에 들었습니다'); fails++ }
+if (!preC.data.preview.clubsLeft?.some((x) => x.clubId === clubId)) { console.log('  ✗ 소속만 떼는 목록에 없습니다'); fails++ }
+if (preC.data.preview.reservationsRemoved !== 1) { console.log('  ✗ 지워질 예매가 1건이어야 하는데', preC.data.preview.reservationsRemoved); fails++ }
+
+check('C 가 계정을 지움', await call(tokenC, 'delete-account', { phone: '010-7777-8888' }), 200)
+check('동아리는 그대로 (이름이 아직 잡혀 있습니다)', await call(tokenG, 'claim', { clubName: '테스트동아리', school: '테스트대' }), 409)
+const roster = check('명단에서 C 만 빠짐', await call(tokenA, 'members', { clubId }), 200)
+if (roster.data.members?.some((x) => x.userId === C)) { console.log('  ✗ C 가 명단에 남았습니다'); fails++ }
+else console.log(`  남은 부원 ${roster.data.members?.length}명 — 동아리는 살아 있음`)
+const resGone = await callEv(null, 'my-reservations', { name: '부원', phone: '01077778888' })
+if (resGone.data.reservations?.length !== 0) { console.log('  ✗ 예매가 남았습니다:', resGone.data.reservations?.length); fails++ }
+else console.log('  아직 안 지난 공연의 예매는 지워짐')
+
+console.log('  ── 넘길 사람이 없으면 막지 않고 동아리를 닫습니다 ──')
+/**
+ * 전에는 여기서 화면이 「동아리를 닫으려면 문의해 주세요」 라고 했습니다.
+ * 밴디에는 문의 창구가 없어서 막아 놓고 길이 없었고, 서버는 그냥 나가게
+ * 두어서 주인 없는 동아리가 남았습니다. 둘 다 고칩니다.
+ */
+await callEv(tokenG, 'club-upsert-event', { clubId: soloId, title: '닫기 전 공연', startsAt: Date.now() + 5 * 86400000 })
+const lp = check('나가기 미리 보기', await call(tokenG, 'leave-preview', { clubId: soloId }), 200)
+console.log('  →', JSON.stringify(lp.data.plan))
+if (lp.data.plan?.closesClub !== true) { console.log('  ✗ 동아리가 닫힌다고 알려 주지 않았습니다'); fails++ }
+if (lp.data.plan?.eventCount !== 1) { console.log('  ✗ 공연 개수가 1개여야 하는데', lp.data.plan?.eventCount); fails++ }
+const closed = check('혼자면 그냥 나가짐', await call(tokenG, 'leave', { clubId: soloId }), 200)
+if (!closed.data.closedClub) { console.log('  ✗ 동아리가 같이 닫혔다고 안 돌려줬습니다'); fails++ }
+else console.log(`  같이 닫힘: ${closed.data.closedClub.clubName} · 공연 ${closed.data.closedClub.eventCount}개`)
+const K = 'kakao_after_close'
+const tokenK = issueSessionToken(K)
+check('닫힌 뒤 같은 이름을 다시 등록', await call(tokenK, 'claim', { clubName: '혼자밴드', school: '혼자대', userName: '또다른', userInitial: '또' }), 200)
+const evClosed = await callEv(tokenK, 'list', { clubId: soloId })
+if (evClosed.data.events?.length !== 0) { console.log('  ✗ 닫힌 동아리의 공연이 남았습니다:', evClosed.data.events?.length); fails++ }
+else console.log('  닫힌 동아리의 공연도 같이 지워짐')
+
+console.log('  ── 마지막 운영진인데 부원이 남아 있으면 ──')
+const H = 'kakao_last_manager'
+const I = 'kakao_only_member'
+const tokenH = issueSessionToken(H)
+const tokenI = issueSessionToken(I)
+const twoClub = await call(tokenH, 'claim', { clubName: '둘이밴드', school: '둘이대', userName: '운영', userInitial: '운' })
+const twoId = twoClub.data.membership.clubId
+await call(tokenI, 'create', { kind: 'join', clubId: twoId, clubName: '둘이밴드', school: '둘이대', userName: '부원', userInitial: '부' })
+const twoInbox = await call(tokenH, 'inbox', { clubId: twoId })
+await call(tokenH, 'decide', { requestId: twoInbox.data.requests.find((r) => r.state === 'pending').id, state: 'approved' })
+
+const preH = check('미리 보기가 먼저 알려 줌', await call(tokenH, 'delete-account-preview'), 200)
+if (preH.data.preview.handOverFirst?.length !== 1) { console.log('  ✗ 넘길 사람을 골라야 하는 동아리가 안 잡혔습니다'); fails++ }
+else console.log('  먼저 넘겨야 하는 동아리:', preH.data.preview.handOverFirst[0].clubName)
+check('넘기지 않고 지우면 막힘', await call(tokenH, 'delete-account'), 409)
+check('운영을 넘기고 나감', await call(tokenH, 'hand-over-and-leave', { clubId: twoId, toUserId: I }), 200)
+check('이제 지워짐', await call(tokenH, 'delete-account'), 200)
+const twoLeft = await call(tokenI, 'membership')
+if (!twoLeft.data.memberships?.some((x) => x.clubId === twoId)) { console.log('  ✗ 넘겨받은 사람의 동아리가 사라졌습니다'); fails++ }
+else console.log('  넘겨받은 사람과 동아리는 그대로')
+
+console.log('\n── 15. 초대 — 부를 때 운영진 자리를 잡아 둡니다 ──')
 /**
  * 참여 코드는 동아리에 하나입니다. 운영진으로 부르는 길이 코드를 하나 더
  * 만드는 것이면, 그 코드가 단톡에 한 번 올라가는 순간 그 방 사람 전부가
@@ -314,47 +455,47 @@ console.log('\n── 14. 초대 — 부를 때 운영진 자리를 잡아 둡�
  * 운영진으로 읽힌다, **한 명을 그렇게 받으면 비워진다**(다음 신입까지
  * 운영진이 되면 안 됩니다).
  */
-const F = 'kakao_invite_lead'
-const G = 'kakao_invited'
-const tokenF = issueSessionToken(F)
-const tokenG = issueSessionToken(G)
-const inviteClub = (await call(tokenF, 'claim', { clubName: '초대시험동아리', school: '초대대', userName: '부른사람', userInitial: '부' })).data.membership.clubId
+const lead = 'kakao_invite_lead'
+const called = 'kakao_invited'
+const tokenLead = issueSessionToken(lead)
+const tokenCalled = issueSessionToken(called)
+const inviteClub = (await call(tokenLead, 'claim', { clubName: '초대시험동아리', school: '초대대', userName: '부른사람', userInitial: '부' })).data.membership.clubId
 
-check('clubId 없이 초대', await call(tokenF, 'invite', {}), 400)
+check('clubId 없이 초대', await call(tokenLead, 'invite', {}), 400)
 check('남이 남의 동아리에 자리 잡기', await call(tokenA, 'invite', { clubId: inviteClub, role: 'manager' }), 403)
-const seat0 = check('운영진이 읽으면 기본은 부원', await call(tokenF, 'invite', { clubId: inviteClub }), 200)
+const seat0 = check('운영진이 읽으면 기본은 부원', await call(tokenLead, 'invite', { clubId: inviteClub }), 200)
 if (seat0.data.role !== 'member') { console.log('  ✗ 기본이 부원이어야 합니다:', seat0.data.role); fails++ }
 else console.log('  기본:', seat0.data.role, '· 참여 코드:', seat0.data.code)
 
-check('운영진으로 부르기', await call(tokenF, 'invite', { clubId: inviteClub, role: 'manager' }), 200)
-const seat1 = await call(tokenF, 'invite', { clubId: inviteClub })
+check('운영진으로 부르기', await call(tokenLead, 'invite', { clubId: inviteClub, role: 'manager' }), 200)
+const seat1 = await call(tokenLead, 'invite', { clubId: inviteClub })
 if (seat1.data.role !== 'manager') { console.log('  ✗ 잡아 둔 자리가 안 읽힙니다:', seat1.data.role); fails++ }
 else console.log('  잡아 둔 자리:', seat1.data.role)
 
-await call(tokenG, 'create', { kind: 'join', clubId: inviteClub, clubName: '초대시험동아리', school: '초대대', userName: '불려온사람', userInitial: '불' })
-const inboxG = await call(tokenF, 'inbox', { clubId: inviteClub })
-const pendingG = inboxG.data.requests.find((r) => r.userId === G && r.state === 'pending')
-check('운영진으로 받기', await call(tokenF, 'decide', { requestId: pendingG.id, state: 'approved', role: 'manager' }), 200)
-const mG = await call(tokenG, 'membership')
-if (mG.data.membership?.role !== 'manager') { console.log('  ✗ 운영진으로 안 들어갔습니다:', mG.data.membership?.role); fails++ }
-else console.log('  G 는 운영진으로 들어감')
-const seat2 = await call(tokenF, 'invite', { clubId: inviteClub })
+await call(tokenCalled, 'create', { kind: 'join', clubId: inviteClub, clubName: '초대시험동아리', school: '초대대', userName: '불려온사람', userInitial: '불' })
+const inboxCalled = await call(tokenLead, 'inbox', { clubId: inviteClub })
+const pendingCalled = inboxCalled.data.requests.find((r) => r.userId === called && r.state === 'pending')
+check('운영진으로 받기', await call(tokenLead, 'decide', { requestId: pendingCalled.id, state: 'approved', role: 'manager' }), 200)
+const mCalled = await call(tokenCalled, 'membership')
+if (mCalled.data.membership?.role !== 'manager') { console.log('  ✗ 운영진으로 안 들어갔습니다:', mCalled.data.membership?.role); fails++ }
+else console.log('  called 는 운영진으로 들어감')
+const seat2 = await call(tokenLead, 'invite', { clubId: inviteClub })
 if (seat2.data.role !== 'member') { console.log('  ✗ 자리가 안 비워졌습니다 — 다음 신입도 운영진이 됩니다:', seat2.data.role); fails++ }
 else console.log('  받고 나서 자리는 비워짐')
 
-check('부원으로 되돌리기', await call(tokenF, 'invite', { clubId: inviteClub, role: 'member' }), 200)
+check('부원으로 되돌리기', await call(tokenLead, 'invite', { clubId: inviteClub, role: 'member' }), 200)
 
 // 부원 한 명을 더 받아 둡니다 — 부원은 자리를 읽지도 잡지도 못해야 합니다
-const H = 'kakao_invite_plain'
-const tokenH = issueSessionToken(H)
-await call(tokenH, 'create', { kind: 'join', clubId: inviteClub, clubName: '초대시험동아리', school: '초대대', userName: '그냥부원', userInitial: '그' })
-const inboxH = await call(tokenF, 'inbox', { clubId: inviteClub })
-const pendingH = inboxH.data.requests.find((r) => r.userId === H && r.state === 'pending')
-await call(tokenF, 'decide', { requestId: pendingH.id, state: 'approved' })
-check('부원은 자리를 못 읽음', await call(tokenH, 'invite', { clubId: inviteClub }), 403)
-check('부원은 자리를 못 잡음', await call(tokenH, 'invite', { clubId: inviteClub, role: 'manager' }), 403)
-if ((await readMemberRole(inviteClub, H)) !== 'member') { console.log('  ✗ 막혔는데 역할이 바뀌었습니다'); fails++ }
-else console.log('  막힌 뒤에도 H 는 부원 그대로')
+const plain = 'kakao_invite_plain'
+const tokenPlain = issueSessionToken(plain)
+await call(tokenPlain, 'create', { kind: 'join', clubId: inviteClub, clubName: '초대시험동아리', school: '초대대', userName: '그냥부원', userInitial: '그' })
+const inboxPlain = await call(tokenLead, 'inbox', { clubId: inviteClub })
+const pendingPlain = inboxPlain.data.requests.find((r) => r.userId === plain && r.state === 'pending')
+await call(tokenLead, 'decide', { requestId: pendingPlain.id, state: 'approved' })
+check('부원은 자리를 못 읽음', await call(tokenPlain, 'invite', { clubId: inviteClub }), 403)
+check('부원은 자리를 못 잡음', await call(tokenPlain, 'invite', { clubId: inviteClub, role: 'manager' }), 403)
+if ((await readMemberRole(inviteClub, plain)) !== 'member') { console.log('  ✗ 막혔는데 역할이 바뀌었습니다'); fails++ }
+else console.log('  막힌 뒤에도 plain 는 부원 그대로')
 
 /*
   잡아 둔 자리는 **한 번**입니다.
@@ -365,28 +506,28 @@ else console.log('  막힌 뒤에도 H 는 부원 그대로')
   한 명을 그렇게 받으면 비웁니다. 아래가 그 확인입니다 — 자리를 한 번
   잡아 두고 둘이 신청하면, 뒤에 받은 사람은 부원입니다.
 */
-check('자리를 다시 잡아 두기', await call(tokenF, 'invite', { clubId: inviteClub, role: 'manager' }), 200)
-const I = 'kakao_invited_first'
-const J = 'kakao_invited_second'
-for (const who of [I, J]) {
+check('자리를 다시 잡아 두기', await call(tokenLead, 'invite', { clubId: inviteClub, role: 'manager' }), 200)
+const firstIn = 'kakao_invited_first'
+const secondIn = 'kakao_invited_second'
+for (const who of [firstIn, secondIn]) {
   await call(issueSessionToken(who), 'create', { kind: 'join', clubId: inviteClub, clubName: '초대시험동아리', school: '초대대', userName: who, userInitial: '초' })
 }
-const inboxIJ = await call(tokenF, 'inbox', { clubId: inviteClub })
-const reqI = inboxIJ.data.requests.find((r) => r.userId === I && r.state === 'pending')
-const reqJ = inboxIJ.data.requests.find((r) => r.userId === J && r.state === 'pending')
+const inboxBoth = await call(tokenLead, 'inbox', { clubId: inviteClub })
+const reqFirst = inboxBoth.data.requests.find((r) => r.userId === firstIn && r.state === 'pending')
+const reqSecond = inboxBoth.data.requests.find((r) => r.userId === secondIn && r.state === 'pending')
 
 // 첫 사람은 잡아 둔 자리로 들어갑니다 (화면이 운영진을 기본으로 골라 보냅니다)
-await call(tokenF, 'decide', { requestId: reqI.id, state: 'approved', role: 'manager' })
-const seatAfterI = await call(tokenF, 'invite', { clubId: inviteClub })
-if (seatAfterI.data.role !== 'member') { console.log('  ✗ 자리가 남아 있습니다:', seatAfterI.data.role); fails++ }
+await call(tokenLead, 'decide', { requestId: reqFirst.id, state: 'approved', role: 'manager' })
+const seatAfterFirst = await call(tokenLead, 'invite', { clubId: inviteClub })
+if (seatAfterFirst.data.role !== 'member') { console.log('  ✗ 자리가 남아 있습니다:', seatAfterFirst.data.role); fails++ }
 else console.log('  첫 사람이 쓰고 나니 자리는 비었음')
 
 // 두 번째 사람은 같은 코드로 들어왔지만 부원입니다
-await call(tokenF, 'decide', { requestId: reqJ.id, state: 'approved' })
-if ((await readMemberRole(inviteClub, J)) !== 'member') { console.log('  ✗ 같은 코드로 들어온 두 번째 사람까지 운영진이 됐습니다'); fails++ }
+await call(tokenLead, 'decide', { requestId: reqSecond.id, state: 'approved' })
+if ((await readMemberRole(inviteClub, secondIn)) !== 'member') { console.log('  ✗ 같은 코드로 들어온 두 번째 사람까지 운영진이 됐습니다'); fails++ }
 else console.log('  같은 코드로 들어온 두 번째 사람은 부원')
 
-console.log('\n── 15. 운영진 자리 넘기기 ──')
+console.log('\n── 16. 운영진 자리 넘기기 ──')
 /**
  * 「내 운영진 자리 넘겨주는 건 어떻게 하나」.
  *
