@@ -528,6 +528,21 @@ function posterUrl(value, clubId) {
   try {
     const u = new URL(raw)
     if (u.protocol !== 'https:') return ''
+
+    /*
+      유튜브 썸네일도 받습니다.
+
+      동아리 대부분은 포스터 파일을 안 들고 있지만 공연 영상은 유튜브에
+      쌓여 있습니다. 그 공연 자기 영상의 썸네일이면 포스터로 충분합니다.
+
+      주소 모양이 정해져 있어서(/vi/<열한 자>/<파일>.jpg) 남의 것을
+      끼워 넣을 자리가 없습니다. 우리가 지우지도 않으므로, 아래 통째
+      확인이 막던 「남의 포스터를 같이 지우는」 일도 생기지 않습니다.
+    */
+    if (u.hostname === 'i.ytimg.com') {
+      return /^\/vi\/[A-Za-z0-9_-]{11}\/[a-z0-9]+\.jpg$/.test(u.pathname) ? raw : ''
+    }
+
     if (u.hostname !== 'firebasestorage.googleapis.com') return ''
 
     // /v0/b/<통 이름>/o/<이름이 퍼센트로 적힌 경로>
