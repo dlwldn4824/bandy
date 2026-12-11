@@ -138,6 +138,7 @@ export function serializeClub(id, data = {}) {
     emblem: data.emblem || '',
     accent: data.accent || '',
     instagram: data.instagram || '',
+    youtube: data.youtube || '',
     contactEmail: data.contactEmail || '',
     openToExchange: data.openToExchange !== false,
     /**

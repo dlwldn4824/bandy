@@ -1,0 +1,35 @@
+.s34 { padding: 8px 0 40px; }
+.s34__title { font-size: 24px; font-weight: 700; letter-spacing: -0.04em; margin: 0 0 8px; }
+.s34__lead { font-size: 13px; color: var(--lui-sub, #8a8f98); line-height: 1.7; margin: 0 0 22px; word-break: keep-all; }
+.s34__area { min-height: 112px; resize: vertical; line-height: 1.7; padding-top: 12px; }
+.s34__count { display: block; text-align: right; font-size: 12px; color: var(--lui-sub, #8a8f98); margin-top: 5px; padding-right: 2px; }
+.s34__unknown {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 9px;
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: 13px;
+  color: var(--lui-sub, #8a8f98);
+  cursor: pointer;
+}
+.s34__box {
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  border: 1.5px solid var(--lui-line, #ededf0);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  line-height: 1;
+}
+.s34__unknown--on { color: var(--lui-fg, #17181c); font-weight: 600; }
+.s34__unknown--on .s34__box { background: var(--lui-fg, #17181c); border-color: var(--lui-fg, #17181c); color: #fff; }
+.s34__err { font-size: 13px; color: var(--lui-point, #e0443f); margin: 14px 0 0; }
+.s34__done { font-size: 13px; color: var(--lui-sub, #8a8f98); margin: 14px 0 0; }
+.s34__note { font-size: 12px; color: var(--lui-sub, #8a8f98); line-height: 1.7; margin: 22px 0 0; word-break: keep-all; }
+.s34__none { color: var(--lui-sub, #8a8f98); font-size: 14px; padding: 32px 0; text-align: center; }
+.s34__cancel { border: 0; background: none; font-size: 13px; color: var(--lui-sub, #8a8f98); padding: 10px; cursor: pointer; }

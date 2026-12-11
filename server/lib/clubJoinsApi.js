@@ -1,7 +1,13 @@
 import { getAdminDb } from './firebaseAdmin.js'
 import { verifyAdminToken, getBearerToken } from './adminToken.js'
 import { verifySessionToken } from './sessionToken.js'
-import { normalizeText, slugify, CLUBS_COLLECTION, normalizeCategory } from './bandyCore.js'
+import {
+  normalizeText,
+  slugify,
+  CLUBS_COLLECTION,
+  normalizeCategory,
+  serializeClub,
+} from './bandyCore.js'
 import crypto from 'crypto'
 import {
   SCHOOL_MAIL_RE,
@@ -55,6 +61,8 @@ export const MANAGER_LIMIT = 10
 const USER_ACTIONS = new Set([
   'claim',
   'create',
+  'profile',
+  'profile-save',
   'verify-school-send',
   'verify-school-check',
   'mine',
@@ -606,6 +614,93 @@ async function handleClaimVenue(db, body, uid) {
   }
 }
 
+/* ───────────────────── 동아리 소개 ───────────────────── */
+
+/**
+ * 링크를 받아 둡니다 — 주소만, 주소가 아닌 것은 버립니다.
+ *
+ * `@노을밴드` 처럼 아이디만 적는 사람이 많아서 그것도 받습니다. 대신
+ * 아무 주소나 들이지는 않습니다. 동아리 소개에 걸린 링크를 누르는 사람은
+ * 그게 그 동아리 계정이라고 믿고 누릅니다.
+ */
+function normalizeLink(value, hosts, handlePrefix) {
+  const raw = normalizeText(value, 200)
+  if (!raw) return ''
+
+  // 아이디만 적은 경우
+  const handle = raw.replace(/^@/, '')
+  if (/^[A-Za-z0-9._-]{1,40}$/.test(handle) && !raw.includes('.')) {
+    return `${handlePrefix}${handle}`
+  }
+
+  let url
+  try {
+    url = new URL(raw.startsWith('http') ? raw : `https://${raw}`)
+  } catch {
+    return ''
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return ''
+  const host = url.hostname.replace(/^www\./, '').toLowerCase()
+  if (!hosts.includes(host)) return ''
+  return `https://${host}${url.pathname}${url.search}`
+}
+
+/**
+ * 창단 연도 — **모르면 비워 둡니다.**
+ *
+ * 전에는 숫자를 꼭 받았습니다. 모르는 사람이 아무 해나 적으면 그게 그대로
+ * 「2008년 창단」 으로 남습니다. 비어 있는 편이 틀린 것보다 낫습니다.
+ */
+function normalizeFoundedYear(value) {
+  if (value === null || value === undefined || value === '') return null
+  const n = Number(value)
+  if (!Number.isInteger(n)) return null
+  const thisYear = new Date().getFullYear()
+  // 대학 밴드 동아리가 1945년 이전에 생겼을 리 없고, 내년에 생길 수도 없습니다
+  if (n < 1945 || n > thisYear) return null
+  return n
+}
+
+async function handleProfile(db, body, uid) {
+  const clubId = normalizeText(body.clubId, 80)
+  if (!clubId) return { status: 400, json: { ok: false, error: 'club_id_required' } }
+  const mine = await readMember(db, clubId, uid)
+  if (!mine) return { status: 403, json: { ok: false, error: 'not_member' } }
+
+  const snap = await db.collection(CLUBS_COLLECTION).doc(clubId).get()
+  if (!snap.exists) return { status: 404, json: { ok: false, error: 'club_not_found' } }
+  return { status: 200, json: { ok: true, club: serializeClub(clubId, snap.data()) } }
+}
+
+async function handleProfileSave(db, body, uid) {
+  const clubId = normalizeText(body.clubId, 80)
+  if (!clubId) return { status: 400, json: { ok: false, error: 'club_id_required' } }
+
+  const denied = await requireManager(db, clubId, uid)
+  if (denied) return denied
+
+  const ref = db.collection(CLUBS_COLLECTION).doc(clubId)
+  const snap = await ref.get()
+  if (!snap.exists) return { status: 404, json: { ok: false, error: 'club_not_found' } }
+
+  const patch = {
+    tagline: normalizeText(body.tagline, 60),
+    intro: normalizeText(body.intro, 1000),
+    instagram: normalizeLink(body.instagram, ['instagram.com'], 'https://instagram.com/'),
+    youtube: normalizeLink(
+      body.youtube,
+      ['youtube.com', 'youtu.be', 'm.youtube.com'],
+      'https://youtube.com/@',
+    ),
+    foundedYear: normalizeFoundedYear(body.foundedYear),
+    updatedAt: new Date(),
+  }
+  await ref.update(patch)
+
+  const after = await ref.get()
+  return { status: 200, json: { ok: true, club: serializeClub(clubId, after.data()) } }
+}
+
 /* ───────────────────── 학교 딱지 ───────────────────── */
 
 /**
@@ -798,6 +893,12 @@ export async function handleClubJoinsRequest(req, res) {
         break
       case 'create':
         result = await handleCreate(db, body, uid)
+        break
+      case 'profile':
+        result = await handleProfile(db, body, uid)
+        break
+      case 'profile-save':
+        result = await handleProfileSave(db, body, uid)
         break
       case 'verify-school-send':
         result = await handleVerifySchoolSend(db, body, uid)

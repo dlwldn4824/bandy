@@ -202,6 +202,12 @@ const S18Console = () => {
                 onClick={() => navigate(TO[row.key])}
               />
             ))}
+            {/* 소개·인스타·유튜브·창단 — 찾기 화면에서 두 동아리를 가르는 값입니다 */}
+            <MenuRow
+              title="동아리 소개"
+              value=""
+              onClick={() => navigate(P.clubProfile)}
+            />
           </div>
 
           <div className="s18__gap-22" />

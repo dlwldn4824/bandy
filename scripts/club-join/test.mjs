@@ -84,6 +84,23 @@ console.log('  →', JSON.stringify(mA.data.membership))
 const list = check('members(B)', await call(tokenB, 'members', { clubId }), 200)
 console.log('  명단:', list.data.members.map((m) => `${m.name}/${m.role}`).join(', '))
 
+console.log('\n── 5.5 동아리 소개 ──')
+check('부원이 고치려 들면', await call(tokenA, 'profile-save', { clubId, intro: '남이 고침' }), 403)
+const saved = check('운영진이 소개·링크·창단', await call(tokenB, 'profile-save', {
+  clubId,
+  tagline: '노원에서 치는 밴드',
+  intro: '2주에 한 번 합주하고, 학기마다 정기공연을 합니다.',
+  instagram: '@noeul_band',
+  youtube: 'https://www.youtube.com/@noeulband',
+  foundedYear: 2019,
+}), 200)
+console.log('  →', JSON.stringify({ tagline: saved.data.club.tagline, instagram: saved.data.club.instagram, youtube: saved.data.club.youtube, foundedYear: saved.data.club.foundedYear }))
+const unknown = check('창단을 모르겠다고 두면', await call(tokenB, 'profile-save', { clubId, foundedYear: null, instagram: '@noeul_band' }), 200)
+console.log('  foundedYear:', unknown.data.club.foundedYear)
+const bad = check('엉뚱한 주소를 넣으면', await call(tokenB, 'profile-save', { clubId, instagram: 'https://evil.example.com/x', youtube: '아무말', foundedYear: 1800 }), 200)
+console.log('  버려짐 →', JSON.stringify({ instagram: bad.data.club.instagram, youtube: bad.data.club.youtube, foundedYear: bad.data.club.foundedYear }))
+check('부원이 읽는 건 됨', await call(tokenA, 'profile', { clubId }), 200)
+
 console.log('\n── 6. 학교 딱지 ──')
 check('학교 메일이 아니면', await call(tokenB, 'verify-school-send', { clubId, email: 'nuri@gmail.com' }), 400)
 check('부원이 인증을 걸면', await call(tokenA, 'verify-school-send', { clubId, email: 'a@kw.ac.kr' }), 403)
