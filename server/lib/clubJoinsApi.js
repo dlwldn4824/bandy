@@ -107,7 +107,6 @@ const USER_ACTIONS = new Set([
   'invite',
   'hand-over-and-leave',
   'leave',
-  'claim-venue',
   'follow',
   'unfollow',
   'following',
@@ -242,7 +241,6 @@ function clubIdFor(school, clubName) {
 
 function membershipOf(clubId, clubName, row) {
   return {
-    kind: row.kind === 'venue' ? 'venue' : 'club',
     clubId,
     clubName,
     role: row.role === 'manager' ? 'manager' : 'member',
@@ -534,21 +532,27 @@ async function handleMembership(db, _body, uid) {
     .get()
   if (snap.empty) return { status: 200, json: { ok: true, membership: null, memberships: [] } }
 
-  const rows = snap.docs.map((d) => d.data())
+  /*
+    공연장으로 들어와 있던 줄은 소속으로 치지 않습니다.
+
+    공연장은 사람의 종류가 아니라 공연이 열리는 장소입니다. 그 종류를
+    없애기 전에 만들어진 줄이 남아 있을 수 있는데, 그 줄에는
+    `role: 'manager'` 가 적혀 있어서 그냥 내보내면 **공연장이던 사람이
+    말없이 어느 동아리의 운영진이 됩니다.** 그래서 내보내는 자리에서
+    걸러 냅니다. 적힌 줄은 지우지 않고 그대로 둡니다 — 남의 데이터를
+    말없이 지우지 않습니다.
+  */
+  const rows = snap.docs.map((d) => d.data()).filter((row) => row.kind !== 'venue')
+  if (!rows.length) return { status: 200, json: { ok: true, membership: null, memberships: [] } }
 
   // 딱지는 동아리 문서에 있습니다 — 화면이 「인증하기」 를 띄울지 정합니다
   const clubs = await Promise.all(
-    rows.map((row) =>
-      row.kind === 'venue'
-        ? Promise.resolve(null)
-        : db.collection(CLUBS_COLLECTION).doc(row.clubId).get(),
-    ),
+    rows.map((row) => db.collection(CLUBS_COLLECTION).doc(row.clubId).get()),
   )
 
   const memberships = rows.map((row, i) => {
     const club = clubs[i]?.exists ? clubs[i].data() || {} : {}
     return {
-      kind: row.kind === 'venue' ? 'venue' : 'club',
       clubId: row.clubId,
       clubName: row.clubName || row.clubId,
       role: row.role === 'manager' ? 'manager' : 'member',
@@ -862,7 +866,6 @@ async function planAccountDeletion(db, uid, body) {
       solo.push({
         clubId,
         clubName,
-        kind: row.kind === 'venue' ? 'venue' : 'club',
         eventCount: events.size,
         followerCount: follows.size,
       })
@@ -1024,40 +1027,6 @@ async function handleDeleteAccount(db, body, uid) {
   await db.collection(USERS_COLLECTION).doc(uid).delete()
 
   return { status: 200, json: { ok: true, removed: serializeDeletionPlan(plan) } }
-}
-
-/**
- * 공연장으로 등록하기.
- *
- * 동아리와 달리 「찾아서 들어가는」 자리가 없습니다 — 적은 그 공연장이 곧
- * 자기 것이라서 온보딩에서 바로 소속이 생깁니다. 공개 전 확인은 따로입니다:
- * 여기서는 콘솔만 열리고, 비는 날이 남들에게 보이는 것은 그 뒤입니다.
- */
-async function handleClaimVenue(db, body, uid) {
-  const venueName = normalizeText(body.clubName, 60)
-  if (!venueName) return { status: 400, json: { ok: false, error: 'club_name_required' } }
-
-  // 같은 사람이 다시 등록하면 같은 자리를 씁니다 — 기기마다 늘어나지 않게
-  const clubId = `venue-${slugify(venueName, 'venue')}-${safeId(uid)}`.slice(0, 120)
-  await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, uid)).set({
-    clubId,
-    clubName: venueName,
-    userId: uid,
-    name: normalizeText(body.userName, 40),
-    initial: normalizeText(body.userInitial, 4),
-    school: '',
-    kind: 'venue',
-    role: 'manager',
-    joinedAt: Date.now(),
-  })
-
-  return {
-    status: 200,
-    json: {
-      ok: true,
-      membership: { kind: 'venue', clubId, clubName: venueName, role: 'manager', code: joinCodeFor(clubId, venueName) },
-    },
-  }
 }
 
 /* ───────────────────── 동아리 소개 ───────────────────── */
@@ -1586,9 +1555,6 @@ export async function handleClubJoinsRequest(req, res) {
         break
       case 'leave-preview':
         result = await handleLeavePreview(db, body, uid)
-        break
-      case 'claim-venue':
-        result = await handleClaimVenue(db, body, uid)
         break
       case 'delete-account-preview':
         result = await handleDeleteAccountPreview(db, body, uid)

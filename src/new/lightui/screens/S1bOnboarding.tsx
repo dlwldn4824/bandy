@@ -7,7 +7,6 @@ import Icon from '../components/Icon.tsx'
 import Sheet from '../components/Sheet.tsx'
 import { P } from '../paths.ts'
 import { getSession, saveProfile, pushProfile } from '../auth/kakao.ts'
-import { makeJoinCode, setMembership, getMembership } from '../auth/membership.ts'
 import { onboardingOptions } from '../../mocks/auth.ts'
 import { forgetSide, parseSide, recallSide } from '../auth/side.ts'
 import type { JoinSide } from '../../mocks/auth.ts'
@@ -170,7 +169,6 @@ interface Draft {
   who: string | null
   school: string
   department: string
-  club: string
   email?: string
   phone?: string
   agreed: boolean
@@ -205,12 +203,8 @@ const SIDE_FORM: Record<
   {
     title: string
     lead: string
-    /** 학교·학과를 받을지 (공연장은 안 받습니다) */
+    /** 학교·학과를 받을지 */
     school: boolean
-    /** 공연장 이름처럼 한 칸 더 받을 때 */
-    extraLabel?: string
-    extraPlaceholder?: string
-    extraHint?: string
     /** 끝나고 갈 곳 */
     to: string
   }
@@ -226,15 +220,6 @@ const SIDE_FORM: Record<
     lead: '다음 화면에서 우리 동아리를 찾습니다. 없으면 새로 만들 수 있어요.',
     school: true,
     to: P.clubPick(),
-  },
-  venue: {
-    title: '어떤 공연장이세요?',
-    lead: '비는 날을 올려 두면 설 팀을 찾아 넣습니다. 대관료 대신 티켓 매출의 일부를 받습니다.',
-    school: false,
-    extraLabel: '공연장 이름과 주소',
-    extraPlaceholder: '예) 라디오가가 · 서울 노원구 …',
-    extraHint: '공연장 화면이 바로 열립니다. 비는 날을 남들에게 공개하기 전에 밴디가 한 번 확인합니다.',
-    to: P.venue,
   },
 }
 
@@ -262,26 +247,16 @@ const S1bOnboarding = () => {
     if (editing) forgetSide()
   }, [editing])
 
-  const mine = getMembership()
-  // 고칠 때는 지금 소속에 맞는 칸을 보여 줍니다. 공연장 운영진에게
-  // 학교·학과를 묻고 있으면 안 됩니다.
-  const side = editing
-    ? mine?.kind === 'venue'
-      ? 'venue'
-      : 'audience'
-    : (asked ?? recallSide() ?? 'audience')
+  // 고치러 온 사람에게는 가입 깔때기가 아니라 제 칸만 보여 줍니다
+  const side = editing ? 'audience' : (asked ?? recallSide() ?? 'audience')
   const form = SIDE_FORM[side]
   // 약관을 보러 나갔다 돌아왔을 때 적던 것을 되살립니다
   const draft = readDraft()
   const [nickname, setNickname] = useState(draft.nickname ?? session?.nickname ?? '')
-  // 공연장으로 들어온 사람에게는 신분을 묻지 않습니다 — 학생인지가 상관없는 쪽입니다
-  const [who, setWho] = useState<WhoKey | null>(
-    (draft.who as WhoKey | null | undefined) ?? (side === 'venue' ? 'other' : null),
-  )
+  const [who, setWho] = useState<WhoKey | null>((draft.who as WhoKey | null | undefined) ?? null)
   const needsSchool = form.school && (WHO.find((w) => w.key === who)?.needsSchool ?? false)
   const [school, setSchool] = useState(draft.school ?? session?.school ?? '')
   const [department, setDepartment] = useState(draft.department ?? session?.department ?? '')
-  const [club, setClub] = useState(draft.club ?? '')
 
   // 「불쾌한 내용을 올리지 않겠다」 에 대한 동의는 이용자 글이 있는 앱이면
   // 받아야 합니다 (Apple 1.2). 약관 안에 묻어 두지 않고 따로 체크를 받습니다.
@@ -298,26 +273,24 @@ const S1bOnboarding = () => {
   */
   const phoneDigits = phone.replace(/\D/g, '')
 
-  // 공연장은 학교·학과가 해당 없고, 부원의 참여 코드는 비워 둬도 됩니다
   const ready =
     nickname.trim() &&
     who !== null &&
     (!needsSchool || (school.trim() && department.trim())) &&
-    (side === 'venue' ? club.trim() : true) &&
     phoneDigits.length >= 10 &&
     agreed
 
   // 적을 때마다 적어 둡니다. 약관을 보러 나갔다 와도 그대로 남습니다.
   useEffect(() => {
-    writeDraft({ nickname, who, school, department, club, email, phone, agreed })
-  }, [nickname, who, school, department, club, email, phone, agreed])
+    writeDraft({ nickname, who, school, department, email, phone, agreed })
+  }, [nickname, who, school, department, email, phone, agreed])
 
   const submit = () => {
     if (!ready || !session) return navigate(P.home)
     saveProfile({
       ...session,
       nickname: nickname.trim(),
-      // 학교를 안 묻는 사람(직장인·그 외·공연장)은 비워 둡니다. 빈 값이
+      // 학교를 안 묻는 사람(직장인·그 외)은 비워 둡니다. 빈 값이
       // 맞는 답이라 적어 두고, 끝냈다는 것은 onboarded 로 따로 남깁니다.
       school: needsSchool ? school : '',
       department: needsSchool ? department : '',
@@ -343,25 +316,6 @@ const S1bOnboarding = () => {
       agreed,
       onboarded: true,
     })
-    // 공연장은 여기서 소속이 생깁니다. 동아리처럼 「찾아서 들어가는」 자리가
-    // 없고, 적은 그 공연장이 곧 자기 것이라서요. /ui/venue 가 공연장 권한을
-    // 물으므로 이게 없으면 등록을 마치고도 자기 화면에 못 들어갑니다.
-    //
-    // 공개 전 확인은 서버의 몫입니다. 지금은 콘솔만 열어 두고, 비는 날이
-    // 남들에게 보이는 것은 확인을 거친 뒤입니다.
-    // 고칠 때는 소속을 새로 만들지 않습니다. 새 id 가 생기면 그때까지
-    // 쌓인 공연과 비는 날이 전부 남의 것이 됩니다.
-    if (side === 'venue' && !editing) {
-      const name = club.trim()
-      setMembership({
-        kind: 'venue',
-        clubId: `venue-${Date.now().toString(36)}`,
-        clubName: name,
-        role: 'manager',
-        code: makeJoinCode(name),
-      })
-    }
-
     forgetSide()
     clearDraft()
     // 고치러 온 사람은 왔던 자리로 돌려보냅니다
@@ -397,34 +351,30 @@ const S1bOnboarding = () => {
             maxLength={12}
           />
 
-          {side !== 'venue' && (
-            <>
-              <div className="ob__gap-26" />
-              <span className="ob__label">어떤 분이세요?</span>
-              <div className="ob-who">
-                {WHO.map((w) => (
-                  <button
-                    key={w.key}
-                    type="button"
-                    className={`ob-who__opt${w.key === who ? ' ob-who__opt--on' : ''}`}
-                    aria-pressed={w.key === who}
-                    onClick={() => setWho(w.key)}
-                  >
-                    <span className="ob-who__label">{w.label}</span>
-                    {w.hint && <span className="ob-who__hint">{w.hint}</span>}
-                  </button>
-                ))}
-              </div>
-              {who && !needsSchool && form.school && (
-                <p className="ob__hint">
-                  학교는 묻지 않습니다. 가까운 공연을 찾을 때만 쓰는 값이라, 없으면
-                  지도에서 직접 고르시면 돼요.
-                </p>
-              )}
-            </>
+          <div className="ob__gap-26" />
+          <span className="ob__label">어떤 분이세요?</span>
+          <div className="ob-who">
+            {WHO.map((w) => (
+              <button
+                key={w.key}
+                type="button"
+                className={`ob-who__opt${w.key === who ? ' ob-who__opt--on' : ''}`}
+                aria-pressed={w.key === who}
+                onClick={() => setWho(w.key)}
+              >
+                <span className="ob-who__label">{w.label}</span>
+                {w.hint && <span className="ob-who__hint">{w.hint}</span>}
+              </button>
+            ))}
+          </div>
+          {who && !needsSchool && form.school && (
+            <p className="ob__hint">
+              학교는 묻지 않습니다. 가까운 공연을 찾을 때만 쓰는 값이라, 없으면
+              지도에서 직접 고르시면 돼요.
+            </p>
           )}
 
-          {/* 공연장은 학교·학과가 해당 없습니다 */}
+          {/* 학교를 묻지 않는 사람에게는 이 칸이 안 뜹니다 */}
           {needsSchool && (
             <>
               <div className="ob__gap-26" />
@@ -446,21 +396,6 @@ const S1bOnboarding = () => {
                 options={onboardingOptions.departments}
                 placeholder="학과 이름을 적어 주세요"
               />
-            </>
-          )}
-
-          {form.extraLabel && (
-            <>
-              <div className="ob__gap-26" />
-              <span className="ob__label">{form.extraLabel}</span>
-              <input
-                className="lui-input"
-                value={club}
-                onChange={(e) => setClub(e.target.value)}
-                placeholder={form.extraPlaceholder}
-                maxLength={60}
-              />
-              <p className="ob__hint">{form.extraHint}</p>
             </>
           )}
 

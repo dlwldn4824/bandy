@@ -32,7 +32,7 @@ const C1Connections = () => {
   const { membership } = useMembership()
   /** 기록이 생기면 여기에 들어옵니다 — 지금은 만드는 길이 없습니다 */
   const rows: typeof c.list = DEMO ? c.list : []
-  const owner = membership?.kind === 'club' ? membership.clubName : ''
+  const owner = membership?.clubName ?? ''
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState<'done' | 'failed' | null>(null)

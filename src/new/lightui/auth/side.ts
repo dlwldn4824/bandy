@@ -1,7 +1,7 @@
 import type { JoinSide } from '../../mocks/auth.ts'
 
 /**
- * 가입할 때 고른 쪽 — 관객 · 동아리 · 공연장 중 어디인지.
+ * 가입할 때 고른 쪽 — 관객이냐 동아리냐.
  *
  * 주소의 `?as=` 로 들고 다니지만, 카카오에 다녀오는 동안에는 그 주소가 사라집니다.
  * (카카오는 `/ui/auth/kakao?code=…` 로만 돌려보냅니다.) 그래서 고른 순간 한 번
@@ -23,7 +23,7 @@ export function rememberSide(side: JoinSide) {
 export function recallSide(): JoinSide | undefined {
   try {
     const v = localStorage.getItem(KEY)
-    if (v === 'audience' || v === 'club' || v === 'venue') return v
+    if (v === 'audience' || v === 'club') return v
   } catch {
     /* 사생활 보호 모드 등 */
   }
@@ -46,12 +46,12 @@ export function forgetSide() {
  * 「동아리」 로 시작했다는 이유로 가입 깔때기에 다시 들어갑니다.
  */
 export function parseSide(param: string | null): JoinSide | undefined {
-  if (param === 'audience' || param === 'club' || param === 'venue') return param
+  if (param === 'audience' || param === 'club') return param
   return undefined
 }
 
 /** 주소의 `?as=` 가 먼저, 없으면 적어 둔 것 */
 export function readSide(param: string | null): JoinSide | undefined {
-  if (param === 'audience' || param === 'club' || param === 'venue') return param
+  if (param === 'audience' || param === 'club') return param
   return recallSide()
 }

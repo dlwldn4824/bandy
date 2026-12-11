@@ -80,7 +80,7 @@ const S18Console = () => {
    * 여기고요. 보고 나서 부르려면 부원 화면까지 들어가야 했습니다.
    */
   const [inviting, setInviting] = useState(false)
-  const club = membership?.kind === 'club' && membership.role === 'manager' ? membership : null
+  const club = membership?.role === 'manager' ? membership : null
   /**
    * 적어 둔 공연·입금은 멜로딕 것입니다. 다른 동아리로 들어온 사람에게
    * 남의 42건을 보여 주느니 빈 화면이 낫습니다 — 그게 실제 모습입니다.
@@ -167,7 +167,7 @@ const S18Console = () => {
 
           {/* 학교 딱지가 없으면 한 줄로 길을 둡니다. 막는 게 아니라 알려
               주는 것이라, 안 눌러도 동아리는 그대로 돌아갑니다. */}
-          {membership?.kind === 'club' && !membership.verified && (
+          {membership && !membership.verified && (
             <>
               <div className="s18__gap-22" />
               <button

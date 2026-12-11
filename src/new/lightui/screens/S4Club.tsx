@@ -51,7 +51,7 @@ const S4Club = () => {
    * 콘솔이 열렸습니다. 남의 집 문에 우리 집 열쇠가 걸려 있었습니다.
    */
   const { membership, memberships, switchMembership } = useMembership()
-  const manages = membership?.kind === 'club' && membership.role === 'manager'
+  const manages = membership?.role === 'manager'
   /*
     「내가 운영하는 동아리인가」 는 보고 있는 동아리가 아니라 **소속**으로
     봅니다. 두 동아리의 운영진인데 한쪽 페이지를 열면, 보고 있는 쪽이
@@ -131,7 +131,7 @@ const S4Club = () => {
     const toRegister = P.clubPick(idSchool || getSession()?.school || undefined, idName || undefined)
     const registerLink = `${window.location.origin}${toRegister}`
     /* 운영 화면은 운영진만 열립니다 — 부원·관객에게 그 줄을 세우면 게이트를 만납니다 */
-    const managesSome = memberships.some((m) => m.kind === 'club' && m.role === 'manager')
+    const managesSome = memberships.some((m) => m.role === 'manager')
 
     return (
       <Phone>

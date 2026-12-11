@@ -94,11 +94,8 @@ export const P = {
   deposits: '/ui/deposits',                             // S11
   settlement: '/ui/settlement',                         // S13
 
-  // 공연장
-  venue: '/ui/venue',                                   // L3
+  /** 공연 당일 입장 관리 — 운영진이 QR 을 읽는 자리 */
   entry: '/ui/entry',                                   // S12
-  /** 공연장 정산 — 동아리 정산과 계산이 다릅니다 */
-  venuePayout: '/ui/venue/payout',                      // S31
 
   /**
    * 밴디 운영자 — 동아리 생성 확인.
