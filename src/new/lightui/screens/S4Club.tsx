@@ -15,13 +15,15 @@ import { useMembership } from '../auth/membership.ts'
 import { copyLink, shareBySms } from '../share/share.ts'
 import ReportMenu from '../safety/ReportMenu.tsx'
 import InviteSheet from '../clubs/InviteSheet.tsx'
+import ExchangeSheet from '../clubs/ExchangeSheet.tsx'
 import { clubFor, clubNotFound } from '../../mocks/bandyLight.ts'
 import { DEMO } from '../demo.ts'
 import { clubIdParts, handleOf, useClubDetail } from '../clubs/detail.ts'
 import { getSession } from '../auth/kakao.ts'
 import { useFollows } from '../clubs/follows.ts'
 import { agoText, useClubNews, WORD_MAX } from '../clubs/news.ts'
-import Face from '../components/Face'
+import { standingWith, useExchange } from '../clubs/exchange.ts'
+import Face from '../components/Face.tsx'
 import './S4Club.css'
 
 /** S4 동아리 상세 — Figma 207:2 */
@@ -34,6 +36,8 @@ const S4Club = () => {
    * 보통 **부원을 부르는** 일입니다. 그래서 운영진에게는 초대도 같이 둡니다.
    */
   const [inviting, setInviting] = useState(false)
+  /** 교류 신청 시트 — 다른 동아리 페이지에서 운영진에게만 열립니다 */
+  const [asking, setAsking] = useState(false)
   /* 링크를 복사했는지 말해 주지 않으면 눌린 줄 모르고 또 누릅니다 */
   const [copied, setCopied] = useState(false)
   const goBack = useGoBack()
@@ -83,6 +87,18 @@ const S4Club = () => {
 
   const { isFollowing, toggle, busy, signedIn } = useFollows()
   const following = isFollowing(clubId)
+
+  /*
+    교류는 **동아리 대 동아리**입니다. 보내는 쪽은 지금 보고 있는 내
+    동아리(`bandy.lightui.activeClub`)이고, 그 동아리의 운영진일 때만
+    신청할 수 있습니다. 둘 이상 운영하는 사람은 시트에서 고릅니다.
+  */
+  const sender = membership?.kind === 'club' && membership.role === 'manager' ? membership : null
+  const otherSeats = memberships.filter(
+    (m) => m.kind === 'club' && m.role === 'manager' && m.clubId !== sender?.clubId,
+  )
+  const exchange = useExchange(sender?.clubId)
+  const standing = standingWith(exchange, clubId)
 
   /**
    * 서버에 등록된 동아리를 먼저 봅니다.
@@ -289,6 +305,19 @@ const S4Club = () => {
                         sub: '입금 · 입장 · 정산',
                         onSelect: () => enterOps(P.console),
                       },
+                      /*
+                        교류 받은함으로 가는 길. 알림을 서버에서 받아 오는
+                        길이 아직 없어서, 기다리는 신청 수를 여기에 적어
+                        둡니다 — 들어와 보지 않으면 모를 자리였습니다.
+                      */
+                      {
+                        label: '교류',
+                        sub:
+                          sender?.clubId === clubId && exchange.pendingReceived.length > 0
+                            ? `받은 신청 ${exchange.pendingReceived.length}건`
+                            : '다른 동아리와 교류 맺기',
+                        onSelect: () => enterOps(P.connections),
+                      },
                     ]
                   : [{ label: '대화 열기', to: P.chat('melodic') }]),
                 {
@@ -340,12 +369,17 @@ const S4Club = () => {
           <div className="lui-card s4__stats">
             {c.stats.map((stat) =>
               /* 교류 동아리 수는 연결 지도(C1)로 들어가는 길입니다 */
-              stat.k === '교류 동아리' ? (
+              /*
+                교류 동아리 수는 연결 지도(C1)로 들어가는 길입니다. 남의
+                동아리 페이지에서는 누르는 길을 두지 않습니다 — C1 은 우리
+                동아리의 받은함이라, 눌러도 저 동아리 것이 안 나옵니다.
+              */
+              stat.k === '교류 동아리' && myClub ? (
                 <button
                   key={stat.k}
                   type="button"
                   className="s4__stat s4__stat--link"
-                  onClick={() => navigate(P.connections)}
+                  onClick={() => enterOps(P.connections)}
                 >
                   <span className="s4__stat-k">{stat.k}</span>
                   <span className="s4__stat-v">{stat.v}</span>
@@ -378,13 +412,47 @@ const S4Club = () => {
             >
               {following ? '팔로잉' : '팔로우'}
             </Button>
-            {/* 운영진 일이지만, 우리 동아리에게 교류를 제안할 일은 없습니다 */}
-            {manages && !myClub && (
-              <Button variant="ghost" onClick={() => navigate(P.chat(clubId))}>
-                교류 제안
+            {/*
+              교류 신청 — 운영진 일이고, 우리 동아리에게 걸 일은 없습니다.
+
+              전에는 대화 화면으로 보냈습니다. 거기에는 보낼 자리가 없어서
+              누른 사람이 할 수 있는 일이 없었습니다. 지금은 서버의
+              `clubConnections` 에 실제로 신청이 남습니다.
+            */}
+            {manages && !myClub && sender && (
+              <Button
+                variant="ghost"
+                disabled={standing.kind === 'sent' || exchange.busy !== null}
+                onClick={() => {
+                  if (standing.kind === 'connected' || standing.kind === 'incoming') {
+                    navigate(P.connections)
+                    return
+                  }
+                  setAsking(true)
+                }}
+              >
+                {standing.kind === 'connected'
+                  ? '교류 중'
+                  : standing.kind === 'sent'
+                    ? '신청 보냈어요'
+                    : standing.kind === 'incoming'
+                      ? '받은 신청 보기'
+                      : '교류 신청'}
               </Button>
             )}
           </div>
+          {/* 왜 그 글자인지를 한 줄로 — 누른 사람이 다음에 무엇을 할지 알게 */}
+          {manages && !myClub && sender && standing.kind !== 'none' && (
+            <p className="s4__standing">
+              {standing.kind === 'connected'
+                ? `${sender.clubName}과 교류 중이에요.`
+                : standing.kind === 'sent'
+                  ? `${sender.clubName} 이름으로 신청을 보냈고, 답을 기다리고 있어요.`
+                  : standing.kind === 'incoming'
+                    ? `${c.name}이 ${sender.clubName}에 교류를 신청했어요.`
+                    : '지난 신청은 받아들여지지 않았어요. 다시 신청할 수 있어요.'}
+            </p>
+          )}
 
           {/* 소개를 아직 안 적은 동아리에 머리글만 떠 있었습니다 */}
           {c.about ? (
@@ -511,6 +579,32 @@ const S4Club = () => {
           )}
 
           {/*
+            교류 동아리 — 수락된 연결만 올라옵니다.
+
+            위의 「교류 동아리」 숫자가 세던 것이 여기 있습니다. 숫자만
+            있던 동안에는 셋이라고 적혀도 어느 동아리인지 볼 길이
+            없었습니다.
+          */}
+          {c.connected && c.connected.length > 0 && (
+            <>
+              <div className="s4__gap-26" />
+              <SectionHeader title="교류 동아리" aside={String(c.connected.length)} />
+              <div className="lui-card s4__connected">
+                {c.connected.map((peer) => (
+                  <ListRow
+                    key={peer.id}
+                    avatar={peer.initial}
+                    title={peer.name}
+                    sub={peer.sub}
+                    chevron
+                    onClick={() => navigate(P.club(peer.id))}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+
+          {/*
             다가오는 공연을 **전부** 세웁니다.
 
             전에는 머리글이 1 또는 0 만 적고 줄도 하나만 그렸습니다. 공연
@@ -551,7 +645,33 @@ const S4Club = () => {
           <div className="s4__gap-26" />
           <SectionHeader title="지난 공연" aside={String(c.past.length)} />
           <div className="lui-card s4__past">
-            {c.past.length === 0 && <p className="s4__empty">아직 올라온 공연 기록이 없어요.</p>}
+            {/*
+              갓 들어온 동아리의 이 칸은 비어 있습니다. 보던 사람에게는
+              활동이 없는 동아리로 읽히는데, 그동안 해 온 공연이 없어서가
+              아니라 **적어 둘 데가 없어서** 비어 있었습니다.
+
+              운영진에게는 여기서 올리는 길을 둡니다. 부원·관객에게는
+              길이 없으니 그대로 「없어요」 입니다.
+            */}
+            {c.past.length === 0 &&
+              (myClub ? (
+                <button
+                  type="button"
+                  className="s4-pastnew"
+                  onClick={() => enterOps(P.showPast)}
+                >
+                  <span className="s4-pastnew__main">
+                    <span className="s4-pastnew__title">지난 공연을 올려 두세요</span>
+                    <span className="s4-pastnew__sub">
+                      제목 · 날짜 · 공연장 · 포스터 · 셋리스트만 적으면 여기 남습니다.
+                      예매는 열리지 않습니다.
+                    </span>
+                  </span>
+                  <Icon name="chevron-right" size={18} className="s4-pastnew__chev" />
+                </button>
+              ) : (
+                <p className="s4__empty">아직 올라온 공연 기록이 없어요.</p>
+              ))}
             {c.past.map((show) => (
               <ListRow
                 key={show.id ?? show.title}
@@ -584,6 +704,22 @@ const S4Club = () => {
         openedFromOutside={reporting}
         onOutsideClose={() => setReporting(false)}
       />
+      {sender && !myClub && (
+        <ExchangeSheet
+          open={asking}
+          from={sender}
+          alsoManages={otherSeats}
+          onSwitchFrom={(id) => switchMembership(id)}
+          toClubName={c.name}
+          sending={exchange.busy !== null}
+          error={exchange.error}
+          onSend={(message) => exchange.request(clubId, message)}
+          onClose={() => {
+            exchange.clearError()
+            setAsking(false)
+          }}
+        />
+      )}
       {mySeat && (
         <InviteSheet
           clubId={mySeat.clubId}

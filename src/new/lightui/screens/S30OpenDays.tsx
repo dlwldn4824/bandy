@@ -27,10 +27,12 @@ import './S30OpenDays.css'
  */
 const S30OpenDays = () => {
   const navigate = useNavigate()
-  const { mine, applied, apply } = useApplications()
+  const { mine, applied, apply, cancel } = useApplications()
   const made = useMyShows()
   const demo = useIsDemoClub()
   const [ask, setAsk] = useState<OpenDay | null>(null)
+  /** 거둬들일 지원 — 지원한 날의 id */
+  const [taking, setTaking] = useState<string | null>(null)
 
   /** 지원할 때 고를 수 있는 우리 공연 */
   const shows = [
@@ -62,10 +64,22 @@ const S30OpenDays = () => {
                   const day = openDays.find((d) => d.id === a.dayId)
                   return (
                     <div key={a.dayId} className="s30-sent">
-                      <span className="s30-sent__where">
-                        {day ? `${day.venue} · ${showWhen(day.at)}` : a.dayId}
+                      <span className="s30-sent__main">
+                        <span className="s30-sent__where">
+                          {day ? `${day.venue} · ${showWhen(day.at)}` : a.dayId}
+                        </span>
+                        <span className="s30-sent__what">{a.showTitle} · 기다리는 중</span>
                       </span>
-                      <span className="s30-sent__what">{a.showTitle} · 기다리는 중</span>
+                      {/* 되돌리는 길이 없었습니다 — 한 번 누르면 「지원함」 이
+                          영원히 박혀서, 날짜가 바뀌어도 그 날에는 다시 지원할
+                          수 없었습니다 */}
+                      <button
+                        type="button"
+                        className="s30-sent__take"
+                        onClick={() => setTaking(a.dayId)}
+                      >
+                        지원 거두기
+                      </button>
                     </div>
                   )
                 })}
@@ -112,13 +126,14 @@ const S30OpenDays = () => {
                     </div>
                     <p className="s30-day__gear">{day.gear}</p>
 
+                    {/* 「지원함」 이 눌리지 않는 회색 글자였습니다. 그 자리가
+                        거두는 자리이기도 해야 합니다 */}
                     <Button
                       variant={done ? 'ghost' : 'primary'}
-                      disabled={done}
                       className="s30-day__btn"
-                      onClick={() => setAsk(day)}
+                      onClick={() => (done ? setTaking(day.id) : setAsk(day))}
                     >
-                      {done ? t.applied : t.apply}
+                      {done ? '지원함 · 거두기' : t.apply}
                     </Button>
                   </div>
                 )
@@ -177,6 +192,29 @@ const S30OpenDays = () => {
             </div>
           </>
         )}
+      </Sheet>
+      <Sheet
+        open={taking !== null}
+        title="보낸 지원을 거둘까요?"
+        onClose={() => setTaking(null)}
+      >
+        <p className="lui-menu__note">
+          공연장 쪽 목록에서도 빠집니다. 거둔 뒤에 같은 날로 다시 지원할 수 있어요.
+        </p>
+        <div className="s30__pair">
+          <Button variant="ghost" onClick={() => setTaking(null)}>
+            그대로 두기
+          </Button>
+          <Button
+            variant="danger"
+            onClick={() => {
+              if (taking) cancel(taking)
+              setTaking(null)
+            }}
+          >
+            지원 거두기
+          </Button>
+        </div>
       </Sheet>
       <TabBar active="my" />
     </Phone>

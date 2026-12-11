@@ -392,3 +392,13 @@
 .l2-first__title { font-size: 14.5px; line-height: 1.6; color: var(--lui-ink); }
 .l2-first__title b { font-weight: 800; }
 .l2-first__body { font-size: 12px; line-height: 1.85; color: var(--lui-sub); }
+
+/* 모집 글의 소개 — 어떤 공연인지, 어떤 팀을 찾는지 적은 것 */
+.l2-post__about {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--lui-sub);
+  margin: 10px 0 0;
+  white-space: pre-wrap;
+  word-break: keep-all;
+}

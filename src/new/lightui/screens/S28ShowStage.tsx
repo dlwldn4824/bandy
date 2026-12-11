@@ -10,7 +10,8 @@ import Icon from '../components/Icon.tsx'
 import { P } from '../paths.ts'
 import { STAGES, openChecklist, useStage, type SetStage } from '../shows/stage.ts'
 import { useBankAccount } from '../pay/bankAccount.ts'
-import { getMyShow } from '../shows/myShows.ts'
+import { getMyShow, deleteShow, ShowHasReservations } from '../shows/myShows.ts'
+import { usePublicShow } from '../shows/publicShow.ts'
 import { showWhen } from '../calendar.ts'
 import ShareShowSheet from '../share/ShareShowSheet.tsx'
 import { clubConsole as c, showMissing } from '../../mocks/bandyLight.ts'
@@ -44,8 +45,11 @@ const S28ShowStage = () => {
   const { stage, locked, move } = useStage(show?.id ?? showId, show?.at)
   // 계좌를 등록하고 돌아오면 체크리스트가 그 자리에서 바뀌어야 합니다
   useBankAccount()
-  const [ask, setAsk] = useState<'open' | 'close' | 'back' | null>(null)
+  const [ask, setAsk] = useState<'open' | 'close' | 'back' | 'remove' | null>(null)
   const [share, setShare] = useState(false)
+  const [removing, setRemoving] = useState(false)
+  /** 못 지운 까닭 — 예매가 걸려 있으면 몇 건인지 그 자리에서 */
+  const [removeFail, setRemoveFail] = useState('')
   /**
    * 단계는 **서버에 적혀야** 참입니다. 못 적었으면 화면도 되돌리고 까닭을
    * 말합니다 — 화면에만 「예매 중」 이 떠 있으면 운영진은 열었다고 알고
@@ -54,7 +58,14 @@ const S28ShowStage = () => {
   const [why, setWhy] = useState('')
   const [moving, setMoving] = useState(false)
 
-  const need = openChecklist(show ?? {})
+  /*
+    값은 서버에 있습니다. 기기에 베껴 둔 공연(`myShows`)에는 값이 없어서,
+    무료 공연인지 알 길이 없었습니다. 몰라서 계좌를 묻고, 무료로 여는
+    동아리가 쓰지도 않을 계좌번호를 적어야 넘어갔습니다.
+  */
+  const remote = usePublicShow(showId)
+  const price = remote.state === 'found' ? remote.sale?.price : undefined
+  const need = openChecklist({ ...(show ?? {}), price })
   /**
    * 갖출 것은 **처음 열 때만** 봅니다. 한 번 연 공연을 닫았다가 다시 여는
    * 길까지 막으면, 실수로 닫은 운영진이 공연을 다시 만들어야 합니다 —
@@ -65,7 +76,10 @@ const S28ShowStage = () => {
   const sold = show && 'paid' in show ? show.paid : 0
   const total = show && 'total' in show ? show.total : sold
 
-  const close = () => setAsk(null)
+  const close = () => {
+    setAsk(null)
+    setRemoveFail('')
+  }
   const go = async (next: SetStage) => {
     if (moving) return
     setMoving(true)
@@ -74,6 +88,36 @@ const S28ShowStage = () => {
     setMoving(false)
     close()
     if (!done.ok) setWhy(done.why)
+  }
+
+  /**
+   * 공연을 내립니다.
+   *
+   * 서버는 이 길을 처음부터 받고 있었는데 **부르는 화면이 하나도
+   * 없었습니다.** 잘못 만든 공연이 둘러보기에 영원히 섰습니다.
+   *
+   * 표가 팔린 공연은 서버가 막습니다. 막혔다고만 하면 길이 없으니, 몇
+   * 건이 걸렸는지와 **대신 무엇을 하면 되는지**를 같이 적습니다.
+   */
+  const remove = () => {
+    setRemoveFail('')
+    setRemoving(true)
+    void deleteShow(show?.id ?? showId)
+      .then(() => {
+        close()
+        navigate(P.console)
+      })
+      .catch((e) => {
+        if (e instanceof ShowHasReservations) {
+          setRemoveFail(
+            `예매가 ${e.count}건 있어 지울 수 없어요. 지우면 그 표가 가리킬 공연이 없어집니다. ` +
+              '공연이 엎어졌다면 아래 「마감」 으로 내려 주세요 — 예매는 더 안 들어오고, 이미 예매한 사람의 표는 그대로 남습니다.',
+          )
+        } else {
+          setRemoveFail('지우지 못했어요. 잠시 뒤 다시 눌러 주세요.')
+        }
+      })
+      .finally(() => setRemoving(false))
   }
 
   if (!show) {
@@ -112,6 +156,32 @@ const S28ShowStage = () => {
             {sold > 0 && <span className="s28-now__sold">{t.sold(sold, total)}</span>}
           </div>
           {why !== '' && <p className="s28__why">{why}</p>}
+
+          {/*
+            단계를 옮기는 버튼만 있었습니다. 그래서 포스터가 뒤늦게 나오거나
+            공연장이 바뀌거나 셋리스트가 정해져도 적어 둘 데가 없었습니다 —
+            공연을 지우고 다시 만드는 수밖에 없었고, 예매가 들어온 공연에서는
+            그마저 못 했습니다.
+
+            적어 둔 공연(데모)에는 길을 두지 않습니다. 서버에 없는 id 라서
+            눌러도 「그 공연이 없어요」 로 끝납니다.
+          */}
+          {mine && (
+            <>
+              <div className="s28__gap-14" />
+              <button
+                type="button"
+                className="lui-card s28-edit"
+                onClick={() => navigate(P.showEdit(mine.id))}
+              >
+                <span className="s28-edit__main">
+                  <span className="s28-edit__title">공연 정보 수정</span>
+                  <span className="s28-edit__sub">포스터 · 공연장 · 가격 · 셋리스트</span>
+                </span>
+                <Icon name="chevron-right" size={16} className="s28-edit__chev" />
+              </button>
+            </>
+          )}
 
           <div className="s28__gap-26" />
           <SectionHeader title="단계" />
@@ -208,6 +278,49 @@ const S28ShowStage = () => {
             </>
           )}
 
+          {/*
+            고치기와 내리기.
+
+            둘 다 길이 없었습니다. 공연명을 잘못 적으면 공연을 하나 더
+            만들어야 했고(같은 공연이 둘 섭니다), 잘못 만든 공연은 영원히
+            둘러보기에 서 있었습니다. 서버는 둘 다 처음부터 받고 있었는데
+            누르는 자리가 없었습니다.
+
+            끝난 공연은 고치지 않습니다 — 지난 일을 고쳐 적는 것이 됩니다.
+          */}
+          {mine && (
+            <>
+              <div className="s28__gap-26" />
+              <SectionHeader title="이 공연" />
+              <div className="lui-card s28__edit">
+                {!locked && (
+                  <button
+                    type="button"
+                    className="s28-edit"
+                    onClick={() => navigate(P.showEdit(show.id))}
+                  >
+                    <span className="s28-edit__main">
+                      <span className="s28-edit__k">공연 고치기</span>
+                      <span className="s28-edit__how">공연명 · 일시 · 공연장 · 포스터</span>
+                    </span>
+                    <Icon name="chevron-right" size={16} className="s28-edit__chev" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="s28-edit s28-edit--danger"
+                  onClick={() => setAsk('remove')}
+                >
+                  <span className="s28-edit__main">
+                    <span className="s28-edit__k">공연 내리기</span>
+                    <span className="s28-edit__how">포스터와 방명록도 같이 사라집니다</span>
+                  </span>
+                  <Icon name="chevron-right" size={16} className="s28-edit__chev" />
+                </button>
+              </div>
+            </>
+          )}
+
           <div className="s28__gap-26" />
         </div>
       </div>
@@ -235,12 +348,27 @@ const S28ShowStage = () => {
 
       <Sheet
         open={ask !== null}
-        title={ask === 'open' ? t.openAsk : ask === 'close' ? t.closeAsk : t.backAsk}
+        title={
+          ask === 'open'
+            ? t.openAsk
+            : ask === 'close'
+              ? t.closeAsk
+              : ask === 'remove'
+                ? '이 공연을 내릴까요?'
+                : t.backAsk
+        }
         onClose={close}
       >
         <p className="lui-menu__note">
-          {ask === 'open' ? t.openBody : ask === 'close' ? t.closeBody : t.backBody}
+          {ask === 'open'
+            ? t.openBody
+            : ask === 'close'
+              ? t.closeBody
+              : ask === 'remove'
+                ? '공연이 둘러보기에서 사라지고, 올린 포스터와 남겨진 방명록도 같이 지워집니다. 되돌릴 수 없어요. 예매가 한 건이라도 있으면 지우지 않습니다 — 그 표가 가리킬 공연이 없어지기 때문입니다.'
+                : t.backBody}
         </p>
+        {removeFail && <p className="s28__removefail">{removeFail}</p>}
         <div className="s28__pair">
           <Button variant="ghost" onClick={close}>
             그대로 두기
@@ -260,6 +388,24 @@ const S28ShowStage = () => {
               {moving ? '바꾸는 중' : '되돌리기'}
             </Button>
           )}
+          {ask === 'remove' &&
+            (removeFail ? (
+              /* 막힌 자리에서 대신 할 일을 그 자리에 둡니다 */
+              <Button
+                variant="danger"
+                disabled={locked}
+                onClick={() => {
+                  close()
+                  setAsk('close')
+                }}
+              >
+                마감으로 내리기
+              </Button>
+            ) : (
+              <Button variant="danger" disabled={removing} onClick={remove}>
+                {removing ? '내리는 중…' : '내리기'}
+              </Button>
+            ))}
         </div>
       </Sheet>
       {/* 운영 화면의 집은 마이 > 운영입니다 — 들어온 길과 켜진 탭이 같아야 합니다 */}

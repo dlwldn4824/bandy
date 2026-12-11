@@ -566,6 +566,11 @@ export type ClubDetail = Omit<typeof clubDetail, 'upcoming' | 'instagram' | 'pas
   logo?: string
   /** 대표 영상 — 유튜브 id 와 제목. 썸네일 주소는 화면이 짓습니다 */
   videos?: { id: string; title?: string }[]
+  /**
+   * 교류를 맺은 동아리. 서버는 **수락된 것만** 내줍니다 — 기다리는 신청과
+   * 거절된 신청은 그 동아리 운영진만 봅니다.
+   */
+  connected?: { id: string; name: string; initial: string; sub: string }[]
 }
 
 /**
@@ -2277,18 +2282,23 @@ export const tapToConnect = {
 }
 
 /* ── P6 방명록 ──────────────────────────────────────── */
+/**
+ * 방명록 화면의 글자.
+ *
+ * `entries`·`count` 를 걷어냈습니다. 적어 둔 줄 셋이 「남겨진 말」 에 서
+ * 있어서, 내가 적은 것은 그 목록에 안 끼었고 아무 공연이나 열어도 세연·
+ * 유진이 같은 말을 남긴 것으로 보였습니다. 이제 서버에서 읽습니다
+ * (`shows/guestbook.ts`).
+ *
+ * `notice` 도 고쳤습니다 — 「끝난 뒤 48시간」 은 아무도 세지 않는
+ * 약속이었습니다. 실제로 막는 것은 「아직 안 연 공연(초안)에는 못
+ * 적는다」 하나입니다.
+ */
 export const guestbook = {
   title: '오늘 어땠어요?',
   lead: '남긴 말은 공연 페이지에 그대로 남습니다.',
   placeholder: '기억에 남는 순간을 적어 주세요',
-  maxLength: 200,
-  count: '24개',
-  entries: [
-    { initial: '세', name: '세연', at: '21:48', text: '마지막 곡 다 같이 부를 때 소름 돋았어요. 다음 공연도 꼭 올게요!' },
-    { initial: '익', name: '익명', at: '21:41', text: '베이스 소리 진짜 좋았습니다 ㅠㅠ' },
-    { initial: '유', name: '유진', at: '21:30', text: '오늘 처음 왔는데 옆자리 분이랑 밴드 얘기하다가 친해졌어요. 이런 거 좋네요.' },
-  ],
-  notice: '공연이 끝난 뒤 48시간 동안 쓸 수 있어요.',
+  notice: '적은 말은 이 공연을 보는 사람 모두에게 보입니다. 이름을 밝히지 않으려면 「익명」 을 골라 주세요.',
 }
 
 /* ── L2 동아리 탭 — 관객이 보는 것 ─────────────────── */

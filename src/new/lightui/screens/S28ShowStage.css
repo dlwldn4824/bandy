@@ -65,5 +65,12 @@
 .s28__pair { display: flex; gap: 8px; }
 .s28__pair .lui-btn { flex: 1; min-width: 0; height: 46px; border-radius: 13px; font-size: 14px; }
 
+/* 정보를 고치는 길 — 단계만 옮기고 끝나던 자리 */
+.s28-edit { display: flex; align-items: center; gap: 10px; padding: 15px 16px; text-align: left; }
+.s28-edit__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.s28-edit__title { font-size: 14px; font-weight: 700; color: var(--lui-ink); }
+.s28-edit__sub { font-size: 11.5px; color: var(--lui-sub); }
+.s28-edit__chev { color: var(--lui-sub-2); flex: none; }
+
 /* 단계를 못 바꿨을 때 그 까닭 */
 .s28__why { font-size: 12.5px; line-height: 20px; color: var(--lui-accent); word-break: keep-all; padding: 12px 2px 0; }

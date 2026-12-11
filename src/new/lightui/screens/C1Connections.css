@@ -43,6 +43,30 @@
 .c1__saved { margin-top: 12px; font-size: 12px; color: var(--lui-sub); text-align: center; }
 .c1__saved--bad { color: var(--lui-accent); }
 
+/* 받은 신청 · 보낸 신청 · 맺어진 교류 — 한 줄에 한마디와 단추가 붙습니다 */
+.c1__asks { padding: 4px 16px; }
+.c1-ask { padding: 12px 0; }
+.c1-ask + .c1-ask,
+.c1-ask + .lui-row,
+.lui-row + .c1-ask { border-top: 1px solid var(--lui-hairline); }
+.c1-ask__who { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; }
+.c1-ask__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.c1-ask__word {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--lui-box);
+  font-size: 12.5px;
+  line-height: 19px;
+  color: var(--lui-body);
+  word-break: keep-all;
+  white-space: pre-wrap;
+}
+.c1-ask__acts { display: flex; gap: 8px; padding-top: 10px; }
+.c1-ask__acts .lui-btn { flex: 1; min-width: 0; }
+
+.c1__bad { font-size: 12px; line-height: 17px; color: var(--lui-accent); word-break: keep-all; }
+
 /* 기록이 아직 없을 때 */
 .c1__none {
   font-size: 13px;
@@ -51,4 +75,9 @@
   padding: 18px 16px;
   margin: 0;
   word-break: keep-all;
+}
+.c1__none--card {
+  border: 1px solid var(--lui-hairline);
+  border-radius: var(--lui-r-card, 16px);
+  background: var(--lui-card, #fff);
 }

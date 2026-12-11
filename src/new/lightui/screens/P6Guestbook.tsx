@@ -7,12 +7,27 @@ import SectionHeader from '../components/SectionHeader.tsx'
 import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
 import ReportMenu from '../safety/ReportMenu.tsx'
+import { withoutBlocked } from '../safety/report.ts'
+import {
+  addGuestbookEntry,
+  entryWhen,
+  guestbookFailMessage,
+  useGuestbook,
+  GUESTBOOK_MAX,
+} from '../shows/guestbook.ts'
 import { guestbook as g } from '../../mocks/bandyLight.ts'
 import './P6Guestbook.css'
 
 const WHO = ['이름 공개', '익명'] as const
 
-/** P6 방명록 — Figma 298:2 */
+/**
+ * P6 방명록 — Figma 298:2
+ *
+ * 「남기기」 가 `navigate(P.live(showId))` 뿐이었습니다. 적은 말이 어디에도
+ * 안 남았습니다 — 뒤로 가는 단추에 「남기기」 라고 적어 둔 것과 같았고,
+ * 아래 「남겨진 말」 셋도 적어 둔 값이라 내가 적은 것은 거기에도 안
+ * 끼었습니다. 공연장에서 적는 것은 다시 적을 수 없는 말입니다.
+ */
 const P6Guestbook = () => {
   const navigate = useNavigate()
   /*
@@ -24,6 +39,26 @@ const P6Guestbook = () => {
   const [text, setText] = useState('')
   const [who, setWho] = useState<string>(WHO[0])
   const [reporting, setReporting] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [failed, setFailed] = useState('')
+
+  const { entries, loading, offline, canWrite, reload } = useGuestbook(showId)
+  // 차단한 사람의 줄은 목록에서 빠집니다 (안 보이게가 끝이 아니라는 그 규칙)
+  const shown = withoutBlocked(entries, (e) => e.authorId)
+
+  const leave = () => {
+    setFailed('')
+    setSending(true)
+    void addGuestbookEntry(showId, text.trim(), who === '익명')
+      .then(() => {
+        // 남은 것을 확인하고 나갑니다 — 적은 것이 목록에 보여야 남은 것입니다
+        setText('')
+        return reload()
+      })
+      .then(() => navigate(P.live(showId)))
+      .catch((e) => setFailed(guestbookFailMessage(e)))
+      .finally(() => setSending(false))
+  }
 
   return (
     <Phone>
@@ -54,9 +89,10 @@ const P6Guestbook = () => {
           <textarea
             className="lui-input p6__input"
             placeholder={g.placeholder}
-            maxLength={g.maxLength}
+            maxLength={GUESTBOOK_MAX}
             value={text}
             onChange={(e) => setText(e.target.value)}
+            disabled={!canWrite}
           />
 
           <div className="p6__gap-14" />
@@ -75,19 +111,34 @@ const P6Guestbook = () => {
               ))}
             </div>
             <span className="p6__count">
-              {text.length} / {g.maxLength}
+              {text.length} / {GUESTBOOK_MAX}
             </span>
           </div>
 
           <div className="p6__gap-26" />
-          <SectionHeader title="남겨진 말" aside={g.count} />
+          <SectionHeader title="남겨진 말" aside={`${shown.length}개`} />
+          {loading && <p className="p6__none">불러오는 중…</p>}
+          {/* 서버에 못 닿은 것과 아무도 안 적은 것은 다른 일입니다 */}
+          {!loading && offline && (
+            <p className="p6__none">지금 서버에 닿지 않아 남겨진 말을 불러오지 못했어요.</p>
+          )}
+          {!loading && !offline && shown.length === 0 && (
+            <p className="p6__none">아직 남겨진 말이 없어요. 첫 줄을 남겨 보세요.</p>
+          )}
           <div className="p6__entries">
-            {g.entries.map((entry, i) => (
-              <div key={i} className="lui-card p6-entry">
+            {shown.map((entry) => (
+              <div key={entry.id} className="lui-card p6-entry">
                 <div className="p6-entry__head">
                   <span className="p6-entry__avatar">{entry.initial}</span>
                   <span className="p6-entry__name">{entry.name}</span>
-                  <span className="p6-entry__at">{entry.at}</span>
+                  <span className="p6-entry__at">{entryWhen(entry.at)}</span>
+                  {/* 글 옆에는 어디든 신고가 붙어 있어야 합니다 */}
+                  <ReportMenu
+                    compact
+                    kind="guestbook"
+                    targetId={entry.id}
+                    targetName={entry.name}
+                  />
                 </div>
                 <p className="p6-entry__text">{entry.text}</p>
               </div>
@@ -99,10 +150,26 @@ const P6Guestbook = () => {
         </div>
       </div>
 
-      <div className="lui-bottombar">
-        <Button block disabled={text.trim().length === 0} onClick={() => navigate(P.live(showId))}>
-          남기기
-        </Button>
+      <div className="lui-bottombar lui-bottombar--stack">
+        {failed && <p className="p6__failed">{failed}</p>}
+        {/* 로그인이 없어서 막힌 것은 다시 눌러서 풀리지 않습니다 —
+            무엇을 하면 풀리는지 그 자리에서 말하고 길을 둡니다 */}
+        {canWrite ? (
+          <Button
+            block
+            disabled={text.trim().length === 0 || sending}
+            onClick={leave}
+          >
+            {sending ? '남기는 중…' : '남기기'}
+          </Button>
+        ) : (
+          <>
+            <p className="p6__failed">로그인하면 방명록을 남길 수 있어요. 남겨진 말은 그냥 읽을 수 있습니다.</p>
+            <Button block onClick={() => navigate(P.start())}>
+              로그인하기
+            </Button>
+          </>
+        )}
       </div>
       <ReportMenu
         kind="guestbook"

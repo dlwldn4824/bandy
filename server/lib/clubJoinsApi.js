@@ -843,15 +843,28 @@ async function planAccountDeletion(db, uid, body) {
 
     // 나 하나뿐이면 넘겨줄 사람이 없습니다 — 남겨 두면 주인 없는 동아리입니다
     if (members.length <= 1) {
-      const events = await db
-        .collection(CLUB_EVENTS_COLLECTION)
-        .where('clubId', '==', clubId)
-        .get()
+      /*
+        팔로워도 같이 셉니다.
+
+        전에는 부원 수만 봤습니다. 그런데 부원이 나 하나여도 밖에서
+        지켜보는 사람은 있을 수 있습니다 — 팔로우는 승인이 필요 없어서
+        누구나 바로 하기 때문입니다. 그 사람들에게는 어느 날 갑자기
+        팔로우하던 동아리가 없어집니다.
+
+        막지는 않습니다. 주인이 떠난 동아리를 남겨 두면 아무도 손댈 수
+        없는 채로 남습니다. 대신 몇 명이 보고 있었는지 누르기 전에
+        알려 줍니다 — 숫자를 보고 결정이 달라질 수 있습니다.
+      */
+      const [events, follows] = await Promise.all([
+        db.collection(CLUB_EVENTS_COLLECTION).where('clubId', '==', clubId).get(),
+        db.collection(CLUB_FOLLOWS_COLLECTION).where('clubId', '==', clubId).get(),
+      ])
       solo.push({
         clubId,
         clubName,
         kind: row.kind === 'venue' ? 'venue' : 'club',
         eventCount: events.size,
+        followerCount: follows.size,
       })
       continue
     }

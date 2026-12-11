@@ -30,8 +30,9 @@ const S13Settlement = () => {
   const navigate = useNavigate()
   // 요청했는지는 기기에 적어 둡니다 — 화면 상태로만 두면 나갔다 오는 순간
   // 사라져서 같은 돈을 두 번 요청하게 됩니다
-  const { at, requested, request } = useSettleRequest()
+  const { at, requested, request, cancel } = useSettleRequest()
   const [asking, setAsking] = useState(false)
+  const [taking, setTaking] = useState(false)
   // 적어 둔 694,000원은 멜로딕의 11.22 공연 것입니다 (clubs/owner.ts)
   const demo = useIsDemoClub()
 
@@ -148,13 +149,18 @@ const S13Settlement = () => {
             {whenText(at)}에 요청했어요 · 확인되면 알림으로 알려 드려요
           </p>
         )}
-        <Button
-          block
-          disabled={requested || !BANK_READY}
-          onClick={() => setAsking(true)}
-        >
-          {requested ? '요청했어요' : '정산 요청'}
-        </Button>
+        {/* 거두는 길이 없었습니다. 한 번 누르면 「요청했어요」 가 영원히
+            박혀서, 계좌를 잘못 적어 두고 요청했으면 고쳐서 다시 보낼 길이
+            없었습니다 — 돈이 엉뚱한 곳으로 갑니다 */}
+        {requested ? (
+          <Button variant="ghost" block onClick={() => setTaking(true)}>
+            요청 거두기
+          </Button>
+        ) : (
+          <Button block disabled={!BANK_READY} onClick={() => setAsking(true)}>
+            정산 요청
+          </Button>
+        )}
         {!BANK_READY && !requested && (
           <p className="s13__asked">받을 계좌를 먼저 등록해 주세요.</p>
         )}
@@ -178,6 +184,27 @@ const S13Settlement = () => {
             }}
           >
             요청하기
+          </Button>
+        </div>
+      </Sheet>
+
+      <Sheet open={taking} title="정산 요청을 거둘까요?" onClose={() => setTaking(false)}>
+        <p className="lui-menu__note">
+          요청을 거두면 정산이 멈춥니다. 계좌를 고치고 다시 요청할 수 있어요. 이미 들어온 돈은
+          거둬도 돌아가지 않습니다.
+        </p>
+        <div className="s13__pair">
+          <Button variant="ghost" onClick={() => setTaking(false)}>
+            그대로 두기
+          </Button>
+          <Button
+            variant="danger"
+            onClick={() => {
+              cancel()
+              setTaking(false)
+            }}
+          >
+            요청 거두기
           </Button>
         </div>
       </Sheet>

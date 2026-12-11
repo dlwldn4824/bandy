@@ -76,7 +76,32 @@ const listeners = new Set<() => void>()
 /** 가입을 거친 기기인지 — 로그인 세션이 있으면 거친 것입니다 */
 const SESSION_KEY = 'bandy.lightui.user'
 
+/**
+ * 로그인한 사람이 있는가.
+ *
+ * 소속을 읽기 전에 이것부터 봅니다. 안 보고 있었습니다 — 기기에 적어 둔
+ * 소속만 읽어서, **로그인하지 않은 사람에게 노을·멜로딕 운영진 화면이
+ * 열렸습니다.** 쪽지가 지워졌거나 만료됐거나, 폰을 넘겨받았거나, 그냥
+ * 로그인 없이 둘러보는 중인데도요.
+ *
+ * 서버는 쪽지의 uid 로 보니 실제로 남의 공연을 건드리지는 못합니다.
+ * 그래도 보이면 안 됩니다. 운영 화면에는 부원 연락처와 예매자 명단이
+ * 있고, 보이는 것만으로도 새어 나갑니다.
+ *
+ * 데모는 예외입니다 — `?demo=1` 은 보여 주려고 일부러 켜는 스위치입니다.
+ */
+function signedIn(): boolean {
+  try {
+    return Boolean(localStorage.getItem(SESSION_KEY))
+  } catch {
+    // 저장소를 못 읽으면 관객 쪽으로 틉니다. 운영 화면은 돈과 남의
+    // 공연을 건드립니다 — 틀리더라도 덜 보여 주는 쪽이 맞습니다.
+    return false
+  }
+}
+
 function read(): Membership | null {
+  if (!signedIn()) return DEMO ? DEMO_MEMBERSHIP : null
   try {
     const raw = localStorage.getItem(KEY)
     if (raw === 'none') return null
@@ -102,6 +127,8 @@ let current: Membership | null = read()
 let all: Membership[] = readAll()
 
 function readAll(): Membership[] {
+  // 로그인하지 않았으면 들어 있는 동아리도 없습니다 — read() 와 같은 이유
+  if (!signedIn()) return current ? [current] : []
   try {
     const raw = localStorage.getItem(ALL_KEY)
     if (raw) return JSON.parse(raw) as Membership[]

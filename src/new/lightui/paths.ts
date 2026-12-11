@@ -75,6 +75,15 @@ export const P = {
   proposal: (id = '1') => `/ui/proposal/${id}`,         // S6
   chat: (id = '1') => `/ui/chat/${id}`,                 // S9
   showNew: '/ui/show/new',                              // S10
+  /**
+   * 이미 끝난 공연을 기록으로 올리는 길 — 같은 화면이 모양만 바꿉니다.
+   *
+   * 갓 들어온 동아리의 페이지는 그동안 해 온 공연이 하나도 없는 채로
+   * 시작합니다. 처음 보는 사람에게는 활동이 없는 동아리로 읽힙니다.
+   */
+  showPast: '/ui/show/new?past=1',
+  /** 올려 둔 공연의 정보를 고치기 — S10b */
+  showEdit: (id: string) => `/ui/show/${id}/edit`,
   /** 공연이 지금 어디쯤인지 — 초안·팀 모으는 중·예매 중·마감 */
   showStage: (id: string) => `/ui/show/${id}/stage`,   // S28
   /** 이 공연을 누가 몇 장 예매했는지 — 운영진만 */
