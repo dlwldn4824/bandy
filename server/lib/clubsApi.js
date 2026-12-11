@@ -22,6 +22,7 @@ import {
 } from './bandyCore.js'
 import { SEED_CLUBS, SEED_EVENTS, SEED_CONNECTIONS } from './bandySeedData.js'
 import { CLUB_FOLLOWS_COLLECTION } from './clubJoinsApi.js'
+import { refreshChannelVideos } from './youtubeChannel.js'
 
 const PUBLIC_ACTIONS = new Set(['list', 'get', 'categories'])
 const CLUB_ACTIONS = new Set(['verify-code', 'update-profile'])
@@ -145,10 +146,29 @@ async function handleGet(db, body) {
   const id = normalizeText(body.clubId || body.id, 80)
   if (!id) return { status: 400, json: { ok: false, error: 'invalid_club_id' } }
 
-  const snap = await db.collection(CLUBS_COLLECTION).doc(id).get()
+  const ref = db.collection(CLUBS_COLLECTION).doc(id)
+  const snap = await ref.get()
   if (!snap.exists) return { status: 404, json: { ok: false, error: 'club_not_found' } }
 
-  const club = serializeClub(snap.id, snap.data())
+  /**
+   * 적어 둔 유튜브 채널에서 최근 영상을 **하루에 한 번** 새로 받아 옵니다.
+   *
+   * 동아리 페이지를 열 때마다 찌르면, 관객 한 명이 새로 고치는 만큼
+   * 요청이 늘어나고 언젠가 유튜브가 우리 주소를 막습니다. 동아리가
+   * 영상을 올리는 간격은 학기 단위라 하루면 넉넉합니다.
+   *
+   * 받아 온 것은 동아리 문서에 들어 있어 아래 `serializeClub` 이 그대로
+   * 내줍니다. 채널을 적지 않은 동아리는 네트워크를 쓰지 않습니다 —
+   * 지금 등록된 동아리 대부분이 그렇습니다.
+   *
+   * 여기서 기다리는 까닭: 서버리스 함수는 답을 보낸 뒤에 멈춰서, 뒤에
+   * 두면 받아 오던 것이 끊깁니다. 하루에 한 번, 그 한 번을 연 사람만
+   * RSS 한 번(32KB)을 기다립니다.
+   */
+  await refreshChannelVideos(ref, snap.data()).catch(() => {})
+
+  const fresh = await ref.get()
+  const club = serializeClub(fresh.id, fresh.data())
 
   /*
     팔로워 수. 쌓이기만 하고 아무도 못 보던 값입니다.

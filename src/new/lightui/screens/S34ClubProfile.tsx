@@ -42,12 +42,28 @@ interface Club {
   instagram: string
   youtube: string
   videos?: { id: string; title?: string }[]
+  /** 적어 둔 채널에서 서버가 받아 온 최근 영상 */
+  channelVideos?: { id: string; title?: string }[]
+  channelTitle?: string
+  youtubeChannelId?: string
   foundedYear: number | null
+}
+
+/** 저장한 뒤 서버가 알려 주는 채널 소식 */
+interface YoutubeNews {
+  state: string
+  channelTitle?: string
+  videoCount?: number
 }
 
 const MESSAGES: Record<string, string> = {
   not_manager: '운영진만 고칠 수 있어요.',
   club_not_found: '동아리를 찾지 못했어요.',
+  // 못 알아본 주소는 왜 못 알아봤는지 말해 줍니다
+  youtube_not_youtube: '유튜브 채널 주소를 넣어 주세요. 예: youtube.com/@yourband',
+  instagram_not_instagram: '인스타그램 주소를 넣어 주세요. 예: instagram.com/yourband',
+  youtube_not_set: '먼저 유튜브 채널 주소를 적고 저장해 주세요.',
+  youtube_unreachable: '유튜브에 닿지 못했어요. 잠시 뒤에 다시 눌러 주세요.',
 }
 
 const S34ClubProfile = () => {
@@ -65,6 +81,11 @@ const S34ClubProfile = () => {
   const [youtube, setYoutube] = useState('')
   const [videos, setVideos] = useState<{ id: string; title?: string }[]>([])
   const [videoBox, setVideoBox] = useState('')
+  /** 채널에서 받아 온 영상 — 운영진이 고른 것이 아니라 저절로 올라온 것 */
+  const [fromChannel, setFromChannel] = useState<{ id: string; title?: string }[]>([])
+  const [channelName, setChannelName] = useState('')
+  const [news, setNews] = useState<YoutubeNews | null>(null)
+  const [pulling, setPulling] = useState(false)
   const [year, setYear] = useState('')
   /** 창단을 모른다고 해 두면 연도 칸을 닫습니다 */
   const [unknownYear, setUnknownYear] = useState(false)
@@ -88,6 +109,8 @@ const S34ClubProfile = () => {
         setInstagram(data.club.instagram ?? '')
         setYoutube(data.club.youtube ?? '')
         setVideos(Array.isArray(data.club.videos) ? data.club.videos : [])
+        setFromChannel(Array.isArray(data.club.channelVideos) ? data.club.channelVideos : [])
+        setChannelName(data.club.channelTitle ?? '')
         setYear(data.club.foundedYear ? String(data.club.foundedYear) : '')
         setUnknownYear(data.club.foundedYear === null)
       } catch {
@@ -139,8 +162,9 @@ const S34ClubProfile = () => {
     setErr('')
     setDone(false)
     setBusy(true)
+    setNews(null)
     try {
-      await callJoins('profile-save', {
+      const data = await callJoins<{ club: Club; youtube?: YoutubeNews }>('profile-save', {
         clubId,
         logoUrl: logo,
         coverUrl: cover,
@@ -151,6 +175,14 @@ const S34ClubProfile = () => {
         videos,
         foundedYear: unknownYear ? null : year.trim() || null,
       })
+      /*
+        저장한 자리에서 채널 소식을 보여 줍니다. 「저장했습니다」 만
+        뜨면, 유튜브를 적은 사람은 무슨 일이 생겼는지 모른 채 나갑니다.
+      */
+      setNews(data.youtube ?? null)
+      setYoutube(data.club?.youtube ?? youtube.trim())
+      setFromChannel(Array.isArray(data.club?.channelVideos) ? data.club.channelVideos : [])
+      setChannelName(data.club?.channelTitle ?? '')
       setDone(true)
     } catch (e) {
       if (e instanceof NoServerError) setErr('서버에 닿지 못했어요.')
@@ -158,6 +190,25 @@ const S34ClubProfile = () => {
       else setErr('저장하지 못했어요.')
     }
     setBusy(false)
+  }
+
+  /** 저절로 받아 오는 것은 하루에 한 번입니다. 방금 올린 영상을 지금 올릴 길 */
+  const pullNow = async () => {
+    if (pulling) return
+    setErr('')
+    setDone(false)
+    setPulling(true)
+    try {
+      const data = await callJoins<{ club: Club; youtube?: YoutubeNews }>('youtube-refresh', { clubId })
+      setNews(data.youtube ?? null)
+      setFromChannel(Array.isArray(data.club?.channelVideos) ? data.club.channelVideos : [])
+      setChannelName(data.club?.channelTitle ?? '')
+    } catch (e) {
+      if (e instanceof NoServerError) setErr('서버에 닿지 못했어요.')
+      else if (e instanceof JoinApiError) setErr(MESSAGES[e.code] ?? '영상을 받아 오지 못했어요.')
+      else setErr('영상을 받아 오지 못했어요.')
+    }
+    setPulling(false)
   }
 
   return (
@@ -239,23 +290,73 @@ const S34ClubProfile = () => {
               className="lui-input"
               value={instagram}
               onChange={(e) => setInstagram(e.target.value)}
-              placeholder="@아이디 또는 주소"
+              placeholder="instagram.com/yourband"
               autoCapitalize="off"
               autoCorrect="off"
             />
+            <p className="s34__hint">동아리 페이지에 링크로 섭니다. 포스터는 아래 공연 관리에서 올립니다.</p>
           </label>
 
+          {/* 적으면 무슨 일이 생기는지 **적는 자리에서** 보여 줍니다. 전에는
+              적어도 아무 일이 안 생겼으니, 적을 이유가 없는 칸이었습니다 */}
           <label className="lui-field">
-            <span className="lui-field__label">유튜브</span>
+            <span className="lui-field__label">유튜브 채널</span>
             <input
               className="lui-input"
               value={youtube}
               onChange={(e) => setYoutube(e.target.value)}
-              placeholder="@아이디 또는 주소"
+              placeholder="youtube.com/@yourband"
               autoCapitalize="off"
               autoCorrect="off"
             />
+            <p className="s34__hint">
+              채널 주소를 적어 두면 <b>최근 영상이 동아리 페이지에 저절로 올라옵니다.</b> 하루에
+              한 번 새로 받아 옵니다.
+            </p>
           </label>
+
+          {/* 받아 온 영상. 운영진이 고른 것과 섞지 않습니다 — 어느 것이
+              고른 것인지 알 수 없으면 고르는 일이 뜻을 잃습니다 */}
+          {(fromChannel.length > 0 || news) && (
+            <div className="s34__channel">
+              {news?.state === 'unreachable' && (
+                <p className="s34__hint">
+                  유튜브에 닿지 못했어요. 주소는 저장했으니 아래 「지금 받아 오기」 를 눌러
+                  보세요.
+                </p>
+              )}
+              {news?.state === 'no_channel' && (
+                <p className="s34__hint">
+                  그 주소에서 채널을 찾지 못했어요. 유튜브에서 동아리 채널을 열고 주소창에 뜬
+                  주소를 그대로 붙여 넣어 주세요.
+                </p>
+              )}
+              {fromChannel.length > 0 && (
+                <>
+                  <p className="s34__hint">
+                    {channelName ? `${channelName} 채널에서 받아 온 ` : '채널에서 받아 온 '}
+                    최근 영상 {fromChannel.length}개가 동아리 페이지에 올라 있어요.
+                  </p>
+                  <div className="s34__vlist">
+                    {fromChannel.map((v) => (
+                      <div key={v.id} className="s34-v s34-v--auto">
+                        <img
+                          className="s34-v__thumb"
+                          src={`https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`}
+                          alt=""
+                          loading="lazy"
+                        />
+                        <span className="s34-v__name">{v.title || '제목 없음'}</span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+              <button type="button" className="s34__pull" disabled={pulling} onClick={() => void pullNow()}>
+                {pulling ? '받아 오는 중…' : '지금 받아 오기'}
+              </button>
+            </div>
+          )}
 
           {/* 대표 영상. 유튜브를 끼워 넣지 않고 썸네일만 겁니다 — 끼워 넣으면
               동아리 페이지를 연 사람이 전부 유튜브에 기록됩니다. 맨 앞 영상은
@@ -263,7 +364,8 @@ const S34ClubProfile = () => {
           <div className="s34__videos">
             <span className="lui-field__label">대표 영상</span>
             <p className="s34__hint">
-              유튜브 주소를 붙여 넣으세요. 여섯 개까지 등록할 수 있고, 맨 앞 영상이 표지가 됩니다.
+              먼저 보여 줄 영상을 고릅니다. 여섯 개까지 등록할 수 있고, 맨 앞 영상이 표지가
+              됩니다. 안 고르면 채널에서 받아 온 최근 영상이 그 자리에 섭니다.
             </p>
             {videos.length > 0 && (
               <div className="s34__vlist">

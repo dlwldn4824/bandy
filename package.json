@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "prebuild": "node scripts/build-legal-pages.mjs",
     "check:routes": "node scripts/check-routes.mjs",
+    "check:youtube": "node scripts/youtube/check.mjs",
     "test:club-join": "node --import ./scripts/club-join/register.mjs scripts/club-join/test.mjs",
     "test:club-join:supabase": "node --import ./scripts/club-join/register-supabase.mjs scripts/club-join/test.mjs",
     "db:migrate": "node scripts/migrate-to-supabase.mjs"

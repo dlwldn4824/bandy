@@ -28,6 +28,9 @@ interface ServerClub {
   instagram?: string
   youtube?: string
   videos?: { id: string; title?: string }[]
+  /** 적어 둔 유튜브 채널에서 서버가 저절로 받아 온 최근 영상 */
+  channelVideos?: { id: string; title?: string; publishedAt?: number | null }[]
+  channelTitle?: string
   followers?: number
   followersCapped?: boolean
   connectionCount?: number
@@ -45,7 +48,27 @@ const LABELS: Record<string, string> = {
   it: 'IT·개발',
 }
 
+/**
+ * 운영진이 고른 영상 뒤에 채널에서 받아 온 최근 영상을 붙입니다.
+ *
+ * 고른 것이 앞입니다 — 동아리가 「이것을 먼저 보여 주세요」 라고 정한
+ * 것이고, 받아 온 것은 그 자리를 채우는 것입니다. 고른 것과 겹치는
+ * 영상은 한 번만 섭니다.
+ *
+ * 하나도 안 고른 동아리(거의 전부)는 채널 주소 하나만 적어 두면 이
+ * 자리가 최근 영상으로 찹니다. 그게 이 일의 요점입니다.
+ */
+function allVideos(c: ServerClub): { id: string; title?: string }[] {
+  const picked = Array.isArray(c.videos) ? c.videos : []
+  const seen = new Set(picked.map((v) => v.id))
+  const recent = (Array.isArray(c.channelVideos) ? c.channelVideos : []).filter(
+    (v) => v.id && !seen.has(v.id),
+  )
+  return [...picked, ...recent.map((v) => ({ id: v.id, title: v.title }))].slice(0, 8)
+}
+
 function toDetail(c: ServerClub): ClubDetail {
+  const videos = allVideos(c)
   // 「광운대학교 · 밴드 · 2008년 창단」 — 모르는 토막은 빼고 잇습니다.
   // 창단을 「모르겠어요」 로 둔 동아리에 「null년 창단」 이 뜨던 자리입니다.
   const sub = [
@@ -62,7 +85,7 @@ function toDetail(c: ServerClub): ClubDetail {
       표지로 쓸 사진을 따로 안 들고 있지만 유튜브에는 공연 영상이 쌓여
       있습니다. 그 동아리 자기 영상이라 남의 그림이 섞이지 않습니다.
     */
-    cover: c.coverUrl || (c.videos?.[0] ? `https://i.ytimg.com/vi/${c.videos[0].id}/maxresdefault.jpg` : ''),
+    cover: c.coverUrl || (videos[0] ? `https://i.ytimg.com/vi/${videos[0].id}/maxresdefault.jpg` : ''),
     logo: c.logoUrl || '',
     initial: c.emblem || c.name.slice(0, 1),
     name: c.name,
@@ -79,7 +102,7 @@ function toDetail(c: ServerClub): ClubDetail {
       { k: '교류 동아리', v: String(c.connectionCount ?? 0) },
     ],
     about: c.intro || c.tagline || '',
-    videos: Array.isArray(c.videos) ? c.videos : [],
+    videos,
     upcoming: null,
     past: [],
     pastCount: 0,

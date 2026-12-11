@@ -11,6 +11,7 @@ import { showForm as f } from '../../mocks/bandyLight.ts'
 import { useMembership } from '../auth/membership.ts'
 import { useIsDemoClub } from '../clubs/owner.ts'
 import { createShow, uploadPoster, posterFailMessage } from '../shows/myShows.ts'
+import { useClubVideos, thumbOf } from '../clubs/videos.ts'
 import './S10ShowNew.css'
 
 /**
@@ -39,6 +40,12 @@ const S10ShowNew = () => {
   const [failed, setFailed] = useState('')
   const [title, setTitle] = useState('')
   const [at, setAt] = useState('')
+  /*
+    우리 동아리 유튜브 영상. 동아리 대부분은 포스터 파일을 안 들고 있지만
+    공연 영상은 쌓여 있습니다. 어느 영상이 어느 공연의 것인지는 알 수
+    없으니 **저절로 붙이지 않고** 고르게 합니다.
+  */
+  const { videos } = useClubVideos()
   // 적어 둔 렉사·하모닉은 멜로딕이 부른 팀입니다 (clubs/owner.ts)
   const demo = useIsDemoClub()
   // 「직접 잡은 공연장」 을 골랐으면 어디인지도 적어야 합니다
@@ -92,6 +99,33 @@ const S10ShowNew = () => {
               </>
             )}
           </button>
+
+          {/* 유튜브 영상 썸네일을 포스터로. 올리는 길이 위에 있고 이쪽이
+              아래인 까닭은, 그 공연 포스터가 있으면 그게 맞기 때문입니다 */}
+          {videos.length > 0 && (
+            <div className="s10__fromyt">
+              <span className="s10__ytlabel">유튜브 영상에서 고르기</span>
+              <div className="s10__ytrow">
+                {videos.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    className={`s10-yt${posterUrl === thumbOf(v.id) ? ' s10-yt--on' : ''}`}
+                    title={v.title || ''}
+                    onClick={() => {
+                      // 이미 올라가 있는 그림이라 올릴 것이 없습니다
+                      setFailed('')
+                      setPoster(thumbOf(v.id))
+                      setPosterUrl(thumbOf(v.id))
+                    }}
+                  >
+                    <img src={thumbOf(v.id, 'mq')} alt="" loading="lazy" />
+                    {v.title && <span className="s10-yt__title">{v.title}</span>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="s10__gap-14" />
           <span className="s10__label">공연명</span>

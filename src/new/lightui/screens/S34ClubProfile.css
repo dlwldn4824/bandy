@@ -129,3 +129,33 @@
   font-weight: 600;
   cursor: pointer;
 }
+
+/* 채널에서 받아 온 영상 — 고른 영상과 달리 지울 수도 제목을 고칠 수도
+   없습니다. 동아리가 유튜브에 올린 것을 그대로 비추는 자리입니다. */
+.s34__channel {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--lui-line, #e8e8ea);
+  border-radius: 12px;
+}
+.s34-v--auto { opacity: 0.92; }
+.s34-v__name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--lui-ink-2, #6b6b70);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.s34__pull {
+  margin-top: 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--lui-ink, #121214);
+  background: var(--lui-fill, #f4f4f5);
+  border: 0;
+  border-radius: 9px;
+}
+.s34__pull:disabled { opacity: 0.5; }

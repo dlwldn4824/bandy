@@ -157,6 +157,39 @@ export function toMillis(value) {
   return Number.isNaN(parsed) ? null : parsed
 }
 
+/**
+ * 적어 둔 링크를 열리는 주소로 맞춥니다.
+ *
+ * 아이디만 적힌 값(`soripul_band`, `@noeul_band`)은 그 서비스 주소를
+ * 앞에 붙이고, 이미 주소면 그대로 둡니다. 주소가 아닌 것(남의 호스트,
+ * 아무 말)은 빈 값으로 둡니다 — 동아리 페이지에 걸린 링크를 누르는
+ * 사람은 그게 그 동아리 계정이라고 믿고 누릅니다.
+ */
+function socialLink(value, host, handleMark = '') {
+  const raw = normalizeText(value, 200)
+  if (!raw) return ''
+
+  // 아이디만 적은 경우. 점이나 빗금이 있으면 주소로 봅니다
+  if (!raw.includes('/') && !raw.includes('.')) {
+    const handle = raw.replace(/^@/, '')
+    return /^[A-Za-z0-9._-]{1,40}$/.test(handle) ? `https://www.${host}/${handleMark}${handle}` : ''
+  }
+
+  let url
+  try {
+    url = new URL(raw.startsWith('http') ? raw : `https://${raw}`)
+  } catch {
+    return ''
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return ''
+  const at = url.hostname.replace(/^www\./, '').toLowerCase()
+  // `m.youtube.com`, `youtu.be` 처럼 같은 곳의 다른 이름도 받습니다
+  if (at !== host && !at.endsWith(`.${host}`) && !(host === 'youtube.com' && at === 'youtu.be')) {
+    return ''
+  }
+  return `https://${at}${url.pathname}${url.search}`
+}
+
 /** 공개 동아리 프로필 — manageCodeHash 등 비공개 필드 제외 */
 export function serializeClub(id, data = {}) {
   return {
@@ -172,12 +205,32 @@ export function serializeClub(id, data = {}) {
     emblem: data.emblem || '',
     // 대표 영상. 유튜브 id 와 제목만 들고 있습니다 — 썸네일 주소는 화면이 짓습니다
     videos: Array.isArray(data.videos) ? data.videos.slice(0, 6) : [],
+    /*
+      적어 둔 유튜브 채널에서 저절로 받아 온 최근 영상.
+
+      운영진이 고른 `videos` 와 따로 둡니다. 섞어 두면 운영진이 고른 것이
+      하루 뒤에 덮여 사라지고, 어느 것이 고른 것인지도 알 수 없습니다.
+      받아 오는 쪽은 `youtubeChannel.js` 입니다.
+    */
+    youtubeChannelId: data.youtubeChannelId || '',
+    channelTitle: data.channelTitle || '',
+    channelVideos: Array.isArray(data.channelVideos) ? data.channelVideos.slice(0, 8) : [],
+    channelVideosAt: toMillis(data.channelVideosAt),
     // 올린 사진. 없으면 빈 값이고, 화면은 이름 첫 글자를 그립니다
     logoUrl: data.logoUrl || '',
     coverUrl: data.coverUrl || '',
     accent: data.accent || '',
-    instagram: data.instagram || '',
-    youtube: data.youtube || '',
+    /*
+      링크는 **주소로** 내줍니다. 화면은 이 값을 그대로 `href` 에 걸고
+      글자로는 아이디만 보여 줍니다.
+
+      적어 둔 아홉 동아리와 `clubs upsert` 는 `soripul_band` 처럼 아이디만
+      넣어 뒀습니다. 그래서 동아리 페이지의 인스타 링크가
+      `hibandy.com/soripul_band` 로 갔습니다 — 아무 데도 안 열립니다.
+      적는 자리가 여럿이라 읽는 자리 한 군데에서 맞춥니다.
+    */
+    instagram: socialLink(data.instagram, 'instagram.com'),
+    youtube: socialLink(data.youtube, 'youtube.com', '@'),
     contactEmail: data.contactEmail || '',
     openToExchange: data.openToExchange !== false,
     /**

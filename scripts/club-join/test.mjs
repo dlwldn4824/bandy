@@ -15,6 +15,13 @@
  * 비밀값은 여기서 직접 정합니다 — `.env` 는 읽지 않고, Firestore 는
  * 메모리 흉내를 씁니다 (stub-firestore.mjs).
  */
+/*
+  유튜브는 찌르지 않습니다. 시험은 네트워크 없이도 돌아야 하고, 돌릴
+  때마다 남의 서버를 찌르는 시험은 느리고 들쭉날쭉합니다. 주소를 알아보는
+  쪽은 네트워크를 안 쓰므로 그대로 보입니다 — 실제 채널로 받아 오는 것은
+  `npm run check:youtube` 로 따로 봅니다.
+*/
+process.env.YOUTUBE_LOOKUP = 'off'
 process.env.SESSION_TOKEN_SECRET = 'local-test-secret-for-join-flow'
 process.env.ADMIN_TOKEN_SECRET = 'local-test-secret-for-join-flow'
 
@@ -42,6 +49,8 @@ const { bucketNameOrEmpty: storageHost, clubFolder } = await import(`${BASE}post
 const ourPoster = (folder, clubId, file) =>
   `https://${storageHost()}/storage/v1/object/public/bandy/${folder}/${clubFolder(clubId)}/${file}`
 const { handleClubEventsRequest } = await import(`${BASE}clubEventsApi.js`)
+const { readYoutubeLink } = await import(`${BASE}youtubeChannel.js`)
+const { serializeClub } = await import(`${BASE}bandyCore.js`)
 const { issueSessionToken } = await import(`${BASE}sessionToken.js`)
 const { issueAdminToken } = await import(`${BASE}adminToken.js`)
 
@@ -131,9 +140,85 @@ const saved = check('운영진이 소개·링크·창단', await call(tokenB, 'p
 console.log('  →', JSON.stringify({ tagline: saved.data.club.tagline, instagram: saved.data.club.instagram, youtube: saved.data.club.youtube, foundedYear: saved.data.club.foundedYear }))
 const unknown = check('창단을 모르겠다고 두면', await call(tokenB, 'profile-save', { clubId, foundedYear: null, instagram: '@noeul_band' }), 200)
 console.log('  foundedYear:', unknown.data.club.foundedYear)
-const bad = check('엉뚱한 주소를 넣으면', await call(tokenB, 'profile-save', { clubId, instagram: 'https://evil.example.com/x', youtube: '아무말', foundedYear: 1800 }), 200)
-console.log('  버려짐 →', JSON.stringify({ instagram: bad.data.club.instagram, youtube: bad.data.club.youtube, foundedYear: bad.data.club.foundedYear }))
+const bad = check('못 알아본 인스타 주소는 돌려보냄', await call(tokenB, 'profile-save', { clubId, instagram: 'https://evil.example.com/x' }), 400)
+console.log('  까닭:', bad.data.error)
+const badYt = check('못 알아본 유튜브 주소도', await call(tokenB, 'profile-save', { clubId, youtube: '아무말' }), 400)
+console.log('  까닭:', badYt.data.error)
+const oldYear = check('1800년 창단은 버려짐', await call(tokenB, 'profile-save', { clubId, foundedYear: 1800 }), 200)
+console.log('  foundedYear:', oldYear.data.club.foundedYear)
 check('부원이 읽는 건 됨', await call(tokenA, 'profile', { clubId }), 200)
+
+console.log('\n── 5.6 유튜브 채널 ──')
+/*
+  적어 둔 주소에서 최근 영상을 받아 오는 길입니다. 여기서 보는 것은
+  **주소를 알아보는가** 와 **채널을 안 적은 동아리가 안전한가** 입니다.
+  실제로 받아 오는 것은 유튜브에 닿아야 하므로 따로 봅니다.
+*/
+const shapes = [
+  ['youtube.com/@noeulband', 'handle'],
+  ['@noeulband', 'handle'],
+  ['https://www.youtube.com/channel/UCuvdmRlSWAlwB_rJZgg1cmQ', 'channel'],
+  ['youtube.com/c/노을밴드', 'page'],
+  ['https://youtu.be/OgvrUz2M94c', 'video'],
+  ['https://www.youtube.com/watch?v=OgvrUz2M94c', 'video'],
+  ['https://m.youtube.com/shorts/OgvrUz2M94c', 'video'],
+  ['https://evil.example.com/x', 'bad'],
+  ['instagram.com/noeul', 'bad'],
+  ['아무말', 'bad'],
+  ['', 'empty'],
+]
+for (const [raw, want] of shapes) {
+  const got = readYoutubeLink(raw)
+  check(`주소 모양 「${raw || '(빈 칸)'}」 → ${want}`, { status: got.kind === want ? 200 : 500, data: got }, 200)
+}
+
+const ytLink = check('채널 주소를 적으면', await call(tokenB, 'profile-save', {
+  clubId,
+  youtube: 'https://www.youtube.com/channel/UCuvdmRlSWAlwB_rJZgg1cmQ',
+}), 200)
+console.log('  →', JSON.stringify({
+  youtube: ytLink.data.club.youtube,
+  channelId: ytLink.data.club.youtubeChannelId,
+  state: ytLink.data.youtube.state,
+}))
+if (ytLink.data.club.youtubeChannelId !== 'UCuvdmRlSWAlwB_rJZgg1cmQ') {
+  throw new Error('채널 id 를 적어 두지 않았습니다')
+}
+check('부원이 지금 받아 오려 들면', await call(tokenA, 'youtube-refresh', { clubId }), 403)
+const pulled = check('운영진이 지금 받아 오면', await call(tokenB, 'youtube-refresh', { clubId }), 200)
+console.log('  영상', pulled.data.youtube.videoCount, '개 (유튜브를 끄고 돌므로 0개가 맞습니다)')
+
+// 채널을 지우면 들고 있던 영상도 같이 — 어제 채널의 영상이 남으면 안 됩니다
+const cleared = check('채널 주소를 비우면', await call(tokenB, 'profile-save', { clubId, youtube: '' }), 200)
+console.log('  →', JSON.stringify({
+  youtube: cleared.data.club.youtube,
+  channelId: cleared.data.club.youtubeChannelId,
+  channelVideos: cleared.data.club.channelVideos.length,
+}))
+check('채널이 없으면 받아 올 데가 없음', await call(tokenB, 'youtube-refresh', { clubId }), 400)
+
+/*
+  적어 둔 아홉 동아리와 `clubs upsert` 는 인스타를 아이디만 넣어 뒀습니다.
+  화면은 이 값을 그대로 `href` 에 걸기 때문에, 주소가 아니면
+  `hibandy.com/soripul_band` 로 갑니다 — 아무 데도 안 열립니다.
+*/
+const links = serializeClub('x', { instagram: 'soripul_band', youtube: '@noeulband' })
+check(
+  `아이디만 적힌 인스타가 주소로 (${links.instagram})`,
+  { status: links.instagram === 'https://www.instagram.com/soripul_band' ? 200 : 500, data: links },
+  200,
+)
+check(
+  `아이디만 적힌 유튜브도 (${links.youtube})`,
+  { status: links.youtube === 'https://www.youtube.com/@noeulband' ? 200 : 500, data: links },
+  200,
+)
+const junk = serializeClub('x', { instagram: 'https://evil.example.com/x' })
+check(
+  '남의 호스트는 안 걸림',
+  { status: junk.instagram === '' ? 200 : 500, data: junk },
+  200,
+)
 
 console.log('\n── 6. 학교 딱지 ──')
 check('학교 메일이 아니면', await call(tokenB, 'verify-school-send', { clubId, email: 'nuri@gmail.com' }), 400)

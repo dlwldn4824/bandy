@@ -20,6 +20,7 @@ import {
   MAX_BYTES,
 } from './posterUpload.js'
 import { getClientIp, checkRateLimit, recordRateLimitFailure } from './rateLimit.js'
+import { resolveYoutubeChannel, refreshChannelVideos } from './youtubeChannel.js'
 import {
   SCHOOL_MAIL_RE,
   CODE_TTL_MS,
@@ -91,6 +92,8 @@ const USER_ACTIONS = new Set([
   'profile',
   'profile-save',
   'club-image',
+  // 적어 둔 채널에서 영상을 지금 다시 받아 오기
+  'youtube-refresh',
   'verify-school-send',
   'verify-school-check',
   'mine',
@@ -121,6 +124,12 @@ const COSTLY_ACTIONS = new Set([
   // 남의 통에 파일을 쌓는 길입니다. 세어 두지 않으면 계정 하나로
   // 사진을 계속 밀어 넣을 수 있습니다.
   'club-image',
+  /*
+    우리 서버가 유튜브를 찌르는 길입니다. 세어 두지 않으면 계정 하나로
+    유튜브에 요청을 계속 밀어 넣을 수 있고, 막히는 쪽은 유튜브가 아니라
+    우리 주소입니다.
+  */
+  'youtube-refresh',
   'verify-school-send',
   'verify-school-check',
 ])
@@ -131,6 +140,11 @@ const RATE_LIMITS = {
   // 코드를 맞혀 보는 길 — 동아리마다 다섯 번 틀리면 코드가 버려지지만,
   // 동아리를 갈아 가며 맞히는 것은 여기서 막습니다
   'verify-school-check': { maxFailures: 20, windowMs: 60 * 60 * 1000 },
+  /*
+    유튜브를 찌르는 길. 하루 한 번 저절로 받아 오는 것과 별개로, 운영진이
+    「지금 받아 오기」 를 누르는 자리라 손으로 누르는 만큼만 열어 둡니다.
+  */
+  'youtube-refresh': { maxFailures: 20, windowMs: 60 * 60 * 1000 },
   // 동아리·신청을 끝없이 찍어 내지 못하게
   default: { maxFailures: 40, windowMs: 15 * 60 * 1000 },
 }
@@ -905,25 +919,125 @@ async function handleProfileSave(db, body, uid) {
     }
   }
 
+  /**
+   * 인스타그램 — 주소 모양만 봅니다.
+   *
+   * 저기서 포스터를 가져오는 길은 없습니다. 공개 페이지를 프로그램으로
+   * 읽는 것이 막혀 있고 약관으로도 금지입니다 (`youtubeChannel.js` 머리말).
+   * 그래서 할 수 있는 일은 **열리는 링크로 걸어 두는 것**까지입니다.
+   *
+   * 전에는 못 알아본 값을 조용히 버렸습니다. 적은 사람은 저장됐다고
+   * 알고 나가는데 동아리 페이지에는 아무것도 없었습니다. 이제는 왜
+   * 못 받았는지 말합니다.
+   */
+  const instagram = normalizeLink(body.instagram, ['instagram.com'], 'https://instagram.com/')
+  if (normalizeText(body.instagram, 200) && !instagram) {
+    return { status: 400, json: { ok: false, error: 'instagram_not_instagram' } }
+  }
+
+  /**
+   * 유튜브 — 주소를 받아 **채널 id 까지** 알아 둡니다.
+   *
+   * RSS 는 `channel_id` 만 받습니다. 그 id 를 저장할 때 한 번 찾아 두면,
+   * 다음부터는 동아리 페이지가 채널 페이지를 열 일이 없습니다.
+   *
+   * 못 알아본 주소는 저장을 멈추고 돌려보냅니다 — 받아만 두면 적은
+   * 사람은 영상이 뜰 줄 알고 기다립니다. 반대로 **유튜브에 못 닿은
+   * 것은 적은 사람 잘못이 아니므로** 주소는 저장하고 넘어갑니다.
+   */
+  const channel = await resolveYoutubeChannel(body.youtube)
+  if (channel.state === 'bad') {
+    return { status: 400, json: { ok: false, error: channel.error } }
+  }
+
   const patch = {
     ...(body.logoUrl !== undefined ? { logoUrl } : {}),
     ...(body.coverUrl !== undefined ? { coverUrl } : {}),
     tagline: normalizeText(body.tagline, 60),
     intro: normalizeText(body.intro, 1000),
-    instagram: normalizeLink(body.instagram, ['instagram.com'], 'https://instagram.com/'),
-    youtube: normalizeLink(
-      body.youtube,
-      ['youtube.com', 'youtu.be', 'm.youtube.com'],
-      'https://youtube.com/@',
-    ),
+    instagram,
+    youtube: channel.link,
+    youtubeChannelId: channel.channelId,
     foundedYear: normalizeFoundedYear(body.foundedYear),
     ...(body.videos !== undefined ? { videos: normalizeVideos(body.videos) } : {}),
     updatedAt: new Date(),
   }
+  /*
+    채널이 바뀌었으면 들고 있던 영상을 버립니다. 안 버리면 어제 채널의
+    영상이 오늘 채널 이름 밑에 하루 더 걸려 있습니다.
+  */
+  if ((before.youtubeChannelId || '') !== channel.channelId) {
+    patch.channelVideos = []
+    patch.channelVideosAt = 0
+    patch.channelTitle = ''
+  }
   await ref.update(patch)
 
+  /*
+    저장한 자리에서 바로 받아 옵니다. 하루 뒤에 뜨면 적은 사람은
+    아무 일도 안 생겼다고 보고, 적을 이유가 없는 칸으로 되돌아갑니다.
+  */
+  let got = { videos: [], fetched: false }
+  if (channel.state === 'ok') {
+    got = await refreshChannelVideos(ref, { youtubeChannelId: channel.channelId }, { force: true })
+  }
+
   const after = await ref.get()
-  return { status: 200, json: { ok: true, club: serializeClub(clubId, after.data()) } }
+  return {
+    status: 200,
+    json: {
+      ok: true,
+      club: serializeClub(clubId, after.data()),
+      // 화면이 「채널을 찾았어요 · 영상 8개」 를 말할 수 있게 함께 돌려줍니다
+      youtube: {
+        state: channel.state,
+        channelId: channel.channelId,
+        channelTitle: got.channelTitle || '',
+        videoCount: got.videos.length,
+      },
+    },
+  }
+}
+
+/**
+ * 적어 둔 채널에서 영상을 **지금** 다시 받아 옵니다 — 그 동아리 운영진만.
+ *
+ * 저절로 받아 오는 것은 하루에 한 번입니다. 방금 올린 영상을 지금
+ * 올리고 싶을 때 기다릴 데가 없으면, 그 하루가 고장으로 읽힙니다.
+ */
+async function handleYoutubeRefresh(db, body, uid) {
+  const clubId = normalizeText(body.clubId, 80)
+  if (!clubId) return { status: 400, json: { ok: false, error: 'club_id_required' } }
+
+  const denied = await requireManager(db, clubId, uid)
+  if (denied) return denied
+
+  const ref = db.collection(CLUBS_COLLECTION).doc(clubId)
+  const snap = await ref.get()
+  if (!snap.exists) return { status: 404, json: { ok: false, error: 'club_not_found' } }
+
+  const club = snap.data() || {}
+  if (!club.youtubeChannelId) {
+    return { status: 400, json: { ok: false, error: 'youtube_not_set' } }
+  }
+
+  const got = await refreshChannelVideos(ref, club, { force: true })
+  if (got.failed) return { status: 502, json: { ok: false, error: 'youtube_unreachable' } }
+
+  const after = await ref.get()
+  return {
+    status: 200,
+    json: {
+      ok: true,
+      club: serializeClub(clubId, after.data()),
+      youtube: {
+        state: 'ok',
+        channelId: club.youtubeChannelId,
+        channelTitle: got.channelTitle || club.channelTitle || '',
+        videoCount: got.videos.length,
+      },
+    },
+  }
 }
 
 /* ───────────────────── 학교 딱지 ───────────────────── */
@@ -1150,6 +1264,9 @@ export async function handleClubJoinsRequest(req, res) {
         break
       case 'club-image':
         result = await handleClubImage(db, body, uid)
+        break
+      case 'youtube-refresh':
+        result = await handleYoutubeRefresh(db, body, uid)
         break
       case 'profile-save':
         result = await handleProfileSave(db, body, uid)
