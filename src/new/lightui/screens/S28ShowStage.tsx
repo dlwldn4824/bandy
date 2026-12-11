@@ -11,6 +11,7 @@ import { P } from '../paths.ts'
 import { STAGES, openChecklist, useStage, type SetStage } from '../shows/stage.ts'
 import { useBankAccount } from '../pay/bankAccount.ts'
 import { getMyShow, deleteShow, ShowHasReservations } from '../shows/myShows.ts'
+import { usePublicShow } from '../shows/publicShow.ts'
 import { showWhen } from '../calendar.ts'
 import ShareShowSheet from '../share/ShareShowSheet.tsx'
 import { clubConsole as c, showMissing } from '../../mocks/bandyLight.ts'
@@ -57,7 +58,14 @@ const S28ShowStage = () => {
   const [why, setWhy] = useState('')
   const [moving, setMoving] = useState(false)
 
-  const need = openChecklist(show ?? {})
+  /*
+    값은 서버에 있습니다. 기기에 베껴 둔 공연(`myShows`)에는 값이 없어서,
+    무료 공연인지 알 길이 없었습니다. 몰라서 계좌를 묻고, 무료로 여는
+    동아리가 쓰지도 않을 계좌번호를 적어야 넘어갔습니다.
+  */
+  const remote = usePublicShow(showId)
+  const price = remote.state === 'found' ? remote.sale?.price : undefined
+  const need = openChecklist({ ...(show ?? {}), price })
   /**
    * 갖출 것은 **처음 열 때만** 봅니다. 한 번 연 공연을 닫았다가 다시 여는
    * 길까지 막으면, 실수로 닫은 운영진이 공연을 다시 만들어야 합니다 —

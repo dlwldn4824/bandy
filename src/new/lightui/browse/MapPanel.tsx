@@ -39,7 +39,11 @@ const MapPanel = () => {
     아래 목록에는 전부 나오니 눌러서 공연을 볼 수는 있습니다.
   */
   const feed = usePublicShows()
-  const mapShows: MapShow[] = DEMO ? demoShows : feed.shows.map((s) => toBrowseShow(s))
+  // useMemo 로 묶습니다 — 안 묶으면 그릴 때마다 새 배열이라 아래 의존 목록에 못 넣습니다
+  const mapShows: MapShow[] = useMemo(
+    () => (DEMO ? demoShows : feed.shows.map((s) => toBrowseShow(s))),
+    [feed.shows],
+  )
   const [visible, setVisible] = useState<MapShow[]>([])
   const [selected, setSelected] = useState<string | undefined>()
 
@@ -57,7 +61,7 @@ const MapPanel = () => {
       default:
         return mapShows.filter((s) => s.genre === filter)
     }
-  }, [filter])
+  }, [filter, mapShows])
 
   // 좌표가 있는 것만 핀으로 꽂습니다 — 0,0 은 아프리카 앞바다입니다
   const pinned = useMemo(() => filtered.filter((s) => s.lat !== 0 || s.lng !== 0), [filtered])
