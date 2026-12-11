@@ -63,7 +63,20 @@
 
 /* 보낸 지원 */
 .s30__sent { padding: 4px 16px; }
-.s30-sent { display: flex; flex-direction: column; gap: 3px; padding: 13px 0; }
+.s30-sent { display: flex; align-items: center; gap: 10px; padding: 13px 0; }
+.s30-sent__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+/* 보낸 지원을 거두는 자리 — 없을 때는 「지원함」 이 끝이었습니다 */
+.s30-sent__take {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--lui-point, #e0443f);
+  background: none;
+  border: 0;
+  padding: 4px 2px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
 .s30-sent + .s30-sent { border-top: 1px solid var(--lui-line-2); }
 .s30-sent__where { font-size: 13.5px; font-weight: 700; color: var(--lui-ink); }
 .s30-sent__what { font-size: 11.5px; color: var(--lui-sub); }

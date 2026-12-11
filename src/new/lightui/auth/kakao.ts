@@ -158,14 +158,68 @@ export function saveProfile(user: BandyUser) {
   write(user)
 }
 
-export function signOut() {
+/**
+ * 로그아웃이 지우지 **않는** 것.
+ *
+ * 나머지는 전부 지웁니다. 이쪽이 중요합니다 — 반대로 「지울 목록」 을
+ * 적어 두면 새 키가 생길 때마다 여기도 같이 고쳐야 하고, 빠뜨린 키는
+ * 다음 사람에게 넘어갑니다. 실제로 그랬습니다: `signOut()` 이 로그인과
+ * 쪽지만 지워서, 소속 · 부원 명단 · 들어온 신청 · 운영자 열쇠 · 입금
+ * 계좌 · 정산 요청 · 내 표 · 찜 · 차단 목록 · 신고가 다 남았습니다.
+ * 폰 하나를 둘이 쓰면 다음 사람이 앞사람의 운영 화면을 봤습니다.
+ *
+ * 남기는 둘은 **사람이 아니라 이 폰의 것**입니다.
+ *   theme  밝게/어둡게. 로그아웃했다고 화면이 번쩍 바뀔 이유가 없습니다
+ *   demo   적어 둔 값을 보여 주는 개발용 스위치. 개인정보가 아닙니다
+ */
+const KEEP_ON_SIGN_OUT = new Set(['bandy.lightui.theme', 'bandy.lightui.demo'])
+
+/** 우리가 적는 키는 전부 이 앞머리를 씁니다 */
+const OUR_PREFIX = 'bandy.lightui.'
+
+function wipeStore(store: Storage) {
+  const going: string[] = []
+  for (let i = 0; i < store.length; i += 1) {
+    const key = store.key(i)
+    if (!key || !key.startsWith(OUR_PREFIX)) continue
+    if (KEEP_ON_SIGN_OUT.has(key)) continue
+    going.push(key)
+  }
+  // 지우면서 훑으면 번호가 밀려서 하나씩 건너뜁니다
+  going.forEach((key) => store.removeItem(key))
+}
+
+/**
+ * 로그아웃 — 이 기기에서 이 사람의 것을 전부 버립니다.
+ *
+ * 저장된 것을 지우는 것만으로는 모자랍니다. 화면을 그리는 모듈들이
+ * 읽어 둔 값을 메모리에 들고 있어서(`myShows` · `membership` · `remember`
+ * · 차단 목록), 로그아웃한 자리에서 화면만 옮기면 앞사람의 공연 목록이
+ * 그대로 보입니다. 그래서 **주소를 통째로 다시 엽니다** — 로그아웃은
+ * 한 번 하는 일이고, 그 한 번은 깨끗한 게 맞습니다.
+ *
+ * `where` 를 받는 이유: 여기서 `paths.ts` 를 불러오면 길이 돌아옵니다
+ * (paths → mocks → …). 부르는 쪽이 어디로 갈지 적어 줍니다.
+ */
+export function signOut(where?: string) {
   try {
-    localStorage.removeItem(KEY)
+    wipeStore(localStorage)
+  } catch {
+    /* 사생활 보호 모드 등 */
+  }
+  try {
+    wipeStore(sessionStorage)
   } catch {
     /* 무시 */
   }
-  // 신원 쪽지도 같이 버립니다 — 로그아웃한 기기에 남아 있을 이유가 없습니다
+  // 신원 쪽지도 같이 버립니다 — 로그아웃한 기기에 남아 있을 이유가 없습니다.
+  // 위에서 이미 지워지지만, 쪽지를 들고 있는 자리가 하나가 아닐 수 있어 둡니다
   clearAuthToken()
+
+  if (where && typeof window !== 'undefined') {
+    // replace 입니다 — 뒤로 가기로 로그인한 화면에 돌아가지 못하게
+    window.location.replace(where)
+  }
 }
 
 /**

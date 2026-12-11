@@ -83,6 +83,20 @@ export function getAdminDb() {
       }
     },
     /**
+     * 참조 여러 개를 한 번에 읽습니다.
+     *
+     * 이게 없어서 `my-reservations` 가 **조용히 터지고 있었습니다.**
+     * 흉내가 던지면 핸들러가 503 을 돌려주고, 시험은 `reservations` 가
+     * undefined 인 것을 「취소가 잘 적혔다」 로 읽었습니다 — 통과 표시가
+     * 난 자리에서 아무것도 안 보고 있던 셈입니다.
+     */
+    async getAll(...refs) {
+      const out = []
+      for (const r of refs) out.push(await r.get())
+      return out
+    },
+
+    /**
      * 속도 제한이 트랜잭션으로 셉니다. 여기선 한 줄로 도니까 그냥
      * 읽고 쓰면 됩니다 — 겹칠 일이 없습니다.
      */

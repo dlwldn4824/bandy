@@ -42,6 +42,8 @@ const { bucketNameOrEmpty: storageHost, clubFolder } = await import(`${BASE}post
 const ourPoster = (folder, clubId, file) =>
   `https://${storageHost()}/storage/v1/object/public/bandy/${folder}/${clubFolder(clubId)}/${file}`
 const { handleClubEventsRequest } = await import(`${BASE}clubEventsApi.js`)
+const { handleClubRecruitsRequest } = await import(`${BASE}clubRecruitsApi.js`)
+const { handleSafetyRequest } = await import(`${BASE}safetyApi.js`)
 const { issueSessionToken } = await import(`${BASE}sessionToken.js`)
 const { issueAdminToken } = await import(`${BASE}adminToken.js`)
 
@@ -64,13 +66,33 @@ async function call(token, action, body = {}) {
 
 /** 공연 쪽 길. 같은 신원을 쓰는지 보려고 같은 토큰으로 부릅니다 */
 async function callEv(token, action, body = {}) {
+  return callAny(handleClubEventsRequest, token, action, body)
+}
+
+/** 모집 글 쪽 길 */
+async function callRc(token, action, body = {}) {
+  return callAny(handleClubRecruitsRequest, token, action, body)
+}
+
+/** 신고 쪽 길 */
+async function callSf(token, action, body = {}) {
+  return callAny(handleSafetyRequest, token, action, body)
+}
+
+/**
+ * 길 하나를 부릅니다.
+ *
+ * 길마다 이 열 줄을 베껴 쓰고 있었습니다. 길이 다섯이 되면 베낀 것이
+ * 다섯 벌이고, 그 중 하나만 고치게 됩니다.
+ */
+async function callAny(handler, token, action, body) {
   const req = { method: 'POST', headers: { authorization: token ? `Bearer ${token}` : '' }, body: { action, ...body } }
   let out = {}
   const res = {
     status(code) { out.status = code; return res },
     json(data) { out.data = data; return res },
   }
-  await handleClubEventsRequest(req, res)
+  await handler(req, res)
   return out
 }
 let fails = 0
@@ -435,6 +457,212 @@ check('이제 지워짐', await call(tokenH, 'delete-account'), 200)
 const twoLeft = await call(tokenI, 'membership')
 if (!twoLeft.data.memberships?.some((x) => x.clubId === twoId)) { console.log('  ✗ 넘겨받은 사람의 동아리가 사라졌습니다'); fails++ }
 else console.log('  넘겨받은 사람과 동아리는 그대로')
+
+console.log('\n── 15. 적은 글이 정말 남는가 — 모집 글 ──')
+/**
+ * S5 의 「올리기」 가 임시 저장을 **지우고** 동아리 목록으로 나갔습니다.
+ * 글은 아무 데도 안 올라갔습니다. 여기서 보는 것은 하나입니다 —
+ * **올린 글이 남의 화면에 보이는가.**
+ */
+check('쪽지 없이 올리기', await callRc(null, 'upsert', { clubId, title: '몰래 올리기', need: 3 }), 403)
+check('부원이 올리기', await callRc(tokenB, 'upsert', { clubId, title: '부원이 올리기', need: 3 }), 403)
+check('제목 없이 올리기', await callRc(tokenA, 'upsert', { clubId, need: 3 }), 400)
+check('알 수 없는 동작', await callRc(tokenA, '해킹', { clubId }), 400)
+
+const put = check('운영진이 올림', await callRc(tokenA, 'upsert', {
+  clubId,
+  clubName: '테스트동아리',
+  title: '연합 공연 같이 할 팀 3팀 구해요',
+  when: '2027. 03 중 (협의 가능)',
+  venueKind: 'own',
+  venueName: '몽향',
+  need: 4,
+  joined: 1,
+  about: '2주에 한 번 합주합니다. 아무 장르나 환영이에요.',
+}), 200)
+const recruitId = put.data.post?.id
+console.log('  →', JSON.stringify({ id: recruitId, short: put.data.post?.short, fee: put.data.post?.feePerTeam }))
+if (put.data.post?.short !== 3) { console.log('  ✗ 3팀 더 필요해야 하는데', put.data.post?.short); fails++ }
+if (put.data.post?.feePerTeam !== 50000) { console.log('  ✗ 참가비는 팀당 5만 원 고정입니다:', put.data.post?.feePerTeam); fails++ }
+
+// 올린 글이 남의 화면에 보여야 올린 것입니다
+const seen = check('남이 목록에서 봄 (로그인 없이도)', await callRc(null, 'list'), 200)
+if (!seen.data.posts?.some((x) => x.id === recruitId)) { console.log('  ✗ 올린 글이 목록에 없습니다'); fails++ }
+else console.log('  올린 글이 목록에 있음:', seen.data.posts.find((x) => x.id === recruitId).title)
+const onePost = check('한 장만 읽기', await callRc(null, 'get', { recruitId }), 200)
+if (onePost.data.post?.venueName !== '몽향') { console.log('  ✗ 공연장이 안 남았습니다:', onePost.data.post?.venueName); fails++ }
+
+check('남이 우리 글을 고치기', await callRc(tokenD, 'upsert', { clubId: otherClub, recruitId, title: '가로챈 모집' }), 403)
+check('남이 우리 글을 닫기', await callRc(tokenD, 'close', { clubId: otherClub, recruitId }), 403)
+check('남이 우리 글을 지우기', await callRc(tokenD, 'delete', { clubId: otherClub, recruitId }), 403)
+const stillOurs = await callRc(null, 'get', { recruitId })
+if (stillOurs.data.post?.title !== '연합 공연 같이 할 팀 3팀 구해요') { console.log('  ✗ 제목이 바뀌었습니다:', stillOurs.data.post?.title); fails++ }
+else console.log('  제목 그대로')
+
+const fixed = check('우리가 고침', await callRc(tokenA, 'upsert', { clubId, recruitId, title: '연합 공연 같이 할 팀 2팀 구해요', need: 3, joined: 1, venueKind: 'bandy' }), 200)
+if (fixed.data.post?.need !== 3) { console.log('  ✗ 팀 수가 안 고쳐졌습니다:', fixed.data.post?.need); fails++ }
+// 「밴디 빈 날에서 연결」 로 바꾸면 공연장 이름은 비어야 합니다 — 안 잡힌 자리를 잡힌 것처럼 두지 않습니다
+if (fixed.data.post?.venueName) { console.log('  ✗ 밴디 연결인데 공연장 이름이 남았습니다:', fixed.data.post.venueName); fails++ }
+else console.log('  밴디 연결로 바꾸니 공연장 이름이 비워짐')
+
+const shut = check('모집 닫기', await callRc(tokenA, 'close', { clubId, recruitId }), 200)
+if (shut.data.post?.status !== 'closed') { console.log('  ✗ 안 닫혔습니다:', shut.data.post?.status); fails++ }
+const afterShut = await callRc(null, 'list')
+if (afterShut.data.posts?.some((x) => x.id === recruitId)) { console.log('  ✗ 닫은 글이 목록에 남았습니다'); fails++ }
+else console.log('  닫은 글은 목록에서 빠짐')
+const ourList = check('우리 글 목록에는 남음', await callRc(tokenA, 'mine', { clubId }), 200)
+if (!ourList.data.posts?.some((x) => x.id === recruitId)) { console.log('  ✗ 우리 글 목록에서도 사라졌습니다'); fails++ }
+check('잘못 닫은 것 되돌리기', await callRc(tokenA, 'close', { clubId, recruitId, open: true }), 200)
+const reopened = await callRc(null, 'list')
+if (!reopened.data.posts?.some((x) => x.id === recruitId)) { console.log('  ✗ 다시 열었는데 목록에 없습니다'); fails++ }
+else console.log('  다시 열면 목록에 돌아옴')
+
+// 다 모인 글은 닫지 않아도 목록에서 빠집니다 — 「0팀 더 필요」 가 서 있으면 안 됩니다
+await callRc(tokenA, 'upsert', { clubId, recruitId, title: '다 모였음', need: 3, joined: 3 })
+const full = await callRc(null, 'list')
+if (full.data.posts?.some((x) => x.id === recruitId)) { console.log('  ✗ 다 모인 글이 목록에 서 있습니다'); fails++ }
+else console.log('  다 모인 글은 목록에서 빠짐')
+
+check('우리가 지움', await callRc(tokenA, 'delete', { clubId, recruitId }), 200)
+check('지운 뒤 읽기', await callRc(null, 'get', { recruitId }), 404)
+
+console.log('\n── 16. 적은 글이 정말 남는가 — 방명록 ──')
+/**
+ * P6 의 「남기기」 가 `navigate` 뿐이었습니다. 공연장에서 적은 말이 한
+ * 글자도 안 남았습니다 — 뒤로 가는 단추에 「남기기」 라고 적어 둔 것과
+ * 같았습니다.
+ */
+// liveId 는 13번에서 「예매 중」 으로 열어 둔 공연입니다
+check('쪽지 없이 남기기', await callEv(null, 'guestbook-add', { eventId: liveId, text: '몰래' }), 401)
+check('빈 글 남기기', await callEv(tokenB, 'guestbook-add', { eventId: liveId, text: '   ' }), 400)
+check('없는 공연에 남기기', await callEv(tokenB, 'guestbook-add', { eventId: '없는공연', text: '안녕' }), 404)
+
+await call(tokenB, 'me-save', { nickname: '세연', school: '테스트대', onboarded: true })
+const left = check('이름을 밝히고 남김', await callEv(tokenB, 'guestbook-add', { eventId: liveId, text: '마지막 곡 다 같이 부를 때 소름 돋았어요.' }), 200)
+if (left.data.entry?.name !== '세연') { console.log('  ✗ users 줄의 이름을 써야 합니다:', left.data.entry?.name); fails++ }
+else console.log('  이름:', left.data.entry.name)
+// 적어 보낸 이름은 안 씁니다 — 남의 이름으로 적을 수 있습니다
+const faked = await callEv(tokenB, 'guestbook-add', { eventId: liveId, text: '남의 이름으로', name: '유진' })
+if (faked.data.entry?.name !== '세연') { console.log('  ✗ 적어 보낸 이름이 들어갔습니다:', faked.data.entry?.name); fails++ }
+else console.log('  적어 보낸 이름은 버려짐')
+
+// 밀리초가 겹치면 「새로 적은 것이 위」 를 볼 수 없습니다 — 한 틱 띄웁니다
+await new Promise((r) => setTimeout(r, 3))
+const anon = check('익명으로 남김', await callEv(tokenB, 'guestbook-add', { eventId: liveId, text: '베이스 소리 좋았습니다', anonymous: true }), 200)
+if (anon.data.entry?.name !== '익명') { console.log('  ✗ 익명이어야 합니다:', anon.data.entry?.name); fails++ }
+if (anon.data.entry?.authorId) { console.log('  ✗ 익명인데 누가 적었는지 나갔습니다:', anon.data.entry.authorId); fails++ }
+else console.log('  익명 줄에는 누가 적었는지 안 나감')
+
+const read = check('누구나 읽음 (로그인 없이)', await callEv(null, 'guestbook-list', { eventId: liveId }), 200)
+if (read.data.entries?.length !== 3) { console.log('  ✗ 세 줄이어야 하는데', read.data.entries?.length); fails++ }
+else console.log('  남겨진 말:', read.data.entries.map((e) => `${e.name}`).join(', '))
+if (read.data.entries?.[0]?.text !== '베이스 소리 좋았습니다') { console.log('  ✗ 새로 적은 것이 맨 위여야 합니다'); fails++ }
+
+// 초안은 우리만 보는 공연입니다. 거기에 남이 적을 일은 없습니다
+const draftId = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '초안 공연', startsAt: Date.now() + 40 * 86400000 })).data.event.id
+check('초안에 남기기', await callEv(tokenB, 'guestbook-add', { eventId: draftId, text: '아직 안 열림' }), 409)
+
+console.log('\n── 17. 올린 공연을 내리고 고치기 ──')
+/**
+ * `deleteShow()` 를 **부르는 화면이 하나도 없었습니다.** 올린 공연을
+ * 내릴 길이 없어서 잘못 만든 공연이 둘러보기에 영원히 섰습니다.
+ *
+ * 그런데 표가 팔린 공연을 지우면 관객이 표를 잃습니다. 여기서 보는 것은
+ * 둘입니다 — **표가 있으면 막히는가**, **몇 건인지 알려 주는가.**
+ */
+// liveId 에는 「관객하나」 의 입장 완료 예매가 있습니다 (13번)
+const blocked409 = check('예매가 있는 공연 지우기', await callEv(tokenA, 'club-delete-event', { clubId, eventId: liveId }), 409)
+if (blocked409.data.error !== 'has_reservations') { console.log('  ✗ 까닭이 has_reservations 여야 합니다:', blocked409.data.error); fails++ }
+if (!blocked409.data.detail) { console.log('  ✗ 몇 건인지 알려 줘야 화면이 그 수를 적습니다:', JSON.stringify(blocked409.data)); fails++ }
+else console.log(`  막힘 — 예매 ${blocked409.data.detail}건`)
+const alive = await callEv(null, 'get', { eventId: liveId })
+if (!alive.data.event) { console.log('  ✗ 막혔는데 공연이 지워졌습니다'); fails++ }
+else console.log('  공연은 그대로')
+
+// 대신 마감으로 내립니다 — 예매는 더 안 들어오고 이미 산 표는 남습니다
+check('대신 마감으로', await callEv(tokenA, 'club-set-stage', { clubId, eventId: liveId, stage: 'closed' }), 200)
+check('마감 뒤에는 예매가 안 들어옴', await callEv(null, 'reserve', { eventId: liveId, name: '늦은사람', phone: '01099998888' }), 409)
+const ticketLeft = await callEv(null, 'my-reservations', { name: '관객하나', phone: '01033334444' })
+if (!ticketLeft.data.reservations?.length) { console.log('  ✗ 마감했더니 이미 산 표가 사라졌습니다'); fails++ }
+else console.log('  이미 산 표는 그대로:', ticketLeft.data.reservations[0].payState)
+
+// 예매가 없는 공연은 지워집니다. 방명록도 같이 사라져야 합니다
+await callEv(tokenB, 'guestbook-add', { eventId: victimId, text: '여기도 한 줄' })
+await callEv(tokenA, 'club-set-stage', { clubId, eventId: victimId, stage: 'selling' })
+const gbBefore = await callEv(null, 'guestbook-list', { eventId: victimId })
+if (gbBefore.data.entries?.length !== 1) { console.log('  ✗ 지우기 전 방명록이 1줄이어야 하는데', gbBefore.data.entries?.length); fails++ }
+check('예매 없는 공연 지우기', await callEv(tokenA, 'club-delete-event', { clubId, eventId: victimId }), 200)
+check('지운 뒤 읽기', await callEv(null, 'get', { eventId: victimId }), 404)
+const gbAfter = await callEv(null, 'guestbook-list', { eventId: victimId })
+if (gbAfter.data.entries?.length !== 0) { console.log('  ✗ 가리킬 공연이 없는 방명록이 남았습니다:', gbAfter.data.entries?.length); fails++ }
+else console.log('  공연의 방명록도 같이 지워짐')
+
+// 고치기 — 서버는 처음부터 받고 있었는데 누르는 자리가 없었습니다
+const fixId = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '겨울의 소리', startsAt: Date.now() + 50 * 86400000, venueName: '소극장' })).data.event.id
+await callEv(tokenA, 'club-set-stage', { clubId, eventId: fixId, stage: 'selling' })
+const edited = check('공연명과 공연장 고치기', await callEv(tokenA, 'club-upsert-event', { clubId, eventId: fixId, title: '겨울의 소리 vol.2', startsAt: Date.now() + 51 * 86400000, venueName: '몽향' }), 200)
+if (edited.data.event?.title !== '겨울의 소리 vol.2') { console.log('  ✗ 제목이 안 고쳐졌습니다:', edited.data.event?.title); fails++ }
+if (edited.data.event?.venueName !== '몽향') { console.log('  ✗ 공연장이 안 고쳐졌습니다:', edited.data.event?.venueName); fails++ }
+// 제목만 고쳤는데 마감이 풀리면 안 됩니다
+if (edited.data.event?.stage !== 'selling') { console.log('  ✗ 고치면서 단계가 바뀌었습니다:', edited.data.event?.stage); fails++ }
+else console.log('  고쳐도 단계는 그대로:', edited.data.event.stage)
+
+console.log('\n── 18. 신고가 운영자에게 닿는가 ──')
+/**
+ * 화면은 「확인한 뒤 24시간 안에 조치합니다」 라고 적었고, 신고는 신고한
+ * 사람 폰에만 쌓였습니다. 받을 사람이 없는 신고 단추는 사람을 달래는
+ * 장식입니다.
+ */
+check('쪽지 없이 신고', await callSf(null, 'report', { kind: 'club', targetId: clubId, reason: '광고 · 도배 · 사기' }), 401)
+check('까닭 없는 신고', await callSf(tokenB, 'report', { kind: 'club', targetId: clubId }), 400)
+check('운영자 쪽지 없이 신고 목록 보기', await callSf(tokenB, 'admin-reports'), 401)
+check('알 수 없는 동작', await callSf(tokenB, '해킹'), 400)
+
+const sentReport = check('신고를 보냄', await callSf(tokenB, 'report', {
+  kind: 'guestbook',
+  targetId: 'gb-어떤줄',
+  targetName: '익명',
+  reason: '욕설 · 혐오 표현',
+  detail: '읽기 불쾌했습니다.',
+}), 200)
+const reportId = sentReport.data.report?.id
+if (sentReport.data.report?.state !== 'new') { console.log('  ✗ 처음은 안 본 것이어야 합니다:', sentReport.data.report?.state); fails++ }
+
+const adminSees = check('운영자가 봄', await callSf(admin, 'admin-reports'), 200)
+const row = adminSees.data.reports?.find((r) => r.id === reportId)
+if (!row) { console.log('  ✗ 운영자 목록에 안 보입니다'); fails++ }
+else console.log('  →', JSON.stringify({ kind: row.kind, reason: row.reason, by: row.byUserId, state: row.state }))
+if (row && row.byUserId !== B) { console.log('  ✗ 누가 신고했는지 안 남았습니다:', row.byUserId); fails++ }
+if (adminSees.data.pending !== 1) { console.log('  ✗ 안 본 것이 1건이어야 하는데', adminSees.data.pending); fails++ }
+
+// 같은 사람이 같은 것을 두 번 신고하면 한 줄입니다 — 목록이 같은 신고로 차면 못 씁니다
+await callSf(tokenB, 'report', { kind: 'guestbook', targetId: 'gb-어떤줄', reason: '괴롭힘 · 협박' })
+const sameTwice = await callSf(admin, 'admin-reports')
+if (sameTwice.data.reports?.filter((r) => r.targetId === 'gb-어떤줄').length !== 1) {
+  console.log('  ✗ 같은 신고가 두 줄이 됐습니다'); fails++
+} else console.log('  같은 사람의 같은 신고는 한 줄')
+// 다른 사람이 같은 것을 신고하면 따로 셉니다
+await callSf(tokenA, 'report', { kind: 'guestbook', targetId: 'gb-어떤줄', reason: '욕설 · 혐오 표현' })
+const twoPeople = await callSf(admin, 'admin-reports')
+if (twoPeople.data.reports?.filter((r) => r.targetId === 'gb-어떤줄').length !== 2) {
+  console.log('  ✗ 다른 사람의 신고가 묻혔습니다'); fails++
+} else console.log('  다른 사람의 신고는 따로 셈')
+
+check('없는 상태로 옮기기', await callSf(admin, 'admin-set-state', { reportId, state: '해킹' }), 400)
+check('없는 신고 옮기기', await callSf(admin, 'admin-set-state', { reportId: '없는신고', state: 'done' }), 404)
+const handled = check('운영자가 조치함으로', await callSf(admin, 'admin-set-state', { reportId, state: 'done' }), 200)
+if (handled.data.report?.state !== 'done') { console.log('  ✗ 상태가 안 옮겨졌습니다:', handled.data.report?.state); fails++ }
+// 잘못 넘긴 신고를 못 물리면 그 사람은 아무 답도 못 받습니다
+const back = check('되돌리기', await callSf(admin, 'admin-set-state', { reportId, state: 'new' }), 200)
+if (back.data.report?.state !== 'new') { console.log('  ✗ 안 되돌아갔습니다:', back.data.report?.state); fails++ }
+else console.log('  넘긴 것도 되돌아감')
+// 한 번 넘긴 신고가 다시 올라오면 운영자가 봐야 합니다
+await callSf(admin, 'admin-set-state', { reportId, state: 'dismissed' })
+await callSf(tokenB, 'report', { kind: 'guestbook', targetId: 'gb-어떤줄', reason: '욕설 · 혐오 표현' })
+const reRaised = await callSf(admin, 'admin-reports')
+if (reRaised.data.reports?.find((r) => r.id === reportId)?.state !== 'new') {
+  console.log('  ✗ 다시 신고했는데 넘긴 채로 있습니다'); fails++
+} else console.log('  다시 신고하면 안 본 것으로 돌아옴')
 
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)

@@ -77,3 +77,21 @@
 .s32-row__club { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
 .s32-row__sub { font-size: 13px; color: var(--lui-sub, #8a8f98); }
 .s32-row__at { font-size: 12px; color: var(--lui-sub, #8a8f98); }
+
+/* 신고 한 건. 받을 자리가 없어서 신고 단추가 장식이던 자리입니다 */
+.s32-report {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--lui-line, #ededf0);
+}
+.s32-report:last-child { border-bottom: 0; }
+.s32-report__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.s32-report__what { font-size: 14px; font-weight: 700; color: var(--lui-ink); word-break: break-all; }
+.s32-report__reason { font-size: 13px; font-weight: 600; color: var(--lui-point, #e0443f); }
+.s32-report__detail {
+  font-size: 12.5px; line-height: 1.6; color: var(--lui-body);
+  margin: 0; white-space: pre-wrap; word-break: keep-all;
+}
+.s32-report__meta { font-size: 11.5px; color: var(--lui-sub, #8a8f98); word-break: break-all; }
+.s32-report__acts { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
+.s32-report__acts .lui-btn { height: 36px; border-radius: 10px; font-size: 12.5px; padding: 0 12px; }

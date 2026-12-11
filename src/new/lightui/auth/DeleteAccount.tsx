@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import Sheet from '../components/Sheet.tsx'
 import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
@@ -37,7 +36,6 @@ interface Preview {
 }
 
 const DeleteAccount = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
-  const navigate = useNavigate()
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [preview, setPreview] = useState<Preview | null>(null)
@@ -98,11 +96,11 @@ const DeleteAccount = ({ open, onClose }: { open: boolean; onClose: () => void }
       setError('삭제하지 못했습니다. 잠시 뒤에 다시 시도해 주세요.')
       return
     }
-    // 서버가 지운 뒤에야 이 기기의 로그인을 버립니다
-    signOut()
+    // 서버가 지운 뒤에야 이 기기의 것을 버립니다. signOut 이 주소를
+    // 통째로 다시 열어서, 모듈들이 들고 있던 값까지 같이 떨어집니다
     setBusy(false)
     close()
-    navigate(P.start())
+    signOut(P.start())
   }
 
   const blocked = (preview?.handOverFirst.length ?? 0) > 0

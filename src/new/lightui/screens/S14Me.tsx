@@ -409,8 +409,9 @@ const S14Me = () => {
             <MenuRow
               title="로그아웃"
               onClick={() => {
-                signOut()
-                navigate(P.start())
+                // signOut 이 주소를 통째로 다시 엽니다 — 화면만 옮기면
+                // 모듈들이 읽어 둔 앞사람의 값이 메모리에 그대로입니다
+                signOut(P.start())
               }}
             />
             <button type="button" className="s14-menu-row s14-menu-row--danger" onClick={() => setDelOpen(true)}>

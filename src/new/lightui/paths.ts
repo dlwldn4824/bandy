@@ -68,6 +68,8 @@ export const P = {
   proposal: (id = '1') => `/ui/proposal/${id}`,         // S6
   chat: (id = '1') => `/ui/chat/${id}`,                 // S9
   showNew: '/ui/show/new',                              // S10
+  /** 올려 둔 공연 고치기 — 적는 칸이 같아서 S10 을 다시 씁니다 */
+  showEdit: (id: string) => `/ui/show/${id}/edit`,      // S10
   /** 공연이 지금 어디쯤인지 — 초안·팀 모으는 중·예매 중·마감 */
   showStage: (id: string) => `/ui/show/${id}/stage`,   // S28
   run: (id: string) => `/ui/show/${id}/run`,            // S19 공연 당일 운영 (타임라인·공지)
