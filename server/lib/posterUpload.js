@@ -139,6 +139,23 @@ export function sniff(bytes) {
 export const FOLDERS = { poster: 'posters', club: 'clubs' }
 
 /**
+ * 동아리 칸의 이름.
+ *
+ * 슈퍼베이스 저장소는 파일 이름에 한글을 받지 않습니다 (`InvalidKey`).
+ * 우리 동아리 id 는 `광운대학교-노을` 처럼 한글이라 그대로는 못 씁니다.
+ * 파이어베이스는 받아 줬어서 전에는 문제가 없었습니다.
+ *
+ * 그래서 id 를 그대로 쓰는 대신 늘 같은 값이 나오는 ASCII 로 바꿉니다.
+ * 「그 동아리 칸 안의 파일만 받고 지운다」 는 확인은 그대로입니다 —
+ * 확인하는 쪽도 같은 함수로 칸 이름을 지어 맞춰 보기 때문입니다.
+ *
+ * 숨기려는 것이 아닙니다. 통이 공개라 주소를 아는 사람은 어차피 봅니다.
+ */
+export function clubFolder(clubId) {
+  return crypto.createHash('sha256').update(String(clubId)).digest('hex').slice(0, 16)
+}
+
+/**
  * 저장소에 두고 주소를 돌려줍니다.
  *
  * 통은 공개입니다 — 포스터는 예매 링크를 받은 사람 누구나 봐야 하는
@@ -148,7 +165,7 @@ export const FOLDERS = { poster: 'posters', club: 'clubs' }
 export async function putPoster(clubId, bytes, kind, folder = FOLDERS.poster) {
   const base = storageBase()
   const key = serviceKey()
-  const name = `${folder}/${clubId}/${crypto.randomBytes(12).toString('hex')}.${kind.ext}`
+  const name = `${folder}/${clubFolder(clubId)}/${crypto.randomBytes(12).toString('hex')}.${kind.ext}`
 
   const res = await fetch(`${base}/object/${BUCKET}/${name}`, {
     method: 'POST',
@@ -220,7 +237,7 @@ function nameFromUrl(value, clubId, folder) {
   } catch {
     return ''
   }
-  if (!name.startsWith(`${folder}/${clubId}/`)) return ''
+  if (!name.startsWith(`${folder}/${clubFolder(clubId)}/`)) return ''
   // 칸을 거슬러 올라가는 이름은 받지 않습니다
   if (name.includes('..')) return ''
   return name
