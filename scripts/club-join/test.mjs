@@ -295,5 +295,56 @@ const one = after.data.reservations?.[0]
 if (one && one.payState !== 'cancelled') { console.log('  ✗ 취소가 payState 에 안 적혔습니다:', one.payState); fails++ }
 else console.log('  취소도 두 칸에 같이')
 
+console.log('\n── 14. 초대 — 부를 때 운영진 자리를 잡아 둡니다 ──')
+/**
+ * 참여 코드는 동아리에 하나입니다. 운영진으로 부르는 길이 코드를 하나 더
+ * 만드는 것이면, 그 코드가 단톡에 한 번 올라가는 순간 그 방 사람 전부가
+ * 운영진이 될 수 있습니다. 그래서 **부르는 쪽**이 자리를 잡아 두고, 받는
+ * 자리에서 사람이 한 번 더 봅니다.
+ *
+ * 여기서 보는 것 넷 — 남이 못 잡는다, 기본은 부원이다, 잡아 둔 뒤에는
+ * 운영진으로 읽힌다, **한 명을 그렇게 받으면 비워진다**(다음 신입까지
+ * 운영진이 되면 안 됩니다).
+ */
+const F = 'kakao_invite_lead'
+const G = 'kakao_invited'
+const tokenF = issueSessionToken(F)
+const tokenG = issueSessionToken(G)
+const inviteClub = (await call(tokenF, 'claim', { clubName: '초대시험동아리', school: '초대대', userName: '부른사람', userInitial: '부' })).data.membership.clubId
+
+check('clubId 없이 초대', await call(tokenF, 'invite', {}), 400)
+check('남이 남의 동아리에 자리 잡기', await call(tokenA, 'invite', { clubId: inviteClub, role: 'manager' }), 403)
+const seat0 = check('운영진이 읽으면 기본은 부원', await call(tokenF, 'invite', { clubId: inviteClub }), 200)
+if (seat0.data.role !== 'member') { console.log('  ✗ 기본이 부원이어야 합니다:', seat0.data.role); fails++ }
+else console.log('  기본:', seat0.data.role, '· 참여 코드:', seat0.data.code)
+
+check('운영진으로 부르기', await call(tokenF, 'invite', { clubId: inviteClub, role: 'manager' }), 200)
+const seat1 = await call(tokenF, 'invite', { clubId: inviteClub })
+if (seat1.data.role !== 'manager') { console.log('  ✗ 잡아 둔 자리가 안 읽힙니다:', seat1.data.role); fails++ }
+else console.log('  잡아 둔 자리:', seat1.data.role)
+
+await call(tokenG, 'create', { kind: 'join', clubId: inviteClub, clubName: '초대시험동아리', school: '초대대', userName: '불려온사람', userInitial: '불' })
+const inboxG = await call(tokenF, 'inbox', { clubId: inviteClub })
+const pendingG = inboxG.data.requests.find((r) => r.userId === G && r.state === 'pending')
+check('운영진으로 받기', await call(tokenF, 'decide', { requestId: pendingG.id, state: 'approved', role: 'manager' }), 200)
+const mG = await call(tokenG, 'membership')
+if (mG.data.membership?.role !== 'manager') { console.log('  ✗ 운영진으로 안 들어갔습니다:', mG.data.membership?.role); fails++ }
+else console.log('  G 는 운영진으로 들어감')
+const seat2 = await call(tokenF, 'invite', { clubId: inviteClub })
+if (seat2.data.role !== 'member') { console.log('  ✗ 자리가 안 비워졌습니다 — 다음 신입도 운영진이 됩니다:', seat2.data.role); fails++ }
+else console.log('  받고 나서 자리는 비워짐')
+
+check('부원으로 되돌리기', await call(tokenF, 'invite', { clubId: inviteClub, role: 'member' }), 200)
+
+// 부원 한 명을 더 받아 둡니다 — 부원은 자리를 읽지도 잡지도 못해야 합니다
+const H = 'kakao_invite_plain'
+const tokenH = issueSessionToken(H)
+await call(tokenH, 'create', { kind: 'join', clubId: inviteClub, clubName: '초대시험동아리', school: '초대대', userName: '그냥부원', userInitial: '그' })
+const inboxH = await call(tokenF, 'inbox', { clubId: inviteClub })
+const pendingH = inboxH.data.requests.find((r) => r.userId === H && r.state === 'pending')
+await call(tokenF, 'decide', { requestId: pendingH.id, state: 'approved' })
+check('부원은 자리를 못 읽음', await call(tokenH, 'invite', { clubId: inviteClub }), 403)
+check('부원은 자리를 못 잡음', await call(tokenH, 'invite', { clubId: inviteClub, role: 'manager' }), 403)
+
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)

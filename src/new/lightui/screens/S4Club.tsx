@@ -13,6 +13,7 @@ import { useGoBack } from '../useGoBack.ts'
 import { useMembership } from '../auth/membership.ts'
 import { copyLink, shareBySms } from '../share/share.ts'
 import ReportMenu from '../safety/ReportMenu.tsx'
+import InviteSheet from '../clubs/InviteSheet.tsx'
 import { clubFor, clubNotFound } from '../../mocks/bandyLight.ts'
 import { DEMO } from '../demo.ts'
 import { handleOf, useClubDetail } from '../clubs/detail.ts'
@@ -24,6 +25,12 @@ import './S4Club.css'
 const S4Club = () => {
   const navigate = useNavigate()
   const [reporting, setReporting] = useState(false)
+  /**
+   * 공유 시트에는 「링크 복사」 와 「문자로 보내기」 만 있었습니다. 둘 다
+   * **구경하러 오라는** 말이고, 우리 동아리를 보고 있는 운영진이 하려는 것은
+   * 보통 **부원을 부르는** 일입니다. 그래서 운영진에게는 초대도 같이 둡니다.
+   */
+  const [inviting, setInviting] = useState(false)
   const goBack = useGoBack()
   /*
     주소에 공연이 없을 때 데모 공연으로 떨어지고 있었습니다. 길이
@@ -146,6 +153,16 @@ const S4Club = () => {
               label="공유하기"
               title="동아리 공유"
               items={[
+                // 운영진이 공유를 누르는 까닭은 보통 「부원을 부르려고」 입니다
+                ...(mySeat
+                  ? [
+                      {
+                        label: '부원 초대하기',
+                        sub: `참여 코드 ${mySeat.code}`,
+                        onSelect: () => setInviting(true),
+                      },
+                    ]
+                  : []),
                 { label: '링크 복사', sub: link, onSelect: () => void copyLink(link) },
                 {
                   label: '문자로 보내기',
@@ -447,6 +464,15 @@ const S4Club = () => {
         openedFromOutside={reporting}
         onOutsideClose={() => setReporting(false)}
       />
+      {mySeat && (
+        <InviteSheet
+          clubId={mySeat.clubId}
+          clubName={mySeat.clubName}
+          code={mySeat.code}
+          open={inviting}
+          onClose={() => setInviting(false)}
+        />
+      )}
     </Phone>
   )
 }
