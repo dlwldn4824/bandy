@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import TabBar from '../components/TabBar.tsx'
@@ -86,40 +86,48 @@ const L2Clubs = () => {
             <>
               <div className="l2__gap-14" />
               {/*
-                동아리 **전부** 를 그립니다.
+                동아리 **전부** 를 한 상자에 쌓습니다.
 
                 전에는 보고 있는 하나만 그렸습니다. 두 동아리의 운영진인
                 사람에게는 나머지가 아예 없는 것처럼 보였고, 바꾸는 길은
                 공연 관리 안에만 있어서 찾을 수가 없었습니다.
 
-                고르면 보고 있는 동아리도 그쪽으로 바뀝니다. 안 그러면
-                아래 「함께 공연할 팀 구하기」 가 방금 누른 동아리가 아니라
-                엉뚱한 쪽으로 갑니다.
+                동아리마다 상자를 따로 세워 봤더니 「내 것」 이 둘로 쪼개져
+                보였습니다. 한 상자에 줄로 쌓습니다 — 여러 곳에 들어 있어도
+                내 자리는 하나입니다.
+
+                고르면 보고 있는 동아리가 그쪽으로 바뀝니다. 맨 아래 운영
+                줄은 보고 있는 동아리의 것이라, 안 바꾸면 방금 누른 곳이
+                아니라 엉뚱한 쪽으로 갑니다.
               */}
-              {myClubs.map((m) => (
-              <DarkCard key={m.clubId}>
-                <button
-                  type="button"
-                  className="lui-darkcard__hit"
-                  onClick={() => {
-                    switchMembership(m.clubId)
-                    navigate(P.club(m.clubId))
-                  }}
-                >
-                  <span className="lui-darkcard__head">
-                    <span className="lui-darkcard__avatar">
-                      {m.clubName.slice(0, 1)}
-                    </span>
-                    <span className="lui-darkcard__main">
-                      <span className="lui-darkcard__name">{m.clubName}</span>
-                      <span className="lui-darkcard__sub">
-                        {m.role === 'manager' ? '운영진' : '부원'}
-                        {m.clubId === membership?.clubId ? ' · 보고 있는 동아리' : ''}
+              <DarkCard>
+                {myClubs.map((m, i) => (
+                  <Fragment key={m.clubId}>
+                    {i > 0 && <span className="lui-darkcard__line" />}
+                    <button
+                      type="button"
+                      className="lui-darkcard__hit"
+                      onClick={() => {
+                        switchMembership(m.clubId)
+                        navigate(P.club(m.clubId))
+                      }}
+                    >
+                      <span className="lui-darkcard__head">
+                        <span className="lui-darkcard__avatar">{m.clubName.slice(0, 1)}</span>
+                        <span className="lui-darkcard__main">
+                          <span className="lui-darkcard__name">{m.clubName}</span>
+                          <span className="lui-darkcard__sub">
+                            {m.role === 'manager' ? '운영진' : '부원'}
+                            {myClubs.length > 1 && m.clubId === membership?.clubId
+                              ? ' · 보고 있는 동아리'
+                              : ''}
+                          </span>
+                        </span>
+                        <Icon name="chevron-right" size={18} className="lui-darkcard__chev" />
                       </span>
-                    </span>
-                    <Icon name="chevron-right" size={18} className="lui-darkcard__chev" />
-                  </span>
-                </button>
+                    </button>
+                  </Fragment>
+                ))}
 
                 {/* 「다음 공연」 은 적어 둔 공연 하나를 가리키고 있었습니다.
                     공연을 서버에서 읽어 오는 길이 아직 없어서, 데모 밖에서는
@@ -145,16 +153,15 @@ const L2Clubs = () => {
                   </>
                 )}
 
-                {m.role === 'manager' && (
+                {/* 보고 있는 동아리의 것 하나만. 동아리마다 달면 같은 줄이
+                    둘씩 쌓여 어느 쪽인지 알 수 없습니다 */}
+                {isManager && (
                   <>
                     <span className="lui-darkcard__line" />
                     <button
                       type="button"
                       className="lui-darkcard__foot lui-darkcard__hit"
-                      onClick={() => {
-                        switchMembership(m.clubId)
-                        navigate(P.clubOps)
-                      }}
+                      onClick={() => navigate(P.clubOps)}
                     >
                       <span className="lui-darkcard__foot-text">
                         <span className="lui-darkcard__strong">함께 공연할 팀 구하기</span> · 모집 · 제안
@@ -164,7 +171,6 @@ const L2Clubs = () => {
                   </>
                 )}
               </DarkCard>
-              ))}
             </>
           )}
 

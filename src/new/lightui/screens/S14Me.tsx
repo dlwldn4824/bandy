@@ -79,7 +79,9 @@ const S14Me = () => {
   const navigate = useNavigate()
   const { mode, resolved, setMode } = useTheme()
   const { role, isManager } = useRole()
-  const { membership, inClub, setMembership } = useMembership()
+  const { membership, memberships, inClub, setMembership, switchMembership } = useMembership()
+  // 동아리만. 공연장 소속은 이 줄이 다루는 것이 아닙니다
+  const myClubs = memberships.filter((m) => m.kind === 'club')
   const [leaveOpen, setLeaveOpen] = useState(false)
   // 마지막 운영진이 그냥 나가면 공연도 못 올리고 정산도 못 받는 동아리가 남습니다
   const { members, alone, handOverAndLeave } = useMembers()
@@ -146,22 +148,33 @@ const S14Me = () => {
 
           <div className="s14__gap-26" />
           {/* 적어 둔 목록의 길이가 아니라 실제 소속 수. 없으면 0 입니다 */}
-          <SectionHeader title="내 동아리" aside={membership ? '1' : '0'} />
+          <SectionHeader title="내 동아리" aside={String(myClubs.length)} />
           <div className="lui-card s14__group">
-            {/* 적어 둔 목록이 아니라 실제 소속을 그립니다 */}
-            {membership && (
+            {/*
+              적어 둔 목록이 아니라 실제 소속을 그립니다. **전부** 그립니다 —
+              보고 있는 하나만 그리고 숫자도 늘 「1」 이었습니다. 두 동아리에
+              들어 있어도 한쪽은 없는 것처럼 보였습니다.
+
+              누르면 보고 있는 동아리도 그쪽으로 바뀝니다. 아래 「나가기」 와
+              「공연 관리」 가 보고 있는 동아리를 보기 때문입니다.
+            */}
+            {myClubs.map((m) => (
               <ListRow
-                avatar={membership.clubName.slice(0, 1)}
-                title={membership.clubName}
-                sub={`${membership.role === 'manager' ? '운영진' : '부원'} · 참여 코드 ${membership.code}`}
+                key={m.clubId}
+                avatar={m.clubName.slice(0, 1)}
+                title={m.clubName}
+                sub={`${m.role === 'manager' ? '운영진' : '부원'} · 참여 코드 ${m.code}`}
                 slot={
                   <span className="lui-pill lui-pill--lg">
-                    {membership.role === 'manager' ? '운영진' : '부원'}
+                    {m.role === 'manager' ? '운영진' : '부원'}
                   </span>
                 }
-                onClick={() => navigate(P.club(membership.clubId))}
+                onClick={() => {
+                  switchMembership(m.clubId)
+                  navigate(P.club(m.clubId))
+                }}
               />
-            )}
+            ))}
             {sent && (
               <ListRow
                 avatar="…"
