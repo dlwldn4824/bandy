@@ -71,6 +71,13 @@ const SETTING_TO: Record<string, string> = {
   '환불 안내': P.legal('refund'),
 }
 
+/**
+ * 아직 갈 데가 없는 줄.
+ *
+ * 전에는 「준비 중」 이라고 적어 두고 누르면 안내를 띄웠습니다. 쓰려던
+ * 사람은 한 번 누르고, 안 되는 걸 확인하고, 다음에 또 누릅니다. 이제
+ * 줄 자체를 안 그립니다 — 생기면 그때 나타납니다.
+ */
 const SETTING_SOON: Record<string, string> = {
   문의하기:
     '문의 창구를 준비 중입니다. 급한 일은 공연을 연 동아리에 바로 연락해 주세요. 연락처는 공연 화면에 있습니다.',
@@ -303,6 +310,9 @@ const S14Me = () => {
                 raw.title === '계좌 · 환불 정보'
                   ? { ...raw, title: isManager ? '동아리 입금 계좌' : '환불 안내' }
                   : raw
+              /* 갈 데가 없는 줄은 안 그립니다 — 누를 때마다 「준비 중」 만
+                 돌려주는 줄이 자리를 차지하면 쓸 수 있는 줄이 밀립니다 */
+              if (!SETTING_TO[row.title] && SETTING_SOON[row.title]) return null
               return (
               <MenuRow
                 key={row.title}

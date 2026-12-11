@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import ListRow from '../components/ListRow.tsx'
+import SectionHeader from '../components/SectionHeader.tsx'
 import Toggle from '../components/Toggle.tsx'
 import { readPushState, enablePush, disablePush, type PushState } from './push.ts'
 import './PushRow.css'
@@ -58,7 +59,20 @@ const PushRow = () => {
 
   const say = SAY[state]
 
+  /*
+    아직 못 켜는 기능은 줄을 아예 안 그립니다.
+
+    「준비 중이에요」 라고 적어 두면 쓰려던 사람이 한 번 누르고,
+    안 되는 걸 확인하고, 다음에 또 누릅니다. 못 쓰는 줄이 자리를
+    차지하면 쓸 수 있는 줄이 밀립니다. 켤 수 있게 되면 그때
+    나타납니다 (VITE_FIREBASE_VAPID_KEY).
+  */
+  if (state === 'unconfigured') return null
+
   return (
+    <>
+      <div className="pushrow__gap" />
+      <SectionHeader title="알림 받기" />
     <div className="lui-card pushrow">
       <ListRow
         title="이 기기에서 알림 받기"
@@ -73,6 +87,7 @@ const PushRow = () => {
         }
       />
     </div>
+    </>
   )
 }
 

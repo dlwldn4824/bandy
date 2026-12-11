@@ -131,9 +131,9 @@ const S8Notifications = () => {
             </>
           )}
 
-          <div className="s8__gap-26" />
-          {/* 「받을 수 있는지」 와 「무엇을 받을지」 는 다른 이야기라 카드를 나눕니다 */}
-          <SectionHeader title="알림 받기" />
+          {/* 「받을 수 있는지」 와 「무엇을 받을지」 는 다른 이야기라 카드를
+              나눕니다. 아직 못 켜는 동안에는 PushRow 가 통째로 안 나옵니다 —
+              머리글만 덩그러니 남지 않게 머리글도 그 안에 있습니다. */}
           <PushRow />
 
           <div className="s8__gap-26" />
