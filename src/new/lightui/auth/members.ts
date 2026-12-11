@@ -255,6 +255,56 @@ export function useMembers() {
       publish()
     },
 
+    /**
+     * **내 운영진 자리 넘기기** — 고른 사람을 올리고 나는 부원으로 내려갑니다.
+     *
+     * 「운영진으로 올리기」 와 「부원으로 돌아가기」 를 사람이 차례로 누르게
+     * 두면 두 가지가 틀어집니다. 중간에 그만두면 운영진이 둘인 채로 남고,
+     * 순서를 바꿔 내가 먼저 내려가면 운영진이 0명인 때가 생겨 서버가
+     * 막습니다(`last_manager`). 순서가 정해져 있는 일이라 한 번에 합니다.
+     *
+     * 나가는 것이 아닙니다 — 나는 부원으로 남습니다. 동아리에서 아예
+     * 나가는 길은 마이에 따로 있습니다(`hand-over-and-leave`).
+     */
+    handOverSeat(toId: string) {
+      const mine = members.find((m) => m.me)
+      if (!mine || mine.id === toId) return false
+
+      if (onServer) {
+        publishServer(
+          members.map((m) =>
+            m.id === toId
+              ? { ...m, role: 'manager' as const }
+              : m.me
+                ? { ...m, role: 'member' as const }
+                : m,
+          ),
+        )
+        const send = async () => {
+          try {
+            // 올리고 나서 내려갑니다. 반대로 하면 가운데에 운영진이 0명인 때가 생깁니다
+            await callJoins('set-role', { clubId, userId: toId, role: 'manager' })
+            await callJoins('set-role', { clubId, userId: mine.id, role: 'member' })
+          } catch (e) {
+            if (!(e instanceof NoServerError)) console.warn('[members] 자리 넘기기 실패', e)
+          }
+          await hydrateMembers(clubId)
+        }
+        void send()
+        return true
+      }
+
+      current = current.map((m) =>
+        m.id === toId
+          ? { ...m, role: 'manager' as const }
+          : m.me
+            ? { ...m, role: 'member' as const }
+            : m,
+      )
+      publish()
+      return true
+    },
+
     /** 넘기고 나가기 — 한 명을 올리고 나를 뺍니다 */
     handOverAndLeave(toId: string) {
       if (onServer) {

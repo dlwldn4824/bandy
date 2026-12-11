@@ -13,6 +13,7 @@ import { useMembers } from '../auth/members.ts'
 import { useJoinInbox } from '../auth/joinInbox.ts'
 import { useMembership } from '../auth/membership.ts'
 import Sheet from '../components/Sheet.tsx'
+import InviteSheet from '../clubs/InviteSheet.tsx'
 import { freshClub, useIsDemoClub } from '../clubs/owner.ts'
 import { useMyShows } from '../shows/myShows.ts'
 import { showWhen } from '../calendar.ts'
@@ -72,6 +73,14 @@ const S18Console = () => {
    */
   const { membership, memberships, switchMembership } = useMembership()
   const [switching, setSwitching] = useState(false)
+  /**
+   * 부원을 부르는 자리를 운영 화면에도 둡니다.
+   *
+   * 운영진이 하루에 한 번 여는 화면이 여기입니다. 「부원 0명」 을 보는 자리도
+   * 여기고요. 보고 나서 부르려면 부원 화면까지 들어가야 했습니다.
+   */
+  const [inviting, setInviting] = useState(false)
+  const club = membership?.kind === 'club' && membership.role === 'manager' ? membership : null
   /**
    * 적어 둔 공연·입금은 멜로딕 것입니다. 다른 동아리로 들어온 사람에게
    * 남의 42건을 보여 주느니 빈 화면이 낫습니다 — 그게 실제 모습입니다.
@@ -244,6 +253,14 @@ const S18Console = () => {
                 onClick={() => navigate(TO[row.key])}
               />
             ))}
+            {/* 부원을 부르는 길. 참여 코드를 여기서 바로 보여 주고 보냅니다 */}
+            {club && (
+              <MenuRow
+                title="부원 부르기"
+                value={`참여 코드 ${club.code}`}
+                onClick={() => setInviting(true)}
+              />
+            )}
             {/* 소개·인스타·유튜브·창단 — 찾기 화면에서 두 동아리를 가르는 값입니다 */}
             <MenuRow
               title="동아리 소개"
@@ -278,6 +295,16 @@ const S18Console = () => {
           ))}
         </div>
       </Sheet>
+
+      {club && (
+        <InviteSheet
+          clubId={club.clubId}
+          clubName={club.clubName}
+          code={club.code}
+          open={inviting}
+          onClose={() => setInviting(false)}
+        />
+      )}
 
       {/* 규칙 1 — 이 화면의 기본 버튼은 「공연 만들기」 하나 */}
       <div className="lui-bottombar">

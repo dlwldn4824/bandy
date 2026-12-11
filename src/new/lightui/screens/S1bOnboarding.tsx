@@ -289,12 +289,22 @@ const S1bOnboarding = () => {
   const [phone, setPhone] = useState(draft.phone ?? session?.phone ?? '')
   const [agreed, setAgreed] = useState(draft.agreed ?? false)
 
+  /*
+    연락처는 **반드시 받습니다.**
+
+    전에는 「안 적어도 괜찮아요」 였습니다. 그런데 공연이 미뤄지거나
+    취소될 때 알릴 길이 번호밖에 없고, 예매 확인도 번호로 합니다.
+    비워 둔 사람에게는 아무것도 못 알립니다.
+  */
+  const phoneDigits = phone.replace(/\D/g, '')
+
   // 공연장은 학교·학과가 해당 없고, 부원의 참여 코드는 비워 둬도 됩니다
   const ready =
     nickname.trim() &&
     who !== null &&
     (!needsSchool || (school.trim() && department.trim())) &&
     (side === 'venue' ? club.trim() : true) &&
+    phoneDigits.length >= 10 &&
     agreed
 
   // 적을 때마다 적어 둡니다. 약관을 보러 나갔다 와도 그대로 남습니다.
@@ -470,7 +480,7 @@ const S1bOnboarding = () => {
             채울 수 있습니다.
           */}
           <div className="ob__gap-26" />
-          <span className="ob__label">연락처 (안 적어도 괜찮아요)</span>
+          <span className="ob__label">연락처</span>
           <input
             className="lui-input"
             type="tel"
@@ -481,7 +491,7 @@ const S1bOnboarding = () => {
             placeholder="휴대폰 번호"
             maxLength={13}
           />
-          <p className="ob__hint">공연이 미뤄지거나 취소될 때 알려 드릴 번호예요.</p>
+          <p className="ob__hint">공연이 미뤄지거나 취소될 때 알려 드릴 번호예요. 예매 확인도 이 번호로 해요.</p>
 
           <div className="ob__gap-16" />
           <input

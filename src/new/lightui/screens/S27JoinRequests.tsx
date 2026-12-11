@@ -9,6 +9,9 @@ import { useJoinInbox } from '../auth/joinInbox.ts'
 import { freshClub } from '../clubs/owner.ts'
 import { approveJoin, rejectClubJoin } from '../auth/clubJoin.ts'
 import { useMembers } from '../auth/members.ts'
+import { useMembership } from '../auth/membership.ts'
+import InviteSheet from '../clubs/InviteSheet.tsx'
+import { inviteSeatUsed, useInviteRole } from '../clubs/invite.ts'
 import { joinInboxCopy as t, ourSchool, type JoinRequest } from '../../mocks/bandyLight.ts'
 import './S27JoinRequests.css'
 
@@ -22,14 +25,23 @@ import './S27JoinRequests.css'
  * 운영진이 판단할 것은 하나입니다 — **아는 사람인가.** 자동으로 알아낼
  * 방법이 없어서, 학교가 우리와 같은지와 본인이 쓴 한마디를 같이 보여 주고
  * 다른 학교면 눈에 띄게 적습니다.
+ *
+ * 받을 때 고르는 역할의 기본값은 **부를 때 정해 둔 것**을 따릅니다. 운영진
+ * 으로 부른 자리가 잡혀 있으면 운영진이 눌린 채로 열립니다 (`clubs/invite.ts`).
+ * 집행부를 넘길 때 「받기 → 부원 화면에서 올리기」 두 걸음을 걷지 않게.
  */
 const S27JoinRequests = () => {
   const { pending, done, accept, reject, mineId } = useJoinInbox()
   const { add } = useMembers()
+  const { membership } = useMembership()
+  const club = membership?.kind === 'club' && membership.role === 'manager' ? membership : null
+  /** 부를 때 잡아 둔 자리 — 운영진으로 불렀으면 'manager' 입니다 */
+  const { role: invitedAs } = useInviteRole(club?.clubId ?? '')
   const [ask, setAsk] = useState<{ r: JoinRequest; to: 'accept' | 'reject' } | null>(null)
-  // 받을 때의 역할. 시트를 열 때마다 부원으로 돌아갑니다 — 한 번 운영진으로
-  // 받았다고 다음 사람까지 운영진이 되면 안 됩니다
+  // 받을 때의 역할. 시트를 **열 때마다** 정합니다 — 한 번 운영진으로 받았다고
+  // 다음 사람까지 운영진이 되면 안 됩니다
   const [asManager, setAsManager] = useState(false)
+  const [inviting, setInviting] = useState(false)
   /** 고른 까닭. 직접 쓰기면 own 에 들어갑니다 */
   const [why, setWhy] = useState<string | null>(null)
   const [own, setOwn] = useState('')
@@ -75,7 +87,15 @@ const S27JoinRequests = () => {
           <Button variant="ghost" onClick={() => setAsk({ r, to: 'reject' })}>
             {t.reject}
           </Button>
-          <Button onClick={() => setAsk({ r, to: 'accept' })}>{t.accept}</Button>
+          <Button
+            onClick={() => {
+              // 부를 때 정해 둔 것을 기본값으로 — 사람이 여기서 다시 고를 수 있습니다
+              setAsManager(invitedAs === 'manager')
+              setAsk({ r, to: 'accept' })
+            }}
+          >
+            {t.accept}
+          </Button>
         </div>
       </div>
     )
@@ -92,6 +112,8 @@ const S27JoinRequests = () => {
             <div className="lui-card s27-empty">
               <p className="s27-empty__title">{freshClub.joins}</p>
               <p className="s27-empty__body">{freshClub.joinsBody}</p>
+              {/* 기다리는 것 말고 할 수 있는 일을 둡니다 — 부르면 신청이 옵니다 */}
+              {club && <Button onClick={() => setInviting(true)}>{t.invite}</Button>}
             </div>
           ) : (
             <>
@@ -131,8 +153,14 @@ const S27JoinRequests = () => {
       >
         <p className="lui-menu__note">{ask?.to === 'accept' ? t.acceptBody : t.rejectBody}</p>
 
+        {/* 운영진이 눌린 채로 열린 까닭을 적습니다 — 모르고 누르면 돈이 오가는
+            권한이 그냥 넘어갑니다 */}
+        {ask?.to === 'accept' && invitedAs === 'manager' && (
+          <p className="s27__held">운영진으로 부른 자리가 잡혀 있어요. 아니면 「부원으로」 를 눌러 주세요.</p>
+        )}
+
         {/* 다음 집행부를 받는 것과 신입을 받는 것이 똑같이 생겼었습니다.
-            기본은 부원입니다 — 운영진은 눌러서 고르는 것입니다 */}
+            기본은 부원이고, 운영진으로 부른 자리가 잡혀 있을 때만 운영진입니다 */}
         {ask?.to === 'accept' && (
           <div className="s27__roles">
             <button
@@ -191,6 +219,8 @@ const S27JoinRequests = () => {
                   // 신청한 사람이 곧 나라서 부원 목록에 또 세우지 않습니다
                 } else {
                   accept(ask.r.id, asManager ? 'manager' : 'member')
+                  // 잡아 둔 자리를 썼습니다 — 서버도 비웁니다(`decide`)
+                  if (asManager && club) inviteSeatUsed(club.clubId)
                   // 받으면 바로 부원 목록에 섭니다 — 받았는데 어디에도 없으면 안 받은 것입니다
                   add({
                     id: ask.r.id,
@@ -224,6 +254,15 @@ const S27JoinRequests = () => {
           )}
         </div>
       </Sheet>
+      {club && (
+        <InviteSheet
+          clubId={club.clubId}
+          clubName={club.clubName}
+          code={club.code}
+          open={inviting}
+          onClose={() => setInviting(false)}
+        />
+      )}
       {/* 운영 화면의 집은 마이 > 운영입니다 — 들어온 길과 켜진 탭이 같아야 합니다 */}
       <TabBar active="my" />
     </Phone>
