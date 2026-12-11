@@ -5,11 +5,37 @@ import SectionHeader from '../components/SectionHeader.tsx'
 import Icon from '../components/Icon.tsx'
 import { P } from '../paths.ts'
 import { myTickets as t } from '../../mocks/bandyLight.ts'
-import { useTicketStates } from '../pay/ticketState.ts'
+import { useTicketStates, COPY } from '../pay/ticketState.ts'
+import { useMyReservations } from '../tickets/reservations.ts'
 import { isDemoUser } from '../clubs/owner.ts'
 import './S7Tickets.css'
 
 type TabKey = 'upcoming' | 'past' | 'cancelled'
+
+/** 목록 한 줄 — 서버에서 온 것과 적어 둔 것이 같은 모양으로 그려집니다 */
+interface Row {
+  id: string
+  tab: string
+  /** 포스터. 서버 예매에는 없어서 비어 있을 수 있습니다 */
+  thumb?: string
+  title: string
+  when: string
+  what: string
+  badge: string
+  /** 꼭 봐야 하는 것(마감·입금)만 빨강 — 규칙 7 */
+  urgent?: boolean
+  /** 공연 당일이면 티켓 대신 공연 정보로 갑니다 */
+  today?: boolean
+}
+
+/** 서버가 준 밀리초를 사람이 읽는 글자로 */
+const whenText = (ms: number) => {
+  if (!ms) return '일시 미정'
+  const d = new Date(ms)
+  const p = (n: number) => String(n).padStart(2, '0')
+  const week = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()]
+  return `${p(d.getMonth() + 1)}.${p(d.getDate())} (${week}) ${p(d.getHours())}:${p(d.getMinutes())}`
+}
 
 /**
  * S7 내 티켓 목록 — Figma 210:2
@@ -34,12 +60,42 @@ const S7Tickets = () => {
    * 입구에서 그 화면을 내밀게 됩니다 (clubs/owner.ts).
    */
   const demo = isDemoUser()
-  const all = (demo ? t.items : []).map((item) =>
+  /**
+   * 서버에 남은 내 예매. **이게 참입니다.**
+   *
+   * 전에는 적어 둔 다섯 장(데모 계정 것)밖에 없었습니다. 진짜로 예매한
+   * 사람의 티켓은 어디에도 안 보였고, 브라우저 기록을 지우면 사라졌습니다.
+   * 이름과 연락처가 같으면 다른 기기에서도 같은 목록이 뜹니다.
+   */
+  const { items: mine, offline } = useMyReservations()
+
+  const now = Date.now()
+  const real: Row[] = mine.map((r) => ({
+    id: r.eventId,
+    tab:
+      r.payState === 'cancelled'
+        ? 'cancelled'
+        : // 공연이 끝난 뒤 반나절은 아직 「예정」 으로 둡니다 (서버 목록과 같은 기준)
+          r.startsAt && r.startsAt < now - 12 * 60 * 60 * 1000
+          ? 'past'
+          : 'upcoming',
+    title: r.eventTitle || '예매한 공연',
+    when: whenText(r.startsAt),
+    what: `일반 ${r.headcount}매`,
+    // 올라가지 못한 예매에 「입금 전」 을 붙이면 들어간 줄로 읽힙니다
+    badge: r.pending ? (r.failed ? '들어가지 못함' : '서버에 올리는 중') : COPY[r.payState].pill,
+    urgent: r.pending || r.payState === 'waiting',
+  }))
+
+  const demoRows: Row[] = (demo ? t.items : []).map((item) =>
     stateOf(item.id) === 'cancelled'
       ? // 취소한 예매에 「오늘」 빨강 배지가 그대로 붙어 있으면 아직 가는 줄 압니다
         { ...item, tab: 'cancelled', badge: '취소함', urgent: false, today: false }
       : item,
   )
+
+  // 같은 공연이 둘에 다 있으면 서버 쪽을 씁니다
+  const all: Row[] = [...real, ...demoRows.filter((d) => !real.some((r) => r.id === d.id))]
   const items = all.filter((item) => item.tab === tab)
 
   /**
@@ -95,19 +151,36 @@ const S7Tickets = () => {
             ))}
           </div>
 
+          {/* 서버에 못 물어봤으면 그렇다고 적습니다 — 이 기기에 남은 사본만
+              보여 주면서 전부라고 하면, 없는 티켓을 없다고 믿게 됩니다 */}
+          {offline && (
+            <>
+              <div className="s7__gap-14" />
+              <p className="s7__offline">
+                서버에 연결하지 못해 이 기기에 남은 예매만 보여 주고 있어요. 다른 기기에서 한
+                예매는 연결되면 함께 보입니다.
+              </p>
+            </>
+          )}
+
           <div className="s7__gap-14" />
           <div className="s7__list">
             {items.length === 0 && <p className="s7__empty">{t.empty[tab]}</p>}
             {items.map((item) => (
               <div key={item.id} className="lui-card s7-item">
                 <div className="s7-item__row">
-                  <img className="s7-item__thumb" src={item.thumb} alt="" />
+                  {/* 포스터가 없는 예매도 있습니다 — 빈 네모라도 자리는 같게 둡니다 */}
+                  {item.thumb ? (
+                    <img className="s7-item__thumb" src={item.thumb} alt="" />
+                  ) : (
+                    <span className="s7-item__thumb s7-item__thumb--none" aria-hidden />
+                  )}
                   <button
                     type="button"
                     className="s7-item__main"
                     onClick={() =>
                       /* 공연 당일에는 티켓보다 「오늘 뭘 할 수 있는지」 가 먼저입니다 */
-                      navigate('today' in item && item.today ? P.live(item.id) : P.ticket(item.id))
+                      navigate(item.today ? P.live(item.id) : P.ticket(item.id))
                     }
                   >
                     <span className="s7-item__title">{item.title}</span>

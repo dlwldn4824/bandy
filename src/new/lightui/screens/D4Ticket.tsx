@@ -14,13 +14,27 @@ import DirectionsSheet from '../components/DirectionsSheet.tsx'
 import { P } from '../paths.ts'
 import { ticketFor, ticketMissing, showLiveFor } from '../../mocks/bandyLight.ts'
 import { useTicketState } from '../pay/ticketState.ts'
+import { useReservation } from '../tickets/reservations.ts'
+import CancelBookingSheet from '../tickets/CancelBookingSheet.tsx'
+import PendingNotice from '../tickets/PendingNotice.tsx'
+import { CANCEL_RULES, cancelBlock } from '../tickets/reservations.ts'
 import { isDemoUser } from '../clubs/owner.ts'
 import qr from '../assets/ticket-qr.svg'
+import '../tickets/tickets.css'
 import './D4Ticket.css'
 
 /** D4 티켓 · QR 입장 — Figma 186:2 */
 const REFUND =
   '공연 3일 전까지는 전액 환불됩니다. 입금하신 계좌로 영업일 기준 2~3일 안에 돌려드려요. 그 뒤에는 운영진과 대화로 처리합니다.'
+
+/** 서버가 준 밀리초를 사람이 읽는 글자로. 모르면 빈 글자 */
+const whenText = (ms: number) => {
+  if (!ms) return ''
+  const d = new Date(ms)
+  const p = (n: number) => String(n).padStart(2, '0')
+  const week = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()]
+  return `${p(d.getMonth() + 1)}.${p(d.getDate())} (${week}) ${p(d.getHours())}:${p(d.getMinutes())}`
+}
 
 const D4Ticket = () => {
   const navigate = useNavigate()
@@ -43,9 +57,19 @@ const D4Ticket = () => {
   const live = showLiveFor(showId)
   const [refund, setRefund] = useState(false)
   const [dirs, setDirs] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+  /**
+   * 서버에 남은 내 예매.
+   *
+   * 적어 둔 티켓(`ticketFor`)은 데모 계정 것입니다. 진짜로 예매한 사람의
+   * 티켓은 서버에서 옵니다 — 그래서 기기를 바꿔도, 브라우저 기록을 지워도
+   * 같은 티켓이 보입니다.
+   */
+  const { reservation } = useReservation(showId)
+  const blocked = cancelBlock(reservation)
 
   // 없는 티켓이면 없다고 말합니다 — 남의 티켓을 보여 주지 않습니다
-  if (!t) {
+  if (!t && !reservation) {
     return (
       <Phone>
         <TopBar title="내 티켓" />
@@ -65,6 +89,105 @@ const D4Ticket = () => {
       </Phone>
     )
   }
+
+  if (!t && reservation) {
+    return (
+      <Phone>
+        <TopBar title="내 티켓" />
+        <div className="lui-body">
+          <div className="d4">
+            <div className="d4__gap-14" />
+            <div className="d4__status">
+              <span className="lui-pill lui-pill--ink">{copy.pill}</span>
+            </div>
+
+            {reservation.pending && (
+              <>
+                <div className="d4__gap-14" />
+                <PendingNotice reservation={reservation} />
+              </>
+            )}
+
+            <div className="d4__gap-14" />
+            <div className="d4__ticket">
+              <div className="d4__ticket-head">
+                <span className="d4__ticket-title">{reservation.eventTitle || '예매한 공연'}</span>
+                <span className="d4__ticket-sub">{whenText(reservation.startsAt)}</span>
+              </div>
+              <div className="d4__notch" />
+              <div className="d4__ticket-body">
+                {canEnter ? (
+                  <div className="d4__qr">
+                    <img src={qr} alt="입장 QR" />
+                  </div>
+                ) : (
+                  <div className="d4__qr d4__qr--locked">
+                    <span className="d4__locked-title">
+                      {state === 'cancelled' ? '취소한 예매예요' : 'QR 은 아직 닫혀 있어요'}
+                    </span>
+                    <span className="d4__locked-body">{copy.short}</span>
+                  </div>
+                )}
+                <div className="d4__facts">
+                  <div className="d4__fact">
+                    <span className="d4__fact-k">매수</span>
+                    <span className="d4__fact-v">일반 {reservation.headcount}매</span>
+                  </div>
+                  <div className="d4__fact">
+                    <span className="d4__fact-k">예매자</span>
+                    <span className="d4__fact-v">{reservation.name}</span>
+                  </div>
+                  {reservation.clubName && (
+                    <div className="d4__fact">
+                      <span className="d4__fact-k">여는 동아리</span>
+                      <span className="d4__fact-v">{reservation.clubName}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="d4__gap-26" />
+            <p className="d4__guide">{copy.guide}</p>
+
+            <div className="d4__gap-26" />
+            <SectionHeader title="예매 취소" aside={blocked ? '지금은 안 돼요' : '직접 할 수 있어요'} />
+            <div className="lui-card" style={{ padding: 16 }}>
+              {/* 조건을 먼저 적습니다 — 눌러 보고 나서 막히면 할 수 있는 게 없습니다 */}
+              <ul className="tk-rules">
+                {CANCEL_RULES.map((rule) => (
+                  <li key={rule}>· {rule}</li>
+                ))}
+              </ul>
+              {blocked && (
+                <>
+                  <div style={{ height: 12 }} />
+                  <p className="tk-blocked">{blocked}</p>
+                </>
+              )}
+              <div style={{ height: 14 }} />
+              <Button variant="ghost" block disabled={blocked !== null} onClick={() => setCancelling(true)}>
+                예매 취소
+              </Button>
+            </div>
+
+            <div className="d4__gap-26" />
+          </div>
+        </div>
+
+        <CancelBookingSheet
+          reservation={reservation}
+          open={cancelling}
+          onClose={() => setCancelling(false)}
+          onCancelled={() => navigate(P.tickets)}
+        />
+        <TabBar active="ticket" />
+      </Phone>
+    )
+  }
+
+  // 위 두 갈래에서 다 돌려보냈습니다 — 여기 오면 적어 둔 티켓이 있습니다
+  if (!t) return null
 
   return (
     <Phone>
@@ -190,6 +313,40 @@ const D4Ticket = () => {
           <div className="d4__gap-26" />
           <SummaryBox items={t.payment} />
 
+          {/* 서버에 남은 예매가 있으면 여기서 바로 취소할 수 있습니다 —
+              전에는 티켓이 나오면 취소할 길이 아예 없었습니다 */}
+          {reservation && (
+            <>
+              <div className="d4__gap-26" />
+              <SectionHeader
+                title="예매 취소"
+                aside={blocked ? '지금은 안 돼요' : '직접 할 수 있어요'}
+              />
+              <div className="lui-card" style={{ padding: 16 }}>
+                <ul className="tk-rules">
+                  {CANCEL_RULES.map((rule) => (
+                    <li key={rule}>· {rule}</li>
+                  ))}
+                </ul>
+                {blocked && (
+                  <>
+                    <div style={{ height: 12 }} />
+                    <p className="tk-blocked">{blocked}</p>
+                  </>
+                )}
+                <div style={{ height: 14 }} />
+                <Button
+                  variant="ghost"
+                  block
+                  disabled={blocked !== null}
+                  onClick={() => setCancelling(true)}
+                >
+                  예매 취소
+                </Button>
+              </div>
+            </>
+          )}
+
           <div className="d4__gap-26" />
           <div className="d4__links">
             <button type="button" className="d4__link" onClick={() => navigate(P.legal('refund'))}>
@@ -210,6 +367,13 @@ const D4Ticket = () => {
       </Sheet>
 
       <DirectionsSheet venue={t.venue} open={dirs} onClose={() => setDirs(false)} />
+
+      <CancelBookingSheet
+        reservation={reservation}
+        open={cancelling}
+        onClose={() => setCancelling(false)}
+        onCancelled={() => navigate(P.tickets)}
+      />
 
       <div className="lui-bottombar">
         <Button block onClick={() => setDirs(true)}>

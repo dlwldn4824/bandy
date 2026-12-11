@@ -6,7 +6,6 @@ import Steps from '../components/Steps.tsx'
 import SectionHeader from '../components/SectionHeader.tsx'
 import SummaryBox from '../components/SummaryBox.tsx'
 import Button from '../components/Button.tsx'
-import Sheet from '../components/Sheet.tsx'
 import { P } from '../paths.ts'
 import { depositGuide as d, booking } from '../../mocks/bandyLight.ts'
 import CardPay from '../pay/CardPay.tsx'
@@ -14,6 +13,9 @@ import { PAY_CONFIGURED } from '../pay/portone.ts'
 import { useTicketState } from '../pay/ticketState.ts'
 import { BANK_UNSET, deadlineFrom, dueText, remainText } from '../pay/deposit.ts'
 import { useBankAccount } from '../pay/bankAccount.ts'
+import { useReservation } from '../tickets/reservations.ts'
+import CancelBookingSheet from '../tickets/CancelBookingSheet.tsx'
+import PendingNotice from '../tickets/PendingNotice.tsx'
 import { useStage } from '../shows/stage.ts'
 import { showFacts } from '../shows/showFacts.ts'
 import NotSelling from '../shows/NotSelling.tsx'
@@ -59,8 +61,17 @@ const D3Deposit = () => {
    * 예전에는 누르면 바로 「입금 확인됨」 티켓이 나왔습니다 — 운영진이 통장을
    * 보기도 전에요.
    */
-  const { state, report, cancel } = useTicketState(showId)
+  const { state, report } = useTicketState(showId)
   const reported = state === 'reported'
+  /**
+   * 이 공연의 내 예매 — 서버에 남은 것입니다.
+   *
+   * 취소는 이 예매를 서버에서 지워야 합니다. 전에는 기기 안 상태만
+   * 「취소함」 으로 바꿨습니다. 관객 화면에서는 취소된 것처럼 보이는데
+   * 서버에는 자리가 그대로 잡혀 있어서, 운영진 명단에는 올 사람으로
+   * 남아 있었습니다.
+   */
+  const { reservation } = useReservation(showId)
 
   // 기한은 화면을 연 시각에서 계산하고, 남은 시간은 1초마다 다시 셉니다.
   // 적어 둔 「23:41:02」 는 어제 봐도 오늘 봐도 23:41:02 였습니다.
@@ -90,6 +101,15 @@ const D3Deposit = () => {
       <div className="lui-body">
         <div className="d3">
           <Steps current={3} />
+
+          {/* 서버에 못 올린 예매는 그렇다고 적습니다 — 입금 안내만 띄워
+              두면 돈까지 보내고도 명단에 없습니다 */}
+          {reservation?.pending && (
+            <>
+              <div className="d3__gap" />
+              <PendingNotice reservation={reservation} />
+            </>
+          )}
 
           {PAY_CONFIGURED && (
             <div className="d3-pay" role="tablist" aria-label="결제 수단">
@@ -193,7 +213,11 @@ const D3Deposit = () => {
           )}
 
           <div className="d3__gap" />
-          <SectionHeader title="예매 내역" aside={d.bookingNo} />
+          {/* 적어 둔 예매번호가 아니라 서버가 받은 예매입니다 */}
+          <SectionHeader
+            title="예매 내역"
+            aside={reservation && !reservation.pending ? `예매 ${reservation.headcount}매 · 접수됨` : d.bookingNo}
+          />
           <SummaryBox items={d.detail} />
 
           <div className="d3__gap" />
@@ -232,27 +256,12 @@ const D3Deposit = () => {
           </Button>
         )}
       </div>
-      <Sheet open={cancelling} title="예매를 취소할까요?" onClose={() => setCancelling(false)}>
-        <p className="lui-menu__note">
-          자리가 풀리고 티켓은 「취소 · 환불」 로 옮겨 갑니다. 이미 보낸 돈이 있으면 운영진이
-          확인한 뒤 돌려줍니다. 같은 공연을 다시 예매할 수는 있지만 자리가 남아 있어야 합니다.
-        </p>
-        <div className="d3__pair">
-          <Button variant="ghost" onClick={() => setCancelling(false)}>
-            그대로 두기
-          </Button>
-          <Button
-            variant="danger"
-            onClick={() => {
-              cancel()
-              setCancelling(false)
-              navigate(P.show(showId))
-            }}
-          >
-            예매 취소
-          </Button>
-        </div>
-      </Sheet>
+      <CancelBookingSheet
+        reservation={reservation}
+        open={cancelling}
+        onClose={() => setCancelling(false)}
+        onCancelled={() => navigate(P.show(showId))}
+      />
     </Phone>
   )
 }

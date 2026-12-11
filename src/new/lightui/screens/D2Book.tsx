@@ -9,6 +9,8 @@ import SummaryBox from '../components/SummaryBox.tsx'
 import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
 import { getSession, saveSession } from '../auth/kakao.ts'
+import { getMembership } from '../auth/membership.ts'
+import { reserve, reserveFailMessage } from '../tickets/reservations.ts'
 import { booking } from '../../mocks/bandyLight.ts'
 import { useStage } from '../shows/stage.ts'
 import { showFacts } from '../shows/showFacts.ts'
@@ -34,7 +36,8 @@ const D2Book = () => {
    * 잠그는 것으로는 모자랍니다 — 링크·초대장·북마크는 버튼을 거치지 않고
    * 이 주소로 바로 들어옵니다. 어제 끝난 공연이 끝까지 팔리고 있었습니다.
    */
-  const { stage } = useStage(showId, showFacts(showId).at)
+  const { at } = showFacts(showId)
+  const { stage } = useStage(showId, at)
 
   // 공연을 만든 쪽이 연 것만 팝니다
   const offered = booking.addons.filter((a) => a.open)
@@ -49,6 +52,14 @@ const D2Book = () => {
   const [phone, setPhone] = useState(saved?.phone ?? '')
   const [depositor, setDepositor] = useState('')
   const [tried, setTried] = useState(false)
+  /**
+   * 보내는 중에는 버튼을 잠급니다. 돈이 걸린 자리라 두 번 눌러
+   * 두 건이 들어가면 운영진이 통장을 보고 사람을 찾아야 합니다.
+   * (서버도 한 공연 · 한 연락처 = 한 예약으로 받지만, 눌러도 아무
+   * 반응이 없으면 관객은 한 번 더 누릅니다.)
+   */
+  const [sending, setSending] = useState(false)
+  const [failed, setFailed] = useState('')
 
   // 입금자를 못 찾으면 자리를 확정할 수 없어서, 둘은 반드시 받습니다
   const digits = phone.replace(/\D/g, '')
@@ -204,19 +215,48 @@ const D2Book = () => {
             </button>
           </p>
         )}
+        {/* 막힌 까닭은 그 자리에서 — 자리가 찼는지, 마감됐는지, 서버가
+            안 받았는지를 말해 줘야 다음에 할 일이 생깁니다 */}
+        {failed && (
+          <p className="d2__bad" role="alert">
+            {failed}
+          </p>
+        )}
         <Button
           block
+          disabled={sending}
           onClick={() => {
             if (!ready) {
               setTried(true)
               return
             }
-            // 다음 예매에서 다시 적지 않도록 연락처를 남겨 둡니다
-            if (saved) saveSession({ ...saved, phone })
-            navigate(P.deposit(showId))
+            setFailed('')
+            setSending(true)
+            /**
+             * 예매는 **서버에 남습니다.** 예전에는 여기서 바로 입금
+             * 안내로 넘어갔고, 서버에는 아무것도 남지 않았습니다 —
+             * 관객 폰에만 적힌 예매라 운영진은 누가 오는지 몰랐고
+             * 브라우저 기록을 지우면 티켓이 사라졌습니다.
+             */
+            void reserve({
+              eventId: showId,
+              name: name.trim(),
+              phone,
+              headcount: tickets,
+              // 교류로 들어온 관객인지 세는 값입니다 (관객이 든 동아리)
+              sourceClubId: getMembership()?.clubId ?? '',
+              startsAt: at ? new Date(at).getTime() : 0,
+            })
+              .then(() => {
+                // 다음 예매에서 다시 적지 않도록 연락처를 남겨 둡니다
+                if (saved) saveSession({ ...saved, phone })
+                navigate(P.deposit(showId))
+              })
+              .catch((e) => setFailed(reserveFailMessage(e)))
+              .finally(() => setSending(false))
           }}
         >
-          {won(total)} · 계좌 받기
+          {sending ? '예매를 보내고 있어요' : `${won(total)} · 계좌 받기`}
         </Button>
       </div>
     </Phone>

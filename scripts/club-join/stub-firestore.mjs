@@ -83,6 +83,20 @@ export function getAdminDb() {
       }
     },
     /**
+     * 문서 여러 개를 한 번에 읽습니다.
+     *
+     * 없어서 **예매 조회가 통째로 503 이었습니다** — 예매 목록은 공연
+     * 제목과 일시를 지금 공연 문서에서 다시 읽는데(`withCurrentEventInfo`)
+     * 그게 이 함수를 씁니다. 시험은 상태 코드만 보고 넘어가서 한동안
+     * 몰랐습니다. 순서는 넘긴 순서를 그대로 지킵니다.
+     */
+    async getAll(...refs) {
+      const out = []
+      for (const ref of refs) out.push(await ref.get())
+      return out
+    },
+
+    /**
      * 속도 제한이 트랜잭션으로 셉니다. 여기선 한 줄로 도니까 그냥
      * 읽고 쓰면 됩니다 — 겹칠 일이 없습니다.
      */
