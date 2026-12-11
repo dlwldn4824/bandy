@@ -1,0 +1,322 @@
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import Phone from '../components/Phone.tsx'
+import TopBar from '../components/TopBar.tsx'
+import Button from '../components/Button.tsx'
+import Face from '../components/Face.tsx'
+import PickerField from '../components/PickerField.tsx'
+import { P } from '../paths.ts'
+import { getSession, saveProfile, pushProfile } from '../auth/kakao.ts'
+import { callJoins, NoServerError } from '../auth/bandyApi.ts'
+import { shrink, uploadFailMessage } from '../photos.ts'
+import { onboardingOptions } from '../../mocks/auth.ts'
+import { WHO, type WhoKey } from './S1bOnboarding.tsx'
+import './S14bProfile.css'
+
+/**
+ * 프로필 고치기.
+ *
+ * 마이 맨 위의 내 줄을 누르면 **가입할 때 쓰던 온보딩**으로 갔습니다. 이미
+ * 가입한 사람이 가입을 다시 하는 꼴이라, 제목이 「어디서 오셨어요?」 였고
+ * 약관 동의에 다시 체크를 해야 저장이 됐습니다. 동의는 가입 때 한 번
+ * 받는 것이지, 학과를 고치러 온 사람에게 다시 물을 것이 아닙니다.
+ *
+ * 그래서 고치는 화면을 따로 둡니다. 세 가지가 다릅니다.
+ *
+ *   · 적어 둔 값이 **이미 채워진 채로** 뜹니다 (빈 칸에서 시작하지 않습니다)
+ *   · 사진을 올릴 수 있습니다 — 카카오 사진은 아직 안 고른 사람의 기본값입니다
+ *   · 동의 칸이 없습니다
+ *
+ * 값은 **서버에서 읽습니다**(`me`). 기기 안의 것만 보면, 다른 기기에서
+ * 고친 이름이 여기서는 옛 이름으로 보이고 저장하는 순간 되돌아갑니다.
+ */
+
+/** 서버에 적힌 내 줄 — 화면이 쓰는 칸만 */
+interface ServerMe {
+  nickname?: string
+  who?: string
+  school?: string
+  department?: string
+  email?: string
+  phone?: string
+  profileImage?: string
+}
+
+/** 010-1234-5678 꼴로 보여 줍니다. 저장은 숫자만 갑니다 */
+function prettyPhone(raw: string): string {
+  const d = raw.replace(/\D/g, '').slice(0, 11)
+  if (d.length < 4) return d
+  if (d.length < 8) return `${d.slice(0, 3)}-${d.slice(3)}`
+  return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`
+}
+
+const S14bProfile = () => {
+  const navigate = useNavigate()
+  const session = getSession()
+
+  const [nickname, setNickname] = useState(session?.nickname ?? '')
+  /*
+    서버가 `who` 를 돌려주기 전까지의 값.
+
+    null 로 두면 학교·학과 칸이 아예 안 그려집니다 — 적어 둔 학교가 있는
+    사람에게 빈 화면을 보여 주는 셈이라, 고치러 온 사람이 「내 학교는
+    어디 갔지」 가 됩니다. 학교가 적혀 있으면 일단 대학생으로 두고,
+    서버가 답하면 거기 적힌 것으로 바뀝니다.
+  */
+  const [who, setWho] = useState<WhoKey | null>(session?.school ? 'student' : null)
+  const [school, setSchool] = useState(session?.school ?? '')
+  const [department, setDepartment] = useState(session?.department ?? '')
+  const [email, setEmail] = useState(session?.email ?? '')
+  const [phone, setPhone] = useState(prettyPhone(session?.phone ?? ''))
+  const [photo, setPhoto] = useState(session?.profileImage ?? '')
+
+  const [loading, setLoading] = useState(true)
+  const [uploading, setUploading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [err, setErr] = useState('')
+
+  /*
+    서버에 적힌 값으로 칸을 채웁니다.
+
+    기기 안의 값으로 먼저 그려 두고(위의 useState), 서버가 답하면 덮습니다.
+    그래야 느린 연결에서도 빈 칸이 아니라 아는 값이 먼저 보입니다.
+  */
+  useEffect(() => {
+    let alive = true
+    void (async () => {
+      try {
+        const out = await callJoins<{ user: ServerMe | null }>('me')
+        if (!alive || !out.user) return
+        const u = out.user
+        if (u.nickname) setNickname(u.nickname)
+        if (u.who) setWho(u.who as WhoKey)
+        if (u.school !== undefined) setSchool(u.school)
+        if (u.department !== undefined) setDepartment(u.department)
+        if (u.email !== undefined) setEmail(u.email)
+        if (u.phone) setPhone(prettyPhone(u.phone))
+        if (u.profileImage) setPhoto(u.profileImage)
+      } catch {
+        // 서버가 없으면 기기 안의 값 그대로 — 고치고 저장하는 길은 열어 둡니다
+      } finally {
+        if (alive) setLoading(false)
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const needsSchool = WHO.find((w) => w.key === who)?.needsSchool ?? false
+  const phoneDigits = phone.replace(/\D/g, '')
+  const ready =
+    nickname.trim().length > 0 &&
+    phoneDigits.length >= 10 &&
+    (!needsSchool || (school.trim() && department.trim()))
+
+  /**
+   * 고른 자리에서 바로 올립니다.
+   *
+   * 저장을 눌러야 올라가게 하면, 안 누르고 나간 사람에게는 「바꿨는데
+   * 안 바뀐」 사진이 남습니다. 서버도 올린 그 자리에서 내 줄에 적습니다.
+   */
+  const pickPhoto = async (file: File | undefined) => {
+    if (!file || uploading) return
+    setErr('')
+    setUploading(true)
+    try {
+      const image = await shrink(file)
+      const data = await callJoins<{ url: string }>('me-image', { image })
+      setPhoto(data.url)
+      // 마이와 동아리 명단이 보는 것은 기기 안의 값입니다 — 같이 적어 둡니다
+      if (session) saveProfile({ ...session, profileImage: data.url })
+    } catch (e) {
+      if (e instanceof NoServerError) setErr('서버에 닿지 못했어요. 잠시 뒤에 다시 골라 주세요.')
+      else setErr(uploadFailMessage(e, '사진'))
+    }
+    setUploading(false)
+  }
+
+  const save = () => {
+    if (!ready || !session || saving) return
+    setSaving(true)
+    const name = nickname.trim()
+
+    saveProfile({
+      ...session,
+      nickname: name,
+      initial: name.slice(0, 1),
+      // 학교를 안 묻는 사람(직장인·그 외)은 비웁니다. 빈 값이 맞는 답입니다.
+      school: needsSchool ? school.trim() : '',
+      department: needsSchool ? department.trim() : '',
+      email: email.trim(),
+      phone: phoneDigits,
+      profileImage: photo,
+    })
+
+    /*
+      서버에도 올립니다. 보낸 칸만 고쳐지고 안 보낸 칸은 그대로입니다
+      (`userRecord.js` 의 `saveUser`) — 그래서 동의한 때는 여기서 건드려지지
+      않습니다. 고치러 온 사람에게 동의를 다시 받는 꼴이 되면 안 됩니다.
+    */
+    pushProfile({
+      nickname: name,
+      who,
+      school: needsSchool ? school.trim() : '',
+      department: needsSchool ? department.trim() : '',
+      email: email.trim(),
+      phone: phoneDigits,
+    })
+
+    navigate(P.me)
+  }
+
+  if (!session) {
+    return (
+      <Phone>
+        <TopBar title="내 정보" back={P.me} />
+        <div className="lui-body">
+          <p className="pf__none">로그인하면 프로필을 고칠 수 있어요.</p>
+          <Button block onClick={() => navigate(P.join)}>
+            로그인하기
+          </Button>
+        </div>
+      </Phone>
+    )
+  }
+
+  return (
+    <Phone>
+      <TopBar title="내 정보" back={P.me} right={<span className="lui-topbar__side" />} />
+      <div className="lui-body">
+        <div className="ob">
+          <div className="ob__gap-14" />
+          <h1 className="ob__title">프로필 고치기</h1>
+          <div className="ob__gap-14" />
+          <p className="ob__lead">적어 둔 값입니다. 고치고 저장하면 어느 기기에서나 그대로예요.</p>
+
+          <div className="ob__gap-26" />
+          <label className="pf-photo">
+            <span className="pf-photo__face">
+              <Face initial={nickname.slice(0, 1) || '·'} src={photo} />
+            </span>
+            <span className="pf-photo__side">
+              <span className="pf-photo__word">
+                {uploading ? '올리는 중…' : photo ? '사진 바꾸기' : '사진 올리기'}
+              </span>
+              <span className="pf-photo__hint">
+                고르면 바로 올라갑니다. 정사각형 사진이 가장 깔끔해요.
+              </span>
+            </span>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => void pickPhoto(e.target.files?.[0])}
+            />
+          </label>
+          {photo && !uploading && (
+            <button
+              type="button"
+              className="pf-photo__clear"
+              onClick={() => {
+                setPhoto('')
+                if (session) saveProfile({ ...session, profileImage: '' })
+                pushProfile({ profileImage: '' })
+              }}
+            >
+              사진 지우기
+            </button>
+          )}
+          {err && <p className="pf__err">{err}</p>}
+
+          <div className="ob__gap-26" />
+          <span className="ob__label">닉네임</span>
+          <input
+            className="lui-input"
+            value={nickname}
+            onChange={(e) => setNickname(e.target.value)}
+            placeholder="공연장에서 불릴 이름"
+            maxLength={12}
+          />
+
+          <div className="ob__gap-26" />
+          <span className="ob__label">어떤 분이세요?</span>
+          <div className="ob-who">
+            {WHO.map((w) => (
+              <button
+                key={w.key}
+                type="button"
+                className={`ob-who__opt${w.key === who ? ' ob-who__opt--on' : ''}`}
+                aria-pressed={w.key === who}
+                onClick={() => setWho(w.key)}
+              >
+                <span className="ob-who__label">{w.label}</span>
+                {w.hint && <span className="ob-who__hint">{w.hint}</span>}
+              </button>
+            ))}
+          </div>
+
+          {needsSchool && (
+            <>
+              <div className="ob__gap-26" />
+              <PickerField
+                label="학교"
+                value={school}
+                onChange={setSchool}
+                options={onboardingOptions.schools}
+                placeholder="학교를 골라 주세요"
+                sheetTitle="학교 고르기"
+              />
+              <div className="ob__gap-26" />
+              <PickerField
+                label="학과"
+                value={department}
+                onChange={setDepartment}
+                options={onboardingOptions.departments}
+                placeholder="학과를 골라 주세요"
+                sheetTitle="학과 고르기"
+              />
+            </>
+          )}
+          {who && !needsSchool && (
+            <p className="ob__hint">
+              학교는 묻지 않습니다. 가까운 공연을 찾을 때만 쓰는 값이라, 없어도 괜찮아요.
+            </p>
+          )}
+
+          <div className="ob__gap-26" />
+          <span className="ob__label">연락처</span>
+          <input
+            className="lui-input"
+            value={phone}
+            onChange={(e) => setPhone(prettyPhone(e.target.value))}
+            placeholder="010-0000-0000"
+            inputMode="numeric"
+            autoComplete="tel"
+          />
+          <p className="ob__hint">
+            공연이 미뤄지거나 취소될 때 알릴 길이고, 예매 확인도 이 번호로 합니다.
+          </p>
+
+          <div className="ob__gap-26" />
+          <span className="ob__label">이메일</span>
+          <input
+            className="lui-input"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="hello@example.com"
+            inputMode="email"
+            autoComplete="email"
+          />
+
+          <div className="ob__gap-26" />
+          <Button block disabled={!ready || saving || loading} onClick={save}>
+            {loading ? '불러오는 중…' : saving ? '저장하는 중…' : '저장'}
+          </Button>
+          <div className="ob__gap-26" />
+        </div>
+      </div>
+    </Phone>
+  )
+}
+
+export default S14bProfile

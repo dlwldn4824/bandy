@@ -44,6 +44,8 @@ export async function touchUser(db, { id, nickname, profileImage }) {
       id,
       nickname: text(nickname, 40),
       profileImage: profileImage || '',
+      /** 사람이 직접 올린 사진인지 — 그러면 로그인이 덮지 않습니다 */
+      profileImageOwn: false,
       who: '',
       school: '',
       department: '',
@@ -68,7 +70,18 @@ export async function touchUser(db, { id, nickname, profileImage }) {
     이름과 달리 사람이 이 앱에서 따로 적는 칸이 아닙니다.
   */
   const patch = { updatedAt: now }
-  if (profileImage && profileImage !== saved.profileImage) patch.profileImage = profileImage
+  /*
+    사진은 **사람이 고른 것이 이깁니다.**
+
+    전에는 로그인할 때마다 카카오 사진으로 덮었습니다. 이름과 달리 사람이
+    적는 칸이 아니라고 봤기 때문인데, 이제는 프로필 고치기에서 직접 올릴
+    수 있습니다. 그대로 두면 올린 사진이 다음 로그인 한 번에 날아갑니다 —
+    이름에서 이미 겪은 자리입니다. 카카오 사진은 아직 안 고른 사람의
+    기본값입니다.
+  */
+  if (!saved.profileImageOwn && profileImage && profileImage !== saved.profileImage) {
+    patch.profileImage = profileImage
+  }
 
   // 한 번도 이름이 없던 줄에만 로그인이 준 이름을 넣습니다
   if (!saved.nickname && nickname) patch.nickname = text(nickname, 40)
@@ -103,6 +116,16 @@ export async function saveUser(db, uid, body) {
   if (body.onboarded !== undefined) patch.onboarded = !!body.onboarded
   if (body.email !== undefined) patch.email = text(body.email, 120).toLowerCase()
   if (body.phone !== undefined) patch.phone = digits(body.phone, 11)
+  /*
+    사진은 주소만 받습니다 — 바이트는 `me-image` 가 저장소에 올리고 여기로는
+    그 주소가 옵니다. 빈 글자는 「카카오 사진으로 돌아가기」 라, 사람이 고른
+    표시도 같이 뗍니다.
+  */
+  if (body.profileImage !== undefined) {
+    const url = text(body.profileImage, 500)
+    patch.profileImage = url
+    patch.profileImageOwn = Boolean(url)
+  }
 
   /*
     동의한 때를 적습니다.
@@ -126,6 +149,7 @@ export async function saveUser(db, uid, body) {
       id: uid,
       nickname: '',
       profileImage: '',
+      profileImageOwn: false,
       who: '',
       school: '',
       department: '',

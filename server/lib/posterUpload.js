@@ -136,7 +136,7 @@ export function sniff(bytes) {
  * 쓰임마다 칸을 나눕니다. 다 한 곳에 넣어 두면, 포스터를 지우는 길로
  * 동아리 표지도 지워집니다.
  */
-export const FOLDERS = { poster: 'posters', club: 'clubs' }
+export const FOLDERS = { poster: 'posters', club: 'clubs', user: 'users' }
 
 /**
  * 동아리 칸의 이름.

@@ -178,7 +178,9 @@ const S14Me = () => {
               title={session ? session.nickname || '이름을 적어 주세요' : '로그인하기'}
               sub={profileSub}
               chevron
-              onClick={() => navigate(session ? P.onboarding() : P.join)}
+              /* 가입 온보딩이 아니라 고치기 화면으로. 이미 가입한 사람에게
+                 「어디서 오셨어요?」 를 다시 묻고 동의까지 다시 받고 있었습니다 */
+              onClick={() => navigate(session ? P.profile : P.join)}
             />
           </div>
 
