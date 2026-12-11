@@ -8,6 +8,7 @@ import SectionHeader from '../components/SectionHeader.tsx'
 import ListRow from '../components/ListRow.tsx'
 import { P } from '../paths.ts'
 import { connections as c } from '../../mocks/bandyLight.ts'
+import { useMembership } from '../auth/membership.ts'
 import ConnectionGraph from '../components/ConnectionGraph.tsx'
 import Sheet from '../components/Sheet.tsx'
 import Button from '../components/Button.tsx'
@@ -19,9 +20,18 @@ import './C1Connections.css'
  *
  * 관계 그래프는 React Flow(ConnectionGraph)로 그립니다.
  * 선 굵기는 함께한 횟수이고, 활동이 없다고 가늘어지지 않습니다.
+ *
+ * **아직 그릴 것이 없습니다.** 합동 공연과 응원은 서버에 쌓이는 기록인데
+ * 그 기록을 만드는 길이 아직 없습니다. 적어 둔 여섯 팀(멜로딕·렉사·
+ * 하모닉·아카펠라·손아픔·블루노트)을 보여 주면, 처음 들어온 동아리가
+ * 자기가 여섯 팀과 공연한 줄 압니다.
  */
 const C1Connections = () => {
   const navigate = useNavigate()
+  const { membership } = useMembership()
+  /** 기록이 생기면 여기에 들어옵니다 — 지금은 만드는 길이 없습니다 */
+  const rows: typeof c.list = []
+  const owner = membership?.kind === 'club' ? membership.clubName : ''
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState<'done' | 'failed' | null>(null)
@@ -31,9 +41,9 @@ const C1Connections = () => {
     setSaving(true)
     setSaved(null)
     const result = await downloadConnectionImage({
-      owner: c.ownerName,
+      owner: owner || c.ownerName,
       year: new Date().getFullYear(),
-      bands: c.list.map((row) => ({
+      bands: rows.map((row) => ({
         initial: row.initial,
         name: row.name,
         sub: row.sub,
@@ -62,31 +72,38 @@ const C1Connections = () => {
         <div className="c1">
           <div className="c1__gap-14" />
           <h1 className="c1__headline">
-            {c.headline[0]}
-            <br />
-            {c.headline[1]}
+            {owner ? `${owner}이 만난 밴드` : '아직 만난 밴드가 없어요'}
           </h1>
 
           <div className="c1__gap-14" />
           <p className="c1__lead">{c.lead}</p>
 
-          <div className="c1__gap-14" />
-          <ConnectionGraph onSelect={(id) => navigate(P.connection(id))} />
+          {rows.length > 0 && (
+            <>
+              <div className="c1__gap-14" />
+              <ConnectionGraph owner={owner} onSelect={(id) => navigate(P.connection(id))} />
 
-          <div className="c1__gap-14" />
-          <div className="c1__legend">
-            {c.legend.map((item) => (
-              <span key={item.label} className="c1__legend-item">
-                <span className={`c1__legend-bar c1__legend-bar--${item.tone}`} />
-                {item.label}
-              </span>
-            ))}
-          </div>
+              <div className="c1__gap-14" />
+              <div className="c1__legend">
+                {c.legend.map((item) => (
+                  <span key={item.label} className="c1__legend-item">
+                    <span className={`c1__legend-bar c1__legend-bar--${item.tone}`} />
+                    {item.label}
+                  </span>
+                ))}
+              </div>
+            </>
+          )}
 
           <div className="c1__gap-26" />
-          <SectionHeader title="연결된 밴드" aside={`${c.list.length}팀`} />
+          <SectionHeader title="연결된 밴드" aside={`${rows.length}팀`} />
           <div className="lui-card c1__list">
-            {c.list.map((row) => (
+            {rows.length === 0 && (
+              <p className="c1__none">
+                합동 공연을 한 번 하거나 다른 동아리 공연에 응원을 가면 여기에 쌓입니다.
+              </p>
+            )}
+            {rows.map((row) => (
               <button
                 key={row.name}
                 type="button"

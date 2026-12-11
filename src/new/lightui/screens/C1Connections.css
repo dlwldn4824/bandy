@@ -42,3 +42,13 @@
 /* 올해 만난 밴드 — 저장 결과 한 줄 */
 .c1__saved { margin-top: 12px; font-size: 12px; color: var(--lui-sub); text-align: center; }
 .c1__saved--bad { color: var(--lui-accent); }
+
+/* 기록이 아직 없을 때 */
+.c1__none {
+  font-size: 13px;
+  color: var(--lui-sub, #8a8f98);
+  line-height: 1.7;
+  padding: 18px 16px;
+  margin: 0;
+  word-break: keep-all;
+}

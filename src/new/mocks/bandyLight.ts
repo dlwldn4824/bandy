@@ -95,7 +95,7 @@ export const showDetail: ShowDetail = {
     { initial: '멜', name: '멜로딕', sub: '광운대 · 3곡' },
     { initial: '렉', name: '렉사', sub: '한양대 · 3곡' },
     { initial: '하', name: '하모닉', sub: '삼육대 · 2곡' },
-    { initial: '손', name: '손아픔', sub: '서울과기대 · 3곡' },
+    { initial: '손', name: '손아름', sub: '서울과기대 · 3곡' },
   ],
   about: [
     '겨울의 끝에서 들려주고 싶은 열한 곡을 모았습니다. 네 팀이 각자의 무대를 꾸미고, 마지막 한 곡은 모두 함께 섭니다.',
@@ -323,7 +323,7 @@ export const ticketsByShow: Record<string, MyTicket> = {
   sonapeum: {
     status: '입금 확인됨',
     entry: '입장 1번',
-    title: '손아픔 단독 공연',
+    title: '손아름 단독 공연',
     sub: '12.06 (일) 19:00 · 홍대 미드나잇',
     facts: [
       { k: '매수', v: '일반 1매' },
@@ -483,7 +483,7 @@ export const recruitPosts: RecruitPost[] = [
   {
     id: 'sonapeum-hongdae',
     initial: '손',
-    club: '손아픔 · 서울과기대',
+    club: '손아름 · 서울과기대',
     clubSub: '밴드 · 부원 15명',
     badge: '마감 임박',
     titleLines: ['3월 홍대 공연, 1팀만 더'],
@@ -621,7 +621,7 @@ export const clubsById: Record<string, ClubDetail> = {
   sonapeum: {
     cover: coverPosterWall,
     initial: '손',
-    name: '손아픔',
+    name: '손아름',
     sub: '서울과학기술대학교 · 밴드 · 2018년 창단',
     stats: [
       { k: '부원', v: '11' },
@@ -631,7 +631,7 @@ export const clubsById: Record<string, ClubDetail> = {
     about: '쏜애플 커버로 시작한 팀입니다. 요즘은 자작곡도 섞어서 합니다.',
     upcoming: {
       thumb: posters.draft,
-      title: '손아픔 단독 공연',
+      title: '손아름 단독 공연',
       sub: '12.06 (일) 19:00 · 홍대 미드나잇',
     },
     past: [{ title: '가을 정기 게스트', sub: '09.28 · 서울과기대 소극장 · 관객 60명' }],
@@ -766,7 +766,7 @@ export const receivedProposals = {
   ] as ReceivedProposal[],
   past: [
     { id: '3', initial: '블', club: '블루노트 · 서울여대', sub: '겨울 합동 공연 · 11.02', state: '수락함' },
-    { id: '4', initial: '손', club: '손아픔 · 서울과기대', sub: '가을 정기 게스트 · 09.28', state: '거절함' },
+    { id: '4', initial: '손', club: '손아름 · 서울과기대', sub: '가을 정기 게스트 · 09.28', state: '거절함' },
     { id: '5', initial: '하', club: '하모닉 · 삼육대', sub: '합주실 교류 모임 · 2025.11.02', state: '수락함' },
   ] as PastProposal[],
   notice: '제안은 받은 뒤 7일이 지나면 자동으로 만료됩니다.',
@@ -1450,7 +1450,7 @@ export const myTickets = {
       id: 'sonapeum',
       tab: 'upcoming',
       thumb: posters.draft,
-      title: '손아픔 단독 공연',
+      title: '손아름 단독 공연',
       when: '12.06 (일) 19:00 · 홍대 미드나잇',
       what: '일반 1매',
       badge: '입장 1번',
@@ -1649,7 +1649,7 @@ export const notifications = {
     { initial: '라', title: '라디오가가가 3월 14일을 공개했어요', sub: '공연장 · 7시간 전', who: 'manager' as const },
   ],
   thisWeek: [
-    { initial: '손', title: '손아픔이 새 공연을 열었어요', sub: '12.06 홍대 · 2일 전', to: 'show', who: 'all' as const },
+    { initial: '손', title: '손아름이 새 공연을 열었어요', sub: '12.06 홍대 · 2일 전', to: 'show', who: 'all' as const },
     { initial: '아', title: '아카펠라 겨울 정기가 매진됐어요', sub: '12.06 · 3일 전', to: 'show', who: 'all' as const },
     { initial: '하', title: '하모닉이 제안을 수락했어요', sub: '연합 공연 · 4일 전', to: 'proposal', who: 'manager' as const },
   ],
@@ -1745,7 +1745,7 @@ export const inviteCard = {
     { k: '공연', v: '멜로딕 단독 공연 〈겨울의 소리〉' },
     { k: '일시', v: '11.22 (일) 19:00' },
     { k: '장소', v: '라디오가가 · 노원구 월계동' },
-    { k: '출연', v: '멜로딕 · 렉사 · 하모닉 · 손아픔' },
+    { k: '출연', v: '멜로딕 · 렉사 · 하모닉 · 손아름' },
     { k: '티켓', v: '15,000원 · 잔여 12석', accent: true },
   ],
   sender: { initial: '이', name: '이지우', role: '멜로딕 · 보컬' },
@@ -1773,7 +1773,7 @@ export const connections = {
       { id: 'lexa', initial: '렉', name: '렉사', record: '합동 2 · 응원 3', size: 46, tone: 'strong' as const, x: 38, y: 16, from: 'tl', to: 'br' },
       { id: 'harmonic', initial: '하', name: '하모닉', record: '합동 1 · 응원 2', size: 46, tone: 'strong' as const, x: 262, y: 40, from: 'tr', to: 'bl' },
       { id: 'acappella', initial: '아', name: '아카펠라', record: '합동 1', size: 42, tone: 'mid' as const, x: 288, y: 172, from: 'r', to: 'l' },
-      { id: 'sonapeum', initial: '손', name: '손아픔', record: '응원 2', size: 38, tone: 'weak' as const, x: 14, y: 166, from: 'l', to: 'r' },
+      { id: 'sonapeum', initial: '손', name: '손아름', record: '응원 2', size: 38, tone: 'weak' as const, x: 14, y: 166, from: 'l', to: 'r' },
       { id: 'bluenote', initial: '블', name: '블루노트', record: '응원 1', size: 38, tone: 'weak' as const, x: 152, y: 238, from: 'b', to: 't' },
     ],
   },
@@ -1787,7 +1787,7 @@ export const connections = {
     { id: 'lexa', initial: '렉', name: '렉사', sub: '합동 공연 2회 · 응원 3회', ratio: 263.875 / 277.766, warm: true },
     { id: 'harmonic', initial: '하', name: '하모닉', sub: '합동 공연 1회 · 응원 2회', ratio: 194.422 / 277.766, warm: true },
     { id: 'acappella', initial: '아', name: '아카펠라', sub: '합동 공연 1회', ratio: 133.313 / 277.766, warm: true },
-    { id: 'sonapeum', initial: '손', name: '손아픔', sub: '응원 2회', ratio: 83.328 / 277.766, warm: false },
+    { id: 'sonapeum', initial: '손', name: '손아름', sub: '응원 2회', ratio: 83.328 / 277.766, warm: false },
     { id: 'bluenote', initial: '블', name: '블루노트', sub: '응원 1회', ratio: 49.984 / 277.766, warm: false },
     { id: 'soriul', initial: '소', name: '소리울', sub: '교류 수락만', ratio: 22.219 / 277.766, warm: false },
   ],
@@ -1877,10 +1877,10 @@ export const relationsByClub: Record<string, Relation> = {
     notice: NOTICE,
   },
   sonapeum: {
-    title: '멜로딕 × 손아픔',
+    title: '멜로딕 × 손아름',
     cable: {
       left: { initial: '멜', name: '멜로딕', school: '광운대' },
-      right: { initial: '손', name: '손아픔', school: '서울과기대' },
+      right: { initial: '손', name: '손아름', school: '서울과기대' },
     },
     caption: '아직 같이 선 적은 없어요',
     stats: [
@@ -1889,8 +1889,8 @@ export const relationsByClub: Record<string, Relation> = {
       { v: '0회', k: '교류 모임' },
     ],
     log: [
-      { strong: false, title: '손아픔 단독 공연에 응원 방문', sub: '부원 6명 현장 체크인', at: '12.06' },
-      { strong: false, title: '멜로딕 단독 공연에 손아픔 방문', sub: '부원 2명 현장 체크인', at: '09.28' },
+      { strong: false, title: '손아름 단독 공연에 응원 방문', sub: '부원 6명 현장 체크인', at: '12.06' },
+      { strong: false, title: '멜로딕 단독 공연에 손아름 방문', sub: '부원 2명 현장 체크인', at: '09.28' },
     ],
     next: { title: '같이 설 기회 만들기', sub: '아직 함께 선 공연이 없습니다' },
     notice: NOTICE,
@@ -2013,7 +2013,7 @@ export const showLive: ShowLive = {
     { at: '18:30', dur: '30분', title: '관객 입장', sub: '입구에서 QR을 보여 주세요' },
     { at: '19:00', dur: '50분', title: '멜로딕', sub: '광운대 · 3곡', now: true },
     { at: '20:00', dur: '50분', title: '렉사', sub: '한양대 · 3곡' },
-    { at: '21:00', dur: '40분', title: '하모닉 · 손아픔 합동', sub: '마지막 한 곡은 다 같이' },
+    { at: '21:00', dur: '40분', title: '하모닉 · 손아름 합동', sub: '마지막 한 곡은 다 같이' },
   ],
   setlistOwner: '멜로딕',
   setlist: [
@@ -2080,7 +2080,7 @@ export const showRun = {
     { id: 'melodic', name: '멜로딕', songs: 3, host: true },
     { id: 'lexa', name: '렉사', songs: 3 },
     { id: 'harmonic', name: '하모닉', songs: 3 },
-    { id: 'sonapeum', name: '손아픔', songs: 2 },
+    { id: 'sonapeum', name: '손아름', songs: 2 },
   ],
   roleLabels: { host: '주최 동아리', guest: '참여 동아리' },
   hostCan: '타임라인을 짜고 공지를 올릴 수 있습니다.',
@@ -2091,7 +2091,7 @@ export const showRun = {
       at: '어제 21:40',
       by: '멜로딕 (주최)',
       title: '리허설 순서 바뀌었습니다',
-      body: '손아픔 팀이 늦게 도착한다고 해서 리허설을 맨 앞으로 당겼습니다. 나머지는 그대로입니다.',
+      body: '손아름 팀이 늦게 도착한다고 해서 리허설을 맨 앞으로 당겼습니다. 나머지는 그대로입니다.',
       pinned: true,
     },
     {

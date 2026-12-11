@@ -15,6 +15,10 @@ import { connections } from '../../mocks/bandyLight.ts'
  *
  * 읽기 전용 그림입니다: 패닝·줌·드래그를 모두 끄고 fitView 로 맞춥니다.
  * 선의 굵기·색이 교류 강도이고, 활동이 없다고 가늘어지지는 않습니다.
+ *
+ * 선은 **직선**입니다. 곡선은 휘는 정도가 선마다 달라서 같은 값인데도
+ * 다르게 읽혔습니다. 색은 그대로 둡니다 — 빨강(합동 여러 번) · 연빨강
+ * (합동 1회) · 회색(응원·수락만).
  */
 
 export type Tone = 'strong' | 'mid' | 'weak'
@@ -83,7 +87,14 @@ const CenterNode = ({ data }: NodeProps<Node<CenterData>>) => (
 
 const nodeTypes = { band: BandNode, center: CenterNode }
 
-const ConnectionGraph = ({ onSelect }: { onSelect?: (id: string) => void }) => {
+const ConnectionGraph = ({
+  onSelect,
+  owner = '',
+}: {
+  onSelect?: (id: string) => void
+  /** 가운데에 설 내 동아리 이름 */
+  owner?: string
+}) => {
   const { nodes, edges } = useMemo(() => {
     const g = connections.graph
     const ns: Node[] = [
@@ -91,7 +102,9 @@ const ConnectionGraph = ({ onSelect }: { onSelect?: (id: string) => void }) => {
         id: g.center.id,
         type: 'center',
         position: { x: g.center.x, y: g.center.y },
-        data: { label: g.center.label },
+        // 가운데는 **내 동아리**입니다. 적어 둔 이름이 서 있으면 머리말과
+        // 어긋납니다 — 「노을이 만난 밴드」 아래 「멜로딕」 이 서 있었습니다.
+        data: { label: owner || g.center.label },
         draggable: false,
         selectable: false,
       },
@@ -115,11 +128,14 @@ const ConnectionGraph = ({ onSelect }: { onSelect?: (id: string) => void }) => {
       source: g.center.id,
       sourceHandle: n.from,
       target: n.id,
-      type: 'default',
+      // 직선. 베지에는 선마다 휘는 정도가 달라서, 같은 굵기·같은 색인데도
+      // 어떤 가지는 더 멀어 보이고 어떤 가지는 더 가까워 보였습니다.
+      // 거리는 좌표가 말하고, 강도는 굵기와 색이 말합니다.
+      type: 'straight',
       style: EDGE_STYLE[n.tone],
     }))
     return { nodes: ns, edges: es }
-  }, [])
+  }, [owner])
 
   return (
     <div className="c1g">
