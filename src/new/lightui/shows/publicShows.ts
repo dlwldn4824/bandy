@@ -96,3 +96,62 @@ export function shortDate(ms: number): string {
   const d = new Date(ms)
   return `${d.getMonth() + 1}/${d.getDate()}`
 }
+
+/**
+ * 서버 공연을 지도·달력이 쓰는 모양으로 옮깁니다.
+ *
+ * 좌표(`lat`·`lng`)는 **0 으로 둡니다.** 서버는 공연장 이름과 주소만 들고
+ * 있고 좌표는 없습니다. 아무 값이나 넣으면 엉뚱한 곳에 핀이 꽂혀서,
+ * 그걸 보고 찾아간 사람은 공연장이 아닌 데에 서 있게 됩니다. 핀을 못
+ * 꽂는 것보다 틀린 데 꽂는 쪽이 나쁩니다 — 지도는 좌표가 0 인 것을
+ * 걸러 내고, 달력은 좌표를 안 쓰니 그대로 섭니다.
+ */
+export interface BrowseShow {
+  id: string
+  title: string
+  venue: string
+  region: string
+  date: string
+  lat: number
+  lng: number
+  poster?: string
+  at: string
+  when: 'today' | 'week' | 'later'
+  genre: string
+  free: boolean
+  real: boolean
+}
+
+function localAt(ms: number): string {
+  if (!ms) return ''
+  const d = new Date(ms)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토']
+
+export function toBrowseShow(s: PublicShow, now = Date.now()): BrowseShow {
+  const d = new Date(s.startsAt)
+  const day = 24 * 60 * 60 * 1000
+  const today = new Date(now)
+  const sameDay =
+    d.getFullYear() === today.getFullYear() &&
+    d.getMonth() === today.getMonth() &&
+    d.getDate() === today.getDate()
+  return {
+    id: s.id,
+    title: s.title,
+    venue: s.venueName,
+    region: '',
+    date: `${d.getMonth() + 1}.${d.getDate()} (${WEEKDAY[d.getDay()]}) ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+    lat: 0,
+    lng: 0,
+    poster: s.poster || undefined,
+    at: localAt(s.startsAt),
+    when: sameDay ? 'today' : s.startsAt <= now + 7 * day ? 'week' : 'later',
+    genre: s.clubName,
+    free: s.price === 0,
+    real: true,
+  }
+}
