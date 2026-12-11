@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
 import Steps from '../components/Steps.tsx'
@@ -10,11 +10,19 @@ import { P } from '../paths.ts'
 import { showForm as f } from '../../mocks/bandyLight.ts'
 import { useMembership } from '../auth/membership.ts'
 import { useIsDemoClub } from '../clubs/owner.ts'
-import { createShow, uploadPoster, posterFailMessage } from '../shows/myShows.ts'
+import {
+  createShow,
+  updateShow,
+  useMyShows,
+  loadMyShows,
+  uploadPoster,
+  posterFailMessage,
+} from '../shows/myShows.ts'
+import { showMissing } from '../../mocks/bandyLight.ts'
 import './S10ShowNew.css'
 
 /**
- * S10 공연 만들기 — Figma 213:2
+ * S10 공연 만들기 · 고치기 — Figma 213:2
  *
  * 「다음」 이 `P.show('glow')` 로 갔습니다. 공연을 만들면 **멜로딕 단독
  * 공연 상세**가 열리고, 적은 것은 어디에도 안 남았습니다. 칸에 미리 적혀
@@ -22,10 +30,24 @@ import './S10ShowNew.css'
  *
  * 공연을 실제로 만들고 그 공연의 상태 화면으로 보냅니다 — 만들자마자
  * 파는 게 아니라 **초안**이고, 거기서 갖출 것을 채운 뒤 예매를 엽니다.
+ *
+ * **고치기도 이 화면입니다.** 올린 공연을 고칠 길이 아예 없어서, 제목을
+ * 잘못 적거나 일시가 바뀌면 공연을 하나 더 만들어야 했습니다. 그러면 같은
+ * 공연이 둘 서고 관객은 어느 쪽에 예매해야 하는지 알 수 없습니다. 적는
+ * 칸이 같으니 화면도 하나로 둡니다 — 둘로 두면 한쪽만 고치게 됩니다.
  */
 const S10ShowNew = () => {
   const navigate = useNavigate()
   const { membership } = useMembership()
+  /** 주소에 공연이 있으면 고치기입니다 (`/ui/show/:showId/edit`) */
+  const { showId = '' } = useParams()
+  const isEdit = Boolean(showId)
+  // 주소로 바로 들어오면 기기에 베껴 둔 것이 아직 비어 있습니다. 서버에서
+  // 받아 온 뒤에 채웁니다 — 빈 칸으로 열어 두면 사람은 고친 게 아니라
+  // 지워진 줄 알고, 저장하면 **실제로 지워집니다.**
+  const mine = useMyShows()
+  const editing = isEdit ? (mine.find((x) => x.id === showId) ?? null) : null
+
   const [venue, setVenue] = useState(f.venueOptions[0].id)
   // 「직접 잡은 공연장」 은 어디인지 적어야 합니다. 전에는 고르기만 하면
   // 공연장 칸에 「직접 잡은 공연장」 이라는 **메뉴 이름**이 들어갔습니다.
@@ -39,18 +61,71 @@ const S10ShowNew = () => {
   const [failed, setFailed] = useState('')
   const [title, setTitle] = useState('')
   const [at, setAt] = useState('')
+
+  /**
+   * 고칠 공연이 도착하면 칸을 한 번 채웁니다.
+   *
+   * 한 번뿐입니다. 매번 채우면 사람이 고쳐 적는 동안 목록이 다시
+   * 들어오면서 적던 것을 덮습니다.
+   */
+  const [prefilled, setPrefilled] = useState(false)
+  /**
+   * 「불러오는 중」 과 「그런 공연이 없다」 를 가릅니다.
+   *
+   * 둘을 같은 말로 적으면, 느린 연결에서 들어온 사람은 자기 공연이
+   * 없어진 줄 알고 하나 더 만듭니다.
+   */
+  const [looked, setLooked] = useState(false)
+  useEffect(() => {
+    if (!isEdit) return
+    void loadMyShows().finally(() => setLooked(true))
+  }, [isEdit])
+
+  useEffect(() => {
+    if (!editing || prefilled) return
+    setTitle(editing.title)
+    setAt(editing.at)
+    setVenue(editing.venue ? 'own' : 'bandy')
+    setPlace(editing.venue)
+    setPoster(editing.poster ?? null)
+    setPosterUrl(editing.poster ?? null)
+    setPrefilled(true)
+  }, [editing, prefilled])
   // 적어 둔 렉사·하모닉은 멜로딕이 부른 팀입니다 (clubs/owner.ts)
   const demo = useIsDemoClub()
   // 「직접 잡은 공연장」 을 골랐으면 어디인지도 적어야 합니다
   const ready = title.trim() !== '' && at !== '' && (venue !== 'own' || place.trim() !== '')
 
+  /**
+   * 고칠 공연이 없을 때. 빈 칸을 열어 두지 않습니다 — 저장하면 모르는
+   * 공연을 빈 값으로 덮어씁니다.
+   */
+  if (isEdit && !editing) {
+    return (
+      <Phone>
+        <TopBar back={P.console} title="공연 고치기" />
+        <div className="lui-body">
+          <div className="s10">
+            <div className="s10__gap-26" />
+            <p className="s10__fixed">{looked ? showMissing.title : '불러오는 중…'}</p>
+            {looked && <p className="s10__notice">{showMissing.body}</p>}
+          </div>
+        </div>
+      </Phone>
+    )
+  }
+
   return (
     <Phone>
-      <TopBar back={P.console} title="공연 만들기" />
+      <TopBar
+        back={isEdit ? P.showStage(showId) : P.console}
+        title={isEdit ? '공연 고치기' : '공연 만들기'}
+      />
       <div className="lui-body">
         <div className="s10">
-          {/* 이 화면의 단계는 정보 · 티켓 · 확인 입니다 */}
-          <Steps current={1} labels={['정보', '티켓', '확인']} />
+          {/* 이 화면의 단계는 정보 · 티켓 · 확인 입니다. 고칠 때는 단계가
+              아니라 한 번에 저장하는 일이라 사다리를 두지 않습니다 */}
+          {!isEdit && <Steps current={1} labels={['정보', '티켓', '확인']} />}
 
           {/* 포스터는 미리 보기만 브라우저에서 합니다 — 올리기는 서버가 붙은 뒤에 */}
           <input
@@ -206,7 +281,7 @@ const S10ShowNew = () => {
           onClick={() => {
             setFailed('')
             setSaving(true)
-            void createShow({
+            const draft = {
               title: title.trim(),
               at,
               // 밴디 연결은 아직 자리가 없는 상태입니다 — 비워 둬야
@@ -215,18 +290,29 @@ const S10ShowNew = () => {
               // 미리 보기 주소(blob:)가 아니라 올라간 주소를 보냅니다.
               // 미리 보기는 이 기기, 이 탭에서만 열립니다.
               poster: posterUrl ?? undefined,
-            })
+            }
+            void (isEdit ? updateShow(showId, draft) : createShow(draft))
               .then((made) => navigate(P.showStage(made.id)))
-              .catch(() => setFailed('공연을 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.'))
+              .catch(() =>
+                setFailed(
+                  isEdit
+                    ? '고친 것을 저장하지 못했어요. 적은 것은 그대로 있으니 잠시 뒤 다시 눌러 주세요.'
+                    : '공연을 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.',
+                ),
+              )
               .finally(() => setSaving(false))
           }}
         >
           {uploading
             ? '포스터 올리는 중…'
             : saving
-              ? '만드는 중…'
+              ? isEdit
+                ? '저장하는 중…'
+                : '만드는 중…'
               : ready
-                ? '만들기'
+                ? isEdit
+                  ? '저장하기'
+                  : '만들기'
                 : venue === 'own' && title.trim() && at
                   ? '공연장을 적어 주세요'
                   : '공연명과 일시를 적어 주세요'}

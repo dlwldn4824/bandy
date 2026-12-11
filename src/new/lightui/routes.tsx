@@ -129,6 +129,12 @@ export const lightUiRoutes = [
         <S10ShowNew />
       </ManagerOnly>
     } />,
+  // 고치기는 같은 화면입니다 — 적는 칸이 같아서 둘로 두면 한쪽만 고치게 됩니다
+  <Route key="ui-show-edit" path="/ui/show/:showId/edit" element={
+      <ManagerOnly title="공연 고치기" what="공연 고치기">
+        <S10ShowNew />
+      </ManagerOnly>
+    } />,
   <Route key="ui-show-guests" path="/ui/show/:showId/guests" element={
       <ManagerOnly title="예매자" what="예매자 보기">
         <S35Guests />
