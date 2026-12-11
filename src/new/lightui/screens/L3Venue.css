@@ -86,3 +86,16 @@
 .l3-empty { padding: 20px 16px; display: flex; flex-direction: column; gap: 8px; }
 .l3-empty__title { font-size: 15px; font-weight: 700; color: var(--lui-ink); }
 .l3-empty__body { font-size: 12.5px; line-height: 1.75; color: var(--lui-sub); word-break: keep-all; }
+
+/* 날 공개하기 시트 — S19 의 조건 입력과 같은 꼴입니다 */
+.l3-form { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 14px; }
+.l3-form__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.l3-form__row--wide { flex-direction: column; align-items: stretch; gap: 6px; }
+.l3-form__label { font-size: 13px; color: var(--lui-sub); }
+.l3-form__field { display: flex; align-items: center; gap: 8px; }
+.l3-form__input { width: 150px; height: 40px; }
+.l3-form__row--wide .l3-form__input { width: 100%; }
+.l3-form__unit { font-size: 12px; color: var(--lui-sub-2); white-space: nowrap; }
+
+.l3-app__status { font-size: 12px; line-height: 1.7; color: var(--lui-sub); word-break: keep-all; }
+.l3__failed { padding: 12px 0 0; font-size: 12.5px; color: var(--lui-accent); word-break: keep-all; }

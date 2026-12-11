@@ -22,6 +22,8 @@ import { handleClubEventsRequest } from './lib/clubEventsApi.js'
 import { handleClubJoinsRequest } from './lib/clubJoinsApi.js'
 import { handleClubConnectionsRequest } from './lib/clubConnectionsApi.js'
 import { handleProfileCardsRequest } from './lib/profileCardsApi.js'
+import { handleVenueDaysRequest } from './lib/venueDaysApi.js'
+import { handleShowNoticesRequest } from './lib/showNoticesApi.js'
 import { handleKakaoAuthRequest } from './lib/kakaoAuthApi.js'
 import { handleEmailAuthRequest } from './lib/emailAuthApi.js'
 
@@ -60,6 +62,8 @@ app.post('/api/club-events', handleClubEventsRequest)
 app.post('/api/club-joins', handleClubJoinsRequest)
 app.post('/api/club-connections', handleClubConnectionsRequest)
 app.post('/api/profile-cards', handleProfileCardsRequest)
+app.post('/api/venue-days', handleVenueDaysRequest)
+app.post('/api/show-notices', handleShowNoticesRequest)
 /**
  * 로그인 — 배포(api/index.js)에는 있는데 여기에는 없었습니다.
  *

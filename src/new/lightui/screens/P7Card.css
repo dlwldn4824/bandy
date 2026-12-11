@@ -1,0 +1,48 @@
+.p7 { display: flex; flex-direction: column; padding: 0 20px; }
+.p7__gap-14 { height: 14px; }
+.p7__gap-26 { height: 26px; }
+.p7__pair { display: flex; gap: 8px; }
+.p7__pair .lui-btn { flex: 1; min-width: 0; height: 44px; border-radius: 12px; font-size: 13px; }
+
+.p7-empty { padding: 20px 16px; display: flex; flex-direction: column; gap: 10px; }
+.p7-empty__title { font-size: 15px; font-weight: 700; color: var(--lui-ink); }
+.p7-empty__body { font-size: 12.5px; line-height: 1.75; color: var(--lui-sub); word-break: keep-all; }
+
+.p7-card { padding: 18px 16px; display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
+.p7-card__head { display: flex; align-items: center; gap: 10px; }
+.p7-card__avatar {
+  width: 42px; height: 42px; flex: none; border-radius: var(--lui-r-pill);
+  background: var(--lui-chip); display: flex; align-items: center; justify-content: center;
+  font-size: 16px; font-weight: 700; color: var(--lui-ink);
+}
+.p7-card__who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.p7-card__name { font-size: 16px; font-weight: 800; letter-spacing: -0.2px; color: var(--lui-ink); }
+.p7-card__sub { font-size: 11.5px; color: var(--lui-sub-2); }
+.p7-card__bio { font-size: 13px; line-height: 1.7; color: var(--lui-sub); word-break: keep-all; }
+.p7-card__tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.p7-tag {
+  padding: 5px 10px; border-radius: var(--lui-r-pill); background: var(--lui-chip);
+  font-size: 11px; color: var(--lui-sub);
+}
+.p7-card__qr { display: flex; justify-content: center; padding: 8px 0 2px; }
+.p7-card__code {
+  text-align: center; font-size: 22px; font-weight: 800; letter-spacing: 4px; color: var(--lui-ink);
+}
+.p7-card__hint { text-align: center; font-size: 11.5px; color: var(--lui-sub-2); word-break: keep-all; }
+
+.p7-join { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.p7-list { padding: 4px 16px; }
+.p7-list .p7-empty__body { padding: 14px 0; }
+
+.p7-form { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 14px; }
+.p7-form__bio { min-height: 76px; resize: none; padding-top: 12px; line-height: 1.7; }
+
+.p7__notice { font-size: 11.5px; line-height: 18px; color: var(--lui-sub-2); padding: 0 2px; word-break: keep-all; }
+.p7__failed { padding: 12px 2px 0; font-size: 12.5px; color: var(--lui-accent); word-break: keep-all; }
+
+/* 받은 명함 — 상대가 열어 둔 연락처 */
+.p7-met__contact { display: flex; flex-wrap: wrap; gap: 8px; }
+.p7-met__link {
+  padding: 8px 12px; border-radius: var(--lui-r-pill); background: var(--lui-chip);
+  font-size: 12.5px; font-weight: 600; color: var(--lui-ink);
+}

@@ -9,6 +9,9 @@ import Sheet from '../components/Sheet.tsx'
 import { P } from '../paths.ts'
 import { showRun as r } from '../../mocks/bandyLight.ts'
 import { buildTimeline, DEFAULT_OPTIONS, type TimelineOptions } from '../timeline.ts'
+import { useShowNotices, sinceText } from '../shows/notices.ts'
+import { getMembership } from '../auth/membership.ts'
+import { DEMO } from '../demo.ts'
 import './S19Run.css'
 
 /**
@@ -45,10 +48,22 @@ const S19Run = () => {
   const [params] = useSearchParams()
   const [opt, setOpt] = useState<TimelineOptions>(DEFAULT_OPTIONS)
   const [tune, setTune] = useState(false)
-  const [notice, setNotice] = useState<(typeof r.notices)[number] | null>(null)
   const [writing, setWriting] = useState(false)
   const [draft, setDraft] = useState({ title: '', body: '' })
-  const [extra, setExtra] = useState<typeof r.notices>([])
+
+  /*
+    공지는 서버에 남습니다 (shows/notices.ts). 전에는 올린 글이 이 화면의
+    상태로만 남아서 새로 고치면 사라졌습니다.
+  */
+  const board = useShowNotices(showId)
+  const [notice, setNotice] = useState<{
+    id: string
+    title: string
+    body: string
+    by: string
+    at: string
+    real: boolean
+  } | null>(null)
 
   // 주최인지 참여인지는 라인업이 정합니다.
   // MOCK: 참여 쪽 화면을 보려면 ?as=guest — 계정이 붙으면 지웁니다.
@@ -59,25 +74,48 @@ const S19Run = () => {
     ? (r.lineup.find((team) => !team.host)?.id ?? r.myClubId)
     : r.myClubId
   const result = useMemo(() => buildTimeline(r.lineup, opt), [opt])
-  const notices = [...extra, ...r.notices]
+
+  /*
+    적어 둔 공지는 데모에서만 — 남의 공연 공지를 내 공연 당일에 띄우면
+    안 됩니다.
+  */
+  const notices = [
+    ...board.notices.map((n) => ({
+      id: n.id,
+      title: n.title,
+      body: n.body,
+      by: n.by || '주최',
+      at: sinceText(n.createdAt),
+      pinned: n.pinned,
+      real: true,
+    })),
+    ...(DEMO
+      ? r.notices.map((n) => ({
+          id: n.id,
+          title: n.title,
+          body: n.body,
+          by: n.by,
+          at: n.at,
+          pinned: 'pinned' in n ? n.pinned === true : false,
+          real: false,
+        }))
+      : []),
+  ]
+  /*
+    「공지 쓰기」 를 라인업(적어 둔 값)으로 가리면 진짜 주최도 못 씁니다.
+    운영진이면 보이게 하고, 그 공연의 주최인지는 서버가 봅니다.
+  */
+  const canPost = isHost || getMembership()?.role === 'manager'
 
   const set = (key: keyof TimelineOptions, raw: string) => {
     const v = parseInt(raw, 10)
     setOpt((o) => ({ ...o, [key]: Number.isFinite(v) && v >= 0 ? v : 0 }))
   }
 
-  const post = () => {
-    if (!draft.title.trim()) return
-    setExtra((list) => [
-      {
-        id: `new-${list.length}`,
-        at: '방금',
-        by: '멜로딕 (주최)',
-        title: draft.title.trim(),
-        body: draft.body.trim(),
-      },
-      ...list,
-    ])
+  const post = async () => {
+    if (!draft.title.trim() || board.busy) return
+    const done = await board.add(draft.title.trim(), draft.body.trim())
+    if (!done) return
     setDraft({ title: '', body: '' })
     setWriting(false)
   }
@@ -153,11 +191,18 @@ const S19Run = () => {
           <div className="s19__gap-26" />
           <SectionHeader
             title="공지"
-            aside={isHost ? '공지 쓰기' : `${notices.length}개`}
-            onAside={isHost ? () => setWriting(true) : undefined}
+            aside={canPost ? '공지 쓰기' : `${notices.length}개`}
+            onAside={canPost ? () => setWriting(true) : undefined}
           />
           <div className="lui-card s19__notices">
-            {notices.length === 0 && <p className="s19__empty">{r.empty}</p>}
+            {board.state === 'loading' && <p className="s19__empty">읽는 중…</p>}
+            {board.state === 'offline' && (
+              <p className="s19__empty">서버에 닿지 않아요. 공지가 있는지 알 수 없습니다.</p>
+            )}
+            {board.state === 'failed' && <p className="s19__empty">공지를 읽지 못했어요.</p>}
+            {board.state === 'ready' && notices.length === 0 && (
+              <p className="s19__empty">{r.empty}</p>
+            )}
             {notices.map((n) => (
               <button
                 key={n.id}
@@ -240,9 +285,17 @@ const S19Run = () => {
           onChange={(e) => setDraft((d) => ({ ...d, body: e.target.value }))}
         />
         <div className="s19__gap-6" />
-        <p className="lui-menu__note">올리면 참여 동아리 모두에게 알림이 갑니다.</p>
-        <Button block disabled={!draft.title.trim()} onClick={post}>
-          공지 올리기
+        {/*
+          전에 적혀 있던 「참여 동아리 모두에게 알림이 갑니다」 는 사실이
+          아니었습니다 — 알림을 보내는 길이 없습니다. 어디에 남는지만
+          말합니다.
+        */}
+        <p className="lui-menu__note">
+          올린 공지는 이 공연의 「공지」 에 남습니다. 공연 당일 이 화면을 여는 사람이 봅니다.
+        </p>
+        {board.error && <p className="s19__err">{board.error}</p>}
+        <Button block disabled={!draft.title.trim() || board.busy} onClick={post}>
+          {board.busy ? '올리는 중…' : '공지 올리기'}
         </Button>
       </Sheet>
 
@@ -254,6 +307,20 @@ const S19Run = () => {
         <Button block onClick={() => setNotice(null)}>
           확인
         </Button>
+        {canPost && notice?.real && (
+          <button
+            type="button"
+            className="s19-tune__reset"
+            disabled={board.busy}
+            onClick={async () => {
+              const id = notice.id
+              setNotice(null)
+              await board.remove(id)
+            }}
+          >
+            이 공지 지우기
+          </button>
+        )}
       </Sheet>
 
       <div className="lui-bottombar">

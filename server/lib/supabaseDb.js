@@ -48,6 +48,10 @@ const TABLES = new Set([
   // 던져서, 이메일 로그인(emailAuthCodes·loginTokens)까지 같이 죽습니다
   'analytics_events', 'drinkOrders', 'emailAuthCodes', 'loginTokens',
   'messages', 'songComments', 'userProfiles', 'guests_v2',
+  // 공연장이 비워 둔 날과 그 날에 들어온 동아리 지원 (venueDaysApi.js)
+  'venueOpenDays', 'venueDayApplications',
+  // 공연 당일 공지 (showNoticesApi.js)
+  'showNotices',
 ])
 
 function table(name) {

@@ -111,3 +111,6 @@
 
 /* 못 쓰거나 못 찾았을 때 — 도는 점 없이 멈춘 상태 */
 .p5__status--off { color: var(--lui-ink); }
+
+/* 맞대기가 안 될 때 코드를 적는 자리 */
+.p5__bycode { width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 18px 0 0; }

@@ -17,6 +17,8 @@ import { handleClubEventsRequest } from '../server/lib/clubEventsApi.js'
 import { handleClubJoinsRequest } from '../server/lib/clubJoinsApi.js'
 import { handleClubConnectionsRequest } from '../server/lib/clubConnectionsApi.js'
 import { handleProfileCardsRequest } from '../server/lib/profileCardsApi.js'
+import { handleVenueDaysRequest } from '../server/lib/venueDaysApi.js'
+import { handleShowNoticesRequest } from '../server/lib/showNoticesApi.js'
 import { handleOgTicketRequest } from '../server/lib/ogTicketApi.js'
 import { handleKakaoAuthRequest } from '../server/lib/kakaoAuthApi.js'
 import { handleEmailAuthRequest } from '../server/lib/emailAuthApi.js'
@@ -96,6 +98,10 @@ export default async function handler(req, res) {
       return handleClubConnectionsRequest(req, res)
     case 'profile-cards':
       return handleProfileCardsRequest(req, res)
+    case 'venue-days':
+      return handleVenueDaysRequest(req, res)
+    case 'show-notices':
+      return handleShowNoticesRequest(req, res)
     default:
       return res.status(404).json({ ok: false, error: 'not_found', route: segments.join('/') })
   }
