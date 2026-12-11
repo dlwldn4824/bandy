@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react'
 import { useMembership, getMembership } from '../auth/membership.ts'
-import { DEMO_CLUB_ID } from '../clubs/owner.ts'
 import { setStage } from './stage.ts'
 
 /**
@@ -67,7 +66,7 @@ function subscribe(fn: () => void) {
 const get = () => snapshot
 
 function myClubId() {
-  return getMembership()?.clubId ?? DEMO_CLUB_ID
+  return getMembership()?.clubId ?? ''
 }
 
 /** 만든 공연 하나 — 주소로 찾습니다 */
@@ -79,7 +78,7 @@ export function createShow(draft: { title: string; at: string; venue: string; po
   const m = getMembership()
   const show: MyShow = {
     id: `own-${Date.now().toString(36)}`,
-    clubId: m?.clubId ?? DEMO_CLUB_ID,
+    clubId: m?.clubId ?? '',
     clubName: m?.clubName ?? '우리 동아리',
     ...draft,
   }

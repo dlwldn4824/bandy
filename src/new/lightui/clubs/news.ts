@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react'
 import { useMembership, getMembership } from '../auth/membership.ts'
-import { DEMO_CLUB_ID } from './owner.ts'
 
 /**
  * 한마디 — 동아리가 올리는 한 줄.
@@ -76,7 +75,7 @@ export const WORD_MAX = 60
 export function useClubNews() {
   const all = useSyncExternalStore(subscribe, get, get)
   const { membership } = useMembership()
-  const clubId = membership?.clubId ?? DEMO_CLUB_ID
+  const clubId = membership?.clubId ?? ''
   return {
     /** 우리 동아리가 올린 것, 새것부터 */
     mine: all.filter((w) => w.clubId === clubId).reverse(),
@@ -88,7 +87,7 @@ export function useClubNews() {
         ...current,
         {
           id: `w-${Date.now().toString(36)}`,
-          clubId: m?.clubId ?? DEMO_CLUB_ID,
+          clubId: m?.clubId ?? '',
           club: m?.clubName ?? '우리 동아리',
           initial: (m?.clubName ?? '우').slice(0, 1),
           text: body.slice(0, WORD_MAX),

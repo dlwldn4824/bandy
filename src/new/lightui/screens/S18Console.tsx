@@ -114,6 +114,24 @@ const S18Console = () => {
                 : `다가오는 공연 ${upcoming.length}개`}
           </p>
 
+          {/* 학교 딱지가 없으면 한 줄로 길을 둡니다. 막는 게 아니라 알려
+              주는 것이라, 안 눌러도 동아리는 그대로 돌아갑니다. */}
+          {membership?.kind === 'club' && !membership.verified && (
+            <>
+              <div className="s18__gap-22" />
+              <button
+                type="button"
+                className="lui-card s18-verify"
+                onClick={() => navigate(P.schoolVerify)}
+              >
+                <span className="s18-verify__title">학교 메일로 인증하기</span>
+                <span className="s18-verify__sub">
+                  학교 딱지가 붙으면 부원이 우리 동아리를 찾을 때 헷갈리지 않습니다.
+                </span>
+              </button>
+            </>
+          )}
+
           <div className="s18__gap-22" />
           <SectionHeader title="다가오는 공연" aside={String(upcoming.length)} />
           <div className="lui-card s18__group">

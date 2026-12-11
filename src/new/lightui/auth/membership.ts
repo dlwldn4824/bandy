@@ -41,6 +41,15 @@ export interface Membership {
   role: ClubRole
   /** 참여 코드 — 운영진이 부원에게 알려 주는 값 */
   code: string
+  /**
+   * 학교 딱지 — 학교 메일로 인증했는가.
+   *
+   * 없어도 동아리는 돌아갑니다. 학교가 없는 밴드(직장인·연합·지역)는
+   * 인증할 길이 없는데 그걸로 막으면 들어올 자리가 없어집니다.
+   */
+  verified?: boolean
+  /** 어느 학교 메일로 달았는지 — kw.ac.kr 같은 값 */
+  verifiedDomain?: string
 }
 
 /** MOCK: 처음 들어온 사람에게 보여 줄 소속 */

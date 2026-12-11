@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { makeJoinCode, setMembership, refreshMembership, type Membership } from './membership.ts'
-import { callJoins, hasAuthToken, NoServerError } from './bandyApi.ts'
-import { getAdminToken } from './adminGate.ts'
+import { callJoins, hasAuthToken, NoServerError, JoinApiError } from './bandyApi.ts'
 import { getSession } from './kakao.ts'
 
 /**
@@ -12,11 +11,11 @@ import { getSession } from './kakao.ts'
  * 증명됩니다. 그래서 첫 한 명만 사람이 확인하고 나머지는 그 사람이 올립니다.
  *
  *   있는 동아리  → 참여 신청 → 그 동아리 운영진이 받아 주면 부원
- *   없는 동아리  → 생성 신청 → 밴디가 확인하면 첫 운영진
+ *   없는 동아리  → 등록하면 그 자리에서 내 동아리고 내가 운영자
  *
- * 생성을 바로 승인하지 않는 이유는 **이름 선점** 때문입니다. 자동이면
- * 아무나 「멜로딕」 을 먼저 등록해 버릴 수 있고, 그 계정으로 티켓값을
- * 받게 됩니다. 승인 전까지는 이름만 잡아 두고 공연은 못 올립니다.
+ * 등록에 기다리는 단계가 있었습니다. 밴디가 확인해 주기를 기다리는 건데,
+ * 확인 수단이 「공식 인스타 계정에서 코드를 밴디로 보내기」 라 실제로는
+ * 아무도 못 끝냈습니다. 지금은 바로 끝나고, 학교 딱지만 따로 받습니다.
  *
  * 신청은 **서버에 쌓입니다** (`/api/club-joins`). 전에는 기기 안에만 쌓여서
  * 신청을 보낸 사람과 받는 사람이 같은 기기일 때만 가입이 끝까지 돌았습니다 —
@@ -28,7 +27,13 @@ import { getSession } from './kakao.ts'
 
 const KEY = 'bandy.lightui.clubJoin'
 
-export type JoinKind = 'join' | 'create'
+/**
+ * 신청의 종류.
+ *
+ * 전에는 'create' 도 있었습니다 — 동아리 등록을 밴디가 확인해 주기를
+ * 기다리는 줄입니다. 등록이 그 자리에서 끝나게 되면서 없어졌습니다.
+ */
+export type JoinKind = 'join'
 
 export interface ClubJoinRequest {
   /** 받는 쪽(들어온 신청함)의 줄과 맞춰 보는 값 */
@@ -78,12 +83,6 @@ function save() {
     /* 저장이 막혀도 이번 화면에서는 보입니다 */
   }
   publish()
-}
-
-/** 확인용 코드 — 동아리 공식 계정에서 이 코드를 보내 달라고 합니다 */
-function newCode(): string {
-  const n = Math.floor(Math.random() * 1_000_000)
-  return `BANDY-${String(n).padStart(6, '0')}`
 }
 
 /* ───────────────────────── 서버 ───────────────────────── */
@@ -160,7 +159,7 @@ export function rememberClubJoin(req: {
     id: `own-${Date.now().toString(36)}`,
     at: new Date().toISOString(),
     state: 'pending',
-    code: req.kind === 'create' ? newCode() : undefined,
+    code: undefined,
   }
   save()
 
@@ -202,47 +201,72 @@ export function rememberClubJoin(req: {
 }
 
 /**
+ * 동아리 등록 — 기다림 없이 그 자리에서 내 동아리가 됩니다.
+ *
+ * 쪽지가 없으면(서버가 안 붙은 환경) 예전처럼 이 기기에만 만듭니다.
+ * 이름이 이미 잡혀 있으면 가로채지 않고 그 동아리를 알려 줍니다 —
+ * 거기엔 참여 신청을 보내는 게 맞는 길입니다.
+ */
+export interface ClaimResult {
+  ok: boolean
+  membership?: Membership
+  /** 이름이 이미 잡혀 있을 때, 그 동아리 */
+  taken?: { id: string; name: string; university: string; verified: boolean }
+}
+
+export async function claimClub(req: { clubName: string; school: string }): Promise<ClaimResult> {
+  const who = getSession()
+  if (!hasAuthToken()) {
+    // 서버가 없으면 이 기기에만. 다른 기기에서는 안 보입니다.
+    const membership: Membership = {
+      kind: 'club',
+      clubId: req.clubName,
+      clubName: req.clubName,
+      role: 'manager',
+      code: makeJoinCode(req.clubName),
+    }
+    setMembership(membership)
+    return { ok: true, membership }
+  }
+
+  try {
+    const data = await callJoins<{ membership: Membership }>('claim', {
+      clubName: req.clubName,
+      school: req.school,
+      userName: who?.nickname ?? '',
+      userInitial: who?.initial ?? '',
+    })
+    if (data.membership) setMembership(data.membership)
+    return { ok: true, membership: data.membership }
+  } catch (e) {
+    if (e instanceof JoinApiError && e.code === 'name_taken') {
+      return { ok: false, taken: e.detail as ClaimResult['taken'] }
+    }
+    if (e instanceof NoServerError) return { ok: false }
+    console.warn('[clubJoin] 등록 실패', e)
+    return { ok: false }
+  }
+}
+
+/**
  * 신청을 받아 줍니다 — **여기서 소속이 처음 생깁니다.**
  *
  * 그동안 앱 전체에서 `setMembership` 을 부르는 곳이 「나가기」 하나뿐이었습니다.
  * 소속을 없애는 길만 있고 주는 길이 없어서, 동아리로 가입한 사람이 영영
  * 관객으로 남았고 운영 화면 일곱 개가 닫혀 있었습니다.
  *
- * 참여 신청은 부원으로, 생성 신청은 운영진으로 들어갑니다 — 동아리를 만든
- * 사람이 첫 운영진입니다.
- *
- * 생성 신청이고 운영자 쪽지가 있으면 **서버에서** 확인합니다 (S32). 쪽지가
- * 없으면 이 기기에만 남습니다 — 다시 열면 서버가 참이라 사라집니다.
+ * 참여 신청만 여기로 옵니다. 동아리를 **등록**하는 쪽은 기다리지 않으니
+ * (`claimClub`) 승인할 것이 없습니다.
  */
 export function approveClubJoin(): Membership | null {
   if (!current || current.state !== 'pending') return null
 
   const req = current
-  const admin = getAdminToken()
-  if (req.server && req.kind === 'create' && admin) {
-    const decide = async () => {
-      try {
-        await callJoins('admin-decide', { requestId: req.id, state: 'approved' }, { token: admin })
-        await hydrateClubJoin()
-        await refreshMembership()
-      } catch (e) {
-        if (e instanceof NoServerError) return
-        console.warn('[clubJoin] 서버 승인 실패', e)
-      }
-    }
-    void decide()
-    // 화면은 바로 바뀝니다. 참은 서버에 있고, 다음 조회에서 맞춰집니다.
-    current = { ...req, state: 'approved' }
-    save()
-    return null
-  }
-
-  const role = req.kind === 'create' ? 'manager' : 'member'
   const membership: Membership = {
     kind: 'club',
     clubId: req.clubId ?? req.clubName,
     clubName: req.clubName,
-    role,
+    role: 'member',
     code: makeJoinCode(req.clubName),
   }
 
@@ -274,22 +298,7 @@ export function approveJoin(requestId: string): Membership | null {
 export function rejectClubJoin(reason?: string) {
   if (!current || current.state !== 'pending') return
 
-  const req = current
-  const admin = getAdminToken()
-  if (req.server && req.kind === 'create' && admin && reason) {
-    const decide = async () => {
-      try {
-        await callJoins('admin-decide', { requestId: req.id, state: 'rejected', reason }, { token: admin })
-        await hydrateClubJoin()
-      } catch (e) {
-        if (e instanceof NoServerError) return
-        console.warn('[clubJoin] 서버 거절 실패', e)
-      }
-    }
-    void decide()
-  }
-
-  current = { ...req, state: 'rejected', reason }
+  current = { ...current, state: 'rejected', reason }
   save()
 }
 

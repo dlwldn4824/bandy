@@ -49,6 +49,7 @@ export const P = {
   joinRequests: '/ui/console/joins',                    // S27
   /** 부원 목록과 운영진 권한 — 운영진은 둘 이상을 권합니다 */
   clubMembers: '/ui/console/members',                   // S26
+  schoolVerify: '/ui/console/verify',                   // S33 학교 인증
   console: '/ui/console',                               // S18 운영진 출발점
   club: (id: string) => `/ui/club/${id}`,           // S4
   recruitNew: '/ui/recruit/new',                        // S5

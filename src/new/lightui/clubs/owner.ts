@@ -1,38 +1,20 @@
-import { useMembership } from '../auth/membership.ts'
-import { getSession } from '../auth/kakao.ts'
-import { mockKakaoUser } from '../../mocks/auth.ts'
-
 /**
- * 목 데이터에는 주인이 없습니다.
+ * **데모는 꺼졌습니다.**
  *
- * 공연 42건, 부원 다섯, 입금 35건, 정산 694,000원 — 전부 **멜로딕 것**인데
- * 어디에도 그렇게 적혀 있지 않습니다. 그래서 블루노트를 새로 만들어 들어가면
- * 남의 예매 42건이 내 운영 화면에 뜨고, 「몽향」 으로 등록한 공연장은
- * 라디오가가의 일정을 봅니다.
+ * 공연 42건·부원 다섯·입금 35건·정산 694,000원은 전부 적어 둔 값이었고,
+ * 멜로딕 것이었습니다. 실제로 쓰는 사람에게 남의 숫자가 보이면 그 QR 을
+ * 입구에서 내밀고, 그 계좌로 입금을 기다립니다.
  *
- * 목을 동아리별로 늘리는 대신 **주인을 한 줄 적습니다.** 주인이면 지금처럼
- * 보이고, 아니면 빈 화면입니다. 그게 실제 모습이기도 합니다 — 오늘 만든
- * 동아리는 공연 0개, 부원 1명(나), 입금 0건입니다. 남의 숫자를 보여 주는
- * 것보다 빈 화면이 낫습니다.
- *
- * 서버가 붙으면 이 파일은 사라지고 그 자리에 「내 동아리의 공연을 읽는다」 가
- * 들어갑니다.
+ * 함수를 지우지 않고 `false` 로 둡니다 — 호출하는 자리가 스무 곳이라
+ * 한꺼번에 들어내면 어느 화면이 왜 비었는지 알 수 없게 됩니다. 빈 화면에
+ * 쓸 말은 아래 `freshClub`·`freshVenue` 에 있습니다.
  */
-
-/** 적어 둔 목이 누구 것인지 */
-export const DEMO_CLUB_ID = 'melodic'
-export const DEMO_VENUE = '라디오가가'
-
-/** 지금 보고 있는 사람이 그 동아리 사람인가 */
 export function useIsDemoClub() {
-  const { membership } = useMembership()
-  return membership?.kind !== 'venue' && (membership?.clubId ?? DEMO_CLUB_ID) === DEMO_CLUB_ID
+  return false
 }
 
 export function useIsDemoVenue() {
-  const { membership } = useMembership()
-  if (membership?.kind !== 'venue') return true
-  return membership.clubName === DEMO_VENUE
+  return false
 }
 
 /** 갓 만든 동아리가 보게 되는 말 */
@@ -59,18 +41,10 @@ export const freshVenue = {
 /**
  * 티켓은 **사람** 것입니다.
  *
- * 동아리 목은 `clubId` 로 주인을 잡았는데, 티켓·예매는 동아리가 아니라
- * 사람에게 붙습니다. 그래서 주인이 다릅니다 — 적어 둔 티켓 다섯 장은
- * 데모 계정(이지우) 것입니다.
- *
- *   세션 없음        둘러보는 사람 → 데모 그대로 (지금 데모의 기본 경로)
- *   데모 계정        → 데모 그대로
- *   진짜 카카오 계정 → 자기 것, 즉 빈 「내 티켓」
- *
- * 어제 가입한 사람에게 티켓이 없는 건 사실입니다. 남의 티켓을 보여 주면
- * 그 QR 을 입구에서 내밀게 됩니다.
+ * 적어 둔 티켓 다섯 장은 데모 계정(이지우) 것이었습니다. 어제 가입한
+ * 사람에게 티켓이 없는 건 사실입니다 — 남의 티켓을 보여 주면 그 QR 을
+ * 입구에서 내밀게 됩니다.
  */
 export function isDemoUser() {
-  const me = getSession()
-  return me === null || me.id === mockKakaoUser.id
+  return false
 }

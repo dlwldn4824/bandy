@@ -64,3 +64,16 @@
 .s32-lock__sub { font-size: 12.5px; line-height: 1.6; color: var(--lui-sub); }
 .s32-lock__input { margin-top: 4px; }
 .s32-lock__says { font-size: 12.5px; color: var(--lui-accent); }
+
+/* 인증 기록 — 승인 버튼이 없어진 뒤의 모습 */
+.s32 { padding: 8px 0 24px; }
+.s32__gap { height: 22px; }
+.s32__group { padding: 4px 0; }
+.s32__none, .s32__load { font-size: 13px; color: var(--lui-sub, #8a8f98); padding: 14px 16px; margin: 0; }
+.s32__err { font-size: 13px; color: var(--lui-point, #e0443f); margin: 0 0 12px; }
+.s32__note { font-size: 13px; color: var(--lui-sub, #8a8f98); line-height: 1.7; word-break: keep-all; margin: 0; }
+.s32-row { display: flex; flex-direction: column; gap: 3px; padding: 13px 16px; border-bottom: 1px solid var(--lui-line, #ededf0); }
+.s32-row:last-child { border-bottom: 0; }
+.s32-row__club { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+.s32-row__sub { font-size: 13px; color: var(--lui-sub, #8a8f98); }
+.s32-row__at { font-size: 12px; color: var(--lui-sub, #8a8f98); }

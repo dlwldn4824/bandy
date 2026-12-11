@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react'
 import { getMembership } from '../auth/membership.ts'
-import { DEMO_CLUB_ID } from '../clubs/owner.ts'
 
 /**
  * 공연장 빈 날에 보낸 지원.
@@ -61,7 +60,7 @@ const get = () => snapshot
 
 export function useApplications() {
   const all = useSyncExternalStore(subscribe, get, get)
-  const clubId = getMembership()?.clubId ?? DEMO_CLUB_ID
+  const clubId = getMembership()?.clubId ?? ''
   const mine = all.filter((a) => a.clubId === clubId)
   return {
     mine,

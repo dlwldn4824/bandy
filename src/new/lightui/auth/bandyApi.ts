@@ -24,10 +24,13 @@ export class NoServerError extends Error {
 /** 서버가 거절했을 때 — 까닭이 `code` 에 있습니다 */
 export class JoinApiError extends Error {
   code: string
-  constructor(code: string) {
+  /** 서버가 같이 보낸 것 — 이름이 잡혀 있을 때 그 동아리 같은 것 */
+  detail: unknown
+  constructor(code: string, detail?: unknown) {
     super(code)
     this.name = 'JoinApiError'
     this.code = code
+    this.detail = detail
   }
 }
 
@@ -113,7 +116,7 @@ export async function callJoins<T extends ApiShape>(
       if (!options.token) clearAuthToken()
       throw new NoServerError()
     }
-    throw new JoinApiError(code)
+    throw new JoinApiError(code, data.club ?? data.detail ?? null)
   }
 
   return data as T

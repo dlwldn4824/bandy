@@ -6,7 +6,7 @@ import Button from '../components/Button'
 import Icon from '../components/Icon'
 import { P } from '../paths'
 import { findClubs, clubPlace, matchesCode, type KnownClub } from '../../mocks/auth'
-import { rememberClubJoin } from '../auth/clubJoin'
+import { rememberClubJoin, claimClub, type ClaimResult } from '../auth/clubJoin'
 import { useClubDirectory } from '../clubs/directory.ts'
 import { getSession } from '../auth/kakao.ts'
 import './S1cClubPick.css'
@@ -60,11 +60,27 @@ const S1cClubPick = () => {
     navigate(P.clubJoinSent)
   }
 
-  const createNew = () => {
-    if (!typed) return
+  /**
+   * 새로 만들기 — 기다리는 화면 없이 그 자리에서 끝납니다.
+   *
+   * 전에는 신청을 보내고 밴디가 확인해 주기를 기다렸습니다. 확인 수단이
+   * 「공식 인스타 계정에서 코드를 밴디로 보내기」 라 아무도 못 끝냈습니다.
+   */
+  const [busy, setBusy] = useState(false)
+  const [taken, setTaken] = useState<ClaimResult['taken']>(undefined)
+  const [failed, setFailed] = useState(false)
+
+  const createNew = async () => {
+    if (!typed || busy) return
     if (needsName) return navigate(P.onboarding('club'))
-    rememberClubJoin({ kind: 'create', clubName: typed, school })
-    navigate(P.clubJoinSent)
+    setTaken(undefined)
+    setFailed(false)
+    setBusy(true)
+    const r = await claimClub({ clubName: typed, school })
+    setBusy(false)
+    if (r.ok) return navigate(P.console)
+    if (r.taken) return setTaken(r.taken)
+    setFailed(true)
   }
 
   return (
@@ -172,17 +188,40 @@ const S1cClubPick = () => {
             <>
               <div className="s1c__gap" />
               <p className="s1c__label">찾는 동아리가 없나요</p>
-              <button type="button" className="lui-card s1c-new" onClick={createNew}>
+              <button type="button" className="lui-card s1c-new" onClick={createNew} disabled={busy}>
                 <span className="s1c-new__title">
                   <b>{typed}</b> 새로 만들기
                 </span>
                 <span className="s1c-new__sub">
-                  {school ? `${school} · ` : ''}만든 사람이 첫 운영진이 됩니다. 확인을 거친 뒤
-                  공연을 올릴 수 있어요.
+                  {busy ? '만드는 중…' : `${school ? `${school} · ` : ''}바로 내 동아리가 됩니다`}
                 </span>
               </button>
             </>
           )}
+
+          {/* 이름이 이미 잡혀 있으면 가로채지 않습니다. 거기 부원으로
+              들어가는 게 맞는 길이라 그 버튼을 바로 둡니다. */}
+          {taken && (
+            <p className="s1c__empty">
+              <b>{taken.name}</b> 은(는) 이미 있어요{taken.university ? ` · ${taken.university}` : ''}.{' '}
+              <button
+                type="button"
+                className="s1c__link"
+                onClick={() =>
+                  joinExisting({
+                    id: taken.id,
+                    name: taken.name,
+                    school: taken.university || null,
+                    code: '',
+                  })
+                }
+              >
+                부원으로 신청하기
+              </button>
+            </p>
+          )}
+
+          {failed && <p className="s1c__empty">지금은 만들지 못했어요. 잠시 뒤에 다시 해 주세요.</p>}
 
           <div className="s1c__gap" />
           <p className="s1c__note">

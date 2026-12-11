@@ -33,3 +33,18 @@
 .s18-empty__title { font-size: 14px; font-weight: 700; color: var(--lui-ink); }
 .s18-empty__body { font-size: 12.5px; line-height: 1.75; color: var(--lui-sub); word-break: keep-all; }
 .s18-empty__line { font-size: 12.5px; color: var(--lui-sub); padding: 18px 0; }
+
+/* 학교 인증으로 가는 한 줄 — 막는 게 아니라 길을 두는 것이라,
+   경고처럼 붉게 칠하지 않습니다 */
+.s18-verify {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  cursor: pointer;
+  padding: 16px;
+}
+.s18-verify__title { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+.s18-verify__sub { font-size: 13px; color: var(--lui-sub, #8a8f98); line-height: 1.6; word-break: keep-all; }

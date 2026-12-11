@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react'
 import { useMembership } from '../auth/membership.ts'
-import { DEMO_CLUB_ID } from '../clubs/owner.ts'
 
 /**
  * 정산 요청.
@@ -57,7 +56,7 @@ const get = () => snapshot
 export function useSettleRequest() {
   const all = useSyncExternalStore(subscribe, get, get)
   const { membership } = useMembership()
-  const clubId = membership?.clubId ?? DEMO_CLUB_ID
+  const clubId = membership?.clubId ?? ''
   const at = all[clubId] ?? null
 
   return {

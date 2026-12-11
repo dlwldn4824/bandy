@@ -1,5 +1,4 @@
 import { mapShows } from '../../mocks/bandyLight.ts'
-import { DEMO_CLUB_ID } from '../clubs/owner.ts'
 import { getMyShow } from './myShows.ts'
 
 /**
@@ -40,5 +39,7 @@ export function showFacts(showId: string): ShowFacts {
   const mine = getMyShow(showId)
   if (mine) return { at: mine.at, clubId: mine.clubId }
   const listed = mapShows.find((show) => show.id === showId)
-  return { at: listed?.at, clubId: DEMO_CLUB_ID }
+  // 적어 둔 공연에는 주인이 없습니다. 아무 동아리 것이라고 하면 그 동아리
+  // 계좌로 입금을 받게 됩니다.
+  return { at: listed?.at, clubId: '' }
 }

@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react'
 import { getMembership, useMembership } from '../auth/membership.ts'
-import { DEMO_CLUB_ID } from '../clubs/owner.ts'
 
 /**
  * 동아리 입금 계좌.
@@ -30,7 +29,7 @@ import { DEMO_CLUB_ID } from '../clubs/owner.ts'
  *
  * 다만 **입금 안내를 보는 사람은 예매자**이고, 예매자 기기에는 그 동아리의
  * 계좌가 없습니다. 실제로는 공연 문서에 붙어 내려와야 하는 값입니다. 목
- * 단계에서는 공연이 전부 데모 동아리 것이라 `DEMO_CLUB_ID` 로 찾습니다 —
+ * 단계에서는 소속이 없으면 빈 칸으로 찾습니다 — 남의 동아리 계좌를 들고
  * 서버가 붙으면 「공연 → 주최 동아리 → 계좌」 가 들어올 자리입니다.
  *
  * MOCK: 기기에만 저장합니다. 계좌번호는 숨길 값은 아니지만(예매자에게
@@ -56,7 +55,7 @@ const listeners = new Set<() => void>()
 const filled = (b: BankAccount) => Boolean(b.name && b.account && b.holder)
 
 /** 어느 동아리 계좌를 볼 것인가 — 안 주면 내 소속, 소속이 없으면 데모 동아리 */
-const keyOf = (clubId?: string) => clubId ?? getMembership()?.clubId ?? DEMO_CLUB_ID
+const keyOf = (clubId?: string) => clubId ?? getMembership()?.clubId ?? ''
 
 function readAll(): Record<string, BankAccount> {
   try {
@@ -125,7 +124,7 @@ export function useBankAccount(clubId?: string) {
   const all = useSyncExternalStore(subscribe, get, get)
   // 소속도 같이 봅니다 — 동아리를 옮기면 보이는 계좌도 바뀌어야 합니다
   const { membership } = useMembership()
-  const saved = all[clubId ?? membership?.clubId ?? DEMO_CLUB_ID]
+  const saved = all[clubId ?? membership?.clubId ?? '']
   const bank = saved && filled(saved) ? saved : filled(ENV) ? ENV : null
   return { bank, ready: bank !== null, setBankAccount, forgetBankAccount }
 }
