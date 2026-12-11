@@ -36,6 +36,7 @@ import S1cClubPick from './screens/S1cClubPick.tsx'
 import S1dClubSent from './screens/S1dClubSent.tsx'
 import S3Search from './screens/S3Search.tsx'
 import S7Tickets from './screens/S7Tickets.tsx'
+import S35Guests from './screens/S35Guests.tsx'
 import S8Notifications from './screens/S8Notifications.tsx'
 import S14Me from './screens/S14Me.tsx'
 import S24Likes from './screens/S24Likes.tsx'
@@ -126,6 +127,11 @@ export const lightUiRoutes = [
   <Route key="ui-show-new" path="/ui/show/new" element={
       <ManagerOnly title="공연 만들기" what="공연 만들기">
         <S10ShowNew />
+      </ManagerOnly>
+    } />,
+  <Route key="ui-show-guests" path="/ui/show/:showId/guests" element={
+      <ManagerOnly title="예매자" what="예매자 보기">
+        <S35Guests />
       </ManagerOnly>
     } />,
   <Route key="ui-run" path="/ui/show/:showId/run" element={

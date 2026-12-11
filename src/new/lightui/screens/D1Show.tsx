@@ -43,6 +43,8 @@ const D1Show = () => {
   const { isLiked, toggleLike } = useLikes()
   const [dirs, setDirs] = useState(false)
   const [share, setShare] = useState(false)
+  // 포스터를 크게 보기 — 공연 정보가 포스터에만 적혀 있는 경우가 많습니다
+  const [zoom, setZoom] = useState(false)
   /**
    * 우리가 만든 공연도 상세가 있어야 합니다. 예매를 열어 놓고 관객이
    * 눌렀더니 「그 공연을 찾을 수 없어요」 면 연 적이 없는 것과 같습니다.
@@ -54,9 +56,21 @@ const D1Show = () => {
    * 베껴 둔 것만 보고 있었습니다. 그러니 예매 링크를 받은 관객에게는
    * 늘 「찾을 수 없어요」 였습니다.
    */
+  /*
+    서버에 있는 것이 먼저입니다.
+
+    기기에 베껴 둔 것이 이기고 있었습니다. 그 사본은 공연을 만들 때 적은
+    제목·일시·공연장뿐이라, 뒤에 포스터를 올리고 공연장 주소를 적어도
+    만든 사람 화면에는 영영 안 보였습니다 — 포스터 자리가 비고 가격은
+    「가격 미정」 이었습니다. 베껴 둔 것은 서버가 답하기 전까지만 씁니다.
+  */
   const cached = getMyShow(showId)
   const remote = usePublicShow(showId)
-  const mine = cached ?? (remote.state === 'found' ? remote.show : null)
+  const fresh = remote.state === 'found' ? remote.show : null
+  const sale = remote.state === 'found' ? remote.sale : null
+  const mine = fresh ?? cached
+  // 서버가 값을 줬으면 더는 얇은 상세가 아닙니다 — 가격도 좌석도 압니다
+  const thin = !sale
   const s = mine
     ? {
         id: mine.id,
@@ -69,13 +83,13 @@ const D1Show = () => {
           { k: '장소', v: mine.venue },
         ],
         lineup: [],
-        about: [],
-        venue: { name: mine.venue, address: '', lat: 37.5665, lng: 126.978 },
-        notice: '아직 자세한 내용을 올리지 않았습니다.',
-        price: '가격 미정',
-        priceValue: 0,
-        remain: '',
-        thin: true,
+        about: sale?.description ? sale.description.split('\n') : [],
+        venue: { name: mine.venue, address: sale?.venueAddress ?? '', lat: 37.5665, lng: 126.978 },
+        notice: sale?.description ? '' : '아직 자세한 내용을 올리지 않았습니다.',
+        price: !sale ? '가격 미정' : sale.price > 0 ? `${sale.price.toLocaleString()}원` : '무료',
+        priceValue: sale?.price ?? 0,
+        remain: sale?.seatsLeft == null ? '' : `${sale.seatsLeft}석 남음`,
+        thin,
       }
     : DEMO
       ? showDetailFor(showId)
@@ -125,7 +139,11 @@ const D1Show = () => {
    * 「예매하기」 를 두면 가격 미정인 채로 입금 안내까지 가 버립니다.
    */
   const BOTTOM = s.thin
-    ? { label: '아직 예매를 받지 않아요', on: false }
+    ? // 지난 공연에 「아직」 이라고 하면 곧 열릴 것처럼 들립니다. 이미
+      // 끝난 날짜를 보고 온 사람에게는 그게 틀린 말입니다.
+      stage === 'settling'
+      ? { label: '공연이 종료되었어요', on: false }
+      : { label: '아직 예매를 받지 않아요', on: false }
     : {
     draft: { label: '아직 열지 않았어요', on: false },
     gathering: { label: '함께 공연할 팀을 모으는 중', on: false },
@@ -139,7 +157,22 @@ const D1Show = () => {
     <Phone>
       <div className="lui-body">
         <div className={`d1__hero${s.hero ? '' : ' d1__hero--none'}`}>
-          {s.hero ? <img src={s.hero} alt="" /> : <span className="d1__hero-blank">포스터 없음</span>}
+          {s.hero ? (
+            /*
+              포스터에만 적힌 것이 많습니다 — 셋리스트, 입장료, 오시는 길.
+              윗부분만 잘려 보이면 읽을 수가 없어서 눌러 크게 봅니다.
+            */
+            <button
+              type="button"
+              className="d1__hero-open"
+              onClick={() => setZoom(true)}
+              aria-label="포스터 크게 보기"
+            >
+              <img src={s.hero} alt="" />
+            </button>
+          ) : (
+            <span className="d1__hero-blank">포스터 없음</span>
+          )}
           <button type="button" className="d1__round" onClick={() => goBack()} aria-label="뒤로">
             <Icon name="chevron-left" size={20} />
           </button>
@@ -246,17 +279,38 @@ const D1Show = () => {
           </div>
 
           <div className="d1__gap-26" />
-          <p className="d1__notice">{s.notice}</p>
+          {s.notice && <p className="d1__notice">{s.notice}</p>}
         </div>
       </div>
+
+      {zoom && s.hero && (
+        // 아무 데나 눌러도 닫힙니다 — 크게 본 뒤 돌아갈 길이 하나뿐이면
+        // 뒤로가기로 공연을 통째로 나가게 됩니다
+        <div
+          className="d1-zoom"
+          role="dialog"
+          aria-modal="true"
+          aria-label="포스터"
+          onClick={() => setZoom(false)}
+        >
+          <img className="d1-zoom__img" src={s.hero} alt={`${s.titleLines[0]} 포스터`} />
+          <button type="button" className="d1-zoom__close" aria-label="닫기">
+            닫기
+          </button>
+        </div>
+      )}
 
       <DirectionsSheet venue={s.venue} open={dirs} onClose={() => setDirs(false)} />
       <ShareShowSheet showId={showId} open={share} onClose={() => setShare(false)} />
 
       <div className="lui-bottombar">
         <div className="lui-bottombar__info">
-          <span className="lui-bottombar__value">{s.price}</span>
-          <span className="lui-bottombar__label">{s.remain}</span>
+          {/* 끝난 공연에 「가격 미정」 은 아직 정하는 중으로 읽힙니다.
+              이미 끝났으면 값을 말하지 않는 쪽이 맞습니다. */}
+          <span className="lui-bottombar__value">
+            {stage === 'settling' ? '지난 공연' : s.price}
+          </span>
+          <span className="lui-bottombar__label">{stage === 'settling' ? '' : s.remain}</span>
         </div>
         <Button
           disabled={!BOTTOM.on}

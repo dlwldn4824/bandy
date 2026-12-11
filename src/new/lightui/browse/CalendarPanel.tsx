@@ -5,9 +5,7 @@ import Icon from '../components/Icon.tsx'
 import { P } from '../paths.ts'
 import { mapShows as demoShows, type MapShow } from '../../mocks/bandyLight.ts'
 import { DEMO } from '../demo.ts'
-
-/** 지도와 같은 자리 — 적어 둔 공연이 운영 달력에도 찍혔습니다 */
-const mapShows: MapShow[] = DEMO ? demoShows : []
+import { usePublicShows, toBrowseShow } from '../shows/publicShows.ts'
 import {
   WEEKDAY_LABELS,
   dayLabel,
@@ -31,6 +29,13 @@ import './CalendarPanel.css'
  * 사용자 피드백으로 만든 화면입니다. 날짜 계산은 `calendar.ts` 에 모아 두었습니다.
  */
 const CalendarPanel = () => {
+  /*
+    달력이 적어 둔 공연만 보고 있었습니다. 데모를 끄면 빈 배열이라,
+    동아리가 공연을 올려도 달력에는 영영 아무 날도 안 찍혔습니다.
+    달력은 좌표를 안 쓰니 서버 값만으로 그대로 섭니다.
+  */
+  const feed = usePublicShows()
+  const mapShows: MapShow[] = DEMO ? demoShows : feed.shows.map((s) => toBrowseShow(s))
   const navigate = useNavigate()
   const now = today()
 

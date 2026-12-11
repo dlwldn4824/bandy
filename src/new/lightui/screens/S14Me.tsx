@@ -20,7 +20,7 @@ import { useMembers, fetchLeavePlan, type LeavePlan } from '../auth/members.ts'
 import { useClubJoin } from '../auth/clubJoin.ts'
 import { useFollows } from '../clubs/follows.ts'
 import { useLikes } from '../likes.ts'
-import { useMyTickets } from '../shows/myTickets.ts'
+import { useMyReservations } from '../tickets/reservations.ts'
 import { isDemoUser } from '../clubs/owner.ts'
 import { myTickets } from '../../mocks/bandyLight.ts'
 import { membersCopy } from '../../mocks/bandyLight.ts'
@@ -132,10 +132,13 @@ const S14Me = () => {
    */
   const { following } = useFollows()
   const { count: likeCount } = useLikes()
-  const serverTickets = useMyTickets()
-  const ticketCount =
-    (serverTickets.state === 'done' ? serverTickets.tickets.length : 0) +
-    (mine ? myTickets.items.length : 0)
+  /* 내 티켓 화면과 **같은 자리**에서 읽습니다 — 두 화면이 다른 수를 말하면
+     어느 쪽이 참인지 알 수 없습니다 (`tickets/reservations.ts`) */
+  const { items: myReservations } = useMyReservations()
+  const demoTickets = mine
+    ? myTickets.items.filter((t) => !myReservations.some((r) => r.eventId === t.id))
+    : []
+  const ticketCount = myReservations.length + demoTickets.length
   const [delOpen, setDelOpen] = useState(false)
   const { count: blockedCount } = useBlocked()
   const [soon, setSoon] = useState<{ title: string; text: string } | null>(null)

@@ -22,6 +22,9 @@ interface ServerEvent {
   startsAt?: number
   venueName?: string
   poster?: string
+  description?: string
+  venueAddress?: string
+  doorsAt?: string
   price?: number
   capacity?: number
   seatsLeft?: number | null
@@ -40,6 +43,10 @@ export interface ShowSale {
   capacity: number
   seatsLeft: number | null
   stage: string
+  /** 공연 설명 — 셋리스트가 여기 들어옵니다 */
+  description: string
+  venueAddress: string
+  doorsAt: string
 }
 
 function toLocalInput(ms: number): string {
@@ -83,6 +90,9 @@ export function usePublicShow(showId: string): ShowLoad {
                       ? null
                       : Number(data.event.seatsLeft),
                   stage: String(data.event.stage ?? ''),
+                  description: data.event.description || '',
+                  venueAddress: data.event.venueAddress || '',
+                  doorsAt: data.event.doorsAt || '',
                 },
               }
             : { state: 'missing' },

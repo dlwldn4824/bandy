@@ -1,0 +1,157 @@
+import { useEffect, useState } from 'react'
+import { callEvents } from '../auth/bandyApi.ts'
+
+/**
+ * 누구나 읽는 공연 목록.
+ *
+ * 홈은 적어 둔 공연(`mocks/bandyLight.ts`)만 보고 있었습니다. 데모를 끄면
+ * 빈 배열이라, 동아리가 공연을 올려도 홈에는 늘 「이번 주엔 열리는 공연이
+ * 없어요」 였습니다. 서버의 `list` 는 동아리를 안 적어도 전체를 주는데
+ * 부르는 곳이 없었습니다.
+ *
+ * 로그인하지 않은 사람도 읽습니다 — 예매 링크를 받고 처음 들어온 관객이
+ * 홈에서 다른 공연도 볼 수 있어야 합니다.
+ */
+export interface PublicShow {
+  id: string
+  clubId: string
+  clubName: string
+  title: string
+  /** 밀리초 */
+  startsAt: number
+  venueName: string
+  poster: string
+  price: number
+  seatsLeft: number | null
+  stage: string
+}
+
+interface ServerEvent {
+  id: string
+  clubId?: string
+  clubName?: string
+  title?: string
+  startsAt?: number
+  venueName?: string
+  poster?: string
+  price?: number
+  seatsLeft?: number | null
+  stage?: string
+}
+
+export type ShowsLoad =
+  | { state: 'loading'; shows: PublicShow[] }
+  | { state: 'ready'; shows: PublicShow[] }
+  | { state: 'failed'; shows: PublicShow[] }
+
+function toShow(e: ServerEvent): PublicShow {
+  return {
+    id: e.id,
+    clubId: e.clubId || '',
+    clubName: e.clubName || '',
+    title: e.title || '',
+    startsAt: Number(e.startsAt || 0),
+    venueName: e.venueName || '',
+    poster: e.poster || '',
+    price: Number(e.price ?? 0),
+    seatsLeft: e.seatsLeft === null || e.seatsLeft === undefined ? null : Number(e.seatsLeft),
+    stage: String(e.stage ?? ''),
+  }
+}
+
+export function usePublicShows(limit = 60): ShowsLoad {
+  const [load, setLoad] = useState<ShowsLoad>({ state: 'loading', shows: [] })
+
+  useEffect(() => {
+    let alive = true
+    const run = async () => {
+      try {
+        const data = await callEvents<{ events?: ServerEvent[] }>('list', { limit })
+        if (!alive) return
+        setLoad({ state: 'ready', shows: (data.events || []).map(toShow) })
+      } catch {
+        // 못 읽었을 때 「공연이 없어요」 라고 하면 거짓말이 됩니다.
+        // 화면이 상태를 보고 다르게 말할 수 있게 구분해 둡니다.
+        if (alive) setLoad({ state: 'failed', shows: [] })
+      }
+    }
+    void run()
+    return () => {
+      alive = false
+    }
+  }, [limit])
+
+  return load
+}
+
+/** 이번 주(오늘부터 7일) 안에 열리는 것만 */
+export function thisWeek(shows: PublicShow[], now = Date.now()): PublicShow[] {
+  const end = now + 7 * 24 * 60 * 60 * 1000
+  return shows.filter((s) => s.startsAt >= now - 12 * 60 * 60 * 1000 && s.startsAt <= end)
+}
+
+/** '12/26' 꼴로 */
+export function shortDate(ms: number): string {
+  if (!ms) return ''
+  const d = new Date(ms)
+  return `${d.getMonth() + 1}/${d.getDate()}`
+}
+
+/**
+ * 서버 공연을 지도·달력이 쓰는 모양으로 옮깁니다.
+ *
+ * 좌표(`lat`·`lng`)는 **0 으로 둡니다.** 서버는 공연장 이름과 주소만 들고
+ * 있고 좌표는 없습니다. 아무 값이나 넣으면 엉뚱한 곳에 핀이 꽂혀서,
+ * 그걸 보고 찾아간 사람은 공연장이 아닌 데에 서 있게 됩니다. 핀을 못
+ * 꽂는 것보다 틀린 데 꽂는 쪽이 나쁩니다 — 지도는 좌표가 0 인 것을
+ * 걸러 내고, 달력은 좌표를 안 쓰니 그대로 섭니다.
+ */
+export interface BrowseShow {
+  id: string
+  title: string
+  venue: string
+  region: string
+  date: string
+  lat: number
+  lng: number
+  poster?: string
+  at: string
+  when: 'today' | 'week' | 'later'
+  genre: string
+  free: boolean
+  real: boolean
+}
+
+function localAt(ms: number): string {
+  if (!ms) return ''
+  const d = new Date(ms)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토']
+
+export function toBrowseShow(s: PublicShow, now = Date.now()): BrowseShow {
+  const d = new Date(s.startsAt)
+  const day = 24 * 60 * 60 * 1000
+  const today = new Date(now)
+  const sameDay =
+    d.getFullYear() === today.getFullYear() &&
+    d.getMonth() === today.getMonth() &&
+    d.getDate() === today.getDate()
+  return {
+    id: s.id,
+    title: s.title,
+    venue: s.venueName,
+    region: '',
+    date: `${d.getMonth() + 1}.${d.getDate()} (${WEEKDAY[d.getDay()]}) ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+    lat: 0,
+    lng: 0,
+    poster: s.poster || undefined,
+    at: localAt(s.startsAt),
+    when: sameDay ? 'today' : s.startsAt <= now + 7 * day ? 'week' : 'later',
+    genre: s.clubName,
+    free: s.price === 0,
+    real: true,
+  }
+}

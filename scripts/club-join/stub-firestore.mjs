@@ -9,7 +9,7 @@
  * 건드리면 시험을 돌리기가 무서워지고, 무서운 시험은 안 돌립니다.
  *
  * 흉내는 쓰는 만큼만 있습니다 — doc.get/set/update/delete 와
- * where(...).get(). 더 쓰게 되면 여기에 더합니다.
+ * where(...).get(), db.getAll. 더 쓰게 되면 여기에 더합니다.
  */
 
 const store = new Map() // "컬렉션/문서" → 값
@@ -82,6 +82,20 @@ export function getAdminDb() {
         get: () => query(col, []).get(),
       }
     },
+    /**
+     * 문서 여러 개를 한 번에 읽습니다.
+     *
+     * 없어서 **예매 조회가 통째로 503 이었습니다** — 예매 목록은 공연
+     * 제목과 일시를 지금 공연 문서에서 다시 읽는데(`withCurrentEventInfo`)
+     * 그게 이 함수를 씁니다. 시험은 돌려받은 값이 `undefined` 라 그냥
+     * 지나갔습니다. 흉내에 없는 길은 시험이 통과해도 본 적이 없는 길입니다.
+     *
+     * 순서는 넘긴 순서를 그대로 지킵니다.
+     */
+    async getAll(...refs) {
+      return Promise.all(refs.map((ref) => ref.get()))
+    },
+
     /**
      * 속도 제한이 트랜잭션으로 셉니다. 여기선 한 줄로 도니까 그냥
      * 읽고 쓰면 됩니다 — 겹칠 일이 없습니다.

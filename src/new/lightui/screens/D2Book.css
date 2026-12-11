@@ -42,3 +42,8 @@
   color: var(--lui-red, #e4483d);
   text-align: center;
 }
+
+/* 포스터가 없는 공연 — 남의 포스터를 끌어오는 대신 빈 자리로 둡니다 */
+.d2__thumb--none {
+  background: var(--lui-line-weak, #ececec);
+}

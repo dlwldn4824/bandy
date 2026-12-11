@@ -112,3 +112,57 @@
   font-size: 12.5px;
   color: var(--lui-sub-2);
 }
+
+/*
+  포스터 크게 보기 — 공연 정보가 포스터에만 적힌 경우가 많습니다.
+
+  포스터는 칸을 가득 덮고, 뒤로·찜·알리기 셋은 그 위에 뜹니다. 그래서
+  이 버튼도 `.d1__hero > img` 가 있던 자리 그대로 절대 배치합니다.
+  흐름에 끼워 넣었더니 셋이 옆으로 밀려났습니다.
+*/
+.d1__hero-open {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.d1__hero-open img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.d1-zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: rgba(0, 0, 0, 0.92);
+  cursor: zoom-out;
+  overflow: auto;
+}
+.d1-zoom__img {
+  max-width: 100%;
+  /* 세로로 긴 포스터는 화면보다 커도 됩니다 — 겹창이 스크롤됩니다 */
+  height: auto;
+  border-radius: 8px;
+}
+.d1-zoom__close {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top, 0px));
+  right: 16px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
