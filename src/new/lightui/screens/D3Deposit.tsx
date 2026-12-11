@@ -11,8 +11,12 @@ import { P } from '../paths.ts'
 import { depositGuide as d } from '../../mocks/bandyLight.ts'
 import CardPay from '../pay/CardPay.tsx'
 import { PAY_CONFIGURED } from '../pay/portone.ts'
-import { useTicketState } from '../pay/ticketState.ts'
+import { useTicketState, type TicketResult } from '../pay/ticketState.ts'
+import { digitsOf, getPayer, payerReady, type Payer } from '../pay/payer.ts'
 import { BANK_UNSET, deadlineFrom, dueText, remainText } from '../pay/deposit.ts'
+import { useReservation } from '../tickets/reservations.ts'
+import CancelBookingSheet from '../tickets/CancelBookingSheet.tsx'
+import PendingNotice from '../tickets/PendingNotice.tsx'
 import { useThisReservation, type Booked } from '../shows/thisReservation.ts'
 import { useStage } from '../shows/stage.ts'
 import { usePublicShow } from '../shows/publicShow.ts'
@@ -67,6 +71,16 @@ const D3Deposit = () => {
   /** 아직 불러오는 중 — 「등록 전」 이라고 단정하지 않습니다 */
   const bankPending = load.state === 'loading'
 
+  /**
+   * 이 공연의 내 예매 — 서버에 남은 것입니다.
+   *
+   * 취소는 이 예매를 서버에서 지워야 합니다. 전에는 기기 안 상태만
+   * 「취소함」 으로 바꿨습니다. 관객 화면에서는 취소된 것처럼 보이는데
+   * 서버에는 자리가 그대로 잡혀 있어서, 운영진 명단에는 올 사람으로
+   * 남아 있었습니다.
+   */
+  const { reservation } = useReservation(showId)
+
   /*
     방금 잡은 자리 — **금액과 입금자명이 여기서 갈립니다.**
 
@@ -79,7 +93,17 @@ const D3Deposit = () => {
     찾습니다.
   */
   const passed = (useLocation().state as { reservation?: Booked } | null)?.reservation
-  const booked = useThisReservation(showId, passed)
+  /**
+   * 새로고침하면 넘겨받은 것이 사라집니다. 그때는 들고 있는 내 예매를
+   * 줍니다 — 저쪽 되찾기는 로그인한 사람만 되는데, **로그인 없이 예매한
+   * 사람도 금액과 입금자명을 봐야 합니다.**
+   *
+   * 서버에 못 올린 사본은 주지 않습니다. 예매번호는 서버가 매기는
+   * 것이라, 사본 id 를 잘라 적으면 **없는 예매번호**가 그럴듯하게
+   * 뜹니다. 그때는 금액 자리를 비워 두고 위쪽에서 왜 비었는지 말합니다.
+   */
+  const onServer = reservation && !reservation.pending ? reservation : undefined
+  const booked = useThisReservation(showId, passed?.id?.startsWith('device:') ? onServer : passed ?? onServer)
   const [cancelling, setCancelling] = useState(false)
   /**
    * 「입금했어요」 는 **보냈다고 알리는 것**이지 확인이 아닙니다.
@@ -88,6 +112,87 @@ const D3Deposit = () => {
    */
   const { state, report, cancel } = useTicketState(showId)
   const reported = state === 'reported'
+  /**
+   * 「보냈어요」 는 서버로 갑니다 — 그래야 운영진 목록에 「입금 신고」 가
+   * 뜹니다. 서버는 예매를 **이름 + 연락처**로 찾는데, 로그인 없이도
+   * 예매되는 길이 있어서 그 둘을 모를 수가 있습니다. 그러면 **그 자리에서
+   * 물어봅니다** — 밴디에는 문의할 창구가 없으니, 막아 두면 거기서 끝입니다.
+   */
+  const [ask, setAsk] = useState<null | 'report' | 'cancel'>(null)
+  const [who, setWho] = useState<Payer>(() => getPayer(showId) ?? { name: '', phone: '' })
+  const [msg, setMsg] = useState('')
+  const [sending, setSending] = useState(false)
+
+  const after = (
+    r: TicketResult,
+    intent: 'report' | 'cancel',
+    /** 사람이 이름을 직접 적어 넣고 누른 것인가 */
+    asked: boolean,
+    go: () => void,
+  ) => {
+    if (r.ok) {
+      setAsk(null)
+      setMsg(r.local === true ? '적어 둔 공연이라 이 기기에만 남았어요.' : '')
+      go()
+      return
+    }
+    if ('need' in r) {
+      // 누구 예매인지 모르면(또는 못 찾으면) 물어봅니다 — 하려던 일을 그대로
+      setAsk(intent)
+      /*
+        적어 넣고도 못 찾았으면 같은 말을 또 하면 안 됩니다. 몇 번을 적어도
+        없는 예매는 안 생기니, 여기서 할 수 있는 일을 말해 줘야 합니다.
+      */
+      setMsg(
+        asked
+          ? '그 이름과 번호로 예매한 기록이 없어요. 다른 이름으로 샀는지 보고, 아니면 공연 화면에서 새로 예매해 주세요.'
+          : '예매할 때 적은 이름과 연락처를 알려 주세요. 그걸로 예매를 찾습니다.',
+      )
+      return
+    }
+    setMsg(r.why)
+  }
+
+  /**
+   * 누구 예매인지.
+   *
+   * 서버가 찾아 준 예매가 있으면 **그 이름이 맞습니다** — 로그인 별명과
+   * 다른 이름으로 샀을 수 있으니 찾아 준 쪽을 먼저 씁니다. 번호는 기기에
+   * 적어 둔 것(또는 로그인 정보)에서 옵니다.
+   */
+  const knownName = booked.pending ? '' : booked.depositorName
+  const payerNow = (): Payer | undefined => {
+    const saved = getPayer(showId)
+    if (!saved) return undefined
+    return knownName ? { name: knownName, phone: saved.phone } : saved
+  }
+
+  // 물어볼 때는 아는 이름을 미리 채워 둡니다
+  useEffect(() => {
+    if (knownName) setWho((now) => (now.name ? now : { ...now, name: knownName }))
+  }, [knownName])
+
+  const sendReport = async (payer?: Payer, asked = false) => {
+    if (sending) return
+    setSending(true)
+    setMsg('')
+    try {
+      after(await report(payer ?? payerNow()), 'report', asked, () => navigate(P.ticket(showId)))
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const sendCancel = async (payer?: Payer, asked = false) => {
+    if (sending) return
+    setSending(true)
+    setMsg('')
+    try {
+      after(await cancel(payer ?? payerNow()), 'cancel', asked, () => navigate(P.show(showId)))
+    } finally {
+      setSending(false)
+    }
+  }
 
   // 기한은 화면을 연 시각에서 계산하고, 남은 시간은 1초마다 다시 셉니다.
   // 적어 둔 「23:41:02」 는 어제 봐도 오늘 봐도 23:41:02 였습니다.
@@ -117,6 +222,15 @@ const D3Deposit = () => {
       <div className="lui-body">
         <div className="d3">
           <Steps current={3} />
+
+          {/* 서버에 못 올린 예매는 그렇다고 적습니다 — 입금 안내만 띄워
+              두면 돈까지 보내고도 명단에 없습니다 */}
+          {reservation?.pending && (
+            <>
+              <div className="d3__gap" />
+              <PendingNotice reservation={reservation} />
+            </>
+          )}
 
           {PAY_CONFIGURED && (
             <div className="d3-pay" role="tablist" aria-label="결제 수단">
@@ -159,6 +273,9 @@ const D3Deposit = () => {
               <span className="lui-banner__strong">{remainText(due.getTime() - now)}</span>
             </p>
           </div>
+
+          {/* 못 올렸으면 그 까닭을 그 자리에서 — 조용히 삼키지 않습니다 */}
+          {msg !== '' && <p className="d3__msg">{msg}</p>}
 
           <div className="d3__amount">
             <span className="d3__amount-label">보내실 금액</span>
@@ -239,6 +356,7 @@ const D3Deposit = () => {
           )}
 
           <div className="d3__gap" />
+          {/* 적어 둔 예매번호가 아니라 서버가 받은 예매입니다 */}
           <SectionHeader title="예매 내역" aside={booked.bookingNo} />
           <SummaryBox items={booked.detail} />
 
@@ -270,34 +388,58 @@ const D3Deposit = () => {
           <Button
             // 예매를 못 찾았으면 알릴 것도 없습니다 — 금액이 「—」 인 채로
             // 누르면 운영진은 뭘 확인해야 할지 모릅니다
-            disabled={!BANK_READY || reported || booked.pending}
-            onClick={() => {
-              report()
-              navigate(P.ticket(showId))
-            }}
+            disabled={!BANK_READY || reported || sending || booked.pending}
+            onClick={() => void sendReport()}
           >
-            {reported ? '확인 기다리는 중' : '입금했어요'}
+            {reported ? '확인 기다리는 중' : sending ? '알리는 중' : '입금했어요'}
           </Button>
         )}
       </div>
-      <Sheet open={cancelling} title="예매를 취소할까요?" onClose={() => setCancelling(false)}>
+      <CancelBookingSheet
+        reservation={reservation}
+        open={cancelling}
+        onClose={() => setCancelling(false)}
+        onCancelled={() => navigate(P.show(showId))}
+      />
+      {/* 서버가 예매를 못 찾았을 때 — 막지 않고 그 자리에서 묻습니다 */}
+      <Sheet open={ask !== null} title="누구 이름으로 예매했나요?" onClose={() => setAsk(null)}>
         <p className="lui-menu__note">
-          자리가 풀리고 티켓은 「취소 · 환불」 로 옮겨 갑니다. 이미 보낸 돈이 있으면 운영진이
-          확인한 뒤 돌려줍니다. 같은 공연을 다시 예매할 수는 있지만 자리가 남아 있어야 합니다.
+          {msg !== ''
+            ? msg
+            : '예매할 때 적은 이름과 연락처로 예매를 찾습니다. 다른 이름으로 샀으면 그 이름을 적어 주세요.'}
         </p>
+        <label className="lui-field">
+          <span className="lui-field__label">예매자 이름</span>
+          <input
+            className="lui-input"
+            value={who.name}
+            onChange={(ev) => setWho({ ...who, name: ev.target.value })}
+            placeholder="예매할 때 적은 이름"
+            maxLength={20}
+            autoComplete="name"
+          />
+        </label>
+        <label className="lui-field">
+          <span className="lui-field__label">연락처</span>
+          <input
+            className="lui-input"
+            value={who.phone}
+            onChange={(ev) => setWho({ ...who, phone: digitsOf(ev.target.value) })}
+            placeholder="숫자만"
+            inputMode="numeric"
+            maxLength={11}
+            autoComplete="tel"
+          />
+        </label>
         <div className="d3__pair">
-          <Button variant="ghost" onClick={() => setCancelling(false)}>
-            그대로 두기
+          <Button variant="ghost" onClick={() => setAsk(null)}>
+            그만두기
           </Button>
           <Button
-            variant="danger"
-            onClick={() => {
-              cancel()
-              setCancelling(false)
-              navigate(P.show(showId))
-            }}
+            disabled={!payerReady(who) || sending}
+            onClick={() => void (ask === 'cancel' ? sendCancel(who, true) : sendReport(who, true))}
           >
-            예매 취소
+            {ask === 'cancel' ? '예매 취소' : '입금했어요'}
           </Button>
         </div>
       </Sheet>

@@ -34,3 +34,20 @@
   line-height: 1.5;
   word-break: keep-all;
 }
+
+/* 지난 공연을 올리는 중 — 예매를 열려다 잘못 누른 것이 아니어야 합니다 */
+.s10__past {
+  font-size: 12px; line-height: 1.75; color: var(--lui-sub);
+  background: var(--lui-box);
+  border-radius: 12px;
+  padding: 12px 13px;
+  word-break: keep-all;
+}
+.s10__past b { display: block; color: var(--lui-ink); font-size: 13px; margin-bottom: 4px; }
+
+/* 셋리스트 — 열아홉 곡까지 들어갑니다 */
+.s10__area { min-height: 160px; }
+.s10__hint {
+  font-size: 11.5px; line-height: 1.6; color: var(--lui-sub-2);
+  padding: 7px 2px 0; word-break: keep-all;
+}

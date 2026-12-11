@@ -14,15 +14,18 @@ import { useRemembered } from '../local/remember.ts'
 import { useRole } from '../auth/role.ts'
 import { DEMO } from '../demo.ts'
 import { subjectParticle, withParticle } from '../korean.ts'
+import { useRecruitPosts, useMyRecruitPosts, setRecruitOpen, deleteRecruit, type RecruitPost } from '../clubs/recruits.ts'
+import { getMembership } from '../auth/membership.ts'
 import type { ReceivedProposal } from '../../mocks/bandyLight.ts'
 import {
   myClub,
   receivedProposals,
-  recruitPosts,
   sentProposals,
   suggestedClubs,
 } from '../../mocks/bandyLight.ts'
 import './L2Clubs.css'
+
+const man = (n: number) => `${(n / 10000).toLocaleString('ko-KR')}만 원`
 
 /**
  * S25 함께 공연할 팀 — 모집 글과 제안.
@@ -99,82 +102,196 @@ const S25ClubOps = () => {
 export default S25ClubOps
 
 /* ── 팀 구해요 ──────────────────────────────────────── */
+
+/**
+ * 모집 글 한 장.
+ *
+ * 전에는 적어 둔 값을 그렸습니다. 운영에서 렉사·손아름 같은 없는
+ * 동아리가 「2팀 구해요」 하고 서 있었고, 제안을 보내면 아무 데도 가지
+ * 않았습니다. 그래서 치워 두고 「아직 길이 없습니다」 라고 적어 뒀는데 —
+ * 올리는 쪽(S5)도 아무 데도 안 올리고 있었으니 양쪽이 다 비어 있던
+ * 셈입니다. 이제 둘이 같은 것을 봅니다.
+ */
+const RecruitCard = ({
+  post,
+  mine,
+  onChanged,
+}: {
+  post: RecruitPost
+  /** 우리 글이면 고치기·닫기, 남의 글이면 제안하기 */
+  mine: boolean
+  onChanged: () => void
+}) => {
+  const navigate = useNavigate()
+  const { isManager } = useRole()
+  const [busy, setBusy] = useState(false)
+  const [asking, setAsking] = useState<'close' | 'delete' | null>(null)
+
+  const where =
+    post.venueKind === 'own'
+      ? post.venueName || '직접 잡은 공연장'
+      : '밴디 빈 날에서 연결'
+
+  return (
+    <div className="lui-card l2-post">
+      <div className="l2-post__head">
+        <span className="l2-post__avatar">{(post.clubName || '밴').slice(0, 1)}</span>
+        <span className="l2-post__who">
+          <span className="l2-post__club">{post.clubName || '이름 없는 동아리'}</span>
+          <span className="l2-post__clubsub">{post.university || '학교 없음'}</span>
+        </span>
+        <span className={`lui-pill${post.status === 'open' ? '' : ' lui-pill--soft'}`}>
+          {post.status === 'open' ? `${post.short}팀 더` : '닫음'}
+        </span>
+      </div>
+
+      <p className="l2-post__title">{post.title}</p>
+
+      <div className="l2-post__info">
+        <div className="l2-post__row">
+          <span className="l2-post__k">공연 예정</span>
+          <span className="l2-post__v">{post.when || '아직 안 정함'}</span>
+        </div>
+        <div className="l2-post__row">
+          <span className="l2-post__k">공연장</span>
+          <span className="l2-post__v">{where}</span>
+        </div>
+        <div className="l2-post__row">
+          <span className="l2-post__k">밴디 참가비</span>
+          <span className="l2-post__v l2-post__v--accent">팀당 {man(post.feePerTeam)}</span>
+        </div>
+        <div className="l2-post__row">
+          <span className="l2-post__k">모인 팀</span>
+          <span className="l2-post__joined">
+            <Dots filled={post.joined} total={post.need} />
+            <span className="l2-post__v">
+              {post.joined} / {post.need}팀
+            </span>
+          </span>
+        </div>
+      </div>
+
+      {post.about && <p className="l2-post__about">{post.about}</p>}
+
+      <div className="l2-post__actions">
+        {mine ? (
+          <>
+            <Button variant="ghost" disabled={busy} onClick={() => navigate(`${P.recruitNew}?id=${post.id}`)}>
+              고치기
+            </Button>
+            {post.status === 'open' ? (
+              <Button variant="ghost" disabled={busy} onClick={() => setAsking('close')}>
+                모집 닫기
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={() => {
+                  setBusy(true)
+                  void setRecruitOpen(post.id, true)
+                    .then(onChanged)
+                    .finally(() => setBusy(false))
+                }}
+              >
+                다시 열기
+              </Button>
+            )}
+            <Button variant="ghost" disabled={busy} onClick={() => setAsking('delete')}>
+              지우기
+            </Button>
+          </>
+        ) : (
+          isManager && (
+            <Button variant="ghost" onClick={() => navigate(P.chat(post.id))}>
+              제안 보내기
+            </Button>
+          )
+        )}
+      </div>
+
+      <Sheet
+        open={asking !== null}
+        title={asking === 'delete' ? '이 모집 글을 지울까요?' : '모집을 닫을까요?'}
+        onClose={() => setAsking(null)}
+      >
+        <p className="l2-sheet__text">
+          {asking === 'delete'
+            ? '글이 통째로 사라집니다. 제안을 보낸 동아리는 자기가 무엇에 제안했는지 못 보게 됩니다. 팀이 다 모인 것이면 지우지 말고 「모집 닫기」 를 눌러 주세요.'
+            : '목록에서 빠지고 더는 제안을 받지 않습니다. 글은 남아 있어서 언제든 다시 열 수 있어요.'}
+        </p>
+        <div className="l2-sheet__actions">
+          <Button variant="ghost" onClick={() => setAsking(null)}>
+            그대로 두기
+          </Button>
+          <Button
+            variant="danger"
+            disabled={busy}
+            onClick={() => {
+              const which = asking
+              setBusy(true)
+              const job = which === 'delete' ? deleteRecruit(post.id) : setRecruitOpen(post.id, false)
+              void job
+                .then(() => {
+                  setAsking(null)
+                  onChanged()
+                })
+                .finally(() => setBusy(false))
+            }}
+          >
+            {asking === 'delete' ? '지우기' : '모집 닫기'}
+          </Button>
+        </div>
+      </Sheet>
+    </div>
+  )
+}
+
 const RecruitTab = () => {
   const navigate = useNavigate()
   const { isManager } = useRole()
-  const posts = DEMO ? recruitPosts : []
+  const { posts, offline, loading, reload } = useRecruitPosts()
+  const { posts: ours, reload: reloadOurs } = useMyRecruitPosts()
+  const myClubId = getMembership()?.clubId ?? ''
   const suggest = DEMO ? suggestedClubs : []
+
+  const reloadBoth = () => {
+    void reload()
+    void reloadOurs()
+  }
+
+  /** 남이 올린 글 — 우리 글은 아래 「우리가 올린 글」 에 따로 섭니다 */
+  const others = (posts ?? []).filter((p) => p.clubId !== myClubId)
 
   return (
     <>
-      {/*
-        적어 둔 모집 글을 조건 없이 그리고 있었습니다. 운영에서 렉사·
-        손아름 같은 없는 동아리가 「2팀 구해요」 하고 서 있었고, 제안을
-        보내면 아무 데도 가지 않았습니다. 모집 글은 아직 서버에 길이
-        없습니다 — 없다고 말하는 편이 낫습니다.
-      */}
-      {!DEMO && posts.length === 0 && (
-        <p className="l2__empty">
-          아직 올라온 모집 글이 없어요. 아래에서 먼저 올려 보세요.
-        </p>
+      {loading && <p className="l2__empty">불러오는 중…</p>}
+      {/* 서버에 못 닿은 것과 글이 없는 것은 다른 일입니다. 같은 말로
+          적으면, 서버가 쉬는 동안 아무도 안 모집하는 줄 압니다 */}
+      {!loading && offline && (
+        <p className="l2__empty">지금 서버에 닿지 않아 모집 글을 불러오지 못했어요.</p>
       )}
+      {!loading && !offline && others.length === 0 && (
+        <p className="l2__empty">아직 다른 동아리가 올린 모집 글이 없어요.</p>
+      )}
+
       <div className="l2__posts">
-        {posts.map((post) => (
-          <div key={post.id} className="lui-card l2-post">
-            <div className="l2-post__head">
-              <span className="l2-post__avatar">{post.initial}</span>
-              <span className="l2-post__who">
-                <span className="l2-post__club">{post.club}</span>
-                <span className="l2-post__clubsub">{post.clubSub}</span>
-              </span>
-              <span className={`lui-pill${post.badgeAccent ? '' : ' lui-pill--soft'}`}>
-                {post.badge}
-              </span>
-            </div>
-
-            <p className="l2-post__title">
-              {post.titleLines.map((line, i) => (
-                <span key={line}>
-                  {i > 0 && <br />}
-                  {line}
-                </span>
-              ))}
-            </p>
-
-            <div className="l2-post__info">
-              {post.info.map((row) => (
-                <div key={row.k} className="l2-post__row">
-                  <span className="l2-post__k">{row.k}</span>
-                  <span className={`l2-post__v${row.accent ? ' l2-post__v--accent' : ''}`}>
-                    {row.v}
-                  </span>
-                </div>
-              ))}
-              <div className="l2-post__row">
-                <span className="l2-post__k">모인 팀</span>
-                <span className="l2-post__joined">
-                  <Dots filled={post.joined} total={post.need} />
-                  <span className="l2-post__v">
-                    {post.joined} / {post.need}팀
-                  </span>
-                </span>
-              </div>
-            </div>
-
-            <div className="l2-post__actions">
-              {/* 제안을 보내는 건 운영진 일입니다 */}
-              {isManager && (
-                <Button variant="ghost" onClick={() => navigate(P.chat(post.id))}>
-                  제안 보내기
-                </Button>
-              )}
-              <Button variant="ghost" onClick={() => navigate(P.proposal(post.id))}>
-                자세히
-              </Button>
-            </div>
-          </div>
+        {others.map((post) => (
+          <RecruitCard key={post.id} post={post} mine={false} onChanged={reloadBoth} />
         ))}
       </div>
+
+      {ours.length > 0 && (
+        <>
+          <div className="l2__gap-28" />
+          <SectionHeader title="우리가 올린 글" aside={String(ours.length)} />
+          <div className="l2__posts">
+            {ours.map((post) => (
+              <RecruitCard key={post.id} post={post} mine onChanged={reloadBoth} />
+            ))}
+          </div>
+        </>
+      )}
 
       {/*
         거리와 「작년 합동 이력」 은 적어 둔 값입니다. 셀 길이 아직
@@ -193,8 +310,11 @@ const RecruitTab = () => {
               <br />
               {club.lines[1]}
             </span>
-            <Button variant="ghost" onClick={() => navigate(P.club(club.name))}>
-              제안
+            {/* 단추에 「제안」 이라고 적어 놓고 동아리 페이지로 보냈습니다.
+                제안을 보내는 길은 모집 글(S5)뿐이라, 하는 일에 이름을
+                맞춥니다. id 도 이름이 아니라 동아리 id 를 씁니다 */}
+            <Button variant="ghost" onClick={() => navigate(P.club(club.id))}>
+              동아리 보기
             </Button>
           </div>
         ))}
@@ -471,8 +591,10 @@ const SentTab = () => {
       <button type="button" className="lui-card l2-more" onClick={() => navigate(P.search)}>
         <span className="l2-more__plus">+</span>
         <span className="l2-post__who">
-          <span className="l2-post__club">{sent.more?.title ?? '함께 공연할 팀 찾기'}</span>
-          <span className="l2-post__clubsub">{sent.more?.sub ?? '동아리를 찾아 제안을 보냅니다'}</span>
+          <span className="l2-post__club">{sent.more?.title ?? '다른 동아리 찾아보기'}</span>
+          <span className="l2-post__clubsub">
+            {sent.more?.sub ?? '등록된 동아리를 이름으로 찾습니다'}
+          </span>
         </span>
         <Icon name="chevron-right" size={18} className="l2-more__chev" />
       </button>

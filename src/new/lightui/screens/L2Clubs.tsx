@@ -73,15 +73,22 @@ const L2Clubs = () => {
    * 길은 아직 없어서, 지금은 이름과 「공연 준비 중」 까지만 참입니다.
    */
   const { following: followed } = useFollows()
-  const following = DEMO
-    ? clubFeed.following
-    : followed.map((c) => ({
-        id: c.clubId,
-        name: c.clubName,
-        initial: c.clubName.slice(0, 1),
-        sub: '',
-        next: null as (typeof clubFeed.following)[number]['next'] | null,
-      }))
+  const real = followed.map((c) => ({
+    id: c.clubId,
+    name: c.clubName,
+    initial: c.clubName.slice(0, 1),
+    sub: '',
+    next: null as (typeof clubFeed.following)[number]['next'] | null,
+  }))
+  /*
+    실제 팔로우가 **먼저**입니다.
+
+    데모면 적어 둔 세 곳을 그대로 세우고 있었습니다. 그래서 두 곳을
+    팔로우한 사람에게 마이는 「팔로우한 동아리 2곳」, 이 탭은 「3」 이라고
+    말했습니다 — 같은 것을 두 화면이 다르게 셌습니다. 적어 둔 세 곳은
+    팔로우가 하나도 없는 데모 화면을 채울 때만 씁니다.
+  */
+  const following = real.length > 0 || !DEMO ? real : clubFeed.following
 
   /* 공연이 잡힌 곳과 아직 없는 곳 — 그리는 크기가 다릅니다 */
   const withShow = following.filter((c) => c.next)
@@ -214,7 +221,7 @@ const L2Clubs = () => {
               아래 블록을 밀어내기만 합니다 */}
           {newsCount > 0 && (
             <>
-          <SectionHeader title="소식" aside={inClub ? '우리 · 찜한 동아리' : '찜한 동아리'} />
+          <SectionHeader title="소식" aside={inClub ? '우리 · 팔로우한 동아리' : '팔로우한 동아리'} />
           <div className="l2__gap-12" />
           {/*
             한마디를 올리는 칸은 여기 있었습니다. 뺐습니다.
@@ -268,7 +275,7 @@ const L2Clubs = () => {
                     <span
                       className={`l2-news__from${n.source === 'mine' ? ' l2-news__from--mine' : ''}`}
                     >
-                      {n.source === 'mine' ? '우리 동아리' : '찜한 동아리'}
+                      {n.source === 'mine' ? '우리 동아리' : '팔로우한 동아리'}
                     </span>
                     {n.club} · {n.at}
                   </span>
@@ -322,7 +329,12 @@ const L2Clubs = () => {
 
           <div className="l2__gap-26" />
           <SectionHeader
-            title="찜한 동아리"
+            /*
+              「찜한 동아리」 라고 적혀 있었습니다. 누르는 단추는 「팔로우」,
+              마이의 줄은 「팔로우한 동아리」 — 한 가지를 세 가지 말로
+              불렀습니다. 찜은 공연에만 씁니다.
+            */
+            title="팔로우한 동아리"
             aside={following.length > 0 ? String(following.length) : undefined}
           />
 

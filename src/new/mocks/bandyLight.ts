@@ -68,7 +68,14 @@ export interface ShowDetail {
   titleLines: [string, string]
   host: string
   info: { k: string; v: string }[]
-  lineup: { initial: string; name: string; sub: string }[]
+  /**
+   * 출연 팀. `id` 는 밴디에 등록된 동아리일 때만 있습니다.
+   *
+   * 전에는 이름만 있었고 화면이 그 이름을 동아리 id 로 써서 `/ui/club/노을`
+   * 로 갔습니다 — id 는 `slugify(학교-이름)` 이라 늘 「등록 전 동아리」 가
+   * 떴습니다. id 가 없으면 누를 수 없는 줄로 그립니다.
+   */
+  lineup: { id?: string; initial: string; name: string; sub: string }[]
   about: string[]
   venue: VenuePlace
   notice: string
@@ -92,10 +99,10 @@ export const showDetail: ShowDetail = {
     { k: '관람', v: '전체 관람가 · 스탠딩' },
   ],
   lineup: [
-    { initial: '멜', name: '멜로딕', sub: '광운대 · 3곡' },
-    { initial: '렉', name: '렉사', sub: '한양대 · 3곡' },
-    { initial: '하', name: '하모닉', sub: '삼육대 · 2곡' },
-    { initial: '손', name: '손아름', sub: '서울과기대 · 3곡' },
+    { id: 'melodic', initial: '멜', name: '멜로딕', sub: '광운대 · 3곡' },
+    { id: 'lexa', initial: '렉', name: '렉사', sub: '한양대 · 3곡' },
+    { id: 'harmonic', initial: '하', name: '하모닉', sub: '삼육대 · 2곡' },
+    { id: 'sonareum', initial: '손', name: '손아름', sub: '서울과기대 · 3곡' },
   ],
   about: [
     '겨울의 끝에서 들려주고 싶은 열한 곡을 모았습니다. 네 팀이 각자의 무대를 꾸미고, 마지막 한 곡은 모두 함께 섭니다.',
@@ -243,8 +250,8 @@ export const showDetails: Record<string, ShowDetail> = {
       { k: '관람', v: '전체 관람가 · 스탠딩' },
     ],
     lineup: [
-      { initial: '렉', name: '렉사', sub: '한양대 · 4곡' },
-      { initial: '멜', name: '멜로딕', sub: '광운대 · 4곡' },
+      { id: 'lexa', initial: '렉', name: '렉사', sub: '한양대 · 4곡' },
+      { id: 'melodic', initial: '멜', name: '멜로딕', sub: '광운대 · 4곡' },
     ],
     about: [
       '두 학교가 한 무대에 섭니다. 각자 네 곡씩 하고 마지막 한 곡은 같이 합니다.',
@@ -498,9 +505,10 @@ export const recruitPosts: RecruitPost[] = [
 ]
 
 export const suggestedClubs = [
-  { initial: '하', name: '하모닉', lines: ['같은 장르 · 3km', '올해 공연 4회'] },
-  { initial: '블', name: '블루노트', lines: ['작년 합동 이력', '올해 공연 2회'] },
-  { initial: '소', name: '소리울', lines: ['같은 장르 · 5km', '올해 공연 1회'] },
+  // id 는 knownClubs 와 같은 것입니다 — 이름을 id 로 쓰면 없는 동아리로 갑니다
+  { id: 'harmonic', initial: '하', name: '하모닉', lines: ['같은 장르 · 3km', '올해 공연 4회'] },
+  { id: 'bluenote', initial: '블', name: '블루노트', lines: ['작년 합동 이력', '올해 공연 2회'] },
+  { id: 'soriul', initial: '소', name: '소리울', lines: ['같은 장르 · 5km', '올해 공연 1회'] },
 ]
 
 /* ── S4 동아리 상세 ─────────────────────────────────── */
@@ -541,6 +549,14 @@ export const clubDetail = {
 /** 다음 공연이 아직 없는 동아리도, 인스타 계정이 없는 동아리도 있습니다 */
 export type ClubDetail = Omit<typeof clubDetail, 'upcoming' | 'instagram' | 'past'> & {
   upcoming: { id?: string; thumb: string; title: string; sub: string } | null
+  /**
+   * 다가오는 공연 **전부**. 서버에서 받을 때만 찹니다.
+   *
+   * 「다가오는 공연」 머리글이 `upcoming` 하나만 보고 1 또는 0 을
+   * 적었습니다. 이번 달에 셋을 올린 동아리도 「1」 이었고 그중 하나만
+   * 그려졌습니다 — 나머지 둘은 동아리 페이지에 없는 공연이었습니다.
+   */
+  upcomingAll?: { id?: string; thumb: string; title: string; sub: string }[]
   /** 서버에서 받은 지난 공연. 적어 둔 것에는 id 가 없습니다 */
   past: { id?: string; thumb?: string; title: string; sub: string }[]
   /** 인스타그램 계정 (@ 없이). 없으면 링크를 그리지 않습니다 */
@@ -848,7 +864,12 @@ export const sentProposals = {
         '이번 학기엔 자체 정기 공연 준비 중이라 어려울 것 같아요. 다음에 꼭 같이 해요!',
     },
   ] as SentAnswered[],
-  more: { title: '다른 동아리에 제안하기', sub: '장르와 거리로 추천해 드려요' },
+  /*
+    「다른 동아리에 제안하기 · 장르와 거리로 추천해 드려요」 였습니다.
+    누르면 검색 화면으로 갑니다 — 거기서는 제안을 보낼 수도, 장르와
+    거리로 추천받을 수도 없습니다. 하는 일에 맞춰 적습니다.
+  */
+  more: { title: '다른 동아리 찾아보기', sub: '등록된 동아리를 이름으로 찾습니다' },
   notice: '제안은 운영진만 보낼 수 있습니다. 부원 계정에는 이 탭이 보이지 않아요.',
 }
 
@@ -1046,14 +1067,12 @@ export const deposits = {
   expired: [
     { name: '양성은', amount: '16,000원', sub: '1매 · 11.18 지남', state: '자동 취소됨' },
   ] as DepositRow[],
-  expiredCount: '1건',
   /** 입금이 끝난 건 — 전체 35건 중 최근 것만 보여 줍니다 */
   paid: [
     { name: '정하늘', amount: '32,000원', sub: '2매 · 11.19 입금', state: '입금 완료' },
     { name: '오수민', amount: '16,000원', sub: '1매 · 11.19 입금', state: '입금 완료' },
     { name: '한지훈', amount: '48,000원', sub: '3매 · 11.18 입금', state: '입금 완료' },
   ] as DepositRow[],
-  paidMore: '최근 3건만 보여 줍니다',
   refunded: [
     { name: '서다인', amount: '16,000원', sub: '1매 · 11.17 환불', state: '환불 완료' },
   ] as DepositRow[],
@@ -1665,7 +1684,7 @@ export const notifications = {
    *
    *   ticket   예매한 사람에게만 (입금 확인, 공연 하루 전)
    *   manager  운영진에게만 (교류 제안, 지원 현황)
-   *   all      누구나 (찜한 동아리 소식, 주변 공연)
+   *   all      누구나 (팔로우한 동아리 소식, 주변 공연)
    *
    * 적어 두지 않으면 방금 관객으로 가입한 사람에게 「입금이 확인됐어요」 가
    * 뜹니다. 데모를 채우려고 넣은 줄이 실제 상태를 덮는 것이라, membership 의
@@ -1693,7 +1712,7 @@ export const notifications = {
     today: '오늘 온 알림이 없어요.',
     week: '이번 주에 온 알림이 없어요.',
     all: '아직 받은 알림이 없어요.',
-    allBody: '공연을 예매하거나 동아리를 찜해 두면 여기로 소식이 옵니다.',
+    allBody: '공연을 예매하거나 동아리를 팔로우해 두면 여기로 소식이 옵니다.',
   },
   settings: [
     { id: 'before', title: '공연 하루 전 알림', sub: '예매한 공연만', on: true, who: 'all' as const },
@@ -1712,11 +1731,13 @@ export const me = {
     { initial: '멜', name: '멜로딕', sub: '운영진 · 부원 18명', badge: '운영진' },
   ],
   joinClub: { initial: '+', title: '동아리 만들기 · 참여하기', sub: '코드로 참여할 수 있어요' },
-  booking: [
-    { title: '예매 내역', value: '12건' },
-    { title: '찜한 공연', value: '5' },
-    { title: '팔로우한 동아리', value: '8' },
-  ],
+  /*
+    「예매 내역 12건 · 찜한 공연 5 · 팔로우한 동아리 8」 이 여기 있었습니다.
+    마이 화면이 그 셋을 그대로 보여 줘서, 팔로우한 동아리가 둘인 사람에게도
+    0 이 떴습니다 (데모가 아니면 적어 둔 값을 0 으로 바꿔 보여 줬습니다).
+    이제 화면이 세 수를 직접 셉니다 (`screens/S14Me.tsx`) — 적어 둔 수를
+    남겨 두면 다음 사람이 다시 그것을 집습니다.
+  */
   settings: [
     { title: '알림 설정' },
     { title: '계좌 · 환불 정보' },
@@ -2241,7 +2262,7 @@ export const nearbyPeople = {
     },
   ],
   tapRow: { title: '휴대폰 맞대서 바로 연결', sub: '가까이 있는 사람과 · NFC' },
-  madeCount: '1',
+  /* 「오늘 남긴 연결」 수는 화면이 `made` 에서 셉니다 — 적어 둔 수를 지웠습니다 */
   made: [{ initial: '세', name: '세연', sub: '19:24 · 휴대폰 맞대서 연결', badge: '연결됨' }],
   notice: '연결은 이 공연에서만 보입니다. 서로 수락하면 다음 공연 알림으로 이어져요.',
 }
@@ -2256,18 +2277,23 @@ export const tapToConnect = {
 }
 
 /* ── P6 방명록 ──────────────────────────────────────── */
+/**
+ * 방명록 화면의 글자.
+ *
+ * `entries`·`count` 를 걷어냈습니다. 적어 둔 줄 셋이 「남겨진 말」 에 서
+ * 있어서, 내가 적은 것은 그 목록에 안 끼었고 아무 공연이나 열어도 세연·
+ * 유진이 같은 말을 남긴 것으로 보였습니다. 이제 서버에서 읽습니다
+ * (`shows/guestbook.ts`).
+ *
+ * `notice` 도 고쳤습니다 — 「끝난 뒤 48시간」 은 아무도 세지 않는
+ * 약속이었습니다. 실제로 막는 것은 「아직 안 연 공연(초안)에는 못
+ * 적는다」 하나입니다.
+ */
 export const guestbook = {
   title: '오늘 어땠어요?',
   lead: '남긴 말은 공연 페이지에 그대로 남습니다.',
   placeholder: '기억에 남는 순간을 적어 주세요',
-  maxLength: 200,
-  count: '24개',
-  entries: [
-    { initial: '세', name: '세연', at: '21:48', text: '마지막 곡 다 같이 부를 때 소름 돋았어요. 다음 공연도 꼭 올게요!' },
-    { initial: '익', name: '익명', at: '21:41', text: '베이스 소리 진짜 좋았습니다 ㅠㅠ' },
-    { initial: '유', name: '유진', at: '21:30', text: '오늘 처음 왔는데 옆자리 분이랑 밴드 얘기하다가 친해졌어요. 이런 거 좋네요.' },
-  ],
-  notice: '공연이 끝난 뒤 48시간 동안 쓸 수 있어요.',
+  notice: '적은 말은 이 공연을 보는 사람 모두에게 보입니다. 이름을 밝히지 않으려면 「익명」 을 골라 주세요.',
 }
 
 /* ── L2 동아리 탭 — 관객이 보는 것 ─────────────────── */
@@ -2282,11 +2308,11 @@ export const guestbook = {
  * 관객에게 이 탭은 「내가 따라다니는 밴드」 입니다.
  */
 export const clubFeed = {
-  emptyTitle: '아직 찜한 동아리가 없어요',
-  emptyBody: '공연에서 좋았던 밴드를 찜해 두면 다음 공연이 여기 먼저 뜹니다.',
+  emptyTitle: '아직 팔로우한 동아리가 없어요',
+  emptyBody: '공연에서 좋았던 밴드를 팔로우해 두면 다음 공연이 여기 먼저 뜹니다.',
   emptyCta: '동아리 둘러보기',
 
-  /** 찜한 동아리 — 다음 공연이 있으면 같이 */
+  /** 팔로우한 동아리 — 다음 공연이 있으면 같이 */
   following: [
     {
       id: 'melodic',
@@ -2311,7 +2337,7 @@ export const clubFeed = {
     },
   ],
 
-  /** 활동 소식 — 우리 동아리와 찜한 동아리에서 */
+  /** 활동 소식 — 우리 동아리와 팔로우한 동아리에서 */
   news: [
     {
       id: 'n1',
@@ -2345,7 +2371,7 @@ export const clubFeed = {
   /** 다음 공연이 없는 동아리 자리에 넣는 말 */
   noNext: '다음 공연 준비 중',
 
-  /** 추천 — 찜한 동아리와 함께 공연한 적 있는 곳부터 */
+  /** 추천 — 팔로우한 동아리와 함께 공연한 적 있는 곳부터 */
   suggestTitle: '이런 동아리는 어때요',
-  suggestNote: '찜한 동아리와 함께 섰던 곳입니다',
+  suggestNote: '팔로우한 동아리와 함께 섰던 곳입니다',
 }

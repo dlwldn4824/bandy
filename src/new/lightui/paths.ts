@@ -44,6 +44,13 @@ export const P = {
   deposit: (id: string) => `/ui/show/${id}/deposit`,   // D3
   ticket: (id: string) => `/ui/ticket/${id}`,          // D4
   tickets: '/ui/tickets',                               // S7
+  /**
+   * 찜한 공연 — 하트를 누른 것이 모이는 자리.
+   *
+   * 마이의 「찜한 공연」 줄은 여태 내 티켓으로 갔습니다. 찜은 공연 id 만
+   * 기기에 남고, 그것을 모아 보는 화면이 없었기 때문입니다 (S24).
+   */
+  likes: '/ui/likes',                                   // S24
   notifications: '/ui/notifications',                   // S8
   me: '/ui/me',                                         // S14
   /** 약관 · 개인정보 처리방침 · 환불 규정 — 스토어 심사에 반드시 필요합니다 */
@@ -68,8 +75,19 @@ export const P = {
   proposal: (id = '1') => `/ui/proposal/${id}`,         // S6
   chat: (id = '1') => `/ui/chat/${id}`,                 // S9
   showNew: '/ui/show/new',                              // S10
+  /**
+   * 이미 끝난 공연을 기록으로 올리는 길 — 같은 화면이 모양만 바꿉니다.
+   *
+   * 갓 들어온 동아리의 페이지는 그동안 해 온 공연이 하나도 없는 채로
+   * 시작합니다. 처음 보는 사람에게는 활동이 없는 동아리로 읽힙니다.
+   */
+  showPast: '/ui/show/new?past=1',
+  /** 올려 둔 공연의 정보를 고치기 — S10b */
+  showEdit: (id: string) => `/ui/show/${id}/edit`,
   /** 공연이 지금 어디쯤인지 — 초안·팀 모으는 중·예매 중·마감 */
   showStage: (id: string) => `/ui/show/${id}/stage`,   // S28
+  /** 이 공연을 누가 몇 장 예매했는지 — 운영진만 */
+  showGuests: (id: string) => `/ui/show/${id}/guests`, // S35
   run: (id: string) => `/ui/show/${id}/run`,            // S19 공연 당일 운영 (타임라인·공지)
   /** 입금 계좌 — 예매자가 돈을 보낼 곳. 없으면 예매를 못 엽니다 */
   bankAccount: '/ui/console/account',                   // S29

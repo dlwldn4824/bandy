@@ -126,7 +126,8 @@ const P4People = () => {
           </div>
 
           <div className="p4__gap-26" />
-          <SectionHeader title="오늘 남긴 연결" aside={np.madeCount} />
+          {/* 적어 둔 수(`madeCount`)를 보고 있었습니다 — 아래 목록에서 셉니다 */}
+          <SectionHeader title="오늘 남긴 연결" aside={String(np.made.length)} />
           <div className="lui-card p4__made">
             {np.made.map((row) => (
               <ListRow

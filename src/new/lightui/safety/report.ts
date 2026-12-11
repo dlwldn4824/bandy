@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { callSafety, hasAuthToken } from '../auth/bandyApi.ts'
 
 /**
  * 신고와 차단.
@@ -12,8 +13,14 @@ import { useSyncExternalStore } from 'react'
  * 하고, 되돌릴 수 있어야 하고, 어디서 차단했는지와 상관없이 앱 전체에
  * 적용돼야 합니다. 그래서 화면마다 상태를 들지 않고 여기 한 곳에 둡니다.
  *
- * MOCK: 지금은 이 기기에만 저장합니다. 실제로는 차단이 서버에 올라가야
- * 다른 기기에서도 같고, 신고가 운영자에게 닿습니다.
+ * **신고는 서버로 갑니다** (`/api/safety`). 전에는 기기에만 쌓였습니다 —
+ * 약관 제3조에 「신고가 들어오면 확인한 뒤 24시간 안에 조치합니다」 라고
+ * 적어 두고, 그 신고가 아무에게도 닿지 않았습니다. 운영자는 `S32Admin`
+ * 에서 봅니다.
+ *
+ * 차단은 아직 기기에만 있습니다. 차단은 **보는 쪽에서 거르는 일**이라
+ * 기기에 있어도 뜻이 있습니다 (다른 기기에서 같지 않은 건 남은 문제).
+ * 신고는 받을 사람이 있어야 뜻이 생겨서 그쪽을 먼저 이었습니다.
  */
 
 const BLOCK_KEY = 'bandy.lightui.blocked'
@@ -123,24 +130,47 @@ export function useBlocked() {
   }
 }
 
+/** 신고를 보낼 수 있는 상태인지 — 로그인한 사람만 보냅니다 */
+export function canReport(): boolean {
+  return hasAuthToken()
+}
+
 /**
  * 신고를 접수합니다.
  *
- * 약관에 "신고가 들어오면 24시간 안에 조치한다" 고 적어 뒀습니다. 그 약속을
- * 지키려면 신고가 운영자에게 닿아야 하는데, 지금은 기기에만 쌓입니다.
+ * 서버에 남기고, **보낸 것을 기기에도 적어 둡니다.** 기기 쪽은 「내가 이미
+ * 신고했다」 를 보여 주기 위한 것입니다 — 보낸 줄을 모르면 사람은 반응이
+ * 없다고 생각하고 같은 것을 또 신고합니다 (입장 처리에서 겪은 그 모양).
+ *
+ * 로그인을 요구하는 이유: 누가 보낸 신고인지 모르면 한 사람이 싫어하는
+ * 동아리를 수백 번 신고해도 가릴 수 없고, 그러면 운영자가 볼 목록이
+ * 쓸 수 없게 됩니다.
  */
-export function submitReport(r: Omit<Report, 'id' | 'at'>): Report {
+export async function submitReport(r: Omit<Report, 'id' | 'at'>): Promise<Report> {
   const report: Report = {
     ...r,
     id: `r-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     at: new Date().toISOString(),
   }
+
+  await callSafety('report', {
+    kind: r.kind,
+    targetId: r.targetId,
+    targetName: r.targetName,
+    reason: r.reason,
+    detail: r.detail ?? '',
+  })
+
   const all = read<Report>(REPORT_KEY)
   write(REPORT_KEY, [report, ...all])
-  // TODO: 서버로 보내야 합니다. 지금은 아무에게도 닿지 않습니다.
   return report
 }
 
+/** 이 기기에서 보낸 신고 — 「이미 신고했어요」 를 적을 때 씁니다 */
 export function getReports(): Report[] {
   return read<Report>(REPORT_KEY)
+}
+
+export function hasReported(targetId: string): boolean {
+  return getReports().some((r) => r.targetId === targetId)
 }

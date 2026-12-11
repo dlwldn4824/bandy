@@ -1,26 +1,91 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import Phone from '../components/Phone.tsx'
 import MoreMenu from '../components/MoreMenu.tsx'
 import TopBar from '../components/TopBar.tsx'
 import TabBar from '../components/TabBar.tsx'
+import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
 import { deposits as d, type DepositRow } from '../../mocks/bandyLight.ts'
 import { COPY, useTicketStates } from '../pay/ticketState.ts'
+import {
+  confirmPaid,
+  deskFailMessage,
+  markRefunded,
+  useDesk,
+  type DeskRow,
+  type DeskShow,
+} from '../pay/clubDesk.ts'
+import { forget } from '../local/outbox.ts'
 import { freshClub, useIsDemoClub } from '../clubs/owner.ts'
 import './S11Deposits.css'
 
-/** S11 입금 관리 (주최자) — Figma 214:2 */
+/**
+ * S11 입금 관리 (주최자) — Figma 214:2
+ *
+ * 확인한 목록이 `useState` 였습니다. 눌러도 서버는 모르고, 화면을 나가면
+ * 확인이 풀렸습니다. 예매자 티켓도 안 열렸습니다 — **돈이 걸린 자리에서
+ * 아무 일도 일어나지 않는 버튼**이었습니다.
+ *
+ * 지금은 셋 다 서버로 갑니다.
+ *
+ *   확인        `club-confirm-paid` — 통장을 보고 운영진이
+ *   확인 물리기  같은 동작의 `paid: false`. 잘못 누를 수 있는 자리입니다
+ *   환불 표시    `club-mark-refunded` — **밴디가 돈을 보내지는 않습니다.**
+ *               계좌이체라서 보내는 사람은 운영진이고, 여기는 표시입니다.
+ *               그 표시가 예매자 화면의 「환불 완료」 로 그대로 갑니다
+ *
+ * 환불 탭이 목록만 그리고 단추가 없었습니다. 그런데 예매자 화면은 「운영진이
+ * 확인한 뒤 돌려줍니다」 라고 약속합니다. 약속한 말과 되는 일이 맞아야 합니다.
+ */
+const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
+
+const mdhm = (ms: number | null) => {
+  if (!ms) return ''
+  const t = new Date(ms)
+  return `${t.getMonth() + 1}.${t.getDate()}`
+}
+
+/** 서버 줄을 화면 줄로 — 금액은 공연의 티켓값에서 셉니다 */
+function toRow(row: DeskRow, shows: DeskShow[]): DepositRow & { id: string; pending?: boolean } {
+  const price = shows.find((s) => s.id === row.eventId)?.price ?? 0
+  const when =
+    row.payState === 'refunded'
+      ? `${mdhm(row.refundedAt)} 환불`
+      : row.paidAt
+        ? `${mdhm(row.paidAt)} 입금`
+        : `${mdhm(row.createdAt)} 예매`
+  return {
+    id: row.id,
+    name: row.name,
+    // 티켓값이 0원인 공연도 있습니다. 모르는 금액을 지어내지 않습니다.
+    amount: price > 0 ? won(price * row.headcount) : `${row.headcount}매`,
+    sub: [`${row.headcount}매`, row.eventTitle, when].filter(Boolean).join(' · '),
+    reported: row.payState === 'reported',
+    state: COPY[row.payState].pill,
+    pending: row.pending,
+  }
+}
+
 const Row = ({
   row,
   line,
-  onConfirm,
+  act,
+  actLabel,
+  note,
   live,
+  pending,
 }: {
   row: DepositRow
   line?: boolean
-  onConfirm?: () => void
+  /** 이 줄에서 할 수 있는 일 — 없으면 상태 문구만 */
+  act?: () => void
+  actLabel?: string
+  /** 할 수 있는 일이 없는 까닭 */
+  note?: string
   /** 이 기기의 티켓과 묶인 줄 — 눌러서 실제로 열리는 유일한 줄입니다 */
   live?: boolean
+  /** 아직 서버에 못 올린 줄 */
+  pending?: boolean
 }) => (
   <div className={`s11-row${line ? ' s11-row--line' : ''}`}>
     <div className="s11-row__top">
@@ -29,17 +94,18 @@ const Row = ({
         {/* 입금 신고 = 예매자가 보냈다고 알린 건 (입금 대기와 구분) */}
         {row.reported && <span className="s11__reported">입금 신고</span>}
         {live && <span className="s11__live">이 기기</span>}
+        {pending && <span className="s11__live">아직 안 올라감</span>}
       </span>
       <span className="s11-row__amount">{row.amount}</span>
     </div>
     <div className="s11-row__bottom">
       <span className="s11-row__sub">{row.sub}</span>
-      {row.reported ? (
-        <button type="button" className="s11__confirm" onClick={onConfirm}>
-          확인
+      {act && actLabel ? (
+        <button type="button" className="s11__confirm" onClick={act}>
+          {actLabel}
         </button>
       ) : (
-        <span className="s11-row__state">{row.state}</span>
+        <span className="s11-row__state">{note ?? row.state}</span>
       )}
     </div>
   </div>
@@ -49,35 +115,66 @@ type FilterKey = (typeof d.filters)[number]['key']
 
 const S11Deposits = () => {
   const [filter, setFilter] = useState<FilterKey>('need')
-  const [confirmed, setConfirmed] = useState<string[]>([])
+  const [failed, setFailed] = useState('')
+  const { rows, shows, load, why, waiting, refused, reload } = useDesk()
   // 묶인 줄은 적어 둔 값이 아니라 티켓 상태에서 읽습니다.
   // 예매자가 「입금했어요」 를 누르면 여기 「입금 신고」 가 뜨고, 여기서
   // 확인을 누르면 저쪽 QR 이 열립니다 — 그게 수동 확인의 전부입니다.
   const { stateOf, confirm } = useTicketStates()
   // 적어 둔 42건은 멜로딕의 예매입니다 (clubs/owner.ts)
   const demo = useIsDemoClub()
-  const live = (demo ? d.needCheck : []).map((r) =>
+  /** 서버에 예매가 하나도 없을 때만 적어 둔 것을 보여 줍니다 */
+  const mock = demo && rows.length === 0
+
+  /** 한 번에 하나만 보냅니다 — 같은 줄을 두 번 누르는 일을 막습니다 */
+  const [busy, setBusy] = useState('')
+  const run = async (id: string, job: () => Promise<void>) => {
+    if (busy) return
+    setBusy(id)
+    setFailed('')
+    try {
+      await job()
+    } catch (e) {
+      setFailed(deskFailMessage(e))
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const server = useMemo(() => {
+    const need = rows.filter((r) => r.payState === 'waiting' || r.payState === 'reported')
+    const paid = rows.filter((r) => r.payState === 'confirmed' || r.payState === 'entered')
+    // 돌려줄 돈이 있는 것은 **확인했던 취소**입니다. 안 받은 돈은 돌려줄 것도 없습니다.
+    const refund = rows.filter(
+      (r) => r.payState === 'refunded' || (r.payState === 'cancelled' && r.paidAt),
+    )
+    return {
+      need: need.sort((a, b) => Number(b.payState === 'reported') - Number(a.payState === 'reported')),
+      paid,
+      refund,
+    }
+  }, [rows])
+
+  // 적어 둔 줄 — 서버에 예매가 없을 때만 (예전 화면 그대로)
+  const [confirmed, setConfirmed] = useState<string[]>([])
+  const mockLive = (mock ? d.needCheck : []).map((r) =>
     r.showId ? { ...r, reported: stateOf(r.showId) === 'reported', state: COPY[stateOf(r.showId)].pill } : r,
   )
-
-  const rows = live.filter((r) => !confirmed.includes(r.name) && r.state !== '입금 확인됨')
-  // 확인을 누르면 그만큼 「입금 완료」 쪽으로 옮겨 갑니다
-  const movedToPaid = live.filter((r) => confirmed.includes(r.name) || r.state === '입금 확인됨')
-  const refunded = demo ? d.refunded : []
-  const paid = demo
-    ? [
-        ...movedToPaid.map((r) => ({ ...r, reported: false, state: '입금 완료' })),
-        // 적어 둔 「입금 완료」 넷이 그대로 섰습니다. 운영진이 보면 돈이
-        // 들어온 줄 압니다 — 들어온 적이 없습니다.
-        ...(demo ? d.paid : []),
-      ]
+  const mockNeed = mockLive.filter((r) => !confirmed.includes(r.name) && r.state !== '입금 확인됨')
+  const mockMoved = mockLive.filter((r) => confirmed.includes(r.name) || r.state === '입금 확인됨')
+  const mockPaid = mock
+    ? [...mockMoved.map((r) => ({ ...r, reported: false, state: '입금 완료' })), ...d.paid]
     : []
+  const mockRefunded = mock ? d.refunded : []
 
   const counts: Record<FilterKey, number> = {
-    need: rows.length,
-    paid: demo ? d.done + movedToPaid.length : 0,
-    refund: demo ? d.refunded.length : 0,
+    need: mock ? mockNeed.length : server.need.length,
+    paid: mock ? d.done + mockMoved.length : server.paid.length,
+    refund: mock ? mockRefunded.length : server.refund.length,
   }
+  const total = mock
+    ? d.total
+    : rows.filter((r) => r.payState !== 'cancelled' && r.payState !== 'refunded').length
 
   return (
     <Phone>
@@ -97,10 +194,12 @@ const S11Deposits = () => {
       />
       <div className="lui-body">
         <div className="s11">
-          <p className="s11__line">{demo ? d.summaryLine : freshClub.deposits}</p>
+          <p className="s11__line">
+            {mock ? d.summaryLine : total > 0 ? `예매 ${total}건 중 ${counts.paid}건 입금 완료` : freshClub.deposits}
+          </p>
           <div className="s11__gap-6" />
           <p className="s11__big">
-            {demo ? d.done + movedToPaid.length : 0} <em>/ {demo ? d.total : 0}</em>
+            {counts.paid} <em>/ {total}</em>
           </p>
           <div className="s11__gap-18" />
           <div className="s11__filters">
@@ -117,55 +216,142 @@ const S11Deposits = () => {
             ))}
           </div>
 
+          {/* 지금 보고 있는 것이 서버 것인지 — 베껴 둔 것이면 그렇다고 말합니다 */}
+          {!mock && load === 'offline' && (
+            <>
+              <div className="s11__gap-18" />
+              <p className="s11__warn">
+                지금 연결이 안 돼서 마지막으로 받아 둔 목록을 보고 있어요. 확인은 연결된 뒤에
+                눌러 주세요.
+              </p>
+            </>
+          )}
+          {!mock && load === 'refused' && (
+            <>
+              <div className="s11__gap-18" />
+              <p className="s11__warn">{deskFailMessage(why)}</p>
+            </>
+          )}
+          {failed !== '' && (
+            <>
+              <div className="s11__gap-18" />
+              <p className="s11__warn">{failed}</p>
+            </>
+          )}
+          {waiting.length > 0 && (
+            <>
+              <div className="s11__gap-18" />
+              <p className="s11__warn">
+                아직 못 올린 것 {waiting.length}건이 있어요. 연결되면 저절로 올라갑니다.
+              </p>
+            </>
+          )}
+          {refused.map((p) => (
+            <div key={p.id} className="s11__refused">
+              <p className="s11__warn">{deskFailMessage(p.error)}</p>
+              <button type="button" className="s11__drop" onClick={() => forget(p.id)}>
+                목록에서 지우기
+              </button>
+            </div>
+          ))}
+
           <div className="s11__gap-24" />
 
           {filter === 'need' && (
             <>
               <div className="s11__sec">
                 <span className="s11__sec-title">확인 필요한 예매</span>
-                <span className="s11__sec-aside">예매순</span>
+                <span className="s11__sec-aside">신고한 사람 먼저</span>
               </div>
               <div className="s11__gap-6" />
-              {rows.length === 0 ? (
-                <p className="s11__empty">{demo ? d.empty.need : freshClub.depositsBody}</p>
-              ) : (
-                rows.map((row, i) => (
+              {counts.need === 0 ? (
+                <p className="s11__empty">{mock ? d.empty.need : freshClub.depositsBody}</p>
+              ) : mock ? (
+                mockNeed.map((row, i) => (
                   <Row
                     key={row.name}
                     row={row}
-                    line={i < rows.length - 1}
+                    line={i < mockNeed.length - 1}
                     live={Boolean(row.showId)}
-                    onConfirm={() => {
+                    actLabel="확인"
+                    act={() => {
                       if (row.showId) confirm(row.showId)
                       setConfirmed((prev) => [...prev, row.name])
                     }}
                   />
                 ))
+              ) : (
+                server.need.map((row, i) => {
+                  const view = toRow(row, shows)
+                  return (
+                    <Row
+                      key={row.id}
+                      row={view}
+                      pending={view.pending}
+                      line={i < server.need.length - 1}
+                      actLabel={busy === row.id ? '올리는 중' : '확인'}
+                      act={() => void run(row.id, () => confirmPaid(row.id, true))}
+                    />
+                  )
+                })
               )}
 
-              <div className="s11__gap-26" />
-              <div className="s11__sec">
-                <span className="s11__sec-title">기한이 지난 예매</span>
-                <span className="s11__sec-aside">{demo ? d.expiredCount : '0건'}</span>
-              </div>
-              <div className="s11__gap-6" />
-              {(demo ? d.expired : []).map((row) => (
-                <Row key={row.name} row={row} />
-              ))}
+              {mock && (
+                <>
+                  <div className="s11__gap-26" />
+                  {/* 적어 둔 「1건」 을 적고 있었습니다 — 아래 줄에서 셉니다 */}
+                  <div className="s11__sec">
+                    <span className="s11__sec-title">기한이 지난 예매</span>
+                    <span className="s11__sec-aside">{d.expired.length}건</span>
+                  </div>
+                  <div className="s11__gap-6" />
+                  {d.expired.map((row) => (
+                    <Row key={row.name} row={row} />
+                  ))}
+                </>
+              )}
             </>
           )}
 
           {filter === 'paid' && (
             <>
+              {/* 「최근 3건만 보여 줍니다」 라고 적혀 있었습니다. 세 건이라고
+                  말해 놓고 다섯 줄이 서는 날이 있었습니다 — 센 수를 적습니다 */}
               <div className="s11__sec">
                 <span className="s11__sec-title">입금이 끝난 예매</span>
-                <span className="s11__sec-aside">{d.paidMore}</span>
+                <span className="s11__sec-aside">
+                  {(mock ? mockPaid.length : server.paid.length)}건
+                </span>
               </div>
               <div className="s11__gap-6" />
-              {paid.length === 0 ? (
+              {counts.paid === 0 ? (
                 <p className="s11__empty">{d.empty.paid}</p>
+              ) : mock ? (
+                mockPaid.map((row, i) => <Row key={row.name} row={row} line={i < mockPaid.length - 1} />)
               ) : (
-                paid.map((row, i) => <Row key={row.name} row={row} line={i < paid.length - 1} />)
+                server.paid.map((row, i) => {
+                  const view = toRow(row, shows)
+                  return (
+                    <Row
+                      key={row.id}
+                      row={view}
+                      pending={view.pending}
+                      line={i < server.paid.length - 1}
+                      /* 이미 들어온 사람은 여기서 풀지 않습니다 — 입장을
+                         되돌리는 길은 입장 관리에 있습니다. 여기서 풀면
+                         들어와 있는 사람이 입금 전으로 돌아갑니다 */
+                      note={row.payState === 'entered' ? '입장함' : undefined}
+                      actLabel={
+                        row.payState === 'entered' ? undefined : busy === row.id ? '올리는 중' : '확인 물리기'
+                      }
+                      act={
+                        row.payState === 'entered'
+                          ? undefined
+                          : () => void run(row.id, () => confirmPaid(row.id, false))
+                      }
+                    />
+                  )
+                })
               )}
             </>
           )}
@@ -177,18 +363,44 @@ const S11Deposits = () => {
                 <span className="s11__sec-aside">{counts.refund}건</span>
               </div>
               <div className="s11__gap-6" />
-              {refunded.length === 0 ? (
+              <p className="s11__note">
+                돌려주는 돈은 운영진이 통장에서 직접 보냅니다. 밴디는 보냈다는 표시만
+                남기고, 그 표시가 예매자 화면에 「환불 완료」 로 보입니다.
+              </p>
+              <div className="s11__gap-6" />
+              {counts.refund === 0 ? (
                 <p className="s11__empty">{d.empty.refund}</p>
-              ) : (
-                refunded.map((row, i) => (
-                  <Row key={row.name} row={row} line={i < refunded.length - 1} />
+              ) : mock ? (
+                mockRefunded.map((row, i) => (
+                  <Row key={row.name} row={row} line={i < mockRefunded.length - 1} />
                 ))
+              ) : (
+                server.refund.map((row, i) => {
+                  const view = toRow(row, shows)
+                  const done = row.payState === 'refunded'
+                  return (
+                    <Row
+                      key={row.id}
+                      row={view}
+                      pending={view.pending}
+                      line={i < server.refund.length - 1}
+                      actLabel={
+                        busy === row.id ? '올리는 중' : done ? '표시 물리기' : '돌려줬다고 표시'
+                      }
+                      act={() => void run(row.id, () => markRefunded(row.id, !done))}
+                    />
+                  )
+                })
               )}
             </>
           )}
 
           <div className="s11__gap-22" />
           <p className="s11__note">{d.note}</p>
+          <div className="s11__gap-14" />
+          <Button variant="ghost" onClick={reload}>
+            목록 새로 받기
+          </Button>
         </div>
       </div>
       {/* 운영 화면의 집은 마이 > 운영입니다 — 들어온 길과 켜진 탭이 같아야 합니다 */}

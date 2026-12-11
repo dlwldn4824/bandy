@@ -12,6 +12,9 @@ import { useMembership } from '../auth/membership.ts'
  * 순간 사라져서, 같은 돈을 두 번 요청하게 됩니다 — 입장 처리에서 겪은
  * 것과 같은 모양입니다.
  *
+ * 거두는 길도 둡니다. 계좌를 잘못 적어 두고 요청했으면 고쳐서 다시
+ * 보낼 수 있어야 합니다 — 못 거두면 돈이 엉뚱한 곳으로 갑니다.
+ *
  * MOCK: 기기에만 저장합니다. 실제로는 정산 요청 문서가 생기고 밴디가 봅니다.
  */
 
@@ -67,8 +70,15 @@ export function useSettleRequest() {
       current = { ...current, [clubId]: new Date().toISOString() }
       publish()
     },
-    /** 밴디가 보냈거나 취소되면 — 지금은 쓰는 곳이 없습니다 */
-    clear() {
+    /**
+     * 요청을 거둬들입니다.
+     *
+     * 「지금은 쓰는 곳이 없습니다」 라고 적혀 있었고, 정말 부르는 곳이
+     * 없었습니다. 그래서 한 번 누르면 「요청했어요」 가 영원히 박혔고,
+     * 계좌를 잘못 적어 두고 요청했으면 고쳐서 다시 보낼 길이 없었습니다 —
+     * 돈이 엉뚱한 곳으로 갑니다. 밴디에는 문의 창구도 없습니다.
+     */
+    cancel() {
       const rest = { ...current }
       delete rest[clubId]
       current = rest

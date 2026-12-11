@@ -9,10 +9,11 @@ import SummaryBox from '../components/SummaryBox.tsx'
 import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
 import { getSession, saveSession } from '../auth/kakao.ts'
+import { getMembership } from '../auth/membership.ts'
+import { reserve, reserveFailMessage } from '../tickets/reservations.ts'
 import { booking } from '../../mocks/bandyLight.ts'
 import { useStage } from '../shows/stage.ts'
 import { usePublicShow } from '../shows/publicShow.ts'
-import { callEvents } from '../auth/bandyApi.ts'
 import { showFacts } from '../shows/showFacts.ts'
 import NotSelling from '../shows/NotSelling.tsx'
 import './D2Book.css'
@@ -47,7 +48,8 @@ const D2Book = () => {
    * 잠그는 것으로는 모자랍니다 — 링크·초대장·북마크는 버튼을 거치지 않고
    * 이 주소로 바로 들어옵니다. 어제 끝난 공연이 끝까지 팔리고 있었습니다.
    */
-  const { stage } = useStage(showId, showFacts(showId).at)
+  const { at } = showFacts(showId)
+  const { stage } = useStage(showId, at)
 
   /*
     가격은 **그 공연 것**을 씁니다.
@@ -76,6 +78,14 @@ const D2Book = () => {
   const [phone, setPhone] = useState(saved?.phone ?? '')
   const [depositor, setDepositor] = useState('')
   const [tried, setTried] = useState(false)
+  /**
+   * 보내는 중에는 버튼을 잠급니다. 돈이 걸린 자리라 두 번 눌러
+   * 두 건이 들어가면 운영진이 통장을 보고 사람을 찾아야 합니다.
+   * (서버도 한 공연 · 한 연락처 = 한 예약으로 받지만, 눌러도 아무
+   * 반응이 없으면 관객은 한 번 더 누릅니다.)
+   */
+  const [sending, setSending] = useState(false)
+  const [failed, setFailed] = useState('')
 
   // 입금자를 못 찾으면 자리를 확정할 수 없어서, 둘은 반드시 받습니다
   const digits = phone.replace(/\D/g, '')
@@ -87,9 +97,6 @@ const D2Book = () => {
   const fee = unitPrice > 0 ? tickets * booking.feePerTicket : 0
   const total = ticketTotal + addonTotal + fee
 
-  const [sending, setSending] = useState(false)
-  const [failed, setFailed] = useState('')
-
   /*
     머리글도 **그 공연 것**을 씁니다.
 
@@ -99,9 +106,7 @@ const D2Book = () => {
   */
   const show = load.state === 'found' ? load.show : null
   const headTitle = show ? show.title || show.clubName : ''
-  const headSub = show
-    ? [whenFrom(show.at), show.venue].filter(Boolean).join(' · ')
-    : ''
+  const headSub = show ? [whenFrom(show.at), show.venue].filter(Boolean).join(' · ') : ''
   const headPoster = show?.poster ?? ''
 
   // 자리를 정해 둔 공연만 남은 수를 말합니다 (capacity 가 0 이면 무제한)
@@ -263,63 +268,62 @@ const D2Book = () => {
             </button>
           </p>
         )}
-        {failed && <p className="d2__failed">{failed}</p>}
+        {/* 막힌 까닭은 그 자리에서 — 자리가 찼는지, 마감됐는지, 서버가
+            안 받았는지를 말해 줘야 다음에 할 일이 생깁니다 */}
+        {failed && (
+          <p className="d2__failed" role="alert">
+            {failed}
+          </p>
+        )}
         <Button
           block
           disabled={sending}
-          onClick={async () => {
+          onClick={() => {
             if (!ready) {
               setTried(true)
               return
             }
-            // 다음 예매에서 다시 적지 않도록 연락처를 남겨 둡니다
-            if (saved) saveSession({ ...saved, phone })
-
-            /*
-              예매를 **서버에 남깁니다.**
-
-              전에는 여기서 계좌 화면으로 넘어가기만 했습니다. 관객 화면에는
-              「예매했다」 고 떴는데 서버에는 아무것도 없어서, 운영진이 명단을
-              열면 비어 있었습니다. 공연 날 입구에서야 알게 되는 종류의
-              빈 칸입니다.
-
-              로그인은 안 봅니다 — 이름과 번호로 자리를 잡습니다. 그래야
-              포스터에 적은 「계정 없이 예매」 가 말이 됩니다.
-            */
-            setSending(true)
             setFailed('')
-            try {
-              const out = await callEvents<{ reservation?: unknown }>('reserve', {
-                eventId: showId,
-                name: name.trim(),
-                phone,
-                headcount: tickets,
+            setSending(true)
+            /**
+             * 예매를 **서버에 남깁니다.**
+             *
+             * 전에는 여기서 계좌 화면으로 넘어가기만 했습니다. 관객 화면에는
+             * 「예매했다」 고 떴는데 서버에는 아무것도 없어서, 운영진이 명단을
+             * 열면 비어 있었습니다. 공연 날 입구에서야 알게 되는 빈 칸입니다.
+             *
+             * 로그인은 안 봅니다 — 이름과 번호로 자리를 잡습니다. 그래야
+             * 포스터에 적은 「계정 없이 예매」 가 말이 됩니다.
+             *
+             * 부르는 자리를 `tickets/reservations.ts` 에 둡니다. 거기가
+             * 서버에 못 걸었을 때 기기 사본을 만들고(그리고 **올라간 척하지
+             * 않고**), 같은 예매를 두 번 보내지 않게 막는 자리입니다.
+             */
+            void reserve({
+              eventId: showId,
+              name: name.trim(),
+              phone,
+              headcount: tickets,
+              // 교류로 들어온 관객인지 세는 값입니다 (관객이 든 동아리)
+              sourceClubId: getMembership()?.clubId ?? '',
+              eventTitle: show?.title ?? '',
+              startsAt: at ? new Date(at).getTime() : 0,
+            })
+              .then(({ reservation }) => {
+                // 다음 예매에서 다시 적지 않도록 연락처를 남겨 둡니다
+                if (saved) saveSession({ ...saved, phone })
+                /*
+                  입금 화면에 **방금 잡은 자리**를 들고 갑니다. 금액과
+                  입금자명이 거기서 갈립니다 — 목으로 떨어지면 남의 금액과
+                  남의 이름을 보고 돈을 보내게 됩니다.
+                */
+                navigate(P.deposit(showId), { state: { reservation } })
               })
-              /*
-                입금 화면에 **방금 잡은 자리**를 들고 갑니다.
-
-                전에는 그 화면이 목을 읽었습니다 — 34,000원, 입금자명
-                이지우, 「멜로딕 단독 공연」. 노을 공연을 예매한 사람이
-                남의 이름과 남의 공연을 보고 돈을 보내게 됩니다.
-              */
-              navigate(P.deposit(showId), { state: { reservation: out.reservation } })
-            } catch (e) {
-              const code = e && typeof e === 'object' && 'code' in e ? String(e.code) : ''
-              setFailed(
-                code === 'sold_out'
-                  ? '방금 자리가 찼어요.'
-                  : code.startsWith('not_selling')
-                    ? '지금은 예매를 받지 않아요.'
-                    : code === 'rate_limited'
-                      ? '너무 자주 눌렀어요. 잠시 뒤에 다시 해 주세요.'
-                      : '예매를 남기지 못했어요. 잠시 뒤에 다시 해 주세요.',
-              )
-            } finally {
-              setSending(false)
-            }
+              .catch((e) => setFailed(reserveFailMessage(e)))
+              .finally(() => setSending(false))
           }}
         >
-          {sending ? '예매하는 중…' : `${won(total)} · 계좌 받기`}
+          {sending ? '예매를 보내고 있어요' : `${won(total)} · 계좌 받기`}
         </Button>
       </div>
     </Phone>

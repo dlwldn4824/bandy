@@ -24,6 +24,7 @@ import S5Recruit from './screens/S5Recruit.tsx'
 import S6Proposal from './screens/S6Proposal.tsx'
 import S9Chat from './screens/S9Chat.tsx'
 import S10ShowNew from './screens/S10ShowNew.tsx'
+import S10bShowEdit from './screens/S10bShowEdit.tsx'
 import S11Deposits from './screens/S11Deposits.tsx'
 import S13Settlement from './screens/S13Settlement.tsx'
 import L3Venue from './screens/L3Venue.tsx'
@@ -36,8 +37,10 @@ import S1cClubPick from './screens/S1cClubPick.tsx'
 import S1dClubSent from './screens/S1dClubSent.tsx'
 import S3Search from './screens/S3Search.tsx'
 import S7Tickets from './screens/S7Tickets.tsx'
+import S35Guests from './screens/S35Guests.tsx'
 import S8Notifications from './screens/S8Notifications.tsx'
 import S14Me from './screens/S14Me.tsx'
+import S24Likes from './screens/S24Likes.tsx'
 import S20Legal from './screens/S20Legal.tsx'
 import S21Email from './screens/S21Email.tsx'
 import S22Blocked from './screens/S22Blocked.tsx'
@@ -127,6 +130,16 @@ export const lightUiRoutes = [
         <S10ShowNew />
       </ManagerOnly>
     } />,
+  <Route key="ui-show-edit" path="/ui/show/:showId/edit" element={
+      <ManagerOnly title="공연 정보 수정" what="공연 정보 수정">
+        <S10bShowEdit />
+      </ManagerOnly>
+    } />,
+  <Route key="ui-show-guests" path="/ui/show/:showId/guests" element={
+      <ManagerOnly title="예매자" what="예매자 보기">
+        <S35Guests />
+      </ManagerOnly>
+    } />,
   <Route key="ui-run" path="/ui/show/:showId/run" element={
       <ManagerOnly title="공연 당일" what="공연 당일 운영">
         <S19Run />
@@ -178,6 +191,7 @@ export const lightUiRoutes = [
   <Route key="ui-kakao-return" path="/ui/auth/kakao" element={<S1cKakaoReturn />} />,
   <Route key="ui-search" path="/ui/search" element={<S3Search />} />,
   <Route key="ui-tickets" path="/ui/tickets" element={<S7Tickets />} />,
+  <Route key="ui-likes" path="/ui/likes" element={<S24Likes />} />,
   <Route key="ui-notis" path="/ui/notifications" element={<S8Notifications />} />,
   <Route key="ui-me" path="/ui/me" element={<S14Me />} />,
   <Route key="ui-invite" path="/ui/invite" element={<S15Invite />} />,
