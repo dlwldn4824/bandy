@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Phone from '../components/Phone'
 import TopBar from '../components/TopBar'
@@ -8,7 +8,7 @@ import { P } from '../paths'
 import { topicParticle } from '../korean.ts'
 import { findClubs, clubPlace, matchesCode, type KnownClub } from '../../mocks/auth'
 import { rememberClubJoin, claimClub, type ClaimResult } from '../auth/clubJoin'
-import { useClubDirectory } from '../clubs/directory.ts'
+import { useClubDirectoryLoad } from '../clubs/directory.ts'
 import { getSession } from '../auth/kakao.ts'
 import './S1cClubPick.css'
 
@@ -30,9 +30,15 @@ const S1cClubPick = () => {
   const [params] = useSearchParams()
   const school = params.get('school') ?? ''
 
-  const [query, setQuery] = useState('')
+  /**
+   * 등록 전 동아리 페이지에서 「우리 동아리예요」 를 누르고 오면 이름이 실려
+   * 옵니다. 거기서는 이름을 이미 알고 있는데, 받아 적게 하면 한 글자 차이로
+   * 다른 동아리가 생깁니다.
+   */
+  const [query, setQuery] = useState(params.get('name')?.trim() ?? '')
+  const nameInput = useRef<HTMLInputElement>(null)
   // 적어 둔 아홉 곳 + 서버에 올라간 동아리 (승인된 동아리가 여기로 들어옵니다)
-  const directory = useClubDirectory(school)
+  const { clubs: directory, loading } = useClubDirectoryLoad(school)
   const matches = useMemo(() => findClubs(school, query, directory), [school, query, directory])
   const typed = query.trim()
 
@@ -101,6 +107,7 @@ const S1cClubPick = () => {
           </p>
 
           <input
+            ref={nameInput}
             className="lui-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -169,13 +176,38 @@ const S1cClubPick = () => {
           {/* 만드는 길은 이름을 적어야 나타납니다. 그래서 목록에 뭔가 하나라도
               있으면, 거기 없는 동아리를 만들 수 있다는 말이 화면 어디에도
               없었습니다. 목록이 비었든 아니든 적으면 만들 수 있다고 합니다. */}
-          {!typed && (
-            <p className="s1c__empty">
-              {matches.length === 0
-                ? `${school ? `${school}에 ` : ''}등록된 동아리가 아직 없어요. 위에 동아리 이름을 적으면 새로 만들 수 있습니다.`
-                : '찾는 동아리가 없으면 위에 이름을 적어 새로 만들 수 있어요.'}
-            </p>
-          )}
+          {!typed &&
+            !loading &&
+            (matches.length === 0 && school ? (
+              /*
+                학교는 골랐는데 그 학교에 등록된 동아리가 하나도 없는 사람.
+
+                지금까지는 「등록된 동아리가 아직 없어요」 한 줄만 있었습니다.
+                누를 것이 없는 줄이라, 적을 칸이 바로 위에 있는데도 다 끝난
+                화면처럼 읽혔습니다 — 다른 학교 사람은 거기서 멈췄습니다.
+
+                「첫 번째」 만 내밀면 떠안는 일처럼 들립니다. 등록이 뭘 해
+                주는지 한 줄 같이 둡니다.
+              */
+              <div className="lui-card s1c-first">
+                <p className="s1c-first__title">
+                  <b>{school}</b>의 첫 번째 밴드가 되어 보시는 건 어떨까요?
+                </p>
+                <p className="s1c-first__body">
+                  등록해 두면 공연과 교류 기록이 동아리 페이지에 쌓입니다. 뒤에 들어오는
+                  부원도 여기서 우리 동아리를 찾습니다.
+                </p>
+                <Button variant="ghost" onClick={() => nameInput.current?.focus()}>
+                  동아리 이름 적기
+                </Button>
+              </div>
+            ) : (
+              <p className="s1c__empty">
+                {matches.length === 0
+                  ? '등록된 동아리가 아직 없어요. 위에 동아리 이름을 적으면 새로 만들 수 있습니다.'
+                  : '찾는 동아리가 없으면 위에 이름을 적어 새로 만들 수 있어요.'}
+              </p>
+            ))}
 
           {/* 코드처럼 생긴 것을 적었는데 아무것도 안 나오면, 그건 새 동아리를
               만들려는 게 아니라 코드를 잘못 적은 것입니다. 「ZZZZ99 새로
