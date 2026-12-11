@@ -29,7 +29,9 @@ import './L2Clubs.css'
  */
 const L2Clubs = () => {
   const navigate = useNavigate()
-  const { membership, inClub, isManager } = useMembership()
+  const { membership, memberships, inClub, isManager, switchMembership } = useMembership()
+  // 동아리만. 공연장 소속은 이 탭이 다루는 것이 아닙니다
+  const myClubs = memberships.filter((m) => m.kind === 'club')
   /**
    * 한마디 — 소식은 읽기만 할 수 있었습니다.
    * 글쓰기 화면을 따로 만들면 아무도 안 쓰니 목록 바로 위에 한 줄 칸을 둡니다.
@@ -80,25 +82,39 @@ const L2Clubs = () => {
           {/* 동아리에 든 사람에게만 — 관객에게는 운영 자리를 아예 안 그립니다.
               「운영진만 할 수 있어요」 를 띄우는 것보다 낫습니다. 가입 입구에서
               이미 고르고 들어온 사람들이라서요. */}
-          {inClub && membership && (
+          {inClub && myClubs.length > 0 && (
             <>
               <div className="l2__gap-14" />
-              {/* 하나뿐인 「내 것」 이라 유일하게 어두운 덩어리로 둡니다 —
-                  아래 블록들과 섞이지 않게. */}
-              <DarkCard>
+              {/*
+                동아리 **전부** 를 그립니다.
+
+                전에는 보고 있는 하나만 그렸습니다. 두 동아리의 운영진인
+                사람에게는 나머지가 아예 없는 것처럼 보였고, 바꾸는 길은
+                공연 관리 안에만 있어서 찾을 수가 없었습니다.
+
+                고르면 보고 있는 동아리도 그쪽으로 바뀝니다. 안 그러면
+                아래 「함께 공연할 팀 구하기」 가 방금 누른 동아리가 아니라
+                엉뚱한 쪽으로 갑니다.
+              */}
+              {myClubs.map((m) => (
+              <DarkCard key={m.clubId}>
                 <button
                   type="button"
                   className="lui-darkcard__hit"
-                  onClick={() => navigate(P.club(membership.clubId))}
+                  onClick={() => {
+                    switchMembership(m.clubId)
+                    navigate(P.club(m.clubId))
+                  }}
                 >
                   <span className="lui-darkcard__head">
                     <span className="lui-darkcard__avatar">
-                      {membership.clubName.slice(0, 1)}
+                      {m.clubName.slice(0, 1)}
                     </span>
                     <span className="lui-darkcard__main">
-                      <span className="lui-darkcard__name">{membership.clubName}</span>
+                      <span className="lui-darkcard__name">{m.clubName}</span>
                       <span className="lui-darkcard__sub">
-                        {isManager ? '운영진' : '부원'} · 우리 동아리
+                        {m.role === 'manager' ? '운영진' : '부원'}
+                        {m.clubId === membership?.clubId ? ' · 보고 있는 동아리' : ''}
                       </span>
                     </span>
                     <Icon name="chevron-right" size={18} className="lui-darkcard__chev" />
@@ -129,13 +145,16 @@ const L2Clubs = () => {
                   </>
                 )}
 
-                {isManager && (
+                {m.role === 'manager' && (
                   <>
                     <span className="lui-darkcard__line" />
                     <button
                       type="button"
                       className="lui-darkcard__foot lui-darkcard__hit"
-                      onClick={() => navigate(P.clubOps)}
+                      onClick={() => {
+                        switchMembership(m.clubId)
+                        navigate(P.clubOps)
+                      }}
                     >
                       <span className="lui-darkcard__foot-text">
                         <span className="lui-darkcard__strong">함께 공연할 팀 구하기</span> · 모집 · 제안
@@ -145,6 +164,7 @@ const L2Clubs = () => {
                   </>
                 )}
               </DarkCard>
+              ))}
             </>
           )}
 
