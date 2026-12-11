@@ -227,6 +227,18 @@ export interface KnownClub {
    */
   members?: number
   since?: string
+  /**
+   * 올린 로고 주소 — 서버 목록에서 옵니다 (`serializeClub` 의 `logoUrl`).
+   *
+   * 동아리가 로고를 올렸는데 목록·내 동아리·팔로우한 동아리에는 이름
+   * 첫 글자만 떴습니다. 올린 사람은 올린 것이 아무 데도 안 보인다고
+   * 느낍니다. 없으면 빈 값이고, 그때는 화면이 첫 글자를 그립니다.
+   */
+  logo?: string
+  /** 올린 공연 수 — 추천 줄이 근거로 씁니다. 모르면 없습니다 */
+  events?: number
+  /** 갈래 (band · dance …). 서버 값 그대로 */
+  category?: string
 }
 
 /**

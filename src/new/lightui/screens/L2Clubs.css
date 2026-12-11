@@ -179,7 +179,9 @@
   justify-content: center;
   font-size: 11px;
   font-weight: 700;
+  overflow: hidden;
 }
+.l2-fav__badge img { width: 100%; height: 100%; object-fit: cover; }
 .l2-fav__name { font-size: 13.5px; font-weight: 700; color: var(--lui-ink); }
 .l2-fav__when { font-size: 11.5px; color: var(--lui-sub); }
 
@@ -259,7 +261,9 @@
   background: var(--lui-tint);
   display: flex; align-items: center; justify-content: center;
   font-size: 17px; font-weight: 800; color: var(--lui-accent);
+  overflow: hidden;
 }
+.l2-sug__avatar img { width: 100%; height: 100%; object-fit: cover; }
 .l2-sug__who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .l2-sug__name { font-size: 14.5px; font-weight: 700; color: var(--lui-ink); letter-spacing: -0.1px; }
 .l2-sug__sub { font-size: 11px; color: var(--lui-sub-2); }
@@ -372,7 +376,9 @@
   color: #fff;
   font-size: 12px;
   font-weight: 700;
+  overflow: hidden;
 }
+.l2-mini__avatar img { width: 100%; height: 100%; object-fit: cover; }
 .l2-mini__name {
   font-size: 13px;
   font-weight: 600;

@@ -21,6 +21,7 @@ import { clubIdParts, handleOf, useClubDetail } from '../clubs/detail.ts'
 import { getSession } from '../auth/kakao.ts'
 import { useFollows } from '../clubs/follows.ts'
 import { agoText, useClubNews, WORD_MAX } from '../clubs/news.ts'
+import Face from '../components/Face'
 import './S4Club.css'
 
 /** S4 동아리 상세 — Figma 207:2 */
@@ -302,7 +303,8 @@ const S4Club = () => {
 
         <div className="s4__body">
           <div className="s4__avatar">
-            {c.logo ? <img src={c.logo} alt="" /> : c.initial}
+            {/* 로고가 깨졌을 때 머리글자로 돌아가는 일을 Face 가 합니다 */}
+            <Face initial={c.initial} src={c.logo} />
           </div>
           <div className="s4__gap-14" />
           <h1 className="s4__name">{c.name}</h1>

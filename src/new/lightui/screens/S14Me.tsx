@@ -22,6 +22,8 @@ import { useFollows } from '../clubs/follows.ts'
 import { useLikes } from '../likes.ts'
 import { useMyReservations } from '../tickets/reservations.ts'
 import { isDemoUser } from '../clubs/owner.ts'
+import { useClubLogos } from '../clubs/logos.ts'
+import InviteSheet from '../clubs/InviteSheet.tsx'
 import { myTickets } from '../../mocks/bandyLight.ts'
 import { membersCopy } from '../../mocks/bandyLight.ts'
 import { me } from '../../mocks/bandyLight.ts'
@@ -140,6 +142,18 @@ const S14Me = () => {
     : []
   const ticketCount = myReservations.length + demoTickets.length
   const [delOpen, setDelOpen] = useState(false)
+  /** 동아리가 올린 로고 — 없으면 이름 첫 글자 (`clubs/logos.ts`) */
+  const logoOf = useClubLogos()
+  /**
+   * 참여 코드는 **부를 때** 꺼냅니다.
+   *
+   * 「멜로딕 · 운영진 · 참여 코드 MELOJHWY」 처럼 목록에 늘 떠 있었습니다.
+   * 코드는 부원을 받을 때 한 번 쓰는 값인데, 늘 보이면 어깨너머로도 보이고
+   * 화면을 찍어 올릴 때도 같이 나갑니다. 운영진에게만 「부원 부르기」 를
+   * 두고, 코드는 그 시트 안에 있습니다.
+   */
+  const [inviting, setInviting] = useState<string | null>(null)
+  const invitingClub = myClubs.find((m) => m.clubId === inviting) ?? null
   const { count: blockedCount } = useBlocked()
   const [soon, setSoon] = useState<{ title: string; text: string } | null>(null)
 
@@ -219,14 +233,26 @@ const S14Me = () => {
             {myClubs.map((m) => (
               <ListRow
                 key={m.clubId}
-                avatar={m.clubName.slice(0, 1)}
+                avatar={<Face initial={m.clubName.slice(0, 1)} src={logoOf(m.clubId)} />}
                 title={m.clubName}
-                sub={`${m.role === 'manager' ? '운영진' : '부원'} · 참여 코드 ${m.code}`}
+                sub={m.role === 'manager' ? '운영진' : '부원'}
                 slot={
-                  <span className="lui-pill lui-pill--lg">
-                    {m.role === 'manager' ? '운영진' : '부원'}
-                  </span>
+                  m.role === 'manager' ? (
+                    <button
+                      type="button"
+                      className="lui-pill lui-pill--lg lui-pill--outline"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setInviting(m.clubId)
+                      }}
+                    >
+                      부원 부르기
+                    </button>
+                  ) : (
+                    <span className="lui-pill lui-pill--lg">부원</span>
+                  )
                 }
+                slotInteractive
                 onClick={() => {
                   switchMembership(m.clubId)
                   navigate(P.club(m.clubId))
@@ -556,6 +582,15 @@ const S14Me = () => {
         </Button>
       </Sheet>
 
+      {invitingClub && (
+        <InviteSheet
+          clubId={invitingClub.clubId}
+          clubName={invitingClub.clubName}
+          code={invitingClub.code}
+          open={inviting !== null}
+          onClose={() => setInviting(null)}
+        />
+      )}
       <VerifyEmail open={verifying} onClose={() => setVerifying(false)} />
       <DeleteAccount open={delOpen} onClose={() => setDelOpen(false)} />
       <TabBar active="my" />
