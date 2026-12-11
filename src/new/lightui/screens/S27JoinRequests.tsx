@@ -27,6 +27,9 @@ const S27JoinRequests = () => {
   const { pending, done, accept, reject, mineId } = useJoinInbox()
   const { add } = useMembers()
   const [ask, setAsk] = useState<{ r: JoinRequest; to: 'accept' | 'reject' } | null>(null)
+  // 받을 때의 역할. 시트를 열 때마다 부원으로 돌아갑니다 — 한 번 운영진으로
+  // 받았다고 다음 사람까지 운영진이 되면 안 됩니다
+  const [asManager, setAsManager] = useState(false)
   /** 고른 까닭. 직접 쓰기면 own 에 들어갑니다 */
   const [why, setWhy] = useState<string | null>(null)
   const [own, setOwn] = useState('')
@@ -128,6 +131,29 @@ const S27JoinRequests = () => {
       >
         <p className="lui-menu__note">{ask?.to === 'accept' ? t.acceptBody : t.rejectBody}</p>
 
+        {/* 다음 집행부를 받는 것과 신입을 받는 것이 똑같이 생겼었습니다.
+            기본은 부원입니다 — 운영진은 눌러서 고르는 것입니다 */}
+        {ask?.to === 'accept' && (
+          <div className="s27__roles">
+            <button
+              type="button"
+              className={`s27-role${asManager ? '' : ' s27-role--on'}`}
+              onClick={() => setAsManager(false)}
+            >
+              <b>부원으로</b>
+              <span>공연과 부원 목록을 봅니다</span>
+            </button>
+            <button
+              type="button"
+              className={`s27-role${asManager ? ' s27-role--on' : ''}`}
+              onClick={() => setAsManager(true)}
+            >
+              <b>운영진으로</b>
+              <span>공연을 올리고 정산까지 합니다</span>
+            </button>
+          </div>
+        )}
+
         {ask?.to === 'reject' && (
           <div className="s27__reasons">
             {[...t.reasons, t.reasonOwn].map((r) => (
@@ -164,7 +190,7 @@ const S27JoinRequests = () => {
                 if (ask.r.id === mineId) {
                   // 신청한 사람이 곧 나라서 부원 목록에 또 세우지 않습니다
                 } else {
-                  accept(ask.r.id)
+                  accept(ask.r.id, asManager ? 'manager' : 'member')
                   // 받으면 바로 부원 목록에 섭니다 — 받았는데 어디에도 없으면 안 받은 것입니다
                   add({
                     id: ask.r.id,

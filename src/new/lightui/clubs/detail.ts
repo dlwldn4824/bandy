@@ -26,6 +26,8 @@ interface ServerClub {
   logoUrl?: string
   coverUrl?: string
   instagram?: string
+  followers?: number
+  followersCapped?: boolean
   connectionCount?: number
   eventCount?: number
 }
@@ -62,6 +64,8 @@ function toDetail(c: ServerClub): ClubDetail {
     // 센 값만 씁니다. 부원 수를 안 적은 동아리에 숫자를 지어내지 않습니다.
     stats: [
       { k: '부원', v: c.memberCount == null ? '—' : String(c.memberCount) },
+      // 팔로워는 서버에 쌓이기만 하고 아무 데도 안 보이던 값입니다
+      { k: '팔로워', v: c.followersCapped ? '999+' : String(c.followers ?? 0) },
       { k: '올해 공연', v: String(c.eventCount ?? 0) },
       { k: '교류 동아리', v: String(c.connectionCount ?? 0) },
     ],

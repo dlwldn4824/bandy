@@ -593,7 +593,15 @@ async function handleDecide(db, body, uid) {
   await ref.update({ state, reason, decidedAt, decidedBy: uid })
 
   if (state === 'approved') {
-    // 역할은 언제나 부원입니다 — 운영진은 기존 운영진이 따로 올립니다
+    /*
+      받는 쪽이 역할을 고릅니다. 전에는 무조건 부원이라, 다음 집행부를
+      받을 때도 「받기 → 부원 관리에서 올리기」 두 번을 거쳐야 했고
+      화면에는 그 차이가 어디에도 안 보였습니다.
+
+      고르지 않으면 부원입니다. 운영진으로 받는 것은 그 동아리 운영진만
+      할 수 있는데, 바로 위 requireManager 가 이미 그걸 봤습니다.
+    */
+    const role = body.role === 'manager' ? 'manager' : 'member'
     await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(req.clubId, req.userId)).set({
       clubId: req.clubId,
       clubName: req.clubName || '',
@@ -602,7 +610,7 @@ async function handleDecide(db, body, uid) {
       initial: req.userInitial || '',
       school: req.school || '',
       kind: 'club',
-      role: 'member',
+      role,
       joinedAt: Date.now(),
     })
   }

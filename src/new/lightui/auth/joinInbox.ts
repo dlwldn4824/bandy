@@ -185,10 +185,20 @@ export function useJoinInbox() {
   const joined = mine && mine.kind === 'join' && !mine.server
   const all = [...fromApi, ...(joined ? [localRow(mine)] : []), ...mock]
 
-  const serverDecide = (id: string, state: 'approved' | 'rejected', reason?: string) => {
+  const serverDecide = (
+    id: string,
+    state: 'approved' | 'rejected',
+    reason?: string,
+    role?: 'manager' | 'member',
+  ) => {
     const done = async () => {
       try {
-        await callJoins('decide', { requestId: id, state, ...(reason ? { reason } : {}) })
+        await callJoins('decide', {
+          requestId: id,
+          state,
+          ...(reason ? { reason } : {}),
+          ...(role ? { role } : {}),
+        })
         await hydrateInbox(clubId)
       } catch (e) {
         if (e instanceof NoServerError) return
@@ -208,8 +218,12 @@ export function useJoinInbox() {
     mineId: joined ? mine.id : null,
     pending: all.filter((r) => r.state === 'pending'),
     done: all.filter((r) => r.state !== 'pending'),
-    accept(id: string) {
-      if (serverIds.has(id)) return serverDecide(id, 'approved')
+    /**
+     * 받을 때 역할을 고릅니다. 전에는 무조건 부원이라, 다음 집행부를
+     * 받는 것과 신입을 받는 것이 화면에서 똑같아 보였습니다.
+     */
+    accept(id: string, role: 'manager' | 'member' = 'member') {
+      if (serverIds.has(id)) return serverDecide(id, 'approved', undefined, role)
       set(id, { state: 'approved' })
       // 서버 줄이 아니면 내 신청일 수 있습니다 — 그쪽도 맞춰 둡니다
       void hydrateClubJoin()

@@ -21,6 +21,7 @@ import {
   verifyManageCode,
 } from './bandyCore.js'
 import { SEED_CLUBS, SEED_EVENTS, SEED_CONNECTIONS } from './bandySeedData.js'
+import { CLUB_FOLLOWS_COLLECTION } from './clubJoinsApi.js'
 
 const PUBLIC_ACTIONS = new Set(['list', 'get', 'categories'])
 const CLUB_ACTIONS = new Set(['verify-code', 'update-profile'])
@@ -148,6 +149,23 @@ async function handleGet(db, body) {
   if (!snap.exists) return { status: 404, json: { ok: false, error: 'club_not_found' } }
 
   const club = serializeClub(snap.id, snap.data())
+
+  /*
+    팔로워 수. 쌓이기만 하고 아무도 못 보던 값입니다.
+
+    .count() 는 쓰지 않습니다 — 지수가 필요해서, 안 깔면 운영에서만
+    조용히 터집니다. 세는 윗값을 둡니다. 동아리 하나가 천 명을 넘으면
+    「999+」 로 적습니다. 그만큼 모았으면 정확한 수보다 그 사실이
+    중요합니다.
+  */
+  const FOLLOW_CAP = 1000
+  const followSnap = await db
+    .collection(CLUB_FOLLOWS_COLLECTION)
+    .where('clubId', '==', id)
+    .limit(FOLLOW_CAP)
+    .get()
+  club.followers = followSnap.size
+  club.followersCapped = followSnap.size >= FOLLOW_CAP
 
   const eventsSnap = await db
     .collection(CLUB_EVENTS_COLLECTION)
