@@ -19,7 +19,6 @@ import { handleOf, useClubDetail } from '../clubs/detail.ts'
 import { useFollows } from '../clubs/follows.ts'
 import { agoText, useClubNews, WORD_MAX } from '../clubs/news.ts'
 import './S4Club.css'
-import './L2Clubs.css'
 
 /** S4 동아리 상세 — Figma 207:2 */
 const S4Club = () => {
@@ -40,14 +39,34 @@ const S4Club = () => {
    * 페이지를 열면 거기에도 「공연 관리」 가 떴고, 눌러 보면 자기 동아리
    * 콘솔이 열렸습니다. 남의 집 문에 우리 집 열쇠가 걸려 있었습니다.
    */
-  const { membership, memberships } = useMembership()
+  const { membership, memberships, switchMembership } = useMembership()
   const manages = membership?.kind === 'club' && membership.role === 'manager'
-  const myClub = manages && membership.clubId === clubId
-  /* 부원도 한마디는 올립니다 — 운영진만의 일이 아닙니다 */
-  const mySeat = memberships.find((m) => m.clubId === clubId)
+  /*
+    「내가 운영하는 동아리인가」 는 보고 있는 동아리가 아니라 **소속**으로
+    봅니다. 두 동아리의 운영진인데 한쪽 페이지를 열면, 보고 있는 쪽이
+    아니라는 이유로 관리 길이 사라졌습니다.
+  */
+  const myClub = !!memberships.find((m) => m.clubId === clubId && m.role === 'manager')
+  /*
+    소식을 올리는 것은 **운영진**입니다 — 동아리 꾸미기와 같습니다.
+    동아리 이름으로 나가는 글이라 아무나 올리면 누가 올린 것인지
+    동아리도 읽는 사람도 알 수가 없습니다. 부원은 읽습니다.
+  */
+  const mySeat = memberships.find((m) => m.clubId === clubId && m.role === 'manager')
+  /*
+    운영 화면(꾸미기·모집·공연 관리)은 「보고 있는 동아리」 를 봅니다.
+    두 동아리의 운영진이 한쪽 페이지에서 눌렀을 때 다른 쪽이 열리면
+    안 되므로, 들어가기 전에 이 동아리로 맞춰 둡니다.
+  */
+  const enterOps = (to: string) => {
+    switchMembership(clubId)
+    navigate(to)
+  }
+
   const { forClub, post } = useClubNews()
   const words = forClub(clubId)
   const [word, setWord] = useState('')
+  const [writing, setWriting] = useState(false)
   const link = `${window.location.origin}${P.club(clubId)}`
 
   const { isFollowing, toggle, busy, signedIn } = useFollows()
@@ -140,8 +159,21 @@ const S4Club = () => {
                 // 우리 동아리를 보고 있는 운영진에게는 관리로 가는 길을 먼저 둡니다
                 ...(myClub
                   ? [
-                      { label: '동아리 꾸미기', sub: '사진 · 소개 · 링크', to: P.clubProfile },
-                      { label: '공연 관리', sub: '입금 · 입장 · 정산', to: P.console },
+                      {
+                        label: '동아리 꾸미기',
+                        sub: '사진 · 소개 · 링크',
+                        onSelect: () => enterOps(P.clubProfile),
+                      },
+                      {
+                        label: '함께 공연할 팀 구하기',
+                        sub: '모집 · 제안',
+                        onSelect: () => enterOps(P.clubOps),
+                      },
+                      {
+                        label: '공연 관리',
+                        sub: '입금 · 입장 · 정산',
+                        onSelect: () => enterOps(P.console),
+                      },
                     ]
                   : [{ label: '대화 열기', to: P.chat('melodic') }]),
                 {
@@ -261,37 +293,72 @@ const S4Club = () => {
             <>
               <div className="s4__gap-26" />
               <SectionHeader title="소식" aside={words.length ? String(words.length) : undefined} />
+              {/*
+                말풍선을 올린 동그라미.
+
+                네모난 입력칸을 두면 「글을 쓰라」 는 뜻이 되고, 그러면
+                아무도 안 씁니다. 동아리 얼굴 위에 말풍선 하나만 띄워 두면
+                한 줄이면 된다는 게 보입니다.
+
+                누르기 전에는 입력칸을 안 그립니다 — 화면에 깜빡이는 칸이
+                있으면 지금 뭔가 적어야 할 것 같습니다.
+              */}
               {mySeat && (
-                <div className="l2-say">
-                  <span className="l2-say__avatar">{mySeat.clubName.slice(0, 1)}</span>
-                  <input
-                    className="l2-say__input"
-                    value={word}
-                    onChange={(e) => setWord(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && word.trim()) {
-                        post(word, mySeat)
-                        setWord('')
-                      }
-                    }}
-                    placeholder="한마디 — 오늘 합주 끝, 셋리스트 올림…"
-                    maxLength={WORD_MAX}
-                  />
-                  {word.trim() !== '' && (
-                    <button
-                      type="button"
-                      className="l2-say__go"
-                      onClick={() => {
-                        post(word, mySeat)
-                        setWord('')
-                      }}
+                <div className="s4-note">
+                  <button
+                    type="button"
+                    className="s4-note__hit"
+                    onClick={() => setWriting(true)}
+                    aria-label="한마디 남기기"
+                  >
+                    <span
+                      className={`s4-note__bubble${words[0] && !writing ? '' : ' s4-note__bubble--empty'}`}
                     >
-                      올리기
-                    </button>
+                      {words[0] && !writing ? words[0].text : '한마디 남기기'}
+                    </span>
+                    <span className="s4-note__avatar">{mySeat.clubName.slice(0, 1)}</span>
+                  </button>
+
+                  {writing && (
+                    <div className="s4-note__write">
+                      <input
+                        className="s4-note__input"
+                        autoFocus
+                        value={word}
+                        onChange={(e) => setWord(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && word.trim()) {
+                            post(word, mySeat)
+                            setWord('')
+                            setWriting(false)
+                          }
+                          if (e.key === 'Escape') {
+                            setWord('')
+                            setWriting(false)
+                          }
+                        }}
+                        placeholder="오늘 합주 끝, 셋리스트 올림…"
+                        maxLength={WORD_MAX}
+                      />
+                      <button
+                        type="button"
+                        className="s4-note__go"
+                        disabled={!word.trim()}
+                        onClick={() => {
+                          post(word, mySeat)
+                          setWord('')
+                          setWriting(false)
+                        }}
+                      >
+                        올리기
+                      </button>
+                    </div>
                   )}
                 </div>
               )}
-              {words.map((w) => (
+
+              {/* 맨 앞 한 줄은 말풍선이 이미 들고 있습니다 */}
+              {words.slice(mySeat && words[0] && !writing ? 1 : 0).map((w) => (
                 <div key={w.id} className="s4__word">
                   <p className="s4__word-text">{w.text}</p>
                   <span className="s4__word-at">{agoText(w.at)}</span>

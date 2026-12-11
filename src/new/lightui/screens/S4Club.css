@@ -215,3 +215,98 @@
   font-size: 12px;
   color: var(--lui-fg-dim, #999);
 }
+
+/* ─────────── 한마디 — 동아리 얼굴 위에 말풍선 ───────────
+   네모난 입력칸은 「글을 쓰라」 는 뜻이 되고, 그러면 아무도 안 씁니다.
+   말풍선 하나면 한 줄이면 된다는 게 보입니다. */
+.s4-note { padding: 4px 0 2px; }
+
+.s4-note__hit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  width: 92px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.s4-note__bubble {
+  position: relative;
+  max-width: 92px;
+  margin-bottom: -6px;
+  padding: 7px 11px;
+  border-radius: 14px;
+  background: var(--lui-bg-soft, #f4f4f5);
+  color: var(--lui-fg, #111);
+  font-size: 11px;
+  line-height: 1.35;
+  text-align: center;
+  /* 두 줄까지. 더 길면 말풍선이 얼굴보다 커집니다 */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-all;
+  z-index: 1;
+}
+.s4-note__bubble--empty { color: var(--lui-fg-dim, #999); }
+
+/* 꼬리 — 작은 동그라미 둘이 얼굴 쪽으로 내려갑니다 */
+.s4-note__bubble::after,
+.s4-note__bubble::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  border-radius: 50%;
+  background: var(--lui-bg-soft, #f4f4f5);
+}
+.s4-note__bubble::after { bottom: -5px; width: 7px; height: 7px; }
+.s4-note__bubble::before { bottom: -10px; left: 11px; width: 4px; height: 4px; }
+
+.s4-note__avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--lui-fg, #111);
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.s4-note__write {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.s4-note__input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--lui-line, #ececec);
+  border-radius: 999px;
+  background: var(--lui-bg, #fff);
+  color: var(--lui-fg, #111);
+  font-size: 14px;
+}
+.s4-note__input:focus { outline: none; border-color: var(--lui-fg, #111); }
+.s4-note__go {
+  flex: none;
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--lui-fg, #111);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.s4-note__go:disabled { opacity: 0.35; cursor: default; }

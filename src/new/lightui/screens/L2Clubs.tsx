@@ -56,6 +56,10 @@ const L2Clubs = () => {
         next: null as (typeof clubFeed.following)[number]['next'] | null,
       }))
 
+  /* 공연이 잡힌 곳과 아직 없는 곳 — 그리는 크기가 다릅니다 */
+  const withShow = following.filter((c) => c.next)
+  const noShow = following.filter((c) => !c.next)
+
   // 「같은 장르 · 3km」 를 목에 적어 두는 대신 사실에서 계산합니다.
   // 근거가 모자라면 이유를 지어내지 않고 「아직 아는 게 적어서」 라고 말합니다.
   // 추천은 적어 둔 동아리 아홉 곳을 밑감으로 씁니다 — 데모에서만 섭니다.
@@ -95,8 +99,9 @@ const L2Clubs = () => {
                 보였습니다. 한 상자에 줄로 쌓습니다 — 여러 곳에 들어 있어도
                 내 자리는 하나입니다.
 
-                운영 줄은 그 동아리 줄 바로 밑에 답니다 — 운영진인 곳에만.
-                부원으로 든 곳은 이름 줄만 쌓입니다.
+                이름 줄만 쌓습니다. 「함께 공연할 팀 구하기」 는 동아리마다
+                똑같은 줄이 하나씩 붙어 같은 말이 반복됐습니다. 동아리
+                안으로 넣었습니다 — 동아리 꾸미기와 같은 자리입니다.
               */}
               <DarkCard>
                 {myClubs.map((m, i) => (
@@ -122,25 +127,6 @@ const L2Clubs = () => {
                       </span>
                     </button>
 
-                    {/* 그 동아리의 것입니다. 운영진인 곳에만 답니다 */}
-                    {m.role === 'manager' && (
-                      <>
-                        <span className="lui-darkcard__line" />
-                        <button
-                          type="button"
-                          className="lui-darkcard__foot lui-darkcard__hit"
-                          onClick={() => {
-                            switchMembership(m.clubId)
-                            navigate(P.clubOps)
-                          }}
-                        >
-                          <span className="lui-darkcard__foot-text">
-                            <span className="lui-darkcard__strong">함께 공연할 팀 구하기</span> · 모집 · 제안
-                          </span>
-                          <Icon name="chevron-right" size={18} className="lui-darkcard__chev" />
-                        </button>
-                      </>
-                    )}
                   </Fragment>
                 ))}
 
@@ -286,30 +272,56 @@ const L2Clubs = () => {
               </Button>
             </div>
           ) : (
-            /* 홈의 공연 줄과 같은 가로 흐름 — 다음 공연 포스터가 주인공입니다 */
-            <div className="l2__fav">
-              {following.map((club) => (
-                <button
-                  key={club.id}
-                  type="button"
-                  className="l2-fav"
-                  onClick={() => navigate(P.club(club.id))}
-                >
-                  <span className={`l2-fav__poster${club.next ? '' : ' l2-fav__poster--none'}`}>
-                    {club.next?.poster ? (
-                      <img src={club.next.poster} alt="" />
-                    ) : (
-                      <span className="l2-fav__soon">{clubFeed.noNext}</span>
-                    )}
-                    <span className="l2-fav__badge">{club.initial}</span>
-                  </span>
-                  <span className="l2-fav__name">{club.name}</span>
-                  <span className="l2-fav__when">
-                    {club.next ? `${club.next.when.split(' ')[0]} · ${club.next.venue}` : club.sub}
-                  </span>
-                </button>
-              ))}
-            </div>
+            /*
+              포스터는 **공연이 있을 때만** 세웁니다.
+
+              전에는 공연이 없어도 같은 크기의 빈 칸을 세우고 「다음 공연
+              준비 중」 이라고 적었습니다. 포스터 자리는 이 줄에서 제일 큰
+              자리인데, 거기에 아무것도 없다는 말이 들어앉아 있었습니다.
+              찜한 곳이 늘수록 빈 칸만 늘어납니다.
+
+              공연이 있는 곳은 포스터로, 없는 곳은 이름만 작게 — 찜한
+              것을 확인하는 데는 그것으로 충분합니다.
+            */
+            <>
+              {withShow.length > 0 && (
+                <div className="l2__fav">
+                  {withShow.map((club) => (
+                    <button
+                      key={club.id}
+                      type="button"
+                      className="l2-fav"
+                      onClick={() => navigate(P.club(club.id))}
+                    >
+                      <span className="l2-fav__poster">
+                        {club.next?.poster ? <img src={club.next.poster} alt="" /> : null}
+                        <span className="l2-fav__badge">{club.initial}</span>
+                      </span>
+                      <span className="l2-fav__name">{club.name}</span>
+                      <span className="l2-fav__when">
+                        {club.next ? `${club.next.when.split(' ')[0]} · ${club.next.venue}` : club.sub}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {noShow.length > 0 && (
+                <div className="l2__favmini">
+                  {noShow.map((club) => (
+                    <button
+                      key={club.id}
+                      type="button"
+                      className="l2-mini"
+                      onClick={() => navigate(P.club(club.id))}
+                    >
+                      <span className="l2-mini__avatar">{club.initial}</span>
+                      <span className="l2-mini__name">{club.name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
           )}
 
 

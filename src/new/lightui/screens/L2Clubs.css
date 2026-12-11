@@ -338,3 +338,40 @@
 
 /* 탭 바로 밑에 머리글이 붙어 있었습니다 */
 .lui-utabs + * { margin-top: 6px; }
+
+/* 공연이 아직 없는 찜한 동아리 — 포스터 자리를 비워 두지 않고 이름만 작게.
+   빈 포스터 칸은 이 줄에서 제일 큰 자리를 「없다」 는 말로 채웁니다 */
+.l2__favmini {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 2px 0;
+}
+.l2-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px 7px 7px;
+  border: 1px solid var(--lui-line, #ececec);
+  border-radius: 999px;
+  background: var(--lui-bg, #fff);
+  cursor: pointer;
+}
+.l2-mini__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--lui-fg, #111);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.l2-mini__name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lui-fg, #111);
+  white-space: nowrap;
+}
