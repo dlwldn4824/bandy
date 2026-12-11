@@ -77,7 +77,7 @@ const FOLLOW_LIMIT = 300
  * 누가 무엇을 했는지 아무도 모릅니다. 집행부 크기(회장·부회장·총무·기획·
  * 회계)보다 넉넉하게 두되, 무제한은 아닙니다.
  */
-import { readUser, saveUser } from './userRecord.js'
+import { readUser, saveUser, verifyMyEmail } from './userRecord.js'
 
 export const MANAGER_LIMIT = 10
 
@@ -85,6 +85,7 @@ const USER_ACTIONS = new Set([
   // 내 프로필 — 전에는 브라우저 안에만 있어서 기록을 지우면 사라졌습니다
   'me',
   'me-save',
+  'me-verify-email',
   'claim',
   'create',
   'profile',
@@ -110,6 +111,9 @@ const ADMIN_ACTIONS = new Set(['admin-verifications'])
 
 /** 메일을 보내거나 문서를 만드는 길 — 세어 둡니다 */
 const COSTLY_ACTIONS = new Set([
+  // 틀린 코드를 무제한으로 넣어 보지 못하게. 안쪽에도 다섯 번 제한이
+  // 있지만, 주소를 바꿔 가며 부르는 길은 그것만으로 안 막힙니다
+  'me-verify-email',
   'follow',
   'claim',
   'create',
@@ -1155,6 +1159,9 @@ export async function handleClubJoinsRequest(req, res) {
         break
       case 'me-save':
         result = { status: 200, json: { ok: true, user: await saveUser(db, uid, body) } }
+        break
+      case 'me-verify-email':
+        result = await verifyMyEmail(db, uid, body)
         break
       case 'verify-school-send':
         result = await handleVerifySchoolSend(db, body, uid)
