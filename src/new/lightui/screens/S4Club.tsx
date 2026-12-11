@@ -14,6 +14,9 @@ import { useRole } from '../auth/role.ts'
 import { copyLink, shareBySms } from '../share/share.ts'
 import ReportMenu from '../safety/ReportMenu.tsx'
 import { clubFor, clubNotFound } from '../../mocks/bandyLight.ts'
+import { DEMO } from '../demo.ts'
+import { useClubDetail } from '../clubs/detail.ts'
+import { useFollows } from '../clubs/follows.ts'
 import './S4Club.css'
 
 /** S4 동아리 상세 — Figma 207:2 */
@@ -22,11 +25,37 @@ const S4Club = () => {
   const [reporting, setReporting] = useState(false)
   const goBack = useGoBack()
   const { isManager } = useRole()
-  const [following, setFollowing] = useState(false)
   const { clubId = 'melodic' } = useParams()
-  // 동아리마다 다른 화면입니다 — 예전에는 어느 동아리를 눌러도 멜로딕이 나왔습니다
-  const c = clubFor(clubId)
   const link = `${window.location.origin}${P.club(clubId)}`
+
+  const { isFollowing, toggle, busy, signedIn } = useFollows()
+  const following = isFollowing(clubId)
+
+  /**
+   * 서버에 등록된 동아리를 먼저 봅니다.
+   *
+   * 적어 둔 아홉 곳만 알고 있었습니다. 그래서 실제로 등록한 동아리를
+   * 누르면 「아직 밴디에 등록하지 않은 동아리예요」 가 떴습니다 — 등록한
+   * 사람이 자기 동아리를 보고 그 말을 들었습니다.
+   */
+  const load = useClubDetail(clubId)
+  const c = load.state === 'found' ? load.club : DEMO ? clubFor(clubId) : undefined
+
+  // 아직 물어보는 중입니다. 여기서 「등록 전」 이라고 말하면, 맞는 동아리도
+  // 한 번은 없다고 했다가 뒤늦게 바뀝니다.
+  if (load.state === 'loading' && !c) {
+    return (
+      <Phone>
+        <TopBar title="동아리" />
+        <div className="lui-body">
+          <div className="s4-none">
+            <p className="s4-none__body">불러오는 중…</p>
+          </div>
+        </div>
+        <TabBar active="club" />
+      </Phone>
+    )
+  }
 
   // 밴디에 아직 등록하지 않은 동아리 — 없는 정보를 지어내지 않고 그렇다고 말합니다
   if (!c) {
@@ -56,8 +85,17 @@ const S4Club = () => {
   return (
     <Phone>
       <div className="lui-body">
-        <div className="s4__hero">
-          <img src={c.cover} alt="" />
+        <div className={`s4__hero${c.cover ? '' : ' s4__hero--plain'}`}>
+          {/* 표지를 올리는 길이 아직 없습니다. src 를 빈 값으로 두면 브라우저가
+              페이지를 한 번 더 받아 갑니다 — 아예 안 그립니다. 적어 둔 포스터
+              벽을 깔면 남의 공연 포스터가 이 동아리 것처럼 보입니다. */}
+          {c.cover ? (
+            <img src={c.cover} alt="" />
+          ) : (
+            <span className="s4__hero-mark" aria-hidden>
+              {c.initial}
+            </span>
+          )}
           <button type="button" className="s4__round" onClick={() => goBack()} aria-label="뒤로">
             <Icon name="chevron-left" size={20} />
           </button>
@@ -139,7 +177,16 @@ const S4Club = () => {
             <Button
               variant={following ? 'ghost' : 'primary'}
               aria-pressed={following}
-              onClick={() => setFollowing((v) => !v)}
+              disabled={busy === clubId}
+              onClick={() => {
+                // 화면 안에서만 색이 바뀌고 있었습니다. 나갔다 오면 없었고,
+                // 눌린 적이 없는 것과 구별이 안 됐습니다.
+                if (!signedIn) {
+                  navigate(P.start())
+                  return
+                }
+                void toggle(clubId, c.name)
+              }}
             >
               {following ? '팔로잉' : '팔로우'}
             </Button>
@@ -151,9 +198,14 @@ const S4Club = () => {
             )}
           </div>
 
-          <div className="s4__gap-26" />
-          <SectionHeader title="소개" />
-          <p className="s4__about">{c.about}</p>
+          {/* 소개를 아직 안 적은 동아리에 머리글만 떠 있었습니다 */}
+          {c.about ? (
+            <>
+              <div className="s4__gap-26" />
+              <SectionHeader title="소개" />
+              <p className="s4__about">{c.about}</p>
+            </>
+          ) : null}
 
           <div className="s4__gap-26" />
           <SectionHeader title="다가오는 공연" aside={c.upcoming ? '1' : '0'} />

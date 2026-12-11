@@ -33,9 +33,17 @@ const Phone = ({ children, className }: PhoneProps) => {
       {/* 배포된 곳에서 ?demo=1 로 켜 둔 동안에는 그렇다고 적습니다.
           적어 두지 않으면, 보여 주려고 켠 것을 보고 「공연이 42건이나
           올라와 있네」 라고 읽습니다. */}
+      {/* 얇은 회색 한 줄이었습니다. 그래서 켜 놓은 걸 모르고 「목 데이터가
+          다시 살아났다」 고 읽었습니다. 켜져 있는 동안은 눈에 걸려야 합니다. */}
       {DEMO_IS_LOUD && (
         <div className="lui-demobar">
-          적어 둔 데이터로 보는 중 · <a href="?demo=0">끄기</a>
+          <span className="lui-demobar__dot" aria-hidden />
+          <span className="lui-demobar__text">
+            <b>데모</b> — 보이는 공연·동아리·숫자는 실제 데이터가 아닙니다
+          </span>
+          <a className="lui-demobar__off" href="?demo=0">
+            끄기
+          </a>
         </div>
       )}
       {children}

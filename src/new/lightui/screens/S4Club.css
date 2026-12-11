@@ -89,3 +89,18 @@
   font-weight: 600;
   text-decoration: none;
 }
+
+/* 표지 사진이 없는 동아리 — 머리글자만 큼직하게 */
+.s4__hero--plain {
+  background: linear-gradient(160deg, #2a2c33 0%, #15161a 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.s4__hero-mark {
+  font-size: 56px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: rgba(255, 255, 255, 0.22);
+  user-select: none;
+}
