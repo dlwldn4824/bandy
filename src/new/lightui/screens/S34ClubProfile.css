@@ -88,12 +88,15 @@
 /* 대표 영상 걸기 */
 .s34__videos { margin-top: 16px; }
 .s34__hint { font-size: 12px; color: var(--lui-sub, #8a8f98); line-height: 1.6; margin: 5px 0 10px; word-break: keep-all; }
-.s34__vlist { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
-.s34-v { display: flex; align-items: center; gap: 9px; }
+.s34__vlist { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; min-width: 0; }
+/* min-width 를 안 주면 제목 칸이 줄을 오른쪽으로 밀어내서 × 가 화면
+   밖으로 나갑니다 */
+.s34-v { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .s34-v__thumb { width: 72px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: var(--lui-soft, #f6f6f8); flex: none; }
 .s34-v__title {
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
+  width: 0;
   border: 1.5px solid var(--lui-line, #ededf0);
   border-radius: 10px;
   padding: 9px 11px;
