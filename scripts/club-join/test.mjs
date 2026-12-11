@@ -295,5 +295,104 @@ const one = after.data.reservations?.[0]
 if (one && one.payState !== 'cancelled') { console.log('  ✗ 취소가 payState 에 안 적혔습니다:', one.payState); fails++ }
 else console.log('  취소도 두 칸에 같이')
 
+
+console.log('\n── 14. 계정 삭제 ──')
+/**
+ * 전에는 삭제가 화면에서 로그아웃하는 것뿐이었습니다. 서버에는 소속·
+ * 팔로우·예매가 그대로 남았습니다. 여기서 보는 것은 둘입니다 —
+ * **혼자 만든 동아리는 같이 지워지는가**, **부원이 있으면 남는가.**
+ */
+
+// 혼자 만든 동아리. 부원이 나 하나라 넘겨줄 사람이 없습니다.
+const E = 'kakao_solo_owner'
+const tokenE = issueSessionToken(E)
+const solo = check('E 가 혼자 동아리를 등록', await call(tokenE, 'claim', { clubName: '혼자밴드', school: '혼자대', userName: '혼자', userInitial: '혼' }), 200)
+const soloId = solo.data.membership.clubId
+await call(tokenE, 'me-save', { nickname: '혼자', school: '혼자대', onboarded: true })
+await callEv(tokenE, 'club-upsert-event', { clubId: soloId, title: '혼자 공연', startsAt: Date.now() + 10 * 86400000 })
+await callEv(tokenE, 'club-upsert-event', { clubId: soloId, title: '혼자 공연 둘', startsAt: Date.now() + 20 * 86400000 })
+await call(tokenE, 'follow', { clubId, clubName: '테스트동아리' })
+// 남이 그 동아리를 챔하고, 참여 신청도 보내 뒀습니다
+await call(tokenC, 'follow', { clubId: soloId, clubName: '혼자밴드' })
+await call(tokenC, 'create', { kind: 'join', clubId: soloId, clubName: '혼자밴드', school: '혼자대', userName: '부원', userInitial: '부' })
+
+const mineBefore = await callEv(tokenE, 'list', { clubId: soloId })
+if (mineBefore.data.events?.length !== 2) { console.log('  ✗ 지우기 전 공연이 2건이어야 하는데', mineBefore.data.events?.length); fails++ }
+
+const pre = check('삭제 전에 미리 보기', await call(tokenE, 'delete-account-preview'), 200)
+console.log('  →', JSON.stringify(pre.data.preview))
+const going = pre.data.preview.clubsRemoved
+if (going?.length !== 1 || going[0].clubId !== soloId) { console.log('  ✗ 같이 지워질 동아리가 안 잡혔습니다'); fails++ }
+else if (going[0].eventCount !== 2) { console.log('  ✗ 공연 개수가 2개여야 하는데', going[0].eventCount); fails++ }
+else console.log(`  같이 지워짐: ${going[0].clubName} · 공연 ${going[0].eventCount}개`)
+if (pre.data.preview.follows !== 1) { console.log('  ✗ 팔로우 1곳이어야 하는데', pre.data.preview.follows); fails++ }
+
+check('E 가 계정을 지움', await call(tokenE, 'delete-account'), 200)
+
+check('지운 뒤 내 줄 (users)', await call(tokenE, 'me'), 200)
+const meGone = await call(tokenE, 'me')
+if (meGone.data.user !== null) { console.log('  ✗ users 줄이 남았습니다:', JSON.stringify(meGone.data.user)); fails++ }
+else console.log('  users 줄 지워짐')
+const mGone = await call(tokenE, 'membership')
+if (mGone.data.memberships?.length !== 0) { console.log('  ✗ 소속이 남았습니다:', mGone.data.memberships?.length); fails++ }
+else console.log('  소속 지워짐')
+const fGone = await call(tokenE, 'following')
+if (fGone.data.clubs?.length !== 0) { console.log('  ✗ 팔로우가 남았습니다:', fGone.data.clubs?.length); fails++ }
+else console.log('  팔로우 지워짐')
+
+// 동아리 문서가 정말 지워졌는지 — 같은 이름을 다시 등록할 수 있어야 합니다
+const G = 'kakao_rebuilder'
+const tokenG = issueSessionToken(G)
+const retaken = check('같은 이름을 다시 등록 (동아리 문서가 지워졌습니다)', await call(tokenG, 'claim', { clubName: '혼자밴드', school: '혼자대', userName: '새주인', userInitial: '새' }), 200)
+if (retaken.data.membership?.clubId !== soloId) { console.log('  ✗ 같은 자리가 아닙니다:', retaken.data.membership?.clubId); fails++ }
+const evGone = await callEv(tokenG, 'list', { clubId: soloId })
+if (evGone.data.events?.length !== 0) { console.log('  ✗ 공연이 남았습니다:', evGone.data.events?.length); fails++ }
+else console.log('  그 동아리의 공연도 같이 지워짐')
+const inboxGone = await call(tokenG, 'inbox', { clubId: soloId })
+if (inboxGone.data.requests?.length !== 0) { console.log('  ✗ 죽은 신청이 남았습니다:', inboxGone.data.requests?.length); fails++ }
+else console.log('  갈 곳 없는 신청도 같이 지워짐')
+const cFollows = await call(tokenC, 'following')
+if (cFollows.data.clubs?.some((x) => x.clubId === soloId)) { console.log('  ✗ 지워진 동아리를 아직 챔하고 있습니다'); fails++ }
+else console.log('  그 동아리를 챔한 기록도 같이 지워짐')
+
+console.log('  ── 부원이 있으면 동아리는 남습니다 ──')
+// C 는 「테스트동아리」 의 그냥 부원입니다. 운영진이 여럿 남아 있습니다.
+await callEv(null, 'reserve', { eventId: liveId, name: '부원', phone: '01077778888' })
+const preC = check('부원 C 의 미리 보기', await call(tokenC, 'delete-account-preview', { phone: '010-7777-8888' }), 200)
+console.log('  →', JSON.stringify(preC.data.preview))
+if (preC.data.preview.clubsRemoved?.length !== 0) { console.log('  ✗ 부원이 있는 동아리가 지워질 목록에 들었습니다'); fails++ }
+if (!preC.data.preview.clubsLeft?.some((x) => x.clubId === clubId)) { console.log('  ✗ 소속만 떼는 목록에 없습니다'); fails++ }
+if (preC.data.preview.reservationsRemoved !== 1) { console.log('  ✗ 지워질 예매가 1건이어야 하는데', preC.data.preview.reservationsRemoved); fails++ }
+
+check('C 가 계정을 지움', await call(tokenC, 'delete-account', { phone: '010-7777-8888' }), 200)
+check('동아리는 그대로 (이름이 아직 잡혀 있습니다)', await call(tokenG, 'claim', { clubName: '테스트동아리', school: '테스트대' }), 409)
+const roster = check('명단에서 C 만 빠짐', await call(tokenA, 'members', { clubId }), 200)
+if (roster.data.members?.some((x) => x.userId === C)) { console.log('  ✗ C 가 명단에 남았습니다'); fails++ }
+else console.log(`  남은 부원 ${roster.data.members?.length}명 — 동아리는 살아 있음`)
+const resGone = await callEv(null, 'my-reservations', { name: '부원', phone: '01077778888' })
+if (resGone.data.reservations?.length !== 0) { console.log('  ✗ 예매가 남았습니다:', resGone.data.reservations?.length); fails++ }
+else console.log('  아직 안 지난 공연의 예매는 지워짐')
+
+console.log('  ── 마지막 운영진인데 부원이 남아 있으면 ──')
+const H = 'kakao_last_manager'
+const I = 'kakao_only_member'
+const tokenH = issueSessionToken(H)
+const tokenI = issueSessionToken(I)
+const twoClub = await call(tokenH, 'claim', { clubName: '둘이밴드', school: '둘이대', userName: '운영', userInitial: '운' })
+const twoId = twoClub.data.membership.clubId
+await call(tokenI, 'create', { kind: 'join', clubId: twoId, clubName: '둘이밴드', school: '둘이대', userName: '부원', userInitial: '부' })
+const twoInbox = await call(tokenH, 'inbox', { clubId: twoId })
+await call(tokenH, 'decide', { requestId: twoInbox.data.requests.find((r) => r.state === 'pending').id, state: 'approved' })
+
+const preH = check('미리 보기가 먼저 알려 줌', await call(tokenH, 'delete-account-preview'), 200)
+if (preH.data.preview.handOverFirst?.length !== 1) { console.log('  ✗ 넘길 사람을 골라야 하는 동아리가 안 잡혔습니다'); fails++ }
+else console.log('  먼저 넘겨야 하는 동아리:', preH.data.preview.handOverFirst[0].clubName)
+check('넘기지 않고 지우면 막힘', await call(tokenH, 'delete-account'), 409)
+check('운영을 넘기고 나감', await call(tokenH, 'hand-over-and-leave', { clubId: twoId, toUserId: I }), 200)
+check('이제 지워짐', await call(tokenH, 'delete-account'), 200)
+const twoLeft = await call(tokenI, 'membership')
+if (!twoLeft.data.memberships?.some((x) => x.clubId === twoId)) { console.log('  ✗ 넘겨받은 사람의 동아리가 사라졌습니다'); fails++ }
+else console.log('  넘겨받은 사람과 동아리는 그대로')
+
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)
