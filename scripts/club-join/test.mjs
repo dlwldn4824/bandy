@@ -324,6 +324,63 @@ const one = after.data.reservations?.[0]
 if (one && one.payState !== 'cancelled') { console.log('  ✗ 취소가 payState 에 안 적혔습니다:', one.payState); fails++ }
 else console.log('  취소도 두 칸에 같이')
 
+console.log('  ── 되돌리는 길 ──')
+/**
+ * 되돌릴 수 없는 단추에는 되돌리는 길이 같이 있어야 합니다. 공연 당일
+ * 입구에서 남을 먼저 들여보내는 일은 실제로 일어납니다.
+ */
+const undone = check('입장 물리기', await callEv(tokenA, 'mark-attended', { clubId, reservationId: resId, attended: false }), 200)
+if (undone.data.reservation?.payState !== 'confirmed') { console.log('  ✗ 입금 확인된 자리로 돌아와야 합니다:', undone.data.reservation?.payState); fails++ }
+else console.log('  입장만 풀리고 입금 확인은 남음')
+if (undone.data.reservation?.status !== 'reserved') { console.log('  ✗ 옛 칸도 같이 풀려야 합니다:', undone.data.reservation?.status); fails++ }
+check('다시 입장', await callEv(tokenA, 'mark-attended', { clubId, reservationId: resId }), 200)
+
+console.log('  ── 남의 동아리 예매에 손대기 ──')
+/**
+ * 「운영진이다」 만으로는 아무것도 보증하지 않습니다 — 동아리 등록은
+ * 누구나, 그 자리에서 운영진입니다. 손대려는 예매가 우리 것인지를 봅니다.
+ */
+check('남이 우리 예매를 입장 처리', await callEv(tokenD, 'mark-attended', { clubId: otherClub, reservationId: resId }), 403)
+check('남이 우리 예매를 입금 확인', await callEv(tokenD, 'club-confirm-paid', { clubId: otherClub, reservationId: resId }), 403)
+check('남이 우리 예매를 환불 표시', await callEv(tokenD, 'club-mark-refunded', { clubId: otherClub, reservationId: resId }), 403)
+check('쪽지 없이 입장 처리', await callEv(null, 'mark-attended', { clubId, reservationId: resId }), 403)
+
+console.log('  ── 환불 표시 ──')
+/**
+ * 밴디가 돈을 보내지는 않습니다(계좌이체). 운영진이 통장에서 보내고
+ * 여기 표시만 합니다. 그래도 적을 자리가 있어야 예매자 화면의 「운영진이
+ * 확인한 뒤 돌려줍니다」 가 빈말이 아닙니다.
+ */
+const back = await callEv(null, 'reserve', { eventId: liveId, name: '환불이', phone: '01099990000' })
+const backId = back.data.reservation?.id
+await callEv(null, 'report-paid', { eventId: liveId, name: '환불이', phone: '01099990000' })
+await callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: backId })
+check('취소하지 않은 예매를 환불 표시', await callEv(tokenA, 'club-mark-refunded', { clubId, reservationId: backId }), 409)
+check('부원은 환불 표시 못 함', await callEv(tokenC, 'club-mark-refunded', { clubId, reservationId: backId }), 403)
+check('예매자가 취소', await callEv(null, 'cancel', { eventId: liveId, name: '환불이', phone: '01099990000' }), 200)
+const paidBack = check('운영진이 「돌려줬다」', await callEv(tokenA, 'club-mark-refunded', { clubId, reservationId: backId }), 200)
+if (paidBack.data.reservation?.payState !== 'refunded') { console.log('  ✗ refunded 여야 합니다:', paidBack.data.reservation?.payState); fails++ }
+if (!paidBack.data.reservation?.refundedAt) { console.log('  ✗ 돌려준 시각이 안 적혔습니다'); fails++ }
+else console.log('  돌려준 시각까지 적힘')
+const seen = await callEv(null, 'my-reservations', { name: '환불이', phone: '01099990000' })
+if (seen.data.reservations?.[0]?.payState !== 'refunded') { console.log('  ✗ 예매자 쪽에 안 보입니다:', seen.data.reservations?.[0]?.payState); fails++ }
+else console.log('  예매자 화면에도 보임')
+const back2 = check('잘못 누른 표시 물리기', await callEv(tokenA, 'club-mark-refunded', { clubId, reservationId: backId, refunded: false }), 200)
+if (back2.data.reservation?.payState !== 'cancelled') { console.log('  ✗ 취소로 돌아와야 합니다:', back2.data.reservation?.payState); fails++ }
+if (back2.data.reservation?.refundedAt) { console.log('  ✗ 돌려준 시각이 남았습니다'); fails++ }
+else console.log('  표시만 풀리고 취소는 그대로')
+
+// 돈을 받은 적 없는 취소 — 돌려줄 것이 없습니다
+const neverPaid = (await callEv(null, 'my-reservations', { name: '늦은관객', phone: '01055556666' })).data.reservations?.[0]?.id
+check('받은 적 없는 돈을 돌려줬다고 표시', await callEv(tokenA, 'club-mark-refunded', { clubId, reservationId: neverPaid }), 409)
+
+// 환불까지 끝난 자리에 다시 예매하면 입금은 처음부터입니다
+await callEv(tokenA, 'club-mark-refunded', { clubId, reservationId: backId })
+const again2 = check('환불받은 사람이 다시 예매', await callEv(null, 'reserve', { eventId: liveId, name: '환불이', phone: '01099990000' }), 200)
+if (again2.data.reservation?.payState !== 'waiting') { console.log('  ✗ 새 예매는 입금 전이어야 합니다:', again2.data.reservation?.payState); fails++ }
+else console.log('  새 예매는 입금 전 — 환불 표시가 안 따라옴')
+check('새 예매는 바로 입장도 안 됨', await callEv(tokenA, 'mark-attended', { clubId, reservationId: backId }), 409)
+
 
 console.log('\n── 14. 계정 삭제 ──')
 /**
@@ -614,8 +671,8 @@ console.log('  ── 운영진이 예매자를 봅니다 ──')
 check('쪽지 없이 예매자 보기', await callEv(null, 'club-reservations', { clubId }), 403)
 check('남이 우리 예매자 보기', await callEv(tokenD, 'club-reservations', { clubId }), 403)
 check('자기 동아리 예매자는 봄 (아직 없음)', await callEv(tokenD, 'club-reservations', { clubId: otherClub }), 200)
-const seen = check('운영진이 예매자 보기', await callEv(tokenA, 'club-reservations', { clubId }), 200)
-const forShow = (seen.data.reservations ?? []).filter((r) => r.eventId === bookId)
+const guestList = check('운영진이 예매자 보기', await callEv(tokenA, 'club-reservations', { clubId }), 200)
+const forShow = (guestList.data.reservations ?? []).filter((r) => r.eventId === bookId)
 if (forShow.length !== 2) { console.log('  ✗ 이 공연 예매가 2건이어야 하는데', forShow.length); fails++ }
 else console.log('  이 공연 예매자:', forShow.map((r) => `${r.name} ${r.headcount}매(${r.payState})`).join(', '))
 if (!forShow.every((r) => r.phone && r.phone.length >= 10)) { console.log('  ✗ 운영진에게는 연락처가 와야 합니다 (입금 확인에 씁니다)'); fails++ }

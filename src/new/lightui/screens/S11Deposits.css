@@ -72,3 +72,9 @@
   background: var(--lui-chip);
   color: var(--lui-sub);
 }
+
+/* 지금 보고 있는 것이 서버 것이 아닐 때, 또는 못 올렸을 때 */
+.s11__warn { font-size: 12.5px; line-height: 20px; color: var(--lui-accent); word-break: keep-all; }
+.s11__refused { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; margin-top: 12px; }
+.s11__drop { font-size: 12px; font-weight: 700; color: var(--lui-sub); }
+.s11__gap-14 { height: 14px; }

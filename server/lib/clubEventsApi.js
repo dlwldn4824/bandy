@@ -43,6 +43,7 @@ const CLUB_ACTIONS = new Set([
   'club-poster-upload',
   'club-set-stage',
   'club-confirm-paid',
+  'club-mark-refunded',
 ])
 const ADMIN_ACTIONS = new Set(['upsert', 'delete', 'all-reservations', 'stats'])
 
@@ -242,6 +243,18 @@ async function handleReserve(db, body, req) {
       return { error: 'sold_out', seatsLeft: Math.max(0, capacity - reservedCount + previousHeadcount) }
     }
 
+    /**
+     * 취소했던 자리에 다시 예매하면 **입금은 처음부터**입니다.
+     *
+     * merge 로 적는데 payState 를 안 적어서, 환불까지 받은 예매를 다시
+     * 예매하면 새 티켓이 「환불 완료」 로 떴습니다. 확인된 적 있던 자리는
+     * 돈을 다시 내지 않았는데 「입금 확인됨」 이었습니다. 매수만 고치는
+     * 재예약(아직 살아 있는 예매)은 그대로 둡니다 — 확인된 입금이
+     * 풀리면 운영진이 통장을 다시 봐야 합니다.
+     */
+    const wasPayState = normalizePayState(existing?.payState, existing?.status)
+    const startsOver = !existing || wasPayState === 'cancelled' || wasPayState === 'refunded'
+
     const payload = {
       eventId,
       eventTitle: eventData.title || '',
@@ -256,6 +269,9 @@ async function handleReserve(db, body, req) {
       startsAt: eventData.startsAt || null,
       createdAt: existing?.createdAt || new Date(),
       updatedAt: new Date(),
+      ...(startsOver
+        ? { payState: 'waiting', paidAt: null, refundedAt: null, attendedAt: null, cancelledAt: null }
+        : {}),
     }
 
     tx.set(resRef, payload, { merge: true })
@@ -796,6 +812,66 @@ async function handleClubConfirmPaid(db, body, uid) {
 }
 
 /**
+ * 「돌려줬다」 고 표시합니다 — 운영진만.
+ *
+ * **밴디가 돈을 보내지는 않습니다.** 계좌이체라서 보내는 사람은 운영진이고
+ * 여기 적는 것은 보냈다는 표시입니다. 그래도 적을 자리가 있어야 합니다 —
+ * 예매자 화면이 「이미 보낸 돈이 있으면 운영진이 확인한 뒤 돌려줍니다」 라고
+ * 약속해 놓고, 돌려받았는지 볼 자리가 어디에도 없었습니다. 약속한 말과
+ * 실제로 되는 일이 맞아야 합니다.
+ *
+ * 되돌릴 수 있습니다. 잘못 누른 표시를 못 물리면 예매자는 받은 적 없는
+ * 돈을 받았다고 적힌 화면을 봅니다.
+ */
+async function handleClubMarkRefunded(db, body, uid) {
+  const access = await requireClubAccess(db, body, uid)
+  if (access.error) return access.error
+
+  const id = normalizeText(body.reservationId, 200)
+  if (!id) return { status: 400, json: { ok: false, error: 'invalid_reservation_id' } }
+
+  const ref = db.collection(EVENT_RESERVATIONS_COLLECTION).doc(id)
+  const snap = await ref.get()
+  if (!snap.exists) return { status: 404, json: { ok: false, error: 'reservation_not_found' } }
+
+  const data = snap.data() || {}
+  if (data.clubId !== access.clubId) {
+    return { status: 403, json: { ok: false, error: 'forbidden' } }
+  }
+
+  const now = normalizePayState(data.payState, data.status)
+  const refunded = body.refunded !== false
+
+  // 아직 오는 사람입니다. 돌려줄 자리가 아닙니다.
+  if (now !== 'cancelled' && now !== 'refunded') {
+    return { status: 409, json: { ok: false, error: `not_cancelled_${now}` } }
+  }
+  // 받은 적 없는 돈은 돌려줄 것도 없습니다
+  if (refunded && !data.paidAt) {
+    return { status: 409, json: { ok: false, error: 'never_paid' } }
+  }
+
+  const payState = refunded ? 'refunded' : 'cancelled'
+  await ref.set(
+    {
+      payState,
+      status: statusForPayState(payState),
+      refundedAt: refunded ? new Date() : null,
+      updatedAt: new Date(),
+    },
+    { merge: true }
+  )
+  const saved = await ref.get()
+  return {
+    status: 200,
+    json: {
+      ok: true,
+      reservation: serializeReservation(saved.id, saved.data(), { includePhone: true }),
+    },
+  }
+}
+
+/**
  * 포스터 한 장을 올립니다.
  *
  * 공연을 만들기 전에 올리고 주소만 받아 둡니다. 그래야 포스터를 고르고
@@ -987,6 +1063,9 @@ export async function handleClubEventsRequest(req, res) {
         break
       case 'club-confirm-paid':
         result = await handleClubConfirmPaid(db, body, uid)
+        break
+      case 'club-mark-refunded':
+        result = await handleClubMarkRefunded(db, body, uid)
         break
       case 'report-paid':
         result = await handleReportPaid(db, body)
