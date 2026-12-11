@@ -60,6 +60,10 @@ const L2Clubs = () => {
   const withShow = following.filter((c) => c.next)
   const noShow = following.filter((c) => !c.next)
 
+  /* 소식에 실제로 그릴 줄이 몇 개인가 — 0 이면 머리글도 안 그립니다 */
+  const newsCount =
+    myWords.length + (DEMO ? clubFeed.news.filter((n) => inClub || n.source !== 'mine').length : 0)
+
   // 「같은 장르 · 3km」 를 목에 적어 두는 대신 사실에서 계산합니다.
   // 근거가 모자라면 이유를 지어내지 않고 「아직 아는 게 적어서」 라고 말합니다.
   // 추천은 적어 둔 동아리 아홉 곳을 밑감으로 씁니다 — 데모에서만 섭니다.
@@ -159,7 +163,11 @@ const L2Clubs = () => {
           )}
 
           <div className="l2__gap-26" />
-          {/* 우리 동아리와 찜한 동아리에서 무슨 일이 있었나 — 이 탭에서 제일 자주 볼 것 */}
+          {/* 우리 동아리와 찜한 동아리에서 무슨 일이 있었나 — 이 탭에서 제일
+              자주 볼 것. 올라온 게 없으면 머리글째 안 그립니다. 빈 머리글은
+              아래 블록을 밀어내기만 합니다 */}
+          {newsCount > 0 && (
+            <>
           <SectionHeader title="소식" aside={inClub ? '우리 · 찜한 동아리' : '찜한 동아리'} />
           <div className="l2__gap-12" />
           {/*
@@ -222,7 +230,13 @@ const L2Clubs = () => {
               </button>
             ))}
           </div>
+            </>
+          )}
 
+          {/* 추천은 적어 둔 동아리로 만듭니다 — 데모 밖에서는 빈 목록이라
+              머리글과 설명만 남았습니다 */}
+          {suggestions.length > 0 && (
+            <>
           <div className="l2__gap-26" />
           <SectionHeader
             title={clubFeed.suggestTitle}
@@ -257,6 +271,9 @@ const L2Clubs = () => {
               </button>
             ))}
           </div>
+            </>
+          )}
+
           <div className="l2__gap-26" />
           <SectionHeader
             title="찜한 동아리"
