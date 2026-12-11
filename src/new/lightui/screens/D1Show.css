@@ -94,5 +94,21 @@
 .d1-missing .lui-btn { margin-top: 4px; height: 42px; padding: 0 16px; border-radius: 12px; font-size: 13px; }
 
 /* 포스터를 아직 안 올린 공연 — 남의 포스터를 빌려 쓰지 않습니다 */
-.d1__hero--none { background: var(--lui-soft); display: flex; align-items: center; justify-content: center; }
-.d1__hero-blank { font-size: 12.5px; color: var(--lui-sub-2); }
+/*
+ * 포스터가 없을 때. 바탕색만 바꿉니다.
+ *
+ * 여기서 justify-content 를 center 로 덮고 있었습니다. 「포스터 없음」 을
+ * 가운데 두려던 건데, 이 칸에는 뒤로 버튼과 찜·공유도 같이 들어 있어서
+ * 셋이 통째로 가운데로 끌려왔습니다. 자리 잡기는 .d1__hero 에 맡기고,
+ * 글자는 칸 전체에 깔아 혼자 가운데에 섭니다.
+ */
+.d1__hero--none { background: var(--lui-soft); }
+.d1__hero-blank {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12.5px;
+  color: var(--lui-sub-2);
+}
