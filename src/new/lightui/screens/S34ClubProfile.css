@@ -139,3 +139,7 @@
 /* 저장된 값을 못 읽었을 때 — 저장 버튼 위에 왜 막혔는지 적습니다 */
 .s34__loadfail { font-size: 12.5px; line-height: 19px; color: var(--lui-accent); text-align: center; word-break: keep-all; margin: 0 0 8px; }
 .s34__retry { font: inherit; font-weight: 700; color: inherit; text-decoration: underline; background: none; border: 0; padding: 0; cursor: pointer; }
+
+/* 저장 결과 — 버튼 바로 위. 본문 아래에 두면 버튼에 가려 안 보입니다 */
+.s34__said { font-size: 13px; line-height: 19px; font-weight: 700; color: var(--lui-ink, #17181c); text-align: center; word-break: keep-all; margin: 0 0 8px; }
+.s34__said--bad { color: var(--lui-accent); }

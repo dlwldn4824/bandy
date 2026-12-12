@@ -48,6 +48,7 @@ interface Club {
 const MESSAGES: Record<string, string> = {
   not_manager: '운영진만 고칠 수 있어요.',
   club_not_found: '동아리를 찾지 못했어요.',
+  too_many_requests: '너무 자주 눌렀어요. 잠깐 뒤에 다시 눌러 주세요.',
 }
 
 const S34ClubProfile = () => {
@@ -76,6 +77,8 @@ const S34ClubProfile = () => {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [done, setDone] = useState(false)
+  /** 방금 저장했는가 — 버튼 글자를 잠깐 바꿔 눌린 것이 보이게 합니다 */
+  const [justSaved, setJustSaved] = useState(false)
 
   useEffect(() => {
     if (!clubId) return
@@ -168,6 +171,8 @@ const S34ClubProfile = () => {
         foundedYear: unknownYear ? null : year.trim() || null,
       })
       setDone(true)
+      setJustSaved(true)
+      window.setTimeout(() => setJustSaved(false), 2500)
     } catch (e) {
       if (e instanceof NoServerError) setErr('서버에 연결하지 못했어요.')
       else if (e instanceof JoinApiError) setErr(MESSAGES[e.code] ?? '저장하지 못했어요.')
@@ -360,9 +365,6 @@ const S34ClubProfile = () => {
             </button>
           </div>
 
-          {err && <p className="s34__err">{err}</p>}
-          {done && <p className="s34__done">저장했습니다.</p>}
-
           <p className="s34__note">
             링크는 인스타그램·유튜브 주소만 받습니다. 소개에 걸린 링크를 누르는 사람은 그게
             이 동아리 계정이라고 믿고 누릅니다.
@@ -386,8 +388,28 @@ const S34ClubProfile = () => {
             </button>
           </p>
         )}
+        {/*
+          저장 결과는 버튼 바로 위에 적습니다.
+
+          전에는 스크롤되는 본문 맨 아래에 회색 작은 글씨로 「저장했습니다」
+          한 줄이 떴습니다. 버튼은 화면 아래에 붙어 있고 그 글씨는 버튼
+          뒤에 가려서, 저장이 됐는데도 눌러도 아무 일이 없는 것처럼 보였습니다.
+        */}
+        {err && (
+          <p className="s34__said s34__said--bad" role="alert">
+            {err}
+          </p>
+        )}
+        {done && !err && (
+          <p className="s34__said" role="status">
+            저장했어요.{' '}
+            <button type="button" className="s34__retry" onClick={() => navigate(P.club(clubId))}>
+              동아리 페이지에서 보기
+            </button>
+          </p>
+        )}
         <Button block disabled={!loaded || busy} onClick={save}>
-          {busy ? '저장하는 중…' : '저장'}
+          {busy ? '저장하는 중…' : justSaved ? '저장했어요' : '저장'}
         </Button>
         <button type="button" className="s34__cancel" onClick={() => navigate(P.console)}>
           돌아가기
