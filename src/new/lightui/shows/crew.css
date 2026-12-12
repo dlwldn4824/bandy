@@ -1,0 +1,47 @@
+/* 공연진 — 그 공연에 서는 사람 (S36 정하기 · S37 보기) */
+
+.cw { display: flex; flex-direction: column; padding: 0 20px; }
+.cw__gap-14 { height: 14px; }
+.cw__gap-22 { height: 22px; }
+.cw__gap-26 { height: 26px; }
+.cw__title { font-size: 19px; font-weight: 800; letter-spacing: -0.4px; margin: 0; }
+.cw__when { font-size: 12.5px; color: var(--lui-sub); margin: 4px 0 0; }
+.cw__note { font-size: 12.5px; line-height: 1.6; color: var(--lui-sub); margin: 0; }
+.cw__bad { font-size: 12.5px; line-height: 1.6; color: var(--lui-accent); margin: 0; }
+.cw__list { display: flex; flex-direction: column; gap: 8px; }
+
+/* 고르는 줄. 한 사람 한 줄, 누르면 들어가고 다시 누르면 빠집니다 */
+.cw-pick {
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; padding: 14px 16px; text-align: left;
+  background: var(--lui-card); border: 1px solid var(--lui-line); border-radius: 14px;
+  cursor: pointer;
+}
+.cw-pick--on { border-color: var(--lui-accent); }
+.cw-pick__main { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.cw-pick__name { font-size: 14px; font-weight: 700; letter-spacing: -0.28px; }
+.cw-pick__sub { font-size: 12px; color: var(--lui-sub); }
+.cw-pick__mark { font-size: 12px; font-weight: 800; color: var(--lui-accent); }
+
+/* 파트 — 비워 두어도 됩니다 */
+.cw-part {
+  width: 100%; margin-top: 8px; padding: 10px 12px;
+  font-size: 12.5px; color: inherit;
+  background: var(--lui-bg); border: 1px solid var(--lui-line); border-radius: 10px;
+}
+
+/* 셋리스트 — 한 줄에 한 곡 */
+.cw-set { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 4px 0; list-style: none; }
+.cw-set li {
+  display: flex; gap: 10px; align-items: baseline;
+  padding: 9px 2px; font-size: 13.5px; line-height: 1.5;
+  border-bottom: 1px solid var(--lui-line);
+}
+.cw-set li:last-child { border-bottom: 0; }
+.cw-set__no { font-size: 11.5px; font-weight: 800; color: var(--lui-sub); min-width: 18px; }
+
+/* 언제 · 어디서 */
+.cw-facts { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+.cw-facts__row { display: flex; gap: 12px; align-items: baseline; }
+.cw-facts__k { font-size: 11.5px; color: var(--lui-sub); min-width: 58px; }
+.cw-facts__v { font-size: 13.5px; font-weight: 700; letter-spacing: -0.26px; flex: 1; }

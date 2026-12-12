@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react'
 import { callJoins, hasAuthToken, NoServerError } from './bandyApi.ts'
-import { getSession } from './kakao.ts'
 import { DEMO } from '../demo.ts'
 
 /**
@@ -25,18 +24,18 @@ import { DEMO } from '../demo.ts'
 export type ClubRole = 'manager' | 'member'
 
 /**
- * 어떤 소속인가.
+ * 소속은 동아리 하나뿐입니다.
  *
- * 권한이 「동아리 운영진」 하나뿐이어서 생긴 문제가 둘 있습니다. 공연장은
- * 동아리가 아니라 자기 지원 팀 수락과 정산을 못 하고, 반대로 `/ui/venue` 에는
- * 게이트가 없어 **관객이 남의 공연장 운영 화면을 엽니다.** 종류를 나눠 둬야
- * 게이트를 「무엇이 필요한가」 로 물을 수 있습니다.
+ * 한동안 「공연장」 이라는 소속이 하나 더 있었습니다. 공연장은 사람의
+ * 종류가 아니라 공연이 열리는 **장소**인데 그걸 사람 쪽에 둔 탓에, 들어갈
+ * 길도 둘로 갈리고 게이트도 둘이 됐습니다. 지금은 사람이 셋입니다 —
+ * 아무 데도 안 든 **관객**, 동아리 **부원**, 동아리 **운영진**. 권한은
+ * `ClubRole` 하나로 읽습니다.
+ *
+ * 공연의 장소 이름(`venueName`)은 그대로입니다. 없앤 것은 **공연장이라는
+ * 사람 종류**이지 장소 정보가 아닙니다.
  */
-export type MemberKind = 'club' | 'venue'
-
 export interface Membership {
-  /** 없으면 'club' 으로 읽습니다 — 이 칸이 생기기 전에 저장된 기기가 있습니다 */
-  kind: MemberKind
   clubId: string
   clubName: string
   role: ClubRole
@@ -55,7 +54,6 @@ export interface Membership {
 
 /** 적어 둔 소속 — 데모에서만 씁니다 (`lightui/demo.ts`) */
 export const DEMO_MEMBERSHIP: Membership = {
-  kind: 'club',
   clubId: 'melodic',
   clubName: '멜로딕',
   role: 'manager',
@@ -100,15 +98,33 @@ function signedIn(): boolean {
   }
 }
 
+/**
+ * 공연장으로 들어와 있던 줄은 소속으로 치지 않습니다.
+ *
+ * 공연장이라는 사람 종류를 없애기 전에 그렇게 저장된 기기와 서버 줄이
+ * 남아 있을 수 있습니다. 그 줄에는 `role: 'manager'` 가 적혀 있어서, 칸만
+ * 떼고 그대로 읽으면 **공연장이던 사람이 말없이 어느 동아리의 운영진이
+ * 됩니다.** 그래서 읽는 자리에서 걸러 냅니다 — 그 사람은 관객으로 돌아가고,
+ * 서버에 적힌 줄은 지우지 않고 그대로 둡니다.
+ */
+function asClub(row: unknown): Membership | null {
+  if (!row || typeof row !== 'object') return null
+  const r = row as Partial<Membership> & { kind?: string }
+  if (r.kind === 'venue') return null
+  if (!r.clubId) return null
+  const { kind: _kind, ...rest } = r
+  void _kind
+  return rest as Membership
+}
+
 function read(): Membership | null {
   if (!signedIn()) return DEMO ? DEMO_MEMBERSHIP : null
   try {
     const raw = localStorage.getItem(KEY)
     if (raw === 'none') return null
     if (raw) {
-      const saved = JSON.parse(raw) as Partial<Membership>
-      // kind 가 생기기 전에 저장된 기기 — 그때는 동아리밖에 없었습니다
-      return { kind: 'club', ...saved } as Membership
+      const saved = JSON.parse(raw) as unknown
+      return asClub(saved)
     }
     // 가입은 했는데 동아리에 든 적이 없다 = 관객. 데모를 끼워 넣지 않습니다.
     if (localStorage.getItem(SESSION_KEY)) return null
@@ -131,7 +147,11 @@ function readAll(): Membership[] {
   if (!signedIn()) return current ? [current] : []
   try {
     const raw = localStorage.getItem(ALL_KEY)
-    if (raw) return JSON.parse(raw) as Membership[]
+    // 여기도 걸러 냅니다. 안 걸렀더니 「내 권한」 은 「동아리에 속해 있지
+    // 않아요」 인데 바로 위 「내 동아리」 에는 공연장이 운영진으로 떴습니다.
+    if (raw) {
+      return (JSON.parse(raw) as unknown[]).map(asClub).filter((m): m is Membership => m !== null)
+    }
   } catch {
     /* 못 읽으면 서버에서 다시 받습니다 */
   }
@@ -168,7 +188,6 @@ export function getMembership() {
  *
  * 어떤 전환인지에 따라 서버에 보낼 말이 다릅니다.
  *   null 로        → 나가기 (부원 문서를 지웁니다)
- *   공연장으로     → 등록 (온보딩에서 적은 그 공연장이 곧 자기 것입니다)
  *   동아리로       → 아무것도 보내지 않습니다. 동아리 소속은 **승인**에서만
  *                    생기고, 그건 서버가 이미 만들었습니다. 여기서 보내면
  *                    누르는 것만으로 소속이 생기는 길이 하나 더 열립니다.
@@ -186,15 +205,6 @@ export function setMembership(next: Membership | null) {
         // 나간 동아리가 바꾸는 자리에 남아 있으면, 눌러서 돌아가집니다
         all = all.filter((m) => m.clubId !== prev.clubId)
         write(all[0] ?? null)
-      } else if (next?.kind === 'venue' && prev?.clubId !== next.clubId) {
-        const who = getSession()
-        const data = await callJoins<{ membership: Membership }>('claim-venue', {
-          clubName: next.clubName,
-          userName: who?.nickname ?? '',
-          userInitial: who?.initial ?? '',
-        })
-        // 서버가 정한 id 를 따릅니다 — 기기마다 다른 id 가 생기지 않게
-        if (data.membership) write(data.membership)
       }
     } catch (e) {
       if (e instanceof NoServerError) return
@@ -218,7 +228,9 @@ export async function hydrateMembership() {
       memberships?: Membership[]
     }>('membership')
 
-    all = data.memberships ?? (data.membership ? [data.membership] : [])
+    // 공연장으로 들어와 있던 줄은 걸러 냅니다 — `asClub` 을 보세요
+    const served = data.memberships ?? (data.membership ? [data.membership] : [])
+    all = served.map(asClub).filter((m): m is Membership => m !== null)
     try {
       localStorage.setItem(ALL_KEY, JSON.stringify(all))
     } catch {
@@ -288,11 +300,9 @@ export function useMembership() {
     memberships: list,
     switchMembership,
     /** 동아리에 들어 있는가 — 아니면 관객입니다 */
-    inClub: m?.kind === 'club',
-    /** 공연장으로 들어와 있는가 */
-    isVenue: m?.kind === 'venue',
-    /** 동아리 운영진인가. 공연장 운영자는 여기 들지 않습니다 */
-    isManager: m?.kind === 'club' && m.role === 'manager',
+    inClub: m !== null,
+    /** 동아리 운영진인가 */
+    isManager: m?.role === 'manager',
     setMembership,
   }
 }

@@ -1117,109 +1117,6 @@ export const settlement = {
   notice: '정산 요청 후 영업일 기준 3일 안에 입금됩니다.',
 }
 
-/* ── L3 공연장 · 팀 찾기 ────────────────────────────
- * 공연장은 빈 날(수익 0원)을 열어 주고, 대관료 대신 티켓 매출의 협의 비율을 받습니다.
- */
-export const venueBoard = {
-  name: '라디오가가',
-  mode: '공연장 모드 ▾',
-  emptyDays: 11,
-  /** 캘린더 공통 — 주마다 바뀌지 않는 것 */
-  calendar: {
-    rows: ['비어 있음', '공개함', '지원 받음', '확정'],
-    legend: ['해당됨', '해당 없음'],
-  },
-  /** 화살표로 오가는 주 — 가운데(index 1)가 이번 주입니다 */
-  weeks: [
-    {
-      label: '3월 1주',
-      badge: '지난 주',
-      days: [
-        { dow: '월', date: '02', cells: [false, false, false, false] },
-        { dow: '화', date: '03', cells: [true, true, false, false] },
-        { dow: '수', date: '04', cells: [true, false, false, false] },
-        { dow: '목', date: '05', cells: [false, false, false, false] },
-        { dow: '금', date: '06', cells: [true, true, true, false] },
-        { dow: '토', date: '07', cells: [true, true, true, true], accent: true },
-        { dow: '일', date: '08', cells: [true, false, false, false] },
-      ],
-      note: '토요일 7일 · 공연 끝남',
-    },
-    {
-      label: '3월 2주',
-      badge: '이번 주',
-      days: [
-        { dow: '월', date: '09', cells: [true, true, false, false] },
-        { dow: '화', date: '10', cells: [true, true, true, false] },
-        { dow: '수', date: '11', cells: [false, false, false, false] },
-        { dow: '목', date: '12', cells: [true, true, true, false] },
-        { dow: '금', date: '13', cells: [true, false, false, false] },
-        { dow: '토', date: '14', cells: [true, true, true, true], accent: true },
-        { dow: '일', date: '15', cells: [false, false, false, false] },
-      ],
-      note: '토요일 14일 · 확정 1건',
-    },
-    {
-      label: '3월 3주',
-      badge: '다음 주',
-      days: [
-        { dow: '월', date: '16', cells: [true, false, false, false] },
-        { dow: '화', date: '17', cells: [true, false, false, false] },
-        { dow: '수', date: '18', cells: [true, true, false, false] },
-        { dow: '목', date: '19', cells: [false, false, false, false] },
-        { dow: '금', date: '20', cells: [true, true, false, false] },
-        { dow: '토', date: '21', cells: [true, true, false, false], accent: true },
-        { dow: '일', date: '22', cells: [true, false, false, false] },
-      ],
-      note: '아직 지원한 팀이 없어요',
-    },
-  ],
-  openDay: {
-    date: '3월 14일 (토)',
-    badge: '공개중',
-    terms: [
-      { k: '대관료', v: '0원 · 티켓 수익 배분' },
-      { k: '배분 비율', v: '티켓 매출의 20%' },
-      { k: '최소 예상 관객', v: '60명' },
-    ],
-  },
-  applicants: [
-    {
-      id: 'melodic',
-      initial: '멜',
-      name: '멜로딕 · 광운대',
-      sub: '밴드 · 부원 18명 · 4팀 연합',
-      stats: [
-        { k: '지난 공연', v: '2회 · 평균 관객 92명' },
-        { k: '예상 관객', v: '80 ~ 110명' },
-        { k: '예상 정산', v: '약 24만 원', accent: true },
-      ],
-    },
-    {
-      id: 'harmonic',
-      initial: '하',
-      name: '하모닉 · 삼육대',
-      sub: '밴드 · 부원 12명 · 3팀 연합',
-      stats: [
-        { k: '지난 공연', v: '첫 공연' },
-        { k: '예상 관객', v: '40 ~ 70명' },
-        { k: '예상 정산', v: '약 13만 원' },
-      ],
-    },
-  ],
-  bulk: { title: '남은 빈 날 8일 한 번에 공개', sub: '같은 조건으로 적용돼요' },
-  /** 공연장 모드 탭 — 갈 곳이 있는 것만 누를 수 있습니다 */
-  tabs: [
-    { key: 'schedule', label: '일정' },
-    { key: 'apps', label: '지원 팀' },
-    { key: 'settlement', label: '정산' },
-    { key: 'venue', label: '공연장', soon: true },
-    { key: 'me', label: '마이' },
-  ],
-  /** 관객 화면으로 돌아가는 길 */
-  exit: '관객 모드로',
-}
-
 /* ── S12 입장 관리 · QR ─────────────────────────────── */
 export const entryDesk = {
   scanHint: '관객의 QR을 사각형 안에 맞춰 주세요',
@@ -1306,75 +1203,6 @@ export const adminCopy = {
   done: '처리함',
   mine: '이 기기에서 보낸 신청입니다. 승인하면 이 기기에 운영진 소속이 생깁니다.',
   note: '이 화면은 밴디 운영자용입니다. 탭에도 메뉴에도 없고 주소로만 들어옵니다 — 로그인으로 막는 것은 서버가 붙을 때입니다.',
-}
-
-/* ── 공연장 정산 (S31) ───────────────────────────────
- * 공연장은 **대관료가 아니라 티켓 매출에서** 받습니다. 그래서 동아리
- * 정산과 계산이 다릅니다 — 동아리는 매출에서 수수료·공연장 몫·참가비를
- * 빼고 남는 것이고, 공연장은 매출에 비율을 곱한 것입니다.
- * ────────────────────────────────────────────────── */
-
-export interface VenuePayout {
-  id: string
-  /** 선 동아리 */
-  club: string
-  show: string
-  at: string
-  /** 판 표 수 */
-  tickets: number
-  /** 티켓 매출 (사전 구매는 뺍니다 — 음료·굿즈는 공연장 몫이 아닙니다) */
-  sales: number
-  /** 협의한 비율 (%) */
-  cut: number
-  state: 'waiting' | 'paid'
-  /** 받은 날 */
-  paidAt?: string
-}
-
-/** MOCK: 실제로는 끝난 공연의 정산 문서를 읽습니다 */
-export const venuePayouts: VenuePayout[] = [
-  {
-    id: 'glow',
-    club: '멜로딕 · 광운대',
-    show: '멜로딕 단독 공연',
-    at: '2026-11-22T19:00',
-    tickets: 40,
-    sales: 640000,
-    cut: 20,
-    state: 'waiting',
-  },
-  {
-    id: 'autumn-union',
-    club: '멜로딕 · 광운대',
-    show: '가을 연합 공연',
-    at: '2026-10-11T19:00',
-    tickets: 52,
-    sales: 780000,
-    cut: 20,
-    state: 'paid',
-    paidAt: '10.15',
-  },
-]
-
-export const venuePayoutCopy = {
-  title: '정산',
-  /** 공연장이 제일 먼저 보는 것 — 받을 돈이 얼마인가 */
-  waitingLabel: '받을 돈',
-  paidLabel: '받은 돈',
-  how: '대관료 대신 티켓 매출의 협의 비율을 받습니다. 사전 구매(음료·굿즈)는 공연장 몫이 아닙니다.',
-  empty: '정산할 공연이 아직 없어요.',
-  emptyBody: '비어 있는 날을 공개하고 동아리를 받으면, 공연이 끝난 뒤 여기에 뜹니다.',
-  waiting: '받을 예정',
-  paid: '받음',
-  rows: {
-    tickets: '판 표',
-    sales: '티켓 매출',
-    cut: '우리 몫',
-  },
-  notice: '공연이 끝나고 입금이 모두 확인되면 영업일 기준 3일 안에 보내 드립니다.',
-  /** 계좌는 지어내지 않습니다 — 등록한 것이 없으면 등록하라고 말합니다 */
-  noAccount: '받을 계좌가 아직 등록되지 않았어요',
-  noAccountBody: '계좌를 등록해야 정산을 보낼 수 있습니다.',
 }
 
 /* ── 공연장 빈 날 둘러보기 (S30) ─────────────────────
@@ -1744,13 +1572,13 @@ export const me = {
     이제 화면이 세 수를 직접 셉니다 (`screens/S14Me.tsx`) — 적어 둔 수를
     남겨 두면 다음 사람이 다시 그것을 집습니다.
   */
+  /* `value` 는 줄에 따라 있기도 없기도 합니다 — 칸을 열어 둡니다 */
   settings: [
     { title: '알림 설정' },
     { title: '계좌 · 환불 정보' },
-    { title: '공연장으로 등록하기', value: '무료' },
     // 로그아웃과 계정 삭제는 「계정」 묶음으로 옮겼습니다 — 되돌릴 수 없는 동작을
     // 알림 설정 옆에 두면 잘못 누릅니다
-  ],
+  ] as { title: string; value?: string }[],
   version: 'BANDY v0.9.2',
 }
 

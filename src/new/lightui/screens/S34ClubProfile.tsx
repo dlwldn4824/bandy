@@ -53,7 +53,7 @@ const MESSAGES: Record<string, string> = {
 const S34ClubProfile = () => {
   const navigate = useNavigate()
   const { membership, isManager } = useMembership()
-  const clubId = membership?.kind === 'club' ? membership.clubId : ''
+  const clubId = membership?.clubId ?? ''
 
   const [logo, setLogo] = useState('')
   const [cover, setCover] = useState('')
@@ -100,7 +100,7 @@ const S34ClubProfile = () => {
     }
   }, [clubId])
 
-  if (!membership || membership.kind !== 'club' || !isManager) {
+  if (!membership || !isManager) {
     return (
       <Phone>
         <TopBar title="동아리 소개" back={P.console} />

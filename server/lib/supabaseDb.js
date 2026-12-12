@@ -50,6 +50,8 @@ const TABLES = new Set([
   'messages', 'songComments', 'userProfiles', 'guests_v2',
   // 적은 글이 남을 자리 — 모집 글 · 방명록 · 신고
   'clubRecruits', 'eventGuestbook', 'reports',
+  // 그 공연에 서는 사람 — 운영진과 다릅니다 (보는 것만)
+  'eventCrew',
   // 공연장이 비워 둔 날과 그 날에 들어온 동아리 지원 (venueDaysApi.js)
   'venueOpenDays', 'venueDayApplications',
   // 공연 당일 공지 (showNoticesApi.js)

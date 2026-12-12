@@ -56,7 +56,7 @@ const S26Members = () => {
    * 참여 코드는 소속에 들어 있습니다(`membership.ts`) — 여기서 다시 만들지
    * 않습니다. 기기마다 다른 코드가 나오면 아무 뜻이 없습니다.
    */
-  const club = membership?.kind === 'club' && membership.role === 'manager' ? membership : null
+  const club = membership?.role === 'manager' ? membership : null
 
   const mates = members.filter((m) => m.role === 'member')
   const lastOne = managers.length <= 1

@@ -238,7 +238,7 @@ export function useOpenDays() {
  */
 export function useDayApplications() {
   const membership = getMembership()
-  const clubId = membership?.kind === 'club' ? membership.clubId : ''
+  const clubId = membership?.clubId ?? ''
   const canSend = Boolean(clubId) && membership?.role === 'manager'
 
   const [mine, setMine] = useState<ApplicationRow[]>([])
@@ -328,7 +328,15 @@ export function useDayApplications() {
 /** 공연장이 보는 자기 날과 지원함 — 올리기·내리기·지우기·수락·거절 */
 export function useVenueDays() {
   const membership = getMembership()
-  const venueId = membership?.kind === 'venue' ? membership.clubId : ''
+  /*
+    공연장은 더 이상 사람 종류가 아닙니다 — 가입·로그인 길을 없애면서
+    `MemberKind` 가 같이 사라졌습니다. 그래서 「내가 공연장이다」 라고
+    말할 수 있는 사람이 없고, 이 값은 늘 빕니다.
+
+    날을 비워 두는 쪽(공연장)은 비었고, 그 날에 지원하는 쪽(동아리)만
+    돌아갑니다. 공연장이 다시 생기면 여기에 그 id 가 들어옵니다.
+  */
+  const venueId = ''
   const isVenue = Boolean(venueId) && membership?.role === 'manager'
 
   const [days, setDays] = useState<OpenDayRow[]>([])
@@ -387,7 +395,7 @@ export function useVenueDays() {
     state,
     busy,
     isVenue,
-    venueName: membership?.kind === 'venue' ? membership.clubName : '',
+    venueName: '', // 공연장은 사람 종류가 아닙니다 — 위 venueId 주석 참고
     /** 날을 올리거나 고칩니다. `dayId` 를 주면 고치는 것입니다 */
     save: (day: {
       dayId?: string

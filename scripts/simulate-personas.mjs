@@ -110,7 +110,6 @@ function checkSource() {
   const kakao = read('src/new/lightui/auth/kakao.ts')
   const me = read('src/new/lightui/screens/S14Me.tsx')
   const clubs = read('src/new/lightui/screens/L2Clubs.tsx')
-  const venue = read('src/new/lightui/screens/L3Venue.tsx')
   const deposit = read('src/new/lightui/screens/D3Deposit.tsx')
   const invite = read('src/new/lightui/screens/S17InviteCard.tsx')
   const mocks = read('src/new/mocks/bandyLight.ts')
@@ -161,9 +160,19 @@ function checkSource() {
     /prev\.id !== user\.id/.test(kakao) && /export function saveProfile/.test(kakao),
     'saveSession 이 빈 값으로 덮으면 다시 들어올 때마다 학교가 지워집니다')
 
-  // 공연장 화면에 게이트가 있는가 (B5)
-  check('FIX_VENUE_GATED', /need="venue"/.test(routes),
-    '/ui/venue 가 열려 있으면 관객이 남의 공연장 운영 화면을 엽니다')
+  /*
+    공연장은 **사람의 종류가 아니게 됐습니다** (a33cbb9).
+    「공연장은 공연이 열리는 장소인데 사람 쪽에 둔 탓에 들어갈 길이 둘로
+    갈리고 게이트도 둘이 됐다」 — 그래서 가입 갈래 · `/ui/venue` ·
+    `/ui/venue/payout` · `claim-venue` 가 다 없어졌습니다. 전에 이 자리에
+    있던 검사 셋(게이트 · 수락 · 정산)은 그 화면이 없어져 뜻을 잃었습니다.
+    대신 **되살아나지 않았는지** 봅니다.
+  */
+  check('VENUE_IS_NOT_A_PERSON',
+    !/need="venue"/.test(routes) && !/L3Venue/.test(routes) &&
+      !/claim-venue/.test(read('server/lib/clubJoinsApi.js')) &&
+      /r\.kind === 'venue'/.test(read('src/new/lightui/auth/membership.ts')),
+    '공연장이 사람 종류로 돌아오면 들어갈 길과 게이트가 또 둘로 갈립니다')
 
   // 함께 설 팀도 다른 운영 화면처럼 감쌌는가
   check('FIX_CLUBOPS_GATED',
@@ -177,11 +186,6 @@ function checkSource() {
     /isManager \? P\.run\((\w+)\) : P\.show\(\1\)/.test(clubs),
     '부원이 「다음 공연」 을 누르면 운영진 게이트에 막힙니다')
 
-  // 공연장이 자기 자리에서 수락·정산을 보는가
-  check('FIX_VENUE_ACCEPT_LOCAL', !/navigate\(P\.deposits\)/.test(venue),
-    '「수락」 이 동아리 입금 관리로 가면 공연장은 게이트에 막힙니다')
-  check('FIX_VENUE_SETTLEMENT_HONEST', !/navigate\(P\.settlement\)/.test(venue),
-    '정산 탭이 동아리 정산으로 가면 공연장은 게이트에 막힙니다')
 
   // 공연장 소식이 관객에게 가지 않는가
   // 줄 앞의 to: 만 봅니다 — 주석에 적힌 to: 'venue' 까지 잡으면 거짓 경고가 됩니다
@@ -238,7 +242,8 @@ function checkSource() {
   check('CLUBPICK_READS_ONLY_PARAM',
     /const school = params\.get\('school'\)/.test(clubPick) &&
       !/getSession\(\)\?\.(school|university)/.test(clubPick))
-  check('VENUE_FORM_NO_SCHOOL', /venue:\s*\{[^}]*school:\s*false/s.test(onboarding))
+  // 가입 갈래에서도 공연장이 없어졌습니다
+  check('ONBOARDING_HAS_NO_VENUE', !/venue:\s*\{/s.test(onboarding))
   check('FIND_CLUBS_NO_SCHOOL_RETURNS_ALL', /if \(!s\) return true/.test(authMocks))
 
   // 운영 화면이 몇 개나 감싸져 있는지 — 수가 줄면 어딘가 열린 것입니다
@@ -363,8 +368,13 @@ function weighted(r, pairs) {
  * 집계는 전체 % 와 **그 집단 안에서의 %** 를 같이 냅니다.
  */
 const DIMENSIONS = {
-  // 가입 입구 3개 + 「그냥 둘러볼게요」 (S0Join.tsx:70, S1Start.tsx:79)
-  side: ['club', 'audience', 'venue', 'browse'],
+  /*
+    가입 입구 2개 + 「그냥 둘러볼게요」 (S0Join.tsx, S1Start.tsx).
+    전에는 공연장이 입구 하나였습니다(223명). a33cbb9 로 그 갈래가
+    없어져서 모델에서도 뺐습니다 — 걸을 수 없는 길을 걸으면 수가 거짓이
+    됩니다. 그래서 아래 수는 세 번째 훑기와 바로 견줄 수 없습니다.
+  */
+  side: ['club', 'audience', 'browse'],
   // S1bOnboarding WHO 4개
   who: WHO.map((w) => w.key),
   // S1Start 의 두 버튼 + 로그인 없이 둘러보기
@@ -396,11 +406,10 @@ function combinationCount() {
 
 function makePersona(r, i) {
   // 입구 — 공연 하나에 밴드 몇 팀 대 관객 수십 명이라 관객이 다수라고 봅니다
-  const side = weighted(r, [['audience', 55], ['club', 30], ['browse', 10], ['venue', 5]])
+  const side = weighted(r, [['audience', 55], ['club', 30], ['browse', 10]])
 
-  // 공연장으로 들어온 사람에게는 신분을 묻지 않습니다 (S1bOnboarding.tsx:249)
-  const who = side === 'venue' ? 'other' : weighted(r, [['student', 60], ['alumni', 15], ['worker', 20], ['other', 5]])
-  const needsSchool = side !== 'venue' && (WHO.find((w) => w.key === who)?.needsSchool ?? false)
+  const who = weighted(r, [['student', 60], ['alumni', 15], ['worker', 20], ['other', 5]])
+  const needsSchool = WHO.find((w) => w.key === who)?.needsSchool ?? false
 
   const login = side === 'browse'
     ? weighted(r, [['none', 70], ['kakao', 20], ['email', 10]])
@@ -419,9 +428,7 @@ function makePersona(r, i) {
       ? weighted(r, [['join-existing', 70], ['create-new', 20], ['later', 10]])
       : weighted(r, [['create-new', 55], ['join-existing', 15], ['later', 30]])
 
-  const ticket = side === 'venue'
-    ? 'none'
-    : weighted(r, [['none', 45], ['today', 20], ['unpaid', 15], ['other', 15], ['unknown-id', 5]])
+  const ticket = weighted(r, [['none', 45], ['today', 20], ['unpaid', 15], ['other', 15], ['unknown-id', 5]])
 
   return {
     i,
@@ -493,13 +500,13 @@ const ISSUES = {
     where: 'ManagerOnly.tsx:45 → S14Me.tsx:170',
   },
   'venue-ops-blocked': {
-    fixed: '964009e — 수락은 그 자리에서, 정산은 없다고 말합니다',
+    fixed: '964009e — 수락은 그 자리에서, 정산은 없다고 말합니다 (a33cbb9 로 화면 자체가 없어졌습니다)',
     kind: 'blocked', sev: 'blocker',
     title: '공연장이 지원 팀 수락과 정산을 못 한다 (운영진 게이트에 걸림)',
     where: 'L3Venue.tsx:187,257 → ManagerOnly',
   },
   'venue-open-to-all': {
-    fixed: '964009e — /ui/venue 가 공연장 권한을 묻습니다',
+    fixed: '964009e — 권한을 묻게 했고, a33cbb9 로 /ui/venue 가 없어졌습니다',
     kind: 'blocked', sev: 'major',
     title: '관객이 알림 한 줄로 공연장 운영 화면(거절·공개 내리기)에 들어간다',
     where: 'S8Notifications.tsx:18 → /ui/venue (게이트 없음)',
@@ -572,7 +579,7 @@ const ISSUES = {
     where: 'S14Me.tsx:187',
   },
   'venue-no-entry-later': {
-    fixed: 'ef566c7 — 마이에서 공연장으로 등록합니다',
+    fixed: 'a33cbb9 — 공연장은 사람 종류가 아니게 됐습니다 (갈 화면이 없습니다)',
     kind: 'deadend', sev: 'major',
     title: '가입 때 공연장을 고르지 않으면 공연장 화면으로 가는 길이 없다',
     where: 'paths.ts venue · S14Me 공연장으로 등록하기(무반응)',
@@ -909,7 +916,7 @@ function walk(p) {
   go('S14 마이')
   hit('me-profile-mock')
   hit('me-dead-rows')
-  if (p.side !== 'venue') hit('venue-no-entry-later')
+  hit('venue-no-entry-later')
   // 두 번째 훑기 — 설정의 「계좌 · 환불 정보」 는 모두에게 보이는데 운영진
   // 전용 화면으로 갑니다. 관객이 자기 환불 계좌를 찾아 누르면 게이트입니다.
   if (!(p.side === 'club' && p.clubPath === 'create-new')) hit('refund-row-manager-gate')
@@ -942,19 +949,20 @@ function walk(p) {
     go('S13 정산')
     hit('settle-request-silent')
 
-    // 설 자리 찾기 — 보내는 쪽만 있습니다. 받는 목록은 적어 둔 값이라
-    // 내 지원이 거기 서지 않고, 「수락하면 알림이 와요」 는 지킬 수 없는 말입니다.
-    go('S30 설 자리 찾기')
+    // 공연장 찾기 — 전에는 보내는 쪽만 있었습니다. 받는 목록이 적어 둔
+    // 값이라 내 지원이 거기 서지 않았고, 「수락하면 알림이 와요」 는 지킬
+    // 수 없는 말이었습니다. 이제 한 서버를 같이 봅니다.
+    go('S30 공연장 찾기')
     hit('venue-apply-not-received')
   }
 
   /* ── 9. 알림 ────────────────────────────────────────── */
   // 알림 목록의 「라디오가가가 …을 공개했어요」 줄은 공연장 운영 화면으로 갑니다
   go('S8 알림')
-  if (p.side !== 'venue') hit('venue-open-to-all')
+  hit('venue-open-to-all')
 
   /* ── 10. 운영 — 같은 페이지에서 (데모 소속이 남아 있는 동안) ─── */
-  if ((p.side === 'club' || p.side === 'venue') && managerBeforeReload) {
+  if (p.side === 'club' && managerBeforeReload) {
     go('S14 마이 > 운영 → S18 공연 관리')
     // 내 동아리가 아니라 멜로딕의 공연·입금·정산이 뜹니다
     hit('ops-shows-other-club')
@@ -981,11 +989,6 @@ function walk(p) {
       if (p.side === 'club') {
         go('L2 동아리 (우리 동아리 카드 없음)')
         hit('club-ops-blocked')
-        hit('gate-lies')
-      }
-      if (p.side === 'venue') {
-        go('L3 공연장 → 수락/정산')
-        hit('venue-ops-blocked')
         hit('gate-lies')
       }
     }

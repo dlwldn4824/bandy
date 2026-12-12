@@ -48,7 +48,7 @@ const S33SchoolVerify = () => {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
 
-  if (!membership || membership.kind !== 'club' || !isManager) {
+  if (!membership || !isManager) {
     return (
       <Phone>
         <TopBar title="학교 인증" back={P.console} />

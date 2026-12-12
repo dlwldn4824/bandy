@@ -34,7 +34,7 @@ const S29BankAccount = () => {
   const { membership, memberships } = useMembership()
 
   /** 계좌를 적을 수 있는 동아리 — 내가 운영진인 곳만입니다 */
-  const mine = memberships.filter((m) => m.kind !== 'venue' && m.role === 'manager')
+  const mine = memberships.filter((m) => m.role === 'manager')
 
   /**
    * 어느 동아리 계좌를 적는지는 **이 화면 안에서만** 고릅니다.

@@ -180,7 +180,7 @@ const P4People = () => {
           </div>
 
           <div className="p4__gap-26" />
-          {/* 적어 둔 수(`madeCount`)를 보고 있었습니다 — 이제 서버에서 셉니다 */}
+          {/* 적어 둔 수(`madeCount`)를 보고 있었습니다 — 실제 목록에서 셉니다 */}
           <SectionHeader title="주고받은 명함" aside={`${exchanges.length}명`} />
           <div className="lui-card p4__made">
             {exchanges.length === 0 && (

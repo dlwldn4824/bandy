@@ -156,7 +156,7 @@ const P7Card = () => {
       instagram: draft.instagram.trim(),
       shareInstagram: draft.shareInstagram,
       sharePhone: draft.sharePhone,
-      clubId: membership?.kind === 'club' ? membership.clubId : '',
+      clubId: membership?.clubId ?? '',
     })
     setBusy(false)
     if (result.ok) setEditing(false)

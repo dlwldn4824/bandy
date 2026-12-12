@@ -21,7 +21,6 @@ const dest: Record<string, string> = {
   joins: P.joinRequests,
   proposal: P.proposal('1'),
   ticket: P.ticket('glow'),
-  venue: P.venue,
   show: P.show('glow'),
 }
 

@@ -90,17 +90,22 @@ export const P = {
   showStage: (id: string) => `/ui/show/${id}/stage`,   // S28
   /** 이 공연을 누가 몇 장 예매했는지 — 운영진만 */
   showGuests: (id: string) => `/ui/show/${id}/guests`, // S35
+  /** 이 공연에 서는 부원을 고르기 — 운영진만 */
+  showCrew: (id: string) => `/ui/show/${id}/crew`,     // S36
+  /**
+   * 공연진이 보는 공연 정보 — 셋리스트·시간·공연장.
+   *
+   * 운영진 전용이 아닙니다. 서는 사람이면 열립니다(서버가 가립니다).
+   */
+  crewShow: (id: string) => `/ui/show/${id}/crew-show`, // S37
   run: (id: string) => `/ui/show/${id}/run`,            // S19 공연 당일 운영 (타임라인·공지)
   /** 입금 계좌 — 예매자가 돈을 보낼 곳. 없으면 예매를 못 엽니다 */
   bankAccount: '/ui/console/account',                   // S29
   deposits: '/ui/deposits',                             // S11
   settlement: '/ui/settlement',                         // S13
 
-  // 공연장
-  venue: '/ui/venue',                                   // L3
+  /** 공연 당일 입장 관리 — 운영진이 QR 을 읽는 자리 */
   entry: '/ui/entry',                                   // S12
-  /** 공연장 정산 — 동아리 정산과 계산이 다릅니다 */
-  venuePayout: '/ui/venue/payout',                      // S31
 
   /**
    * 밴디 운영자 — 동아리 생성 확인.
