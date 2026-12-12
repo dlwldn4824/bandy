@@ -15,6 +15,13 @@ export interface ConnectionImageInput {
   /** 둘레에 놓이는 밴드들 */
   bands: { initial: string; name: string; sub: string; warm: boolean }[]
   caption: string
+  /**
+   * 머리글 두 줄. 안 주면 「2026년 멜로딕이 / 만난 밴드 6팀」 꼴로 씁니다.
+   *
+   * 실제 교류는 맺은 해가 제각각이라 「올해 만난」 이 틀린 말이 될 수
+   * 있습니다. 그때는 부르는 쪽이 맞는 말을 넘깁니다.
+   */
+  title?: [string, string]
 }
 
 const BG = '#141416'
@@ -67,8 +74,12 @@ export async function renderConnectionImage(input: ConnectionImageInput): Promis
 
   ctx.fillStyle = INK
   ctx.font = '800 68px system-ui, -apple-system, sans-serif'
-  ctx.fillText(`${input.year}년 ${input.owner}이`, 72, 196)
-  ctx.fillText(`만난 밴드 ${input.bands.length}팀`, 72, 278)
+  const title = input.title ?? [
+    `${input.year}년 ${input.owner}이`,
+    `만난 밴드 ${input.bands.length}팀`,
+  ]
+  ctx.fillText(title[0], 72, 196)
+  ctx.fillText(title[1], 72, 278)
 
   // 연결 지도 — 가운데에 우리, 둘레에 만난 밴드
   const cx = W / 2

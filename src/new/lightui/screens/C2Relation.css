@@ -61,3 +61,12 @@
 
 /* 아직 함께한 기록이 없는 밴드 */
 .c2__empty { padding: 18px 2px; font-size: 12.5px; line-height: 21px; color: var(--lui-sub); }
+
+/* 동아리가 올린 로고. 없으면 이름 첫 글자가 그대로 섭니다 */
+.c2__bubble { overflow: hidden; }
+.c2__bubble img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* 데모 밖에서 주소로 들어왔는데 그릴 교류가 없을 때 */
+.c2__none { padding: 18px 16px; display: flex; flex-direction: column; gap: 10px; }
+.c2__none-title { margin: 0; font-size: 15px; font-weight: 700; color: var(--lui-ink); }
+.c2__none-body { margin: 0; font-size: 12.5px; line-height: 1.75; color: var(--lui-sub); word-break: keep-all; }

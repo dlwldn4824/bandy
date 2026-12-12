@@ -5,6 +5,7 @@ import MoreMenu from '../components/MoreMenu.tsx'
 import TopBar from '../components/TopBar.tsx'
 import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
+import { DEMO } from '../demo.ts'
 import ReportMenu from '../safety/ReportMenu.tsx'
 import { chat } from '../../mocks/bandyLight.ts'
 import sendButton from '../assets/send-button.svg'
@@ -15,8 +16,42 @@ function nowLabel() {
   return new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })
 }
 
-/** S9 대화 — Figma 212:2 */
-const S9Chat = () => {
+/**
+ * S9 대화 — Figma 212:2
+ *
+ * 대화를 주고받는 길은 아직 서버에 없습니다. 상대 이름도 말풍선도 적어 둔
+ * 것이라 데모에서만 그립니다. 전에는 어느 동아리의 「대화」 를 눌러도 렉사와
+ * 나눈 적 없는 대화가 열렸고, 적은 말은 어디에도 가지 않았습니다.
+ */
+const S9Chat = () => (DEMO ? <DemoChat /> : <NoChat />)
+
+/** 데모 밖에서는 대화가 없다고 말하고, 실제로 한마디를 보낼 수 있는 자리로 보냅니다 */
+const NoChat = () => {
+  const navigate = useNavigate()
+  return (
+    <Phone>
+      <TopBar title="대화" />
+      <div className="lui-body">
+        <div className="s9">
+          <div className="s9__gap-14" />
+          <div className="lui-card s9__none">
+            <p className="s9__none-title">주고받은 대화가 없어요</p>
+            <p className="s9__none-body">
+              밴디 안에서 대화를 나누는 기능은 아직 열리지 않았어요. 다른 동아리에는 그 동아리
+              페이지의 「교류 신청」 으로 한마디를 보낼 수 있습니다.
+            </p>
+            <Button block variant="ghost" onClick={() => navigate(P.clubs)}>
+              동아리 둘러보기
+            </Button>
+          </div>
+        </div>
+      </div>
+    </Phone>
+  )
+}
+
+/** 데모에서 그리는 적어 둔 대화 */
+const DemoChat = () => {
   const navigate = useNavigate()
   const [lines, setLines] = useState(chat.lines)
   const [draft, setDraft] = useState('')

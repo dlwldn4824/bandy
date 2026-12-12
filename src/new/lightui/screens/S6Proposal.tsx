@@ -9,6 +9,7 @@ import ListRow from '../components/ListRow.tsx'
 import Button from '../components/Button.tsx'
 import ConnectedResult from '../components/ConnectedResult.tsx'
 import { P } from '../paths.ts'
+import { DEMO } from '../demo.ts'
 import { myClub, proposal as pr } from '../../mocks/bandyLight.ts'
 import { subjectParticle, withParticle } from '../korean.ts'
 import './S6Proposal.css'
@@ -20,8 +21,44 @@ function connectedLine(mine: string, theirs: string) {
   return `${a}${withParticle(a)} ${b}${subjectParticle(b)}`
 }
 
-/** S6 받은 제안 상세 — Figma 209:2 */
-const S6Proposal = () => {
+/**
+ * S6 받은 제안 상세 — Figma 209:2
+ *
+ * 제안을 주고받는 길은 아직 서버에 없습니다. 이 화면의 값은 전부 적어 둔
+ * 것이라 데모에서만 그립니다. 전에는 주소만 알면 누구에게나 하모닉의
+ * 제안이 열렸고, 수락을 누르면 「멜로딕과 하모닉이 연결되었어요」 가 떴습니다.
+ */
+const S6Proposal = () => (DEMO ? <DemoProposal /> : <NoProposal />)
+
+/** 데모 밖에서는 받은 제안이 없다고 말하고, 실제로 신청을 받는 자리로 보냅니다 */
+const NoProposal = () => {
+  const navigate = useNavigate()
+  return (
+    <Phone>
+      {/* 뒤로는 온 길로 갑니다. 운영 화면으로 못 박으면 부원이 주소로 들어왔을 때
+          들어온 적 없는 운영진 게이트를 만납니다. */}
+      <TopBar title="받은 제안" />
+      <div className="lui-body">
+        <div className="s6">
+          <div className="s6__gap-14" />
+          <div className="lui-card s6__none">
+            <p className="s6__none-title">받은 제안이 없어요</p>
+            <p className="s6__none-body">
+              다른 동아리가 보낸 교류 신청은 「우리의 연결」 에 모입니다. 수락과 거절도 거기서
+              합니다.
+            </p>
+            <Button block variant="ghost" onClick={() => navigate(P.connections)}>
+              우리의 연결 보기
+            </Button>
+          </div>
+        </div>
+      </div>
+    </Phone>
+  )
+}
+
+/** 데모에서 그리는 적어 둔 제안 */
+const DemoProposal = () => {
   const navigate = useNavigate()
   // 수락한 순간 이 화면 위에 「연결되었어요」 (C4) 가 덮입니다
   const [connected, setConnected] = useState(false)

@@ -45,3 +45,8 @@
 .s9__composer .lui-input { height: 44px; border-radius: 14px; text-align: center; }
 .s9__send { width: 44px; height: 44px; flex: none; }
 .s9__send img { width: 100%; height: 100%; display: block; }
+
+/* 데모 밖에서는 보여 줄 대화가 없습니다 */
+.s9__none { padding: 18px 16px; display: flex; flex-direction: column; gap: 10px; }
+.s9__none-title { margin: 0; font-size: 15px; font-weight: 700; color: var(--lui-ink); }
+.s9__none-body { margin: 0; font-size: 12.5px; line-height: 1.75; color: var(--lui-sub); word-break: keep-all; }

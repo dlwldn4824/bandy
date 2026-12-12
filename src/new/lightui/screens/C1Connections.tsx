@@ -15,6 +15,7 @@ import Sheet from '../components/Sheet.tsx'
 import Button from '../components/Button.tsx'
 import { downloadConnectionImage } from '../share/share.ts'
 import { exchangeDate, useExchange } from '../clubs/exchange.ts'
+import { subjectParticle } from '../korean.ts'
 import './C1Connections.css'
 
 /**
@@ -32,6 +33,10 @@ import './C1Connections.css'
  * 관계 그래프(합동 공연·응원 횟수)는 그 기록을 만드는 길이 아직 없어서
  * 데모에서만 그립니다. 적어 둔 여섯 팀을 실제 동아리에 보여 주면, 자기가
  * 여섯 팀과 공연한 줄 압니다.
+ *
+ * 그래프에 딸린 글도 같습니다. 「선으로 쌓입니다」 「굵기는 함께한
+ * 횟수입니다」 「네 단계」 는 그래프가 있을 때만 맞는 말이라 데모에서만
+ * 쓰고, 데모 밖에서는 신청과 수락에 대해서만 말합니다.
  */
 const C1Connections = () => {
   const navigate = useNavigate()
@@ -80,12 +85,17 @@ const C1Connections = () => {
   const saveImage = async () => {
     setSaving(true)
     setSaved(null)
-    const result = await downloadConnectionImage({
-      owner: owner || c.ownerName,
-      year: new Date().getFullYear(),
-      bands,
-      caption: c.lead,
-    })
+    const result = await downloadConnectionImage(
+      DEMO
+        ? { owner: owner || c.ownerName, year: new Date().getFullYear(), bands, caption: c.lead }
+        : {
+            owner,
+            year: new Date().getFullYear(),
+            bands,
+            caption: '밴디에서 교류를 맺은 동아리입니다.',
+            title: [`${owner}${subjectParticle(owner)} 교류 중인`, `동아리 ${bands.length}곳`],
+          },
+    )
     setSaving(false)
     setSaved(result === 'downloaded' ? 'done' : 'failed')
   }
@@ -109,10 +119,20 @@ const C1Connections = () => {
         title="우리의 연결"
         right={
           <MoreMenu
-            items={[
-              { label: '교류 단계란?', sub: '어떻게 올라가는지 보기', to: P.connectionStages },
-              { label: '최근 연결된 동아리', to: P.connected },
-            ]}
+            items={
+              DEMO
+                ? [
+                    { label: '교류 단계란?', sub: '어떻게 올라가는지 보기', to: P.connectionStages },
+                    { label: '최근 연결된 동아리', to: P.connected },
+                  ]
+                : [
+                    { label: '교류는 어떻게 맺나요?', sub: '신청부터 수락까지', to: P.connectionStages },
+                    // 맺은 곳이 없으면 열어도 보여 줄 것이 없습니다
+                    ...(partners.length > 0
+                      ? [{ label: '최근 연결된 동아리', to: P.connected }]
+                      : []),
+                  ]
+            }
           />
         }
       />
@@ -121,18 +141,22 @@ const C1Connections = () => {
           <div className="c1__gap-14" />
           <h1 className="c1__headline">
             {partners.length > 0
-              ? `${owner}이 교류 중인 동아리 ${partners.length}곳`
+              ? `${owner}${subjectParticle(owner)} 교류 중인 동아리 ${partners.length}곳`
               : owner
-                ? `${owner}이 만난 밴드`
+                ? `${owner}${subjectParticle(owner)} 만난 밴드`
                 : '아직 만난 밴드가 없어요'}
           </h1>
 
-          <div className="c1__gap-14" />
-          <p className="c1__lead">
-            {seat
-              ? '다른 동아리 페이지에서 교류를 신청하고, 받은 신청을 여기서 수락합니다.'
-              : c.lead}
-          </p>
+          {(seat || DEMO) && (
+            <>
+              <div className="c1__gap-14" />
+              <p className="c1__lead">
+                {seat
+                  ? '다른 동아리 페이지에서 교류를 신청하고, 받은 신청을 여기서 수락합니다.'
+                  : c.lead}
+              </p>
+            </>
+          )}
 
           {/* 교류를 걸고 받는 것은 운영진 일입니다 — 부원·관객에게는 그
               자리를 세우지 않습니다. 다른 길로 보내지도 않습니다. */}
@@ -143,6 +167,17 @@ const C1Connections = () => {
                 교류는 동아리 운영진이 맺습니다. 동아리를 등록하거나 운영진으로
                 들어오면 여기에서 신청을 보내고 받을 수 있어요.
               </p>
+            </>
+          )}
+
+          {/* 부원은 받은함을 못 엽니다. 「0곳」 이라고 적으면 틀린 말일 수 있어서,
+              수락된 교류가 실제로 뜨는 동아리 페이지로 보냅니다. */}
+          {!DEMO && !seat && membership && (
+            <>
+              <div className="c1__gap-14" />
+              <Button block variant="ghost" onClick={() => navigate(P.club(membership.clubId))}>
+                {membership.clubName} 페이지에서 교류 동아리 보기
+              </Button>
             </>
           )}
 
@@ -281,97 +316,103 @@ const C1Connections = () => {
             </>
           )}
 
-          <div className="c1__gap-26" />
-          <SectionHeader
-            title={seat ? '교류 동아리' : '연결된 밴드'}
-            aside={`${seat ? partners.length : demoRows.length}곳`}
-          />
-          <div className="lui-card c1__list">
-            {seat && partners.length === 0 && (
-              <p className="c1__none">
-                다른 동아리 페이지에서 「교류 신청」 을 누르면 신청이 갑니다. 상대가 수락하면
-                두 동아리 모두에 교류 동아리로 뜹니다.
-              </p>
-            )}
-            {!seat && demoRows.length === 0 && (
-              <p className="c1__none">
-                교류를 맺으면 여기에 쌓입니다.
-              </p>
-            )}
-            {partners.map((peer) => (
-              <div key={peer.connectionId} className="c1-ask">
-                <button
-                  type="button"
-                  className="c1-ask__who"
-                  onClick={() => navigate(P.club(peer.clubId))}
-                >
-                  <span className="c1-row__avatar">{peer.clubName.slice(0, 1)}</span>
-                  <span className="c1-ask__main">
-                    <span className="c1-row__name">{peer.clubName}</span>
-                    <span className="c1-row__sub">
-                      {peer.since ? `${exchangeDate(peer.since)}부터` : '교류 중'}
-                      {peer.incoming ? ' · 먼저 신청해 왔어요' : ' · 우리가 신청했어요'}
-                    </span>
-                  </span>
-                  <span className="c1-row__chev">›</span>
-                </button>
-                {unlinking === peer.connectionId ? (
-                  <div className="c1-ask__acts">
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      disabled={exchange.busy === peer.connectionId}
-                      onClick={() => void unlink(peer.connectionId, peer.incoming)}
-                    >
-                      끊을게요
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setUnlinking(null)}>
-                      그만두기
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="c1-ask__acts">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setUnlinking(peer.connectionId)}
-                    >
-                      교류 끊기
-                    </Button>
-                  </div>
+          {/* 데모 밖에서 운영진이 아닌 사람은 목록을 못 읽습니다. 못 읽은 것을
+              「0곳」 으로 세우지 않습니다. */}
+          {(seat || DEMO) && (
+            <>
+              <div className="c1__gap-26" />
+              <SectionHeader
+                title={seat ? '교류 동아리' : '연결된 밴드'}
+                aside={`${seat ? partners.length : demoRows.length}곳`}
+              />
+              <div className="lui-card c1__list">
+                {seat && partners.length === 0 && (
+                  <p className="c1__none">
+                    다른 동아리 페이지에서 「교류 신청」 을 누르면 신청이 갑니다. 상대가 수락하면
+                    두 동아리 모두에 교류 동아리로 뜹니다.
+                  </p>
                 )}
+                {!seat && demoRows.length === 0 && (
+                  <p className="c1__none">
+                    교류를 맺으면 여기에 쌓입니다.
+                  </p>
+                )}
+                {partners.map((peer) => (
+                  <div key={peer.connectionId} className="c1-ask">
+                    <button
+                      type="button"
+                      className="c1-ask__who"
+                      onClick={() => navigate(P.club(peer.clubId))}
+                    >
+                      <span className="c1-row__avatar">{peer.clubName.slice(0, 1)}</span>
+                      <span className="c1-ask__main">
+                        <span className="c1-row__name">{peer.clubName}</span>
+                        <span className="c1-row__sub">
+                          {peer.since ? `${exchangeDate(peer.since)}부터` : '교류 중'}
+                          {peer.incoming ? ' · 먼저 신청해 왔어요' : ' · 우리가 신청했어요'}
+                        </span>
+                      </span>
+                      <span className="c1-row__chev">›</span>
+                    </button>
+                    {unlinking === peer.connectionId ? (
+                      <div className="c1-ask__acts">
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          disabled={exchange.busy === peer.connectionId}
+                          onClick={() => void unlink(peer.connectionId, peer.incoming)}
+                        >
+                          끊을게요
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setUnlinking(null)}>
+                          그만두기
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="c1-ask__acts">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setUnlinking(peer.connectionId)}
+                        >
+                          교류 끊기
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+                {demoRows.map((row) => (
+                  <button
+                    key={row.name}
+                    type="button"
+                    className="c1-row"
+                    onClick={() => navigate(P.connection(row.id))}
+                  >
+                    <span className="c1-row__avatar">{row.initial}</span>
+                    <span className="c1-row__main">
+                      <span className="c1-row__name">{row.name}</span>
+                      <span className="c1-row__sub">{row.sub}</span>
+                      <span className="c1-row__track">
+                        <span
+                          className={`c1-row__fill${row.warm ? ' c1-row__fill--warm' : ''}`}
+                          style={{ width: `${row.ratio * 100}%` }}
+                        />
+                      </span>
+                    </span>
+                    <span className="c1-row__chev">›</span>
+                  </button>
+                ))}
               </div>
-            ))}
-            {demoRows.map((row) => (
-              <button
-                key={row.name}
-                type="button"
-                className="c1-row"
-                onClick={() => navigate(P.connection(row.id))}
-              >
-                <span className="c1-row__avatar">{row.initial}</span>
-                <span className="c1-row__main">
-                  <span className="c1-row__name">{row.name}</span>
-                  <span className="c1-row__sub">{row.sub}</span>
-                  <span className="c1-row__track">
-                    <span
-                      className={`c1-row__fill${row.warm ? ' c1-row__fill--warm' : ''}`}
-                      style={{ width: `${row.ratio * 100}%` }}
-                    />
-                  </span>
-                </span>
-                <span className="c1-row__chev">›</span>
-              </button>
-            ))}
-          </div>
+            </>
+          )}
 
           {bands.length > 0 && (
             <>
               <div className="c1__gap-26" />
               <div className="lui-card c1__archive">
                 <ListRow
-                  avatar={c.archive.initial}
-                  title={c.archive.title}
+                  avatar={DEMO ? c.archive.initial : '↓'}
+                  title={DEMO ? c.archive.title : '교류 동아리 모아보기'}
                   sub={c.archive.sub}
                   chevron
                   onClick={() => setArchiveOpen(true)}
@@ -379,8 +420,8 @@ const C1Connections = () => {
                 {/* 설명 화면(C3)으로 가는 길 — 평소엔 눈에 띌 필요가 없어 맨 아래에 둡니다 */}
                 <ListRow
                   avatar={c.stagesRow.initial}
-                  title={c.stagesRow.title}
-                  sub={c.stagesRow.sub}
+                  title={DEMO ? c.stagesRow.title : '교류는 어떻게 맺나요?'}
+                  sub={DEMO ? c.stagesRow.sub : '신청하고 수락하면 맺어집니다'}
                   chevron
                   onClick={() => navigate(P.connectionStages)}
                 />
@@ -388,17 +429,21 @@ const C1Connections = () => {
             </>
           )}
 
-          <div className="c1__gap-14" />
-          <p className="c1__notice">
-            {seat
-              ? '수락한 교류만 두 동아리의 공개 프로필에 뜹니다. 기다리는 신청과 거절한 신청은 우리만 봅니다.'
-              : c.notice}
-          </p>
+          {(seat || DEMO) && (
+            <>
+              <div className="c1__gap-14" />
+              <p className="c1__notice">
+                {seat
+                  ? '수락한 교류만 두 동아리의 공개 프로필에 뜹니다. 기다리는 신청과 거절한 신청은 우리만 봅니다.'
+                  : c.notice}
+              </p>
+            </>
+          )}
         </div>
       </div>
       <Sheet
         open={archiveOpen}
-        title={`올해 만난 밴드 ${bands.length}팀`}
+        title={DEMO ? `올해 만난 밴드 ${bands.length}팀` : `교류 동아리 ${bands.length}곳`}
         onClose={() => setArchiveOpen(false)}
       >
         <p className="lui-menu__note">

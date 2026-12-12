@@ -181,28 +181,44 @@ const L2Clubs = () => {
    */
   const myIds = new Set(myClubs.map((m) => m.clubId))
   const followedIds = new Set(followed.map((c) => c.clubId))
+  const fromSchool = schoolClubs.filter((c) => !myIds.has(c.id) && !followedIds.has(c.id))
+  /**
+   * 같은 학교에서 셋을 못 채우면 다른 학교 동아리로 채웁니다.
+   *
+   * 학교를 안 적은 사람(직장인 · 그 외)과, 학교에 내 동아리 말고는 등록된
+   * 곳이 없는 사람에게는 이 칸이 늘 비어 있었습니다. 전체 목록은 모자랄
+   * 때만 읽습니다. 동아리가 늘수록 그 읽기가 비싸집니다.
+   */
+  const needMore = !DEMO && !schoolLoading && fromSchool.length < 3
+  const { clubs: everyClub } = useClubDirectoryLoad(undefined, !needMore)
   const realSuggestions = useMemo(
-    () =>
-      schoolClubs
-        .filter((c) => !myIds.has(c.id) && !followedIds.has(c.id))
-        .slice(0, 3)
-        .map((c) => ({
-          club: { id: c.id, name: c.name, initial: c.name.slice(0, 1), logo: c.logo ?? '' },
-          reasons: [
-            '같은 학교',
-            ...(c.events ? [`공연 ${c.events}회`] : []),
-            ...(c.members ? [`부원 ${c.members}명`] : []),
-          ].slice(0, 2),
-          sub: clubPlace(c),
-        })),
+    () => {
+      const schoolIds = new Set(fromSchool.map((c) => c.id))
+      const others = needMore
+        ? everyClub.filter(
+            (c) => !schoolIds.has(c.id) && !myIds.has(c.id) && !followedIds.has(c.id),
+          )
+        : []
+      return [...fromSchool, ...others].slice(0, 3).map((c) => ({
+        club: { id: c.id, name: c.name, initial: c.name.slice(0, 1), logo: c.logo ?? '' },
+        reasons: [
+          ...(schoolIds.has(c.id) ? ['같은 학교'] : []),
+          ...(c.events ? [`공연 ${c.events}회`] : []),
+          ...(c.members ? [`부원 ${c.members}명`] : []),
+        ].slice(0, 2),
+        sub: clubPlace(c),
+        sameSchool: schoolIds.has(c.id),
+      }))
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [schoolClubs, myClubs, followed],
+    [schoolClubs, everyClub, needMore, myClubs, followed],
   )
   const suggestions =
     realSuggestions.length > 0
       ? realSuggestions
       : demoSuggestions.map((s) => ({ ...s, club: { ...s.club, logo: '' } }))
-  const suggestFromSchool = realSuggestions.length > 0
+  const suggestReal = realSuggestions.length > 0
+  const suggestFromSchool = suggestReal && realSuggestions.every((s) => s.sameSchool)
 
   return (
     <Phone>
@@ -409,7 +425,9 @@ const L2Clubs = () => {
           <p className="l2__note">
             {suggestFromSchool
               ? `${mySchool}에 등록된 다른 동아리입니다`
-              : clubFeed.suggestNote}
+              : suggestReal
+                ? '밴디에 등록된 다른 동아리입니다'
+                : clubFeed.suggestNote}
           </p>
           <div className="l2__gap-12" />
           <div className="l2__sug">

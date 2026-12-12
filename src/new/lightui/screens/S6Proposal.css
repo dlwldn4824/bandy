@@ -27,3 +27,8 @@
 
 .s6__notice { font-size: 11.5px; line-height: 20.125px; color: var(--lui-sub-2); }
 .s6__bottom .lui-btn { flex: 1; min-width: 0; }
+
+/* 데모 밖에서 주소로 들어왔을 때. 받은 제안이 없습니다 */
+.s6__none { padding: 18px 16px; display: flex; flex-direction: column; gap: 10px; }
+.s6__none-title { margin: 0; font-size: 15px; font-weight: 700; color: var(--lui-ink); }
+.s6__none-body { margin: 0; font-size: 12.5px; line-height: 1.75; color: var(--lui-sub); word-break: keep-all; }

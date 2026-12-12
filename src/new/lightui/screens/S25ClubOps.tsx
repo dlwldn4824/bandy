@@ -16,6 +16,8 @@ import { DEMO } from '../demo.ts'
 import { subjectParticle, withParticle } from '../korean.ts'
 import { useRecruitPosts, useMyRecruitPosts, setRecruitOpen, deleteRecruit, type RecruitPost } from '../clubs/recruits.ts'
 import { getMembership } from '../auth/membership.ts'
+import { useClubDirectoryLoad } from '../clubs/directory.ts'
+import { useExchange, standingWith } from '../clubs/exchange.ts'
 import type { ReceivedProposal } from '../../mocks/bandyLight.ts'
 import {
   myClub,
@@ -203,8 +205,13 @@ const RecruitCard = ({
           </>
         ) : (
           isManager && (
-            <Button variant="ghost" onClick={() => navigate(P.chat(post.id))}>
-              제안 보내기
+            // 제안을 주고받는 대화는 서버에 없습니다. 실제 글에서는 그 동아리
+            // 페이지로 보내 교류 신청으로 잇습니다. 신청할 때 한마디를 적습니다
+            <Button
+              variant="ghost"
+              onClick={() => navigate(DEMO ? P.chat(post.id) : P.club(post.clubId))}
+            >
+              {DEMO ? '제안 보내기' : '동아리 보고 교류 신청'}
             </Button>
           )
         )}
@@ -253,7 +260,37 @@ const RecruitTab = () => {
   const { posts, offline, loading, reload } = useRecruitPosts()
   const { posts: ours, reload: reloadOurs } = useMyRecruitPosts()
   const myClubId = getMembership()?.clubId ?? ''
-  const suggest = DEMO ? suggestedClubs : []
+  /**
+   * 운영진에게 권하는 동아리는 부원에게 권하는 것과 다릅니다. 부원에게는
+   * 구경하고 팔로우할 곳을, 운영진에게는 **교류를 걸 수 있는 곳**을
+   * 보여 줍니다. 그래서 우리 동아리와 이미 신청이 오갔거나 맺은 곳은 뺍니다.
+   *
+   * 적어 둔 추천은 데모에서만 섰고, 밖에서는 늘 「아직 추천할 동아리가
+   * 없어요」 였습니다. 서버가 아는 것(학교 · 올린 공연 수)만 근거로 씁니다.
+   */
+  const { clubs: everyClub } = useClubDirectoryLoad(undefined, DEMO || !isManager)
+  const mySchoolName = everyClub.find((c) => c.id === myClubId)?.school ?? ''
+  const exchange = useExchange(isManager ? myClubId : undefined)
+  const realSuggest = everyClub
+    .filter((c) => c.id !== myClubId && standingWith(exchange, c.id).kind === 'none')
+    .map((c) => {
+      const same = !!mySchoolName && c.school === mySchoolName
+      return {
+        id: c.id,
+        name: c.name,
+        initial: c.name.slice(0, 1),
+        same,
+        events: c.events ?? 0,
+        lines: [
+          same ? '같은 학교' : c.school ?? '',
+          c.events ? `올린 공연 ${c.events}회` : '',
+        ] as [string, string],
+      }
+    })
+    // 같은 학교 먼저, 그다음 공연을 많이 올린 곳
+    .sort((a, b) => Number(b.same) - Number(a.same) || b.events - a.events)
+    .slice(0, 4)
+  const suggest = DEMO ? suggestedClubs : realSuggest
 
   const reloadBoth = () => {
     void reload()
@@ -298,8 +335,18 @@ const RecruitTab = () => {
         없는데 그려 두면, 보는 사람은 밴디가 재어 본 줄 압니다.
       */}
       <div className="l2__gap-28" />
-      <SectionHeader title="이런 동아리는 어때요" aside="더보기" onAside={() => navigate(P.search)} />
-      {suggest.length === 0 && <p className="l2__empty">아직 추천할 동아리가 없어요.</p>}
+      <SectionHeader
+        title={isManager ? '교류해 볼 동아리' : '이런 동아리는 어때요'}
+        aside="더보기"
+        onAside={() => navigate(P.search)}
+      />
+      {suggest.length === 0 && (
+        <p className="l2__empty">
+          {isManager
+            ? '아직 교류를 걸 수 있는 다른 동아리가 없어요.'
+            : '아직 추천할 동아리가 없어요.'}
+        </p>
+      )}
       <div className="l2__suggest">
         {suggest.map((club) => (
           <div key={club.name} className="lui-card l2-sug">
