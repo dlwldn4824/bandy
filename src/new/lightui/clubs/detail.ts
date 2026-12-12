@@ -96,7 +96,13 @@ function toDetail(c: ServerClub, connected: ServerClub[] = []): ClubDetail {
       */
       { k: '교류 동아리', v: String(connected.length) },
     ],
-    about: c.intro || c.tagline || '',
+    /*
+      한 줄 소개와 소개는 따로 섭니다. 전에는 소개가 있으면 한 줄 소개를
+      버렸습니다(`intro || tagline`) — 둘 다 적은 동아리는 한 줄 소개가
+      어디에도 안 보였습니다.
+    */
+    tagline: c.tagline || '',
+    about: c.intro || '',
     videos: Array.isArray(c.videos) ? c.videos : [],
     connected: connected.map(connectedRow),
     upcoming: null,

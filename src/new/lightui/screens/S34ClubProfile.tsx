@@ -51,6 +51,30 @@ const MESSAGES: Record<string, string> = {
   too_many_requests: '너무 자주 눌렀어요. 잠깐 뒤에 다시 눌러 주세요.',
 }
 
+/** 견줄 수 있게 한 줄로 — 저장할 때 보내는 모양과 같습니다 (앞뒤 공백은 뺍니다) */
+function shapeOf(v: {
+  logo: string
+  cover: string
+  tagline: string
+  intro: string
+  instagram: string
+  youtube: string
+  videos: { id: string; title?: string }[]
+  year: string
+  unknownYear: boolean
+}): string {
+  return JSON.stringify([
+    v.logo,
+    v.cover,
+    v.tagline.trim(),
+    v.intro.trim(),
+    v.instagram.trim(),
+    v.youtube.trim(),
+    v.videos.map((x) => [x.id, x.title ?? '']),
+    v.unknownYear ? null : v.year.trim() || null,
+  ])
+}
+
 const S34ClubProfile = () => {
   const navigate = useNavigate()
   const { membership, isManager } = useMembership()
@@ -77,8 +101,12 @@ const S34ClubProfile = () => {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [done, setDone] = useState(false)
-  /** 방금 저장했는가 — 버튼 글자를 잠깐 바꿔 눌린 것이 보이게 합니다 */
-  const [justSaved, setJustSaved] = useState(false)
+  /**
+   * 마지막으로 서버와 맞춘 값. 지금 적힌 것이 이것과 같으면 저장할 것이
+   * 없으니 버튼을 닫아 둡니다 — 저장하고 나서도 버튼이 그대로 눌리면
+   * 됐는지 안 됐는지 알 수 없습니다.
+   */
+  const [saved, setSaved] = useState('')
 
   useEffect(() => {
     if (!clubId) return
@@ -101,6 +129,19 @@ const S34ClubProfile = () => {
           「모른다고 골랐다」 로 읽었습니다. 켠 적 없는 체크는 켜 두지 않습니다.
         */
         setUnknownYear(false)
+        setSaved(
+          shapeOf({
+            logo: data.club.logoUrl ?? '',
+            cover: data.club.coverUrl ?? '',
+            tagline: data.club.tagline ?? '',
+            intro: data.club.intro ?? '',
+            instagram: data.club.instagram ?? '',
+            youtube: data.club.youtube ?? '',
+            videos: Array.isArray(data.club.videos) ? data.club.videos : [],
+            year: data.club.foundedYear ? String(data.club.foundedYear) : '',
+            unknownYear: false,
+          }),
+        )
         setLoadFailed(false)
         setLoaded(true)
       } catch {
@@ -153,8 +194,12 @@ const S34ClubProfile = () => {
     setUploading('')
   }
 
+  const now = shapeOf({ logo, cover, tagline, intro, instagram, youtube, videos, year, unknownYear })
+  /** 고친 것이 있는가 */
+  const dirty = loaded && now !== saved
+
   const save = async () => {
-    if (busy) return
+    if (busy || !dirty) return
     setErr('')
     setDone(false)
     setBusy(true)
@@ -171,8 +216,8 @@ const S34ClubProfile = () => {
         foundedYear: unknownYear ? null : year.trim() || null,
       })
       setDone(true)
-      setJustSaved(true)
-      window.setTimeout(() => setJustSaved(false), 2500)
+      // 보낸 값이 이제 서버의 값입니다 — 다음에 고칠 때까지 버튼이 닫힙니다
+      setSaved(now)
     } catch (e) {
       if (e instanceof NoServerError) setErr('서버에 연결하지 못했어요.')
       else if (e instanceof JoinApiError) setErr(MESSAGES[e.code] ?? '저장하지 못했어요.')
@@ -400,7 +445,7 @@ const S34ClubProfile = () => {
             {err}
           </p>
         )}
-        {done && !err && (
+        {done && !err && !dirty && (
           <p className="s34__said" role="status">
             저장했어요.{' '}
             <button type="button" className="s34__retry" onClick={() => navigate(P.club(clubId))}>
@@ -408,8 +453,9 @@ const S34ClubProfile = () => {
             </button>
           </p>
         )}
-        <Button block disabled={!loaded || busy} onClick={save}>
-          {busy ? '저장하는 중…' : justSaved ? '저장했어요' : '저장'}
+        {/* 고친 것이 있을 때만 열립니다. 저장하면 다음에 고칠 때까지 닫힙니다 */}
+        <Button block disabled={!dirty || busy} onClick={save}>
+          {busy ? '저장하는 중…' : '저장'}
         </Button>
         <button type="button" className="s34__cancel" onClick={() => navigate(P.console)}>
           돌아가기

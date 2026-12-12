@@ -34,6 +34,7 @@
 .s4__avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .s4__name { font-size: 21px; font-weight: 800; line-height: 28.98px; letter-spacing: -0.525px; }
 .s4__sub { font-size: 13px; color: var(--lui-sub); }
+.s4__tagline { font-size: 14px; line-height: 21px; color: var(--lui-ink); margin-top: 8px; word-break: keep-all; }
 
 .s4__stats { padding: 16px; display: flex; }
 .s4__stat { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }

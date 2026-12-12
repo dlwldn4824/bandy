@@ -549,6 +549,8 @@ export const clubDetail = {
 /** 다음 공연이 아직 없는 동아리도, 인스타 계정이 없는 동아리도 있습니다 */
 export type ClubDetail = Omit<typeof clubDetail, 'upcoming' | 'instagram' | 'past'> & {
   upcoming: { id?: string; thumb: string; title: string; sub: string } | null
+  /** 한 줄 소개 — 이름 아래에 섭니다. 소개(about)와 따로입니다 */
+  tagline?: string
   /**
    * 다가오는 공연 **전부**. 서버에서 받을 때만 찹니다.
    *

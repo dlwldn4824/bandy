@@ -338,6 +338,8 @@ const S4Club = () => {
           <div className="s4__gap-14" />
           <h1 className="s4__name">{c.name}</h1>
           <p className="s4__sub">{c.sub}</p>
+          {/* 한 줄 소개 — 이 동아리가 뭘 하는 곳인지 이름 바로 아래에서 읽힙니다 */}
+          {c.tagline && <p className="s4__tagline">{c.tagline}</p>}
           {/* 적어 둔 링크만 그립니다. 서버가 주소를 통째로 두므로 그대로
               걸고, 글자로는 아이디만 보여 줍니다 */}
           {(c.instagram || c.youtube) && (
