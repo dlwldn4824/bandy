@@ -10,6 +10,7 @@ import PosterPicker from '../shows/PosterPicker.tsx'
 import { useShowEdit, saveShow, saveFailMessage, type ShowDraft } from '../shows/showEdit.ts'
 import { STAGE, type Stage } from '../shows/stage.ts'
 import { showMissing } from '../../mocks/bandyLight.ts'
+import CoHosts from '../shows/CoHosts.tsx'
 import './S10bShowEdit.css'
 
 /**
@@ -125,6 +126,15 @@ const S10bShowEdit = () => {
             value={draft.title}
             onChange={(e) => set({ title: e.target.value })}
             maxLength={40}
+          />
+
+          <div className="s10b__gap-14" />
+          <span className="s10b__label">주최 동아리</span>
+          <CoHosts
+            hostId={keep.clubId}
+            hostName={load.clubName}
+            value={draft.coHosts}
+            onChange={(coHosts) => set({ coHosts })}
           />
 
           <div className="s10b__gap-14" />

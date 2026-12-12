@@ -1,6 +1,8 @@
 import { Navigate, Route } from 'react-router-dom'
 import ManagerOnly from './components/ManagerOnly.tsx'
 import SignedInOnly from './components/SignedInOnly.tsx'
+import { getSession } from './auth/kakao.ts'
+import { rememberEntry } from './auth/returnTo.ts'
 import L1Home from './screens/L1Home.tsx'
 import D1Show from './screens/D1Show.tsx'
 import D2Book from './screens/D2Book.tsx'
@@ -66,6 +68,9 @@ import P8Met from './screens/P8Met.tsx'
  * 라이트 UI 라우트 — 기존 2025 공연 앱과 섞이지 않게 전부 /ui 아래에 둡니다.
  * 화면 간 이동은 Figma 프로토타입 연결을 그대로 옮긴 것입니다 (paths.ts 참고).
  */
+// 로그인 안 된 창이 처음 연 주소 — 로그인 뒤 돌아갈 자리입니다
+rememberEntry(Boolean(getSession()))
+
 export const lightUiRoutes = [
   // 약관 · 개인정보 · 환불, 이메일 로그인, 차단 목록 — 스토어 심사에 필요한 것들
   <Route key="ui-legal" path="/ui/legal/:doc" element={<S20Legal />} />,

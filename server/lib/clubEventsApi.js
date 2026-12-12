@@ -855,6 +855,45 @@ async function venueCoords(body, payload, before) {
   return { venueLat: found ? found.lat : null, venueLng: found ? found.lng : null }
 }
 
+/** 함께 여는 동아리는 여덟 곳까지 — 화면 한 줄에 읽히는 만큼입니다 */
+const CO_HOST_LIMIT = 8
+
+/**
+ * 함께 여는 동아리 (연합 공연).
+ *
+ * 등록된 동아리는 id 로 받아 **이름을 서버가 적습니다** — 보낸 이름을 믿으면
+ * 남의 동아리 페이지로 가는 줄에 아무 이름이나 붙일 수 있습니다. 밴디에 없는
+ * 동아리는 이름만 받습니다 (연합 공연의 상대가 다 가입해 있지는 않습니다).
+ *
+ * 이름을 올리는 것뿐입니다. 운영 권한 · 입금 계좌 · 동아리 페이지의 공연 목록은
+ * 공연을 만든 동아리의 것 그대로입니다. 상대의 동의를 받는 길이 없는 동안에는
+ * 남의 페이지에 공연을 세우지 않습니다.
+ */
+async function coHostsFrom(db, list, hostId, hostName) {
+  const out = []
+  const seen = new Set([String(hostName || '').replace(/\s+/g, '').toLowerCase()])
+  for (const raw of list.slice(0, 30)) {
+    if (out.length >= CO_HOST_LIMIT) break
+    const id = normalizeText(typeof raw === 'string' ? raw : raw?.clubId, 80)
+    let row = null
+    if (id) {
+      if (id === hostId) continue
+      const snap = await db.collection(CLUBS_COLLECTION).doc(id).get()
+      // 없는 동아리 id 는 버립니다 — 이름만 남겨 주지 않습니다
+      if (snap.exists && snap.data()?.name) row = { clubId: id, clubName: normalizeText(snap.data().name, 60) }
+    } else {
+      const name = normalizeText(raw?.clubName ?? raw?.name, 40)
+      if (name) row = { clubId: '', clubName: name }
+    }
+    if (!row) continue
+    const key = row.clubName.replace(/\s+/g, '').toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(row)
+  }
+  return out
+}
+
 async function upsertEvent(db, body) {
   const clubId = normalizeText(body.clubId, 80)
   const clubSnap = clubId ? await db.collection(CLUBS_COLLECTION).doc(clubId).get() : null
@@ -862,6 +901,11 @@ async function upsertEvent(db, body) {
 
   const built = buildEventPayload(body, club)
   if (built.error) return { status: 400, json: { ok: false, error: built.error } }
+
+  // 보냈을 때만 적습니다. 이 칸을 모르는 화면이 공연을 고쳐도 지워지지 않게
+  if (Array.isArray(body.coHosts)) {
+    built.payload.coHosts = await coHostsFrom(db, body.coHosts, clubId, built.payload.clubName)
+  }
 
   // 제목만으로 id 를 지으면 같은 제목의 공연이 서로를 덮어씁니다.
   // 「정기 공연」 을 해마다 올리는 동아리에게는 그게 보통입니다.

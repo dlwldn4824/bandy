@@ -179,9 +179,18 @@ body.lui-page #root { background: #e9eaec; }
   border-radius: 14px;
   overflow: hidden;
   isolation: isolate;
-  /* 규칙 6 — 버튼이 좁아지면 글로스를 저절로 약하게 */
-  container-type: inline-size;
 }
+/*
+  규칙 6 — 버튼이 좁아지면 글로스를 저절로 약하게.
+
+  폭을 재는 것(container-type)은 **꽉 채우는 버튼에만** 겁니다. 이걸 걸면
+  버튼이 글자 폭을 모르게 돼서, 글자만큼만 차지하는 버튼은 안쪽 여백만 남고
+  글자가 잘렸습니다 (부원 화면의 「부원 부르기」). 글자만큼만 차지하는 버튼은
+  어차피 좁으니 처음부터 약하게 둡니다.
+*/
+.lui-btn--primary.lui-btn--block { container-type: inline-size; }
+.lui-btn--primary:not(.lui-btn--block) .lui-gloss { opacity: 0.45; }
+.lui-btn--primary:not(.lui-btn--block)::before { opacity: 0.6; }
 @container (width < 220px) {
   .lui-btn--primary .lui-gloss { opacity: 0.45; }
   .lui-btn--primary::before { opacity: 0.6; }

@@ -20,6 +20,7 @@ interface ServerEvent {
   id: string
   clubId?: string
   clubName?: string
+  coHosts?: { clubId: string; clubName: string }[]
   title?: string
   startsAt?: number
   venueName?: string
@@ -78,6 +79,8 @@ export interface ShowSale {
   doorsAt: string
   /** 공연 당일 타임라인의 재료. 운영진이 아직 안 짰으면 `null` */
   runPlan: RunPlan | null
+  /** 함께 여는 동아리 (연합 공연). 없으면 빈 배열 */
+  coHosts: { clubId: string; clubName: string }[]
 }
 
 function toLocalInput(ms: number): string {
@@ -132,6 +135,7 @@ export function usePublicShow(showId: string): ShowLoad {
                   venueLng: typeof data.event.venueLng === 'number' ? data.event.venueLng : null,
                   doorsAt: data.event.doorsAt || '',
                   runPlan: data.event.runPlan ?? null,
+                  coHosts: Array.isArray(data.event.coHosts) ? data.event.coHosts : [],
                 },
                 /** 돈을 보낼 곳 — 없으면 `null`. 지어내지 않습니다 */
                 bank: data.club?.bank ?? null,

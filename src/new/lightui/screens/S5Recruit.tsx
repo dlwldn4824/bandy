@@ -65,11 +65,10 @@ const S5Recruit = () => {
   const draft = readDraft()
   const [title, setTitle] = useState(draft.title ?? '')
   const [date, setDate] = useState(draft.date ?? '')
-  const [venue, setVenue] = useState(draft.venue ?? f.venueOptions[0].id)
   const [teams, setTeams] = useState(draft.teams ?? f.teams.initial)
   const [about, setAbout] = useState(draft.about ?? '')
-  // 「직접 잡은 공연장」 은 어디인지 적어야 합니다 — 고르기만 하면 공연장
-  // 칸에 메뉴 이름이 들어갑니다 (공연 만들기에서 겪은 그것)
+  // 공연장은 직접 잡은 곳만 적습니다. 「밴디 빈 날에서 연결」 은 아직 되는
+  // 일이 아니라 뺐습니다. 못 잡았으면 비워 둡니다
   const [place, setPlace] = useState('')
   const [saved, setSaved] = useState(false)
   const [posting, setPosting] = useState(false)
@@ -84,11 +83,11 @@ const S5Recruit = () => {
    */
   const joined = 1
   const needMore = Math.max(teams - joined, 0)
-  const ready = title.trim() !== '' && (venue !== 'own' || place.trim() !== '')
+  const ready = title.trim() !== ''
 
   const save = () => {
     try {
-      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ title, date, venue, teams, about }))
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ title, date, teams, about }))
       setSaved(true)
       window.setTimeout(() => setSaved(false), 1800)
     } catch {
@@ -103,8 +102,8 @@ const S5Recruit = () => {
       {
         title: title.trim(),
         when: date.trim(),
-        venueKind: venue === 'own' ? 'own' : 'bandy',
-        venueName: venue === 'own' ? place.trim() : '',
+        venueKind: 'own',
+        venueName: place.trim(),
         need: teams,
         joined,
         about: about.trim(),
@@ -156,36 +155,13 @@ const S5Recruit = () => {
 
           <div className="s5__gap-14" />
           <span className="s5__label">공연장</span>
-          <div className="lui-radios">
-            {f.venueOptions.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                className={`lui-radio${venue === opt.id ? ' lui-radio--on' : ''}`}
-                onClick={() => setVenue(opt.id)}
-                aria-pressed={venue === opt.id}
-              >
-                <span className="lui-radio__dot" />
-                <span className="lui-radio__main">
-                  <span className="lui-radio__title">{opt.title}</span>
-                  <span className="lui-radio__sub">{opt.sub}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-
-          {venue === 'own' && (
-            <>
-              <div className="s5__gap-14" />
-              <input
-                className="lui-input"
-                value={place}
-                onChange={(ev) => setPlace(ev.target.value)}
-                placeholder="예) 몽향 · 노원구 공릉동"
-                maxLength={60}
-              />
-            </>
-          )}
+          <input
+            className="lui-input"
+            value={place}
+            onChange={(ev) => setPlace(ev.target.value)}
+            placeholder="아직 못 잡았으면 비워 두세요"
+            maxLength={60}
+          />
 
           <div className="s5__gap-14" />
           <span className="s5__label">필요한 팀 수</span>
@@ -244,9 +220,7 @@ const S5Recruit = () => {
                 ? '고친 것 올리기'
                 : ready
                   ? '올리기'
-                  : venue === 'own' && title.trim()
-                    ? '공연장을 적어 주세요'
-                    : '제목을 적어 주세요'}
+                  : '제목을 적어 주세요'}
           </Button>
         </div>
       </div>

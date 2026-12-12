@@ -35,6 +35,8 @@ export interface ShowDraft {
   setlist: string
   /** 올라간 포스터 주소. 없으면 빈 값 */
   poster: string
+  /** 함께 여는 동아리 (연합 공연) */
+  coHosts: { clubId: string; clubName: string }[]
 }
 
 /** 폼에 칸이 없는 값 — 그대로 돌려보내야 지워지지 않습니다 */
@@ -68,6 +70,7 @@ interface ServerEvent {
   tags?: string[]
   status?: string
   stage?: string
+  coHosts?: { clubId: string; clubName: string }[]
 }
 
 /** `2026-12-13T19:00` 과 밀리초 사이. 서버는 숫자로, 칸은 글자로 다룹니다 */
@@ -118,6 +121,7 @@ export function useShowEdit(eventId: string): EditLoad {
             description: e.description || '',
             setlist: e.setlist || '',
             poster: e.poster || '',
+            coHosts: Array.isArray(e.coHosts) ? e.coHosts : [],
           },
           keep: {
             clubId: e.clubId || '',
@@ -158,6 +162,7 @@ export async function saveShow(eventId: string, draft: ShowDraft, keep: ShowKeep
     description: draft.description.slice(0, 2000),
     setlist: draft.setlist.slice(0, 3000),
     poster: draft.poster,
+    coHosts: draft.coHosts,
   })
   if (!data.event) throw new Error('no_event')
   // 베껴 둔 것도 같이 고칩니다 — 안 고치면 공연 상태 화면에 옛 제목이 남습니다

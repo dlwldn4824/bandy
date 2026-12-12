@@ -189,8 +189,9 @@ function checkSource() {
   // 부원이 보는 「다음 공연」 이 공연 상세로 가는가
   // 공연 id 를 어디서 읽는지는 그 뒤로 바뀌었습니다(`showRun.showId` → `id`).
   // 갈림 자체를 봅니다 — 같은 id 로 운영진은 운영 화면, 부원은 상세로.
+  // 그 줄은 동아리 탭에서 뺐습니다 (2026-12-12). 다시 세운다면 갈림도 같이 있어야 합니다.
   check('FIX_MEMBER_SHOW_LINK',
-    /isManager \? P\.run\((\w+)\) : P\.show\(\1\)/.test(clubs),
+    !/lui-darkcard__foot/.test(clubs) || /isManager \? P\.run\((\w+)\) : P\.show\(\1\)/.test(clubs),
     '부원이 「다음 공연」 을 누르면 운영진 게이트에 막힙니다')
 
 

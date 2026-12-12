@@ -232,6 +232,13 @@ export function serializeClub(id, data = {}) {
   }
 }
 
+function coHostsOf(value) {
+  if (!Array.isArray(value)) return []
+  return value
+    .filter((c) => c && typeof c.clubName === 'string' && c.clubName)
+    .map((c) => ({ clubId: typeof c.clubId === 'string' ? c.clubId : '', clubName: c.clubName }))
+}
+
 export function serializeClubEvent(id, data = {}) {
   const capacity = normalizeCount(data.capacity, { fallback: 0 })
   const reservedCount = normalizeCount(data.reservedCount, { fallback: 0 })
@@ -239,6 +246,12 @@ export function serializeClubEvent(id, data = {}) {
     id,
     clubId: data.clubId || '',
     clubName: data.clubName || '',
+    /**
+     * 함께 여는 동아리 — 연합 공연. 밴디에 등록된 동아리면 `clubId` 가 있고,
+     * 이름만 적은 곳은 비어 있습니다. 운영 권한과 입금 계좌는 `clubId` 의
+     * 동아리 하나에만 있습니다.
+     */
+    coHosts: coHostsOf(data.coHosts),
     university: data.university || '',
     title: data.title || '',
     category: normalizeCategory(data.category),

@@ -238,14 +238,13 @@ const S7Tickets = () => {
                 </div>
 
                 {/* 다가오는 공연에만 — 끝난 공연과 취소된 건에는 볼 순서가 없습니다.
-                    서버 예매는 티켓 화면으로 — 셋리스트가 거기 있습니다 */}
-                {tab === 'upcoming' && (
+                    서버 예매에는 두지 않습니다. 윗줄과 같은 티켓 화면으로 가는
+                    줄이 하나 더 있는 셈이었습니다 */}
+                {tab === 'upcoming' && !item.fromServer && (
                   <button
                     type="button"
                     className="s7-item__more"
-                    onClick={() =>
-                      navigate(item.fromServer ? P.ticket(item.id) : P.live(item.id))
-                    }
+                    onClick={() => navigate(P.live(item.id))}
                   >
                     공연 정보 · 셋리스트
                     <Icon name="chevron-right" size={14} />

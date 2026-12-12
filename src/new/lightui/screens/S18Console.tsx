@@ -56,7 +56,8 @@ const MenuRow = ({
 type MenuKey = (typeof c.menu)[number]['key']
 
 /** 줄을 묶는 순서 — 공연을 굴리는 일, 다른 동아리와의 일, 우리 동아리의 일 */
-const SHOW_KEYS: MenuKey[] = ['deposits', 'entry', 'run', 'settlement', 'venues']
+// 「공연장 찾기」 는 아직 되는 일이 아니라 줄을 뺐습니다
+const SHOW_KEYS: MenuKey[] = ['deposits', 'entry', 'run', 'settlement']
 const CLUB_KEYS: MenuKey[] = ['joins', 'members']
 const ROW = Object.fromEntries(c.menu.map((row) => [row.key, row])) as Record<
   MenuKey,

@@ -27,6 +27,7 @@ import { isDemoUser } from '../clubs/owner.ts'
 import { QRCodeSVG } from 'qrcode.react'
 import '../tickets/tickets.css'
 import '../shows/crew.css'
+import { hostLine } from '../shows/hostLine.ts'
 import './D4Ticket.css'
 
 /** D4 티켓 · QR 입장 — Figma 186:2 */
@@ -225,7 +226,12 @@ const D4Ticket = () => {
                   {reservation.clubName && (
                     <div className="d4__fact">
                       <span className="d4__fact-k">여는 동아리</span>
-                      <span className="d4__fact-v">{reservation.clubName}</span>
+                      <span className="d4__fact-v">
+                        {hostLine(
+                          reservation.clubName,
+                          publicShow.state === 'found' ? publicShow.sale.coHosts : [],
+                        )}
+                      </span>
                     </div>
                   )}
                 </div>

@@ -23,6 +23,7 @@ import ShareShowSheet from '../share/ShareShowSheet.tsx'
 import Setlist from '../shows/Setlist.tsx'
 import { setlistRows, songCount } from '../shows/setlistRows.ts'
 import mapVenue from '../assets/map-venue.svg'
+import { hostLine } from '../shows/hostLine.ts'
 import './D1Show.css'
 
 /**
@@ -94,7 +95,8 @@ const D1Show = () => {
         */
         badges: memberships.some((m) => m.clubId === mine.clubId) ? ['우리 공연'] : [],
         titleLines: [mine.title, ''] as [string, string],
-        host: mine.clubName,
+        // 연합 공연이면 함께 여는 동아리까지 한 줄로
+        host: hostLine(mine.clubName, sale?.coHosts),
         info: [
           { k: '일시', v: showWhen(mine.at) },
           { k: '장소', v: mine.venue },

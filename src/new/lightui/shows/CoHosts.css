@@ -1,0 +1,26 @@
+/* 주최 동아리 — 우리 동아리 + 함께 여는 동아리 (공연 만들기 · 공연 정보 수정) */
+.ch { display: flex; flex-direction: column; gap: 10px; }
+.ch__chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ch__chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 12px; border-radius: 999px;
+  border: 1px solid var(--lui-line); background: var(--lui-card);
+  font-size: 13px; font-weight: 600; color: var(--lui-ink);
+}
+.ch__chip--mine { background: var(--lui-box); border-color: transparent; }
+.ch__x { padding: 0 2px; font-size: 15px; line-height: 1; color: var(--lui-sub); }
+.ch__add {
+  padding: 8px 12px; border-radius: 999px;
+  border: 1px dashed var(--lui-field-line);
+  font-size: 13px; font-weight: 600; color: var(--lui-sub);
+}
+.ch__find { display: flex; flex-direction: column; gap: 6px; }
+.ch__opt {
+  display: flex; flex-direction: column; gap: 2px; align-items: flex-start;
+  width: 100%; padding: 11px 14px; border-radius: 12px;
+  border: 1px solid var(--lui-line); background: var(--lui-card); text-align: left;
+}
+.ch__opt-name { font-size: 13.5px; font-weight: 700; color: var(--lui-ink); }
+.ch__opt-sub { font-size: 11.5px; color: var(--lui-sub); }
+.ch__close { align-self: flex-end; padding: 6px; font-size: 12px; font-weight: 600; color: var(--lui-sub); }
+.ch__hint { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--lui-sub-2); word-break: keep-all; }

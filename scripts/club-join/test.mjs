@@ -2182,5 +2182,60 @@ console.log('\n── 26. 은행 글로 입금 맞추기 ──')
 }
 
 
+console.log('\n── 27. 함께 여는 동아리 (연합 공연) ──')
+/**
+ * 공연에 함께 여는 동아리를 올립니다 (clubEventsApi.js 의 coHostsFrom).
+ *
+ * 보는 것: 등록된 동아리의 이름은 서버가 적는다 · 없는 동아리 id 는 버린다 ·
+ * 우리 동아리와 같은 이름은 두 번 안 올라간다 · 안 보내면 그대로 둔다 ·
+ * 이름이 올라갔다고 그 동아리가 공연을 고칠 수 있게 되지는 않는다 · 그 동아리의
+ * 공연 목록에 서지 않는다.
+ */
+{
+  const { getAdminDb } = await import(`${BASE}firebaseAdmin.js`)
+  const adb = getAdminDb()
+  const says = (ok, good, bad) => { if (ok) console.log('  ' + good); else { console.log('  ✗ ' + bad); fails++ } }
+  const otherName = (await adb.collection('clubs').doc(otherClub).get()).data()?.name || ''
+  const base = { clubId, title: '연합 공연 시험', startsAt: Date.now() + 20 * 86400000, venueName: '소극장', price: 5000 }
+
+  const made27 = await callEv(tokenA, 'club-upsert-event', {
+    ...base,
+    coHosts: [
+      { clubId: otherClub, clubName: '가짜 이름' },
+      { clubName: '밴디에 없는 동아리' },
+      { clubId },
+      { clubId: 'no-such-club', clubName: '없는 곳' },
+      { clubName: '밴디에  없는 동아리' },
+      { clubName: '' },
+    ],
+  })
+  check('함께 여는 동아리와 같이 공연 만들기', made27, 200)
+  const ev = made27.data.event
+  says(ev.coHosts.length === 2, '등록된 곳 하나 · 이름만 적은 곳 하나가 올라감 (우리 동아리 · 없는 id · 같은 이름 · 빈 이름은 빠짐)', `올라간 것이 다릅니다: ${JSON.stringify(ev.coHosts)}`)
+  says(ev.coHosts[0]?.clubId === otherClub && ev.coHosts[0]?.clubName === otherName && otherName !== '', '등록된 동아리의 이름은 서버가 적음 (보낸 이름을 안 믿음)', `이름이 다릅니다: ${JSON.stringify(ev.coHosts[0])} / ${otherName}`)
+  says(ev.coHosts[1]?.clubId === '' && ev.coHosts[1]?.clubName === '밴디에 없는 동아리', '밴디에 없는 동아리는 이름만', `모양이 다릅니다: ${JSON.stringify(ev.coHosts[1])}`)
+  says(ev.clubId === clubId, '공연의 주인은 만든 동아리 그대로', '주인이 바뀌었습니다')
+
+  const got = await callEv(null, 'get', { eventId: ev.id })
+  says(got.status === 404 || (got.data.event?.coHosts || []).length === 2, '초안은 남에게 안 보이거나, 보이면 같은 목록', '읽은 값이 다릅니다')
+
+  const kept = await callEv(tokenA, 'club-upsert-event', { ...base, eventId: ev.id, title: '연합 공연 시험 (고침)' })
+  says(kept.data.event.coHosts.length === 2 && kept.data.event.title === '연합 공연 시험 (고침)', '안 보내고 고치면 그대로 남음', `지워졌습니다: ${JSON.stringify(kept.data.event.coHosts)}`)
+
+  check('이름이 올라간 동아리의 운영진은 못 고침', await callEv(tokenD, 'club-upsert-event', { clubId: otherClub, eventId: ev.id, title: '가로챈 연합 공연', startsAt: base.startsAt }), 403)
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: ev.id, stage: 'selling' })
+  const theirs = await callEv(null, 'list', { clubId: otherClub, includePast: true })
+  says(!(theirs.data.events || []).some((e) => e.id === ev.id), '이름이 올라간 동아리의 공연 목록에는 서지 않음', '남의 공연 목록에 섰습니다')
+  const open = await callEv(null, 'get', { eventId: ev.id })
+  says((open.data.event?.coHosts || []).map((c) => c.clubName).join('|') === `${otherName}|밴디에 없는 동아리`, '예매를 열면 관객에게도 같이 보임', `관객이 본 값: ${JSON.stringify(open.data.event?.coHosts)}`)
+
+  const many = await callEv(tokenA, 'club-upsert-event', { ...base, eventId: ev.id, coHosts: Array.from({ length: 12 }, (_, i) => ({ clubName: `연합 ${i + 1}` })) })
+  says(many.data.event.coHosts.length === 8, '여덟 곳까지만', `${many.data.event.coHosts.length}곳이 올라갔습니다`)
+  const none = await callEv(tokenA, 'club-upsert-event', { ...base, eventId: ev.id, coHosts: [] })
+  says(none.data.event.coHosts.length === 0, '빈 목록을 보내면 비워짐', '안 비워졌습니다')
+  await callEv(tokenA, 'club-delete-event', { clubId, eventId: ev.id })
+}
+
+
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)

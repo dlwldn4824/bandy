@@ -58,7 +58,7 @@ function whenLine(ms: number): string {
 
 const L2Clubs = () => {
   const navigate = useNavigate()
-  const { memberships, inClub, isManager, switchMembership } = useMembership()
+  const { memberships, inClub, switchMembership } = useMembership()
   const myClubs = memberships
   /**
    * 한마디 — 소식은 읽기만 할 수 있었습니다.
@@ -152,12 +152,6 @@ const L2Clubs = () => {
     real.length > 0 || !DEMO
       ? real
       : clubFeed.following.map((c) => ({ ...c, logo: '' }))
-
-  /** 내 동아리의 다음 공연 — 여럿이면 제일 가까운 것 */
-  const myNext = myClubs
-    .map((m) => nextShowOf(m.clubId))
-    .filter((s): s is PublicShow => s !== null)
-    .sort((a, b) => a.startsAt - b.startsAt)[0]
 
   /* 공연이 잡힌 곳과 아직 없는 곳 — 그리는 크기가 다릅니다 */
   const withShow = following.filter((c) => c.next)
@@ -305,36 +299,6 @@ const L2Clubs = () => {
 
                   </Fragment>
                 ))}
-
-                {/*
-                  「다음 공연」 은 적어 둔 공연 하나를 가리키고 있었습니다.
-                  서버에서 읽는 길이 없어 데모에서만 섰고, 실제로 공연을
-                  올린 동아리에게도 이 줄이 없었습니다. 이제 우리 동아리가
-                  올린 공연 중 제일 가까운 것을 가리킵니다. 올린 것이 없으면
-                  줄을 안 세웁니다 — 없는 공연을 가리키지 않습니다.
-                */}
-                {(myNext || DEMO) && (
-                  <>
-                    <span className="lui-darkcard__line" />
-                    <button
-                      type="button"
-                      className="lui-darkcard__foot lui-darkcard__hit"
-                      // 「다음 공연」 은 부원도 보는 줄입니다. P.run 은 운영진
-                      // 전용이라 부원이 누르면 게이트를 만납니다 — B1 을 고치기
-                      // 전에는 부원이 아예 없어서 드러나지 않던 자리입니다.
-                      onClick={() => {
-                        const id = myNext ? myNext.id : showRun.showId
-                        navigate(isManager ? P.run(id) : P.show(id))
-                      }}
-                    >
-                      <span className="lui-darkcard__foot-text">
-                        <span className="lui-darkcard__strong">다음 공연</span> ·{' '}
-                        {myNext ? `${whenLine(myNext.startsAt)} · ${myNext.title}` : showRun.when}
-                      </span>
-                      <Icon name="chevron-right" size={18} className="lui-darkcard__chev" />
-                    </button>
-                  </>
-                )}
 
               </DarkCard>
             </>

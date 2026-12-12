@@ -129,10 +129,8 @@ const RecruitCard = ({
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState<'close' | 'delete' | null>(null)
 
-  const where =
-    post.venueKind === 'own'
-      ? post.venueName || '직접 잡은 공연장'
-      : '밴디 빈 날에서 연결'
+  // 「밴디 빈 날에서 연결」 로 올라온 옛 글도 아직 자리가 없는 글입니다
+  const where = (post.venueKind === 'own' && post.venueName) || '공연장 미정'
 
   return (
     <div className="lui-card l2-post">

@@ -101,7 +101,6 @@ const S34ClubProfile = () => {
   const [tries, setTries] = useState(0)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const [done, setDone] = useState(false)
   /**
    * 마지막으로 서버와 맞춘 값. 지금 적힌 것이 이것과 같으면 저장할 것이
    * 없으니 버튼을 닫아 둡니다 — 저장하고 나서도 버튼이 그대로 눌리면
@@ -181,7 +180,6 @@ const S34ClubProfile = () => {
   const pick = async (which: 'logo' | 'cover', file: File | undefined) => {
     if (!file || uploading) return
     setErr('')
-    setDone(false)
     setUploading(which)
     try {
       const image = await shrink(file)
@@ -202,7 +200,6 @@ const S34ClubProfile = () => {
   const save = async () => {
     if (busy || !dirty) return
     setErr('')
-    setDone(false)
     setBusy(true)
     try {
       await callJoins('profile-save', {
@@ -216,9 +213,11 @@ const S34ClubProfile = () => {
         videos,
         foundedYear: unknownYear ? null : year.trim() || null,
       })
-      setDone(true)
-      // 보낸 값이 이제 서버의 값입니다 — 다음에 고칠 때까지 버튼이 닫힙니다
+      // 보낸 값이 이제 서버의 값입니다
       setSaved(now)
+      // 공연을 고쳤을 때처럼, 저장하면 고친 것이 보이는 자리로 나갑니다
+      navigate(P.club(clubId))
+      return
     } catch (e) {
       if (e instanceof NoServerError) setErr('서버에 연결하지 못했어요.')
       else if (e instanceof JoinApiError) setErr(MESSAGES[e.code] ?? '저장하지 못했어요.')
@@ -465,14 +464,6 @@ const S34ClubProfile = () => {
         {err && (
           <p className="s34__said s34__said--bad" role="alert">
             {err}
-          </p>
-        )}
-        {done && !err && !dirty && (
-          <p className="s34__said" role="status">
-            저장했어요.{' '}
-            <button type="button" className="s34__retry" onClick={() => navigate(P.club(clubId))}>
-              동아리 페이지에서 보기
-            </button>
           </p>
         )}
         {/* 고친 것이 있을 때만 열립니다. 저장하면 다음에 고칠 때까지 닫힙니다 */}

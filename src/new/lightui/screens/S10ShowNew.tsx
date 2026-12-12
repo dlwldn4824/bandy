@@ -5,13 +5,14 @@ import TopBar from '../components/TopBar.tsx'
 import Steps from '../components/Steps.tsx'
 import ListRow from '../components/ListRow.tsx'
 import Button from '../components/Button.tsx'
-import Icon from '../components/Icon.tsx'
 import { P } from '../paths.ts'
 import { showForm as f } from '../../mocks/bandyLight.ts'
 import { useMembership } from '../auth/membership.ts'
 import { useIsDemoClub } from '../clubs/owner.ts'
 import PosterPicker from '../shows/PosterPicker.tsx'
 import { createShow } from '../shows/myShows.ts'
+import CoHosts from '../shows/CoHosts.tsx'
+import type { CoHost } from '../shows/hostLine.ts'
 import './S10ShowNew.css'
 
 /**
@@ -41,7 +42,6 @@ const S10ShowNew = () => {
   const navigate = useNavigate()
   const { membership } = useMembership()
   const [params] = useSearchParams()
-  const [venue, setVenue] = useState(f.venueOptions[0].id)
   // 「직접 잡은 공연장」 은 어디인지 적어야 합니다. 전에는 고르기만 하면
   // 공연장 칸에 「직접 잡은 공연장」 이라는 **메뉴 이름**이 들어갔습니다.
   const [place, setPlace] = useState('')
@@ -65,12 +65,14 @@ const S10ShowNew = () => {
    * 아니라. 지난 공연을 올리려고 들어왔다가 다음 달을 골랐으면 그건
    * 앞으로 올 공연이고, 거꾸로도 그렇습니다.
    */
+  /** 함께 여는 동아리 — 연합 공연 */
+  const [coHosts, setCoHosts] = useState<CoHost[]>([])
   const askedPast = params.get('past') === '1'
   const past = at ? new Date(at).getTime() < Date.now() : askedPast
 
-  // 「직접 잡은 공연장」 을 골랐으면 어디인지도 적어야 합니다
-  const ready =
-    title.trim() !== '' && at !== '' && (past || venue !== 'own' || place.trim() !== '')
+  // 공연장은 비워 둘 수 있습니다. 아직 못 잡은 공연도 초안으로 올려 두고,
+  // 예매를 열기 전에 채웁니다 (공연 상태 화면이 빠진 것으로 셉니다)
+  const ready = title.trim() !== '' && at !== ''
 
   return (
     <Phone>
@@ -104,8 +106,13 @@ const S10ShowNew = () => {
 
           <div className="s10__gap-14" />
           <span className="s10__label">주최 동아리</span>
-          {/* 내 동아리입니다 — 고르는 값이 아닙니다 */}
-          <p className="s10__fixed">{membership?.clubName ?? '우리 동아리'}</p>
+          {/* 내 동아리는 고르는 값이 아닙니다. 연합 공연이면 함께 여는 곳을 더합니다 */}
+          <CoHosts
+            hostId={membership?.clubId ?? ''}
+            hostName={membership?.clubName ?? ''}
+            value={coHosts}
+            onChange={setCoHosts}
+          />
 
           <div className="s10__gap-14" />
           <span className="s10__label">일시</span>
@@ -144,67 +151,29 @@ const S10ShowNew = () => {
             </>
           ) : (
             <>
-              <div className="lui-radios">
-                {f.venueOptions.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    className={`lui-radio${venue === opt.id ? ' lui-radio--on' : ''}`}
-                    onClick={() => setVenue(opt.id)}
-                    aria-pressed={venue === opt.id}
-                  >
-                    <span className="lui-radio__dot" />
-                    <span className="lui-radio__main">
-                      <span className="lui-radio__title">{opt.title}</span>
-                      <span className="lui-radio__sub">{opt.sub}</span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-
-              {venue === 'own' && (
-                <>
-                  <div className="s10__gap-14" />
-                  <input
-                    className="lui-input"
-                    value={place}
-                    onChange={(e) => setPlace(e.target.value)}
-                    placeholder="예) 몽향 · 노원구 공릉동"
-                    maxLength={40}
-                  />
-                  {/* 주소가 있어야 지도에 찍힙니다. 이름만으로는 같은 이름의
-                      다른 가게에 꽂힐 수 있어 찾지 않습니다 */}
-                  <div className="s10__gap-14" />
-                  <span className="s10__label">공연장 주소</span>
-                  <input
-                    className="lui-input"
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    placeholder="예) 서울 노원구 동일로 239길 53"
-                    maxLength={160}
-                  />
-                  <p className="s10__hint">
-                    도로명 주소를 입력하시면 지도 탭에 공연장이 표시됩니다. 나중에 입력하셔도 됩니다.
-                  </p>
-                </>
-              )}
-
-              {venue === 'bandy' && (
-                // 고른 것만으로는 자리가 잡힌 게 아닙니다. 그 사실을 여기서
-                // 말해 둬야 「왜 예매가 안 열리지」 로 이어지지 않습니다.
-                <p className="s10__pending">
-                  빈 날이 맞춰지면 알려 드려요. 자리가 잡히기 전에는 예매를 열 수 없습니다.
+              {/* 공연장은 직접 잡은 곳만 받습니다. 「밴디가 빈 날을 찾아 연결」 은
+                  아직 되는 일이 아니라 뺐습니다. 고를 수 있으면 되는 줄 압니다 */}
+                <input
+                  className="lui-input"
+                  value={place}
+                  onChange={(e) => setPlace(e.target.value)}
+                  placeholder="예) 몽향 · 노원구 공릉동"
+                  maxLength={40}
+                />
+                {/* 주소가 있어야 지도에 찍힙니다. 이름만으로는 같은 이름의
+                    다른 가게에 꽂힐 수 있어 찾지 않습니다 */}
+                <div className="s10__gap-14" />
+                <span className="s10__label">공연장 주소</span>
+                <input
+                  className="lui-input"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="예) 서울 노원구 동일로 239길 53"
+                  maxLength={160}
+                />
+                <p className="s10__hint">
+                  공연장이 아직 정해지지 않았으면 비워 두셔도 됩니다. 예매를 열기 전에 입력하시면 됩니다. 도로명 주소를 입력하시면 지도 탭에 공연장이 표시됩니다.
                 </p>
-              )}
-
-              {/* 「밴디 연결」 을 골라 놓고 어떤 날이 비어 있는지 볼 데가 없으면
-                  고른 적이 없는 것과 같습니다 */}
-              {venue === 'bandy' && (
-                <button type="button" className="s10__tovenues" onClick={() => navigate(P.openDays)}>
-                  공연장 빈 날 둘러보기
-                  <Icon name="chevron-right" size={15} />
-                </button>
-              )}
             </>
           )}
 
@@ -278,10 +247,10 @@ const S10ShowNew = () => {
             void createShow({
               title: title.trim(),
               at,
-              // 밴디 연결은 아직 자리가 없는 상태입니다 — 비워 둬야
-              // 「열기 전에 갖춰야 할 것」 이 공연장을 빠진 것으로 셉니다
-              venue: past || venue === 'own' ? place.trim() : '',
-              venueAddress: past || venue === 'own' ? address.trim() : undefined,
+              // 비워 두면 「열기 전에 갖춰야 할 것」 이 공연장을 빠진 것으로 셉니다
+              venue: place.trim(),
+              venueAddress: address.trim() || undefined,
+              coHosts,
               setlist: setlist.trim(),
               // 올린 순간 이미 끝난 공연입니다. 초안으로 두면 우리만
               // 보여서 동아리 페이지의 「지난 공연」 에 안 뜹니다.
@@ -314,9 +283,7 @@ const S10ShowNew = () => {
                 ? past
                   ? '지난 공연 올리기'
                   : '만들기'
-                : !past && venue === 'own' && title.trim() && at
-                  ? '공연장을 적어 주세요'
-                  : '공연명과 일시를 적어 주세요'}
+                : '공연명과 일시를 적어 주세요'}
         </Button>
       </div>
     </Phone>
