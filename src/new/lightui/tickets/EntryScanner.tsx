@@ -91,7 +91,7 @@ const EntryScanner = ({
         const text = String(e)
         setError(
           name === 'NotAllowedError' || /NotAllowed|Permission/i.test(text)
-            ? '카메라를 쓸 수 없게 막혀 있어요. 주소창의 자물쇠에서 카메라를 허용하면 켜집니다. 그 전에는 아래 「이름으로 찾기」로 들여보낼 수 있어요.'
+            ? '카메라가 막혀 있어요. 주소창의 자물쇠에서 카메라를 허용하면 켜져요. 그 전에는 아래 「이름으로 찾기」로 들여보낼 수 있어요.'
             : name === 'NotFoundError' || /NotFound|no camera/i.test(text)
               ? '이 기기에서 카메라를 찾지 못했어요. 아래 「이름으로 찾기」로 들여보낼 수 있어요.'
               : '카메라를 켜지 못했어요. 아래 「이름으로 찾기」로 들여보낼 수 있어요.',

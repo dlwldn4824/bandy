@@ -120,7 +120,7 @@ const P6Guestbook = () => {
           {loading && <p className="p6__none">불러오는 중…</p>}
           {/* 서버에 못 닿은 것과 아무도 안 적은 것은 다른 일입니다 */}
           {!loading && offline && (
-            <p className="p6__none">지금 서버에 닿지 않아 남겨진 말을 불러오지 못했어요.</p>
+            <p className="p6__none">서버에 연결이 안 돼서 방명록을 못 불러왔어요.</p>
           )}
           {!loading && !offline && shown.length === 0 && (
             <p className="p6__none">아직 남겨진 말이 없어요. 첫 줄을 남겨 보세요.</p>
@@ -165,7 +165,7 @@ const P6Guestbook = () => {
           </Button>
         ) : (
           <>
-            <p className="p6__failed">로그인하면 방명록을 남길 수 있어요. 남겨진 말은 그냥 읽을 수 있습니다.</p>
+            <p className="p6__failed">로그인하면 방명록을 남길 수 있어요. 읽는 건 로그인 없이도 돼요.</p>
             <Button block onClick={() => navigate(P.start())}>
               로그인하기
             </Button>

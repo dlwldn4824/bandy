@@ -217,8 +217,8 @@ const RecruitCard = ({
       >
         <p className="l2-sheet__text">
           {asking === 'delete'
-            ? '글이 통째로 사라집니다. 제안을 보낸 동아리는 자기가 무엇에 제안했는지 못 보게 됩니다. 팀이 다 모인 것이면 지우지 말고 「모집 닫기」 를 눌러 주세요.'
-            : '목록에서 빠지고 더는 제안을 받지 않습니다. 글은 남아 있어서 언제든 다시 열 수 있어요.'}
+            ? '글이 통째로 사라져요. 제안을 보낸 동아리도 이 글을 못 보게 돼요. 팀이 다 모였으면 지우지 말고 「모집 닫기」 를 눌러 주세요.'
+            : '목록에서 빠지고 제안을 더 안 받아요. 글은 남아서 언제든 다시 열 수 있어요.'}
         </p>
         <div className="l2-sheet__actions">
           <Button variant="ghost" onClick={() => setAsking(null)}>
@@ -269,7 +269,7 @@ const RecruitTab = () => {
       {/* 서버에 못 닿은 것과 글이 없는 것은 다른 일입니다. 같은 말로
           적으면, 서버가 쉬는 동안 아무도 안 모집하는 줄 압니다 */}
       {!loading && offline && (
-        <p className="l2__empty">지금 서버에 닿지 않아 모집 글을 불러오지 못했어요.</p>
+        <p className="l2__empty">서버에 연결이 안 돼서 모집 글을 못 불러왔어요.</p>
       )}
       {!loading && !offline && others.length === 0 && (
         <p className="l2__empty">아직 다른 동아리가 올린 모집 글이 없어요.</p>

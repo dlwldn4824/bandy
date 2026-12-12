@@ -140,7 +140,7 @@ const S36Crew = () => {
               <div className="cw__list">
                 {members.length === 0 && (
                   <p className="cw__note">
-                    아직 부원이 없어요. 「부원」 에서 참여 코드를 알려 주면 여기에 쌓입니다.
+                    아직 부원이 없어요. 「부원」 에서 참여 코드를 알려 주면 여기에 쌓여요.
                   </p>
                 )}
                 {members.map((m) => {

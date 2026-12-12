@@ -315,13 +315,13 @@ export function deskFailMessage(error: unknown): string {
   const code =
     typeof error === 'string' ? error : error instanceof JoinApiError ? error.code : ''
   if (code.startsWith('not_confirmed')) {
-    return '입금이 아직 확인되지 않았어요. 입금 관리에서 확인하면 입장시킬 수 있습니다.'
+    return '입금 확인 전이에요. 입금 관리에서 확인하면 들여보낼 수 있어요.'
   }
   if (code.startsWith('not_cancelled')) {
-    return '아직 오는 사람이에요. 예매자가 취소한 뒤에 환불 표시를 할 수 있습니다.'
+    return '취소하지 않은 예매예요. 예매자가 취소한 뒤에 환불 표시를 할 수 있어요.'
   }
   if (code === 'never_paid') return '받은 적 없는 돈이라 돌려줄 것이 없어요.'
-  if (code === 'already_cancelled') return '취소한 예매예요. 입금 확인은 할 수 없습니다.'
+  if (code === 'already_cancelled') return '취소한 예매라 입금 확인을 할 수 없어요.'
   if (code === 'not_a_manager') return '운영진만 할 수 있어요. 운영진에게 부탁하세요.'
   if (code === 'forbidden') return '우리 동아리 예매가 아니에요.'
   if (code === 'reservation_not_found') {
@@ -329,7 +329,7 @@ export function deskFailMessage(error: unknown): string {
   }
   if (code === 'no_club') return '동아리에 들어가 있어야 해요.'
   if (code === 'club_not_found') {
-    return '서버에서 우리 동아리를 못 찾았어요. 로그인을 다시 하면 소속을 새로 받아 옵니다.'
+    return '서버에서 우리 동아리를 못 찾았어요. 로그아웃했다가 다시 로그인해 주세요.'
   }
   return '올리지 못했어요. 잠시 뒤 다시 눌러 주세요.'
 }

@@ -89,7 +89,7 @@ const ERRORS: Record<string, string> = {
 }
 
 export function noticeErrorText(error: unknown): string {
-  if (error instanceof NoServerError) return '서버에 닿지 않아요. 잠시 뒤에 다시 해 주세요.'
+  if (error instanceof NoServerError) return '서버에 연결이 안 돼요. 잠시 뒤에 다시 해 주세요.'
   if (error instanceof JoinApiError) return ERRORS[error.code] ?? '올리지 못했어요.'
   return '올리지 못했어요.'
 }

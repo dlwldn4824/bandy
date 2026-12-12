@@ -66,7 +66,7 @@ const S1dClubSent = () => {
               {ok
                 ? '동아리 탭에서 우리 동아리가 보이고, 공연 소식이 알림으로 옵니다.'
                 : req.reason ||
-                  '까닭은 적혀 있지 않습니다. 동아리 운영진에게 물어보거나 다시 신청해 주세요.'}
+                  '까닭은 안 적혀 있어요. 동아리 운영진에게 물어보거나 다시 신청해 주세요.'}
             </p>
           </div>
         </div>
@@ -117,7 +117,7 @@ const S1dClubSent = () => {
           </div>
 
           <div className="s1d__gap" />
-          <p className="s1d__note">기다리는 동안에도 공연을 보고 예매할 수 있습니다.</p>
+          <p className="s1d__note">기다리는 동안에도 공연을 보고 예매할 수 있어요.</p>
         </div>
       </div>
 

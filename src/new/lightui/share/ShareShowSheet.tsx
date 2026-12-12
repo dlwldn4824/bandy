@@ -57,7 +57,7 @@ const ShareShowSheet = ({
       {notOpen ? (
         <>
           <p className="lui-menu__note">
-            아직 예매를 열지 않아서 받은 사람에게는 보이지 않습니다. 먼저 예매를 열어 주세요.
+            예매를 열기 전이라 받은 사람에게는 안 보여요. 먼저 예매를 열어 주세요.
           </p>
           <div className="shr__pair">
             <Button variant="ghost" onClick={onClose}>
@@ -94,8 +94,7 @@ const ShareShowSheet = ({
           {s.deviceOnly && (
             /* 지어내지 않습니다 — 이 기기에만 있는 공연은 받은 사람이 못 엽니다 */
             <p className="shr__warn">
-              이 공연은 아직 이 기기에만 있습니다. 링크를 받은 사람은 열 수 없어요 — 서버가
-              붙으면 그대로 열립니다.
+              이 공연은 아직 이 기기에만 있어요. 링크를 받은 사람은 열 수 없어요.
             </p>
           )}
 

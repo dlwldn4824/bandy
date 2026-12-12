@@ -98,7 +98,7 @@ export const COPY: Record<PayState, { pill: string; short: string; guide: string
     pill: '입금 확인 중',
     short: '운영진이 확인하면 열립니다',
     guide:
-      '보냈다고 알렸어요. 운영진이 통장을 보고 확인하면 QR 이 열립니다. 보통 한 시간 안에 끝납니다.',
+      '보냈다고 알렸어요. 운영진이 통장을 보고 확인하면 QR 이 열려요.',
   },
   confirmed: {
     pill: '입금 확인됨',
@@ -109,7 +109,7 @@ export const COPY: Record<PayState, { pill: string; short: string; guide: string
   cancelled: {
     pill: '취소함',
     short: '취소한 예매라 입장할 수 없습니다',
-    guide: '취소한 예매입니다. 다시 보려면 공연 화면에서 새로 예매해 주세요.',
+    guide: '취소한 예매예요. 다시 가려면 공연 화면에서 새로 예매해 주세요.',
   },
   /**
    * 밴디가 돈을 보내지는 않습니다 — 계좌이체라서 운영진이 통장에서
@@ -121,7 +121,7 @@ export const COPY: Record<PayState, { pill: string; short: string; guide: string
     pill: '환불 완료',
     short: '돌려준 돈이 통장에 들어왔는지 확인해 주세요',
     guide:
-      '운영진이 보낸 돈을 돌려줬다고 표시했습니다. 예매할 때 쓴 계좌로 들어왔는지 확인해 주세요.',
+      '운영진이 돈을 돌려줬다고 표시했어요. 보낸 계좌로 들어왔는지 확인해 주세요.',
   },
 }
 
@@ -190,7 +190,7 @@ export function ticketFailMessage(error: unknown): string {
     return '운영진이 이미 확인했어요. 티켓이 열렸는지 봐 주세요.'
   }
   if (code.startsWith('already_cancelled') || code.startsWith('already_refunded')) {
-    return '취소한 예매예요. 공연 화면에서 새로 예매할 수 있습니다.'
+    return '취소한 예매예요. 공연 화면에서 새로 예매할 수 있어요.'
   }
   return '아직 못 알렸어요. 잠시 뒤 다시 눌러 주세요.'
 }

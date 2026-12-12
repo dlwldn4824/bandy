@@ -190,8 +190,7 @@ const S13Settlement = () => {
 
       <Sheet open={taking} title="정산 요청을 거둘까요?" onClose={() => setTaking(false)}>
         <p className="lui-menu__note">
-          요청을 거두면 정산이 멈춥니다. 계좌를 고치고 다시 요청할 수 있어요. 이미 들어온 돈은
-          거둬도 돌아가지 않습니다.
+          요청을 거두면 정산이 멈춰요. 계좌를 고치고 다시 요청할 수 있어요. 이미 들어온 돈은 거둬도 그대로 있어요.
         </p>
         <div className="s13__pair">
           <Button variant="ghost" onClick={() => setTaking(false)}>

@@ -98,7 +98,7 @@ const ReportMenu = ({
       .then(() => setPhase('done'))
       .catch((e) => {
         if (e instanceof NoServerError) {
-          setFailed('지금 서버에 닿지 않아 보내지 못했어요. 잠시 뒤에 다시 눌러 주세요.')
+          setFailed('서버에 연결이 안 돼서 보내지 못했어요. 잠시 뒤에 다시 눌러 주세요.')
         } else {
           setFailed('신고를 보내지 못했어요. 잠시 뒤에 다시 눌러 주세요.')
         }

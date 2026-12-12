@@ -145,8 +145,8 @@ const P8Met = () => {
                 <>
                   <p className="p7__notice">
                     {done === 'again'
-                      ? '이미 주고받은 사람이에요. 기록은 하나로 둡니다.'
-                      : '주고받았어요. 내 명함에 이 사람이 남았습니다.'}
+                      ? '이미 주고받은 사람이에요.'
+                      : '주고받았어요. 내 명함에 이 사람이 남았어요.'}
                   </p>
                   <div className="p7__gap-14" />
                   <div className="p7__pair">
@@ -161,19 +161,19 @@ const P8Met = () => {
                   </div>
                 </>
               ) : isMine ? (
-                <p className="p7__notice">내 명함이에요. 상대에게 이 화면을 보여 주면 됩니다.</p>
+                <p className="p7__notice">내 명함이에요. 상대에게 이 화면을 보여 주세요.</p>
               ) : !myIdentity() ? (
                 <div className="lui-card p7-empty">
                   <p className="p7-empty__title">먼저 가입해 주세요</p>
                   <p className="p7-empty__body">
-                    주고받으려면 내 명함이 있어야 합니다. 한쪽만 가져가는 교환은 교환이 아니니까요.
+                    주고받으려면 내 명함이 있어야 해요.
                   </p>
                   <Button onClick={() => navigate(P.join)}>가입하기</Button>
                 </div>
               ) : mineState === 'none' ? (
                 <div className="lui-card p7-empty">
                   <p className="p7-empty__title">내 명함을 먼저 만들어 주세요</p>
-                  <p className="p7-empty__body">이름과 한 줄 소개면 됩니다. 1분이면 끝나요.</p>
+                  <p className="p7-empty__body">이름과 한 줄 소개면 돼요. 1분이면 끝나요.</p>
                   <Button onClick={() => navigate(P.card + (showId ? `?show=${showId}` : ''))}>
                     명함 만들기
                   </Button>

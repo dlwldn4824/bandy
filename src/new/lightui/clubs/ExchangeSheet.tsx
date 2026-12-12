@@ -62,8 +62,7 @@ const ExchangeSheet = ({
           <p className="exs__who">
             {toClubName}에 신청을 보냈어요
             <span className="exs__when">
-              상대 동아리 운영진이 받은 신청함에서 보고 수락하면 두 동아리 모두에 교류 동아리로
-              뜹니다. 답이 오기 전까지는 「우리의 연결」 에서 물릴 수 있어요.
+              상대 동아리 운영진이 수락하면 두 동아리 모두에 교류 동아리로 떠요. 답이 오기 전까지는 「우리의 연결」 에서 취소할 수 있어요.
             </span>
           </p>
           <Button block onClick={onClose}>

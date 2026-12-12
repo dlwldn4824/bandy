@@ -188,8 +188,8 @@ const P2Preorder = () => {
             가는지 말하고, 갈 데가 없으면 없다고 합니다. */}
         <p className="p2__truth">
           {total > 0
-            ? `${won(total)} — 담은 것은 이 화면에만 있습니다. 공연 당일 현장에서 주문해 주세요.`
-            : '선주문은 아직 받지 않습니다. 공연 당일 현장에서 주문해 주세요.'}
+            ? `${won(total)} · 담아 둔 것은 주문이 아니에요. 공연 당일 현장에서 주문해 주세요.`
+            : '선주문은 아직 안 받아요. 공연 당일 현장에서 주문해 주세요.'}
         </p>
         <Button block variant="ghost" onClick={() => navigate(P.live(showId))}>
           공연 화면으로

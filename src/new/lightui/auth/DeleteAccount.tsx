@@ -69,7 +69,7 @@ const DeleteAccount = ({ open, onClose }: { open: boolean; onClose: () => void }
         if (alive) setPreview(res.preview)
       })
       .catch(() => {
-        if (alive) setError('지금 서버에 닿지 않습니다. 잠시 뒤에 다시 열어 주세요.')
+        if (alive) setError('서버에 연결이 안 돼요. 잠시 뒤에 다시 열어 주세요.')
       })
     return () => {
       alive = false
@@ -92,15 +92,15 @@ const DeleteAccount = ({ open, onClose }: { open: boolean; onClose: () => void }
       setBusy(false)
       if (e instanceof JoinApiError && e.code === 'hand_over_first') {
         setError(
-          '운영진이 나 혼자인 동아리에 부원이 남아 있습니다. 먼저 다른 운영진에게 운영을 넘기고 다시 시도해 주세요.',
+          '운영진이 나 혼자인 동아리에 부원이 남아 있어요. 운영을 먼저 넘겨 주세요.',
         )
         return
       }
       if (e instanceof NoServerError) {
-        setError('지금 서버에 닿지 않아 삭제하지 못했습니다. 잠시 뒤에 다시 시도해 주세요.')
+        setError('서버에 연결이 안 돼서 삭제하지 못했어요. 잠시 뒤에 다시 눌러 주세요.')
         return
       }
-      setError('삭제하지 못했습니다. 잠시 뒤에 다시 시도해 주세요.')
+      setError('삭제하지 못했어요. 잠시 뒤에 다시 눌러 주세요.')
       return
     }
     // 서버가 지운 뒤에야 이 기기의 것을 버립니다. signOut 이 주소를
@@ -153,7 +153,7 @@ const DeleteAccount = ({ open, onClose }: { open: boolean; onClose: () => void }
               {preview.reservationsKept > 0 &&
                 ` 지난 공연의 예매 기록 ${preview.reservationsKept}건은 보관 의무가 있어 남습니다.`}
               {!preview.phoneKnown &&
-                ' 이 기기에 적어 둔 연락처가 없어서 예매 내역은 찾지 못했습니다 — 예매한 공연이 있으면 먼저 취소해 주세요.'}
+                ' 이 기기에 연락처가 없어서 예매 내역은 못 찾았어요. 예매한 공연이 있으면 먼저 취소해 주세요.'}
             </p>
           )}
 
@@ -183,12 +183,12 @@ const DeleteAccount = ({ open, onClose }: { open: boolean; onClose: () => void }
           <p className="delacct__terms">
             날짜가 지난 공연의 예매와 입금 기록은 남습니다. 전자상거래법에 따라 5년간 보관해야
             하는 거래 기록이고, 그 안에 적힌 이름과 연락처도 함께 남습니다. 동아리끼리 함께
-            공연한 교류 기록도 남습니다 — 사람에 대한 기록이 아니라 동아리 사이의 기록입니다.
+            공연한 교류 기록도 동아리 사이의 기록이라 남습니다.
           </p>
 
           {blocked && (
             <p className="delacct__error">
-              {`「${preview?.handOverFirst.map((c) => c.clubName).join('」, 「')}」 의 운영진이 나 혼자입니다. 부원이 남아 있으니 먼저 다른 운영진에게 운영을 넘겨 주세요.`}
+              {`「${preview?.handOverFirst.map((c) => c.clubName).join('」, 「')}」 의 운영진이 나 혼자예요. 부원이 남아 있으니 운영을 먼저 넘겨 주세요.`}
             </p>
           )}
           {error && <p className="delacct__error">{error}</p>}

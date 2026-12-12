@@ -118,7 +118,7 @@ const S5Recruit = () => {
       })
       .catch((e) => {
         if (e instanceof NoServerError) {
-          setFailed('지금 서버에 닿지 않아 올리지 못했어요. 적은 것은 그대로 있습니다.')
+          setFailed('서버에 연결이 안 돼서 올리지 못했어요. 적은 것은 그대로 있어요.')
         } else if (e instanceof Error && e.message === 'no_club') {
           setFailed('동아리 운영진만 모집 글을 올릴 수 있어요.')
         } else {

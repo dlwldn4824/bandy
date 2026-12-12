@@ -36,11 +36,11 @@ interface SendResult {
 
 const MESSAGES: Record<string, string> = {
   invalid_email: '이메일 주소를 다시 확인해 주세요.',
-  too_many_requests: '요청이 너무 잦습니다. 잠시 뒤에 다시 해 주세요.',
+  too_many_requests: '요청이 너무 잦아요. 잠시 뒤에 다시 해 주세요.',
   send_failed: '메일을 보내지 못했어요. 잠시 뒤에 다시 해 주세요.',
   no_pending_code: '코드를 먼저 받아 주세요.',
   expired: '코드가 만료됐어요. 다시 받아 주세요.',
-  too_many_attempts: '여러 번 틀렸습니다. 코드를 다시 받아 주세요.',
+  too_many_attempts: '여러 번 틀렸어요. 코드를 다시 받아 주세요.',
   wrong_code: '코드가 맞지 않아요.',
   invalid_input: '6자리 숫자를 넣어 주세요.',
   // 서버에 메일 설정이 아직 없습니다. 「다시 해 주세요」 라고 하면

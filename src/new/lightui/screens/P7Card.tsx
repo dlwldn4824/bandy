@@ -97,7 +97,7 @@ const P7Card = () => {
             <div className="lui-card p7-empty">
               <p className="p7-empty__title">먼저 가입해 주세요</p>
               <p className="p7-empty__body">
-                명함은 이름과 연락처로 만듭니다. 가입하면 바로 만들 수 있어요.
+                명함은 이름과 연락처로 만들어요. 가입하면 바로 만들 수 있어요.
               </p>
               <Button onClick={() => navigate(P.join)}>가입하기</Button>
             </div>
@@ -118,8 +118,7 @@ const P7Card = () => {
             <div className="lui-card p7-empty">
               <p className="p7-empty__title">휴대폰 번호가 필요해요</p>
               <p className="p7-empty__body">
-                명함은 번호로 하나씩 만들어집니다. 번호는 상대에게 보이지 않습니다 — 아래에서 따로
-                열어 둘 때만 보입니다.
+                명함은 번호 하나에 하나씩 만들어요. 번호는 아래에서 열어 둘 때만 상대에게 보여요.
               </p>
               <input
                 className="lui-input"
@@ -180,9 +179,9 @@ const P7Card = () => {
 
           {(state === 'offline' || state === 'failed') && (
             <div className="lui-card p7-empty">
-              <p className="p7-empty__title">지금은 서버에 닿지 않아요</p>
+              <p className="p7-empty__title">지금은 서버에 연결이 안 돼요</p>
               <p className="p7-empty__body">
-                명함이 없다는 뜻이 아닙니다. 잠시 뒤에 다시 들어와 주세요.
+                명함은 그대로 있어요. 잠시 뒤에 다시 들어와 주세요.
               </p>
             </div>
           )}
@@ -249,8 +248,8 @@ const P7Card = () => {
               <div className="p7__gap-14" />
               <p className="p7__notice">
                 {card.sharePhone
-                  ? '휴대폰 번호를 열어 뒀습니다 — 교환한 사람에게 번호가 보입니다.'
-                  : '휴대폰 번호는 닫혀 있습니다 — 상대에게 보이지 않습니다.'}
+                  ? '휴대폰 번호를 열어 뒀어요. 교환한 사람에게 보여요.'
+                  : '휴대폰 번호는 닫혀 있어요. 상대에게 안 보여요.'}
               </p>
             </>
           )}
@@ -284,7 +283,7 @@ const P7Card = () => {
           <div className="lui-card p7-list">
             {exchanges.length === 0 && (
               <p className="p7-empty__body">
-                아직 없어요. 공연에서 만난 사람과 코드를 주고받으면 여기에 남습니다.
+                아직 없어요. 공연에서 만난 사람과 코드를 주고받으면 여기에 남아요.
               </p>
             )}
             {exchanges.map((x) => (
@@ -326,14 +325,14 @@ const P7Card = () => {
           />
           <textarea
             className="lui-input p7-form__bio"
-            placeholder="한 줄 소개 — 어느 밴드에서 무엇을 하는지"
+            placeholder="한 줄 소개 (어느 밴드에서 무엇을 하는지)"
             maxLength={300}
             value={draft.bio}
             onChange={(e) => setDraft((d) => ({ ...d, bio: e.target.value }))}
           />
           <input
             className="lui-input"
-            placeholder="관심사 — 쉼표로 (기타, 작곡, 재즈)"
+            placeholder="관심사, 쉼표로 나눠서 (기타, 작곡, 재즈)"
             value={draft.interests}
             onChange={(e) => setDraft((d) => ({ ...d, interests: e.target.value }))}
           />

@@ -62,7 +62,7 @@ const VerifyPhone = ({ open, onClose }: { open: boolean; onClose: () => void }) 
         out.delivered
           ? '문자를 보냈어요. 5분 안에 넣어 주세요.'
           : // 문자 설정이 없는 환경에서는 서버가 코드를 그대로 돌려줍니다
-            `문자 설정이 아직 없어서 화면으로 보여 드려요 — ${out.devCode ?? ''}`,
+            `문자 설정이 아직 없어서 화면으로 보여 드려요: ${out.devCode ?? ''}`,
       )
     } catch (e) {
       /*
@@ -77,7 +77,7 @@ const VerifyPhone = ({ open, onClose }: { open: boolean; onClose: () => void }) 
             // 보게 되는데, 몇 번 해도 안 됩니다
             '로그인이 풀렸어요. 다시 로그인하고 해 주세요.'
           : kind === 'sms_not_configured'
-            ? '지금은 번호 확인을 할 수 없어요. 번호는 그대로 저장되고, 예매도 그대로 됩니다.'
+            ? '지금은 번호 확인을 할 수 없어요. 번호는 그대로 저장되고, 예매도 그대로 돼요.'
             : kind === 'cooldown'
               ? '방금 보냈어요. 1분 뒤에 다시 받아 주세요.'
               : kind === 'too_many_requests'

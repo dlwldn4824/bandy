@@ -244,7 +244,7 @@ function reasonOf(e: unknown): string {
 
 /** 왜 안 됐는지 — 화면이 그대로 보여 줄 수 있는 말로 */
 export const CARD_ERRORS: Record<string, string> = {
-  offline: '지금은 서버에 닿지 않아요. 잠시 뒤에 다시 눌러 주세요.',
+  offline: '지금은 서버에 연결이 안 돼요. 잠시 뒤에 다시 눌러 주세요.',
   no_identity: '이름과 휴대폰 번호를 먼저 적어 주세요.',
   card_required: '내 명함을 먼저 만들어야 교환할 수 있어요.',
   card_not_found: '그 코드로 된 명함이 없어요. 코드를 다시 확인해 주세요.',

@@ -277,7 +277,7 @@ export async function signInWithKakao(): Promise<BandyUser> {
     throw new KakaoSignInError('cancelled', '카카오 로그인을 취소했어요.')
   }
   if (outcome === 'failed') {
-    throw new KakaoSignInError('failed', '카카오 로그인에 실패했어요. 잠시 뒤 다시 시도해 주세요.')
+    throw new KakaoSignInError('failed', '카카오 로그인이 안 됐어요. 잠시 뒤에 다시 눌러 주세요.')
   }
 
   // MOCK: 실제로는 카카오 프로필 + Firebase 커스텀 토큰으로 만든 사용자
@@ -312,7 +312,7 @@ export async function completeKakaoSignIn(code: string, state?: string | null): 
     /* 저장이 막혀 있었다면 검사를 건너뜁니다 */
   }
   if (expected && state && expected !== state) {
-    throw new KakaoSignInError('failed', '로그인 요청이 확인되지 않았어요. 다시 시도해 주세요.')
+    throw new KakaoSignInError('failed', '로그인이 중간에 끊겼어요. 처음부터 다시 눌러 주세요.')
   }
 
   let res: Response
@@ -323,7 +323,7 @@ export async function completeKakaoSignIn(code: string, state?: string | null): 
       body: JSON.stringify({ code, redirectUri: kakaoRedirectUri() }),
     })
   } catch {
-    throw new KakaoSignInError('failed', '서버에 닿지 못했어요. 잠시 뒤 다시 시도해 주세요.')
+    throw new KakaoSignInError('failed', '서버에 연결하지 못했어요. 잠시 뒤에 다시 눌러 주세요.')
   }
 
   const data = await res.json().catch(() => ({}))
@@ -331,7 +331,7 @@ export async function completeKakaoSignIn(code: string, state?: string | null): 
     if (data.error === 'kakao_not_configured') {
       throw new KakaoSignInError('failed', '서버에 카카오 키가 아직 없어요.')
     }
-    throw new KakaoSignInError('failed', '카카오 로그인에 실패했어요. 잠시 뒤 다시 시도해 주세요.')
+    throw new KakaoSignInError('failed', '카카오 로그인이 안 됐어요. 잠시 뒤에 다시 눌러 주세요.')
   }
 
   // 서버가 서명해 준 신원 쪽지. 이게 있어야 가입 신청이 서버에 쌓입니다

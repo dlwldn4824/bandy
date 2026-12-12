@@ -28,7 +28,7 @@ import './D4Ticket.css'
 
 /** D4 티켓 · QR 입장 — Figma 186:2 */
 const REFUND =
-  '공연 3일 전까지는 전액 환불됩니다. 입금하신 계좌로 영업일 기준 2~3일 안에 돌려드려요. 그 뒤에는 운영진과 대화로 처리합니다.'
+  '공연 3일 전까지는 전액 환불돼요. 입금한 계좌로 영업일 기준 2~3일 안에 돌려드려요. 그 뒤에는 운영진과 이야기해서 정해요.'
 
 /** 서버가 준 밀리초를 사람이 읽는 글자로. 모르면 빈 글자 */
 const whenText = (ms: number) => {
@@ -206,7 +206,7 @@ const D4Ticket = () => {
               <>
                 <div className="d4__gap-14" />
                 <Button variant="ghost" block onClick={() => navigate(P.crewShow(showId))}>
-                  내가 서는 공연 — 시간 · 공연장 보기
+                  내가 서는 공연 · 시간과 공연장 보기
                 </Button>
               </>
             )}

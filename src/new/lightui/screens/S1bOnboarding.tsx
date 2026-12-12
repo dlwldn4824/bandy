@@ -111,7 +111,7 @@ const SIDE_FORM: Record<
   },
   club: {
     title: '어디서 오셨어요?',
-    lead: '다음 화면에서 우리 동아리를 찾습니다. 없으면 새로 만들 수 있어요.',
+    lead: '다음 화면에서 우리 동아리를 찾아요. 없으면 새로 만들 수 있어요.',
     school: true,
     to: P.clubPick(),
   },
@@ -358,7 +358,7 @@ const S1bOnboarding = () => {
 
       <div className="lui-bottombar lui-bottombar--stack">
         <Button block disabled={!ready} onClick={submit}>
-          {editing ? '저장' : side === 'club' ? '다음 — 우리 동아리 찾기' : '시작하기'}
+          {editing ? '저장' : side === 'club' ? '다음: 우리 동아리 찾기' : '시작하기'}
         </Button>
         {/* 가입 중에만. 고치러 온 사람에게 「나중에」 는 할 말이 아닙니다 */}
         {!editing && (

@@ -60,7 +60,7 @@ export function entryWhen(at: number): string {
  */
 export function guestbookFailMessage(error: unknown): string {
   if (error instanceof NoServerError) {
-    return '지금 서버에 닿지 않아 남기지 못했어요. 적은 것은 그대로 있습니다.'
+    return '서버에 연결이 안 돼서 남기지 못했어요. 적은 것은 그대로 있어요.'
   }
   const code = error instanceof Error ? error.message : ''
   if (code === 'unauthorized') return '로그인하면 방명록을 남길 수 있어요.'

@@ -435,7 +435,7 @@ export function useVenueDays() {
 
 /** 왜 안 됐는지 — 화면이 그대로 보여 줄 수 있는 말로 */
 export const DAY_ERRORS: Record<string, string> = {
-  offline: '지금은 서버에 닿지 않아요. 잠시 뒤에 다시 눌러 주세요.',
+  offline: '지금은 서버에 연결이 안 돼요. 잠시 뒤에 다시 눌러 주세요.',
   not_manager: '운영진만 할 수 있어요.',
   not_a_venue: '공연장으로 등록한 계정만 날을 올릴 수 있어요.',
   day_not_found: '그 날이 사라졌어요. 목록을 다시 받아 주세요.',

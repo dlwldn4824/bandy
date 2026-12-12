@@ -142,9 +142,9 @@ const S30OpenDays = () => {
           ) : state !== 'ready' ? (
             /* 못 읽은 것을 「공개된 날이 없어요」 라고 하면 거짓말이 됩니다 */
             <div className="lui-card s30-empty">
-              <p className="s30-empty__title">지금은 서버에 닿지 않아요</p>
+              <p className="s30-empty__title">지금은 서버에 연결이 안 돼요</p>
               <p className="s30-empty__body">
-                공개된 날이 없다는 뜻이 아닙니다. 잠시 뒤에 다시 들어와 주세요.
+                올라온 날을 아직 못 읽었어요. 잠시 뒤에 다시 들어와 주세요.
               </p>
             </div>
           ) : rows.length === 0 ? (
@@ -204,7 +204,7 @@ const S30OpenDays = () => {
                         </Button>
                         {sent?.status === 'rejected' && (
                           <p className="s30-day__gear">
-                            거절됐어요. 다른 공연으로 다시 지원할 수 있습니다.
+                            거절됐어요. 다른 공연으로 다시 지원할 수 있어요.
                           </p>
                         )}
                       </>
@@ -285,7 +285,7 @@ const S30OpenDays = () => {
       </Sheet>
       <Sheet open={taking !== null} title="보낸 지원을 거둘까요?" onClose={() => setTaking(null)}>
         <p className="lui-menu__note">
-          공연장 쪽 목록에서도 빠집니다. 거둔 뒤에 같은 날로 다시 지원할 수 있어요.
+          공연장 쪽 목록에서도 빠져요. 같은 날로 다시 지원할 수 있어요.
         </p>
         <div className="s30__pair">
           <Button variant="ghost" onClick={() => setTaking(null)}>

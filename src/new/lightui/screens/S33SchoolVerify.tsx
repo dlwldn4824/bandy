@@ -27,7 +27,7 @@ const MESSAGES: Record<string, string> = {
   send_failed: '메일을 보내지 못했어요. 잠시 뒤에 다시 해 주세요.',
   no_pending_code: '코드를 먼저 받아 주세요.',
   expired: '코드가 만료됐어요. 다시 받아 주세요.',
-  too_many_attempts: '여러 번 틀렸습니다. 코드를 다시 받아 주세요.',
+  too_many_attempts: '여러 번 틀렸어요. 코드를 다시 받아 주세요.',
   wrong_code: '코드가 맞지 않아요.',
   invalid_input: '여섯 자리 숫자를 넣어 주세요.',
   not_manager: '운영진만 인증할 수 있어요.',
@@ -86,7 +86,7 @@ const S33SchoolVerify = () => {
   }
 
   const fail = (e: unknown) => {
-    if (e instanceof NoServerError) return setErr('서버에 닿지 못했어요.')
+    if (e instanceof NoServerError) return setErr('서버에 연결하지 못했어요.')
     if (e instanceof JoinApiError) return setErr(MESSAGES[e.code] ?? '하지 못했어요.')
     setErr('하지 못했어요.')
   }

@@ -46,7 +46,7 @@ const VerifyEmail = ({ open, onClose }: { open: boolean; onClose: () => void }) 
         out.delivered
           ? '코드를 보냈어요. 10분 안에 넣어 주세요.'
           : // 메일 설정이 없는 환경에서는 서버가 코드를 그대로 돌려줍니다
-            `메일 설정이 아직 없어서 화면으로 보여 드려요 — ${out.code ?? ''}`,
+            `메일 설정이 아직 없어서 화면으로 보여 드려요: ${out.code ?? ''}`,
       )
     } catch (e) {
       setErr(e instanceof EmailSignInError ? e.message : '코드를 보내지 못했어요.')

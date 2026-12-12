@@ -374,15 +374,15 @@ export async function cancelReservation(eventId: string): Promise<void> {
  */
 export const CANCEL_RULES = [
   '입장 처리 전이면 언제든 스스로 취소할 수 있어요.',
-  '취소하면 자리가 바로 풀립니다. 같은 공연을 다시 예매하려면 자리가 남아 있어야 해요.',
-  '공연 3일 전까지 취소하면 보낸 돈을 전액 돌려받습니다. 그 뒤에는 자리는 풀리지만 돈을 돌려받지 못할 수 있어요.',
+  '취소하면 자리가 바로 풀려요. 다시 예매하려면 자리가 남아 있어야 해요.',
+  '공연 3일 전까지 취소하면 보낸 돈을 전액 돌려받아요. 그 뒤에는 돈을 못 돌려받을 수 있어요.',
 ]
 
 export function cancelBlock(r: Reservation | null): string | null {
   if (!r) return '이 공연의 예매를 찾지 못했어요. 내 티켓에서 다시 찾아보세요.'
   if (r.payState === 'cancelled') return '이미 취소한 예매예요.'
   if (r.payState === 'entered') {
-    return '입장 처리가 끝난 티켓은 취소할 수 없어요. 이미 들어간 기록이 남아 있습니다.'
+    return '이미 입장한 티켓은 취소할 수 없어요.'
   }
   return null
 }

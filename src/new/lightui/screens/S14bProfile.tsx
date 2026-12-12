@@ -130,7 +130,7 @@ const S14bProfile = () => {
       // 마이와 동아리 명단이 보는 것은 기기 안의 값입니다 — 같이 적어 둡니다
       if (session) saveProfile({ ...session, profileImage: data.url })
     } catch (e) {
-      if (e instanceof NoServerError) setErr('서버에 닿지 못했어요. 잠시 뒤에 다시 골라 주세요.')
+      if (e instanceof NoServerError) setErr('서버에 연결하지 못했어요. 잠시 뒤에 다시 골라 주세요.')
       else setErr(uploadFailMessage(e, '사진'))
     }
     setUploading(false)
@@ -192,7 +192,7 @@ const S14bProfile = () => {
           <div className="ob__gap-14" />
           <h1 className="ob__title">프로필 고치기</h1>
           <div className="ob__gap-14" />
-          <p className="ob__lead">적어 둔 값입니다. 고치고 저장하면 어느 기기에서나 그대로예요.</p>
+          <p className="ob__lead">지금 저장된 값이에요. 고치고 저장하면 어느 기기에서나 그대로예요.</p>
 
           <div className="ob__gap-26" />
           <label className="pf-photo">
@@ -204,7 +204,7 @@ const S14bProfile = () => {
                 {uploading ? '올리는 중…' : photo ? '사진 바꾸기' : '사진 올리기'}
               </span>
               <span className="pf-photo__hint">
-                고르면 바로 올라갑니다. 정사각형 사진이 가장 깔끔해요.
+                고르면 바로 올라가요. 정사각형 사진이 가장 깔끔해요.
               </span>
             </span>
             <input

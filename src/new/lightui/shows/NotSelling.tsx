@@ -24,7 +24,7 @@ const WORDS: Record<Exclude<Stage, 'selling'>, { title: string; sub?: string }> 
   },
   gathering: {
     title: '아직 예매를 받지 않아요',
-    sub: '함께 공연할 팀을 모으는 중이에요. 팀이 차면 표를 팝니다.',
+    sub: '함께 공연할 팀을 모으는 중이에요. 팀이 차면 예매가 열려요.',
   },
   closed: {
     title: '예매가 마감됐어요',

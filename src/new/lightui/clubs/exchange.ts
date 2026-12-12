@@ -164,7 +164,7 @@ export function useExchange(clubId: string | undefined) {
       } catch (e) {
         if (e instanceof JoinApiError) setError(exchangeErrorText(e.code))
         else if (e instanceof NoServerError)
-          setError('서버에 닿지 못했어요. 잠시 뒤에 다시 눌러 주세요.')
+          setError('서버에 연결하지 못했어요. 잠시 뒤에 다시 눌러 주세요.')
         else setError(exchangeErrorText('server_error'))
         return false
       } finally {

@@ -86,7 +86,7 @@ const P4People = () => {
           <p className="p4__lead">
             {people.length > 0
               ? np.lead
-              : '코드 하나로 주고받습니다. 공연이 끝나도 남아요.'}
+              : '코드 하나로 주고받아요. 공연이 끝나도 남아요.'}
           </p>
 
           <div className="p4__gap-18" />
@@ -124,7 +124,7 @@ const P4People = () => {
             {people.length === 0 && (
               <div className="lui-card p4__nolist">
                 <p className="p4__none">
-                  누가 와 있는지는 보여 주지 않습니다. 관객 명단이 통째로 넘어가는 길이 되니까요.
+                  누가 와 있는지는 보여 주지 않아요.
                   대신 만난 사람과 명함을 주고받습니다.
                 </p>
                 <Button variant="ghost" onClick={() => navigate(`${P.card}?show=${showId}`)}>
@@ -185,7 +185,7 @@ const P4People = () => {
           <div className="lui-card p4__made">
             {exchanges.length === 0 && (
               <p className="p4__none">
-                아직 없어요. 위에서 내 명함을 열어 QR 을 보여 주거나, 상대 코드를 적으면 남습니다.
+                아직 없어요. 위에서 내 명함을 열어 QR 을 보여 주거나, 상대 코드를 적으면 남아요.
               </p>
             )}
             {exchanges.map((x) => (

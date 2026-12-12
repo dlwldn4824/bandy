@@ -191,7 +191,7 @@ const S10bShowEdit = () => {
             maxLength={7}
           />
           <p className="s10b__hint">
-            적어 두면 그만큼만 팝니다. 이미 받은 예매보다 적게 줄이지 마세요.
+            적어 두면 그만큼만 팔아요. 이미 받은 예매보다 적게 줄이지 마세요.
           </p>
 
           <div className="s10b__gap-22" />

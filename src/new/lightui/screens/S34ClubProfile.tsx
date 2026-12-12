@@ -128,7 +128,7 @@ const S34ClubProfile = () => {
       if (which === 'logo') setLogo(data.url)
       else setCover(data.url)
     } catch (e) {
-      if (e instanceof NoServerError) setErr('서버에 닿지 못했어요.')
+      if (e instanceof NoServerError) setErr('서버에 연결하지 못했어요.')
       else setErr(uploadFailMessage(e, which === 'logo' ? '로고' : '표지'))
     }
     setUploading('')
@@ -153,7 +153,7 @@ const S34ClubProfile = () => {
       })
       setDone(true)
     } catch (e) {
-      if (e instanceof NoServerError) setErr('서버에 닿지 못했어요.')
+      if (e instanceof NoServerError) setErr('서버에 연결하지 못했어요.')
       else if (e instanceof JoinApiError) setErr(MESSAGES[e.code] ?? '저장하지 못했어요.')
       else setErr('저장하지 못했어요.')
     }
@@ -263,7 +263,7 @@ const S34ClubProfile = () => {
           <div className="s34__videos">
             <span className="lui-field__label">대표 영상</span>
             <p className="s34__hint">
-              유튜브 주소를 붙여 넣으세요. 여섯 개까지 등록할 수 있고, 맨 앞 영상이 표지가 됩니다.
+              유튜브 주소를 붙여 넣으세요. 여섯 개까지 등록할 수 있고, 맨 앞 영상이 표지가 돼요.
             </p>
             {videos.length > 0 && (
               <div className="s34__vlist">

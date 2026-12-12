@@ -35,7 +35,7 @@ export function getBank(clubId?: string) {
 /** 계좌가 없을 때 그 자리에 들어가는 말 */
 export const BANK_UNSET = {
   title: '입금 계좌가 아직 등록되지 않았어요',
-  body: '공연을 연 동아리가 계좌를 등록하면 여기에 뜹니다. 그 전에는 입금하지 마세요.',
+  body: '동아리가 계좌를 등록하면 여기에 떠요. 그 전에는 입금하지 마세요.',
 }
 
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토']

@@ -197,7 +197,7 @@ const S19Run = () => {
           <div className="lui-card s19__notices">
             {board.state === 'loading' && <p className="s19__empty">읽는 중…</p>}
             {board.state === 'offline' && (
-              <p className="s19__empty">서버에 닿지 않아요. 공지가 있는지 알 수 없습니다.</p>
+              <p className="s19__empty">서버에 연결이 안 돼서 공지를 못 읽었어요.</p>
             )}
             {board.state === 'failed' && <p className="s19__empty">공지를 읽지 못했어요.</p>}
             {board.state === 'ready' && notices.length === 0 && (

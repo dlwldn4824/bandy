@@ -151,7 +151,7 @@ const S12Entry = () => {
         : {
             tone: 'bad',
             title: '우리 명단에 없는 QR 이에요',
-            body: '방금 예매했다면 명단을 새로 받아야 합니다. 이름으로 찾아볼 수 있어요.',
+            body: '방금 예매한 사람이면 명단을 새로 받아야 해요. 이름으로도 찾을 수 있어요.',
           }
     }
     const who = `${row.name} · 일반 ${row.headcount}매`
@@ -199,7 +199,7 @@ const S12Entry = () => {
               { label: '입금 관리', to: P.deposits },
               {
                 label: '입장 안내',
-                note: 'QR 이 안 읽히면 이름으로 찾아 수동 입장 처리할 수 있습니다. 잘못 들여보냈으면 그 줄의 「입장 취소」 를 누르세요. 인터넷이 끊겨도 입장은 됩니다 — 기기에 적어 두고 연결되면 올라갑니다.',
+                note: 'QR 이 안 읽히면 이름으로 찾아 들여보내세요. 잘못 들여보냈으면 그 줄의 「입장 취소」 를 누르세요. 인터넷이 끊겨도 입장은 되고, 연결되면 저절로 올라가요.',
               },
             ]}
           />
@@ -244,8 +244,7 @@ const S12Entry = () => {
               <div className="lui-card s12__queued">
                 <p className="s12__queued-title">아직 못 올린 입장 {waiting.length}건</p>
                 <p className="s12__queued-body">
-                  기기에는 적혔습니다. 연결되면 저절로 올라가요. 공연이 끝나기 전에 한 번은
-                  올라가야 정산에 들어갑니다.
+                  기기에는 적혔어요. 연결되면 저절로 올라가요. 공연이 끝나기 전에 한 번은 올라가야 정산에 들어가요.
                 </p>
                 <Button variant="ghost" size="sm" onClick={reload}>
                   지금 올려 보기
