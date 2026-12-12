@@ -192,7 +192,8 @@ async function loadEvents(clubId: string) {
     // 하나만 돌려주면 화면이 「다가오는 공연 1」 이라고 적습니다 — 전부 줍니다
     upcomingAll: ahead.map((e) => card(e, false)),
     // 포스터를 안 들고 오면 지난 공연이 글자 줄로만 남습니다
-    past: done.slice(0, 6).map((e) => card(e, true)),
+    // 전부 줍니다. 몇 개를 먼저 보일지는 화면이 정합니다 (「더보기」)
+    past: done.map((e) => card(e, true)),
     pastCount: done.length,
   }
 }

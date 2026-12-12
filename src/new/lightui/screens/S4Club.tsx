@@ -30,6 +30,8 @@ import './S4Club.css'
 const S4Club = () => {
   const navigate = useNavigate()
   const [reporting, setReporting] = useState(false)
+  /** 지난 공연은 여섯 개까지 먼저 보이고, 「더보기」 로 나머지를 폅니다 */
+  const [allPast, setAllPast] = useState(false)
   /**
    * 공유 시트에는 「링크 복사」 와 「문자로 보내기」 만 있었습니다. 둘 다
    * **구경하러 오라는** 말이고, 우리 동아리를 보고 있는 운영진이 하려는 것은
@@ -654,7 +656,7 @@ const S4Club = () => {
             한 줄로 말합니다.
           */}
           <div className="s4__gap-26" />
-          <SectionHeader title="지난 공연" aside={String(c.past.length)} />
+          <SectionHeader title="지난 공연" aside={String(c.pastCount || c.past.length)} />
           <div className="lui-card s4__past">
             {/*
               갓 들어온 동아리의 이 칸은 비어 있습니다. 보던 사람에게는
@@ -683,7 +685,7 @@ const S4Club = () => {
               ) : (
                 <p className="s4__empty">아직 올라온 공연 기록이 없어요.</p>
               ))}
-            {c.past.map((show) => (
+            {(allPast ? c.past : c.past.slice(0, 6)).map((show) => (
               <ListRow
                 key={show.id ?? show.title}
                 avatar={
@@ -699,10 +701,10 @@ const S4Club = () => {
                 onClick={() => show.id && navigate(P.show(show.id))}
               />
             ))}
-            {c.pastCount > c.past.length && (
-              <p className="s4__empty">
-                이 밖에 {c.pastCount - c.past.length}개가 더 있어요. 최근 것부터 보여 줍니다.
-              </p>
+            {!allPast && c.past.length > 6 && (
+              <button type="button" className="s4__more" onClick={() => setAllPast(true)}>
+                더보기
+              </button>
             )}
           </div>
         </div>

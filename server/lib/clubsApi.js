@@ -21,7 +21,7 @@ import {
   verifyManageCode,
 } from './bandyCore.js'
 import { SEED_CLUBS, SEED_EVENTS, SEED_CONNECTIONS } from './bandySeedData.js'
-import { CLUB_FOLLOWS_COLLECTION } from './clubJoinsApi.js'
+import { CLUB_FOLLOWS_COLLECTION, CLUB_MEMBERS_COLLECTION } from './clubJoinsApi.js'
 
 const PUBLIC_ACTIONS = new Set(['list', 'get', 'categories'])
 const CLUB_ACTIONS = new Set(['verify-code', 'update-profile'])
@@ -166,6 +166,21 @@ async function handleGet(db, body) {
     .get()
   club.followers = followSnap.size
   club.followersCapped = followSnap.size >= FOLLOW_CAP
+
+  /*
+    부원 수는 명단을 셉니다 (운영진 포함).
+
+    동아리 문서의 `memberCount` 는 앱에서 만든 동아리에는 비어 있고, 사람이
+    들어와도 아무도 고치지 않았습니다. 그래서 부원이 있는 동아리도 「—」 로
+    떴습니다. 명단에 한 명이라도 있으면 그 수를 쓰고, 명단이 없는 동아리
+    (손으로 적어 넣은 곳)는 적혀 있던 값을 그대로 둡니다.
+  */
+  const memberSnap = await db
+    .collection(CLUB_MEMBERS_COLLECTION)
+    .where('clubId', '==', id)
+    .limit(1000)
+    .get()
+  if (memberSnap.size > 0) club.memberCount = memberSnap.size
 
   const eventsSnap = await db
     .collection(CLUB_EVENTS_COLLECTION)
