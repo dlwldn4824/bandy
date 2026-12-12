@@ -1,0 +1,9 @@
+/* 홈 화면에 추가 — 누르는 차례 */
+.a2h__steps { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.a2h__step { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.5; color: var(--lui-ink); }
+.a2h__num {
+  flex: none; width: 22px; height: 22px; border-radius: 999px;
+  background: var(--lui-soft); color: var(--lui-ink);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700;
+}

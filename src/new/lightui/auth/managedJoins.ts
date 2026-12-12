@@ -18,12 +18,23 @@ export interface WaitingJoin {
   at: string
 }
 
+/** 받아 준 신청 — 알림의 「지난 알림」 에 남습니다 */
+export interface JoinedOne {
+  id: string
+  clubId: string
+  clubName: string
+  name: string
+  /** 받은 때 */
+  at: string
+}
+
 interface Club {
   clubId: string
   clubName: string
 }
 
 let rows: WaitingJoin[] = []
+let joined: JoinedOne[] = []
 let loadedKey = ''
 let loadedAt = 0
 let latest: Club[] = []
@@ -37,25 +48,44 @@ function subscribe(fn: () => void) {
 }
 
 const get = () => rows
+const getJoined = () => joined
 
 async function load(clubs: Club[]) {
   const key = clubs.map((c) => c.clubId).join(',')
   loadedKey = key
   loadedAt = Date.now()
   if (!key || !hasAuthToken()) {
-    if (rows.length > 0) {
+    if (rows.length > 0 || joined.length > 0) {
       rows = []
+      joined = []
       listeners.forEach((fn) => fn())
     }
     return
   }
   const next: WaitingJoin[] = []
+  const done: JoinedOne[] = []
   for (const club of clubs) {
     try {
       const data = await callJoins<{
-        requests?: { id: string; state?: string; userName?: string; at?: string }[]
+        requests?: {
+          id: string
+          state?: string
+          userName?: string
+          at?: string
+          decidedAt?: string
+        }[]
       }>('inbox', { clubId: club.clubId })
       for (const r of data.requests ?? []) {
+        if (r.state === 'approved') {
+          done.push({
+            id: r.id,
+            clubId: club.clubId,
+            clubName: club.clubName,
+            name: r.userName || '이름 없음',
+            at: r.decidedAt || r.at || '',
+          })
+          continue
+        }
         if (r.state !== 'pending') continue
         next.push({
           id: r.id,
@@ -72,6 +102,8 @@ async function load(clubs: Club[]) {
   // 그 사이에 동아리 구성이 바뀌었으면 늦게 온 답은 버립니다
   if (loadedKey !== key) return
   rows = next.sort((a, b) => b.at.localeCompare(a.at))
+  // 지난 알림은 서른 건까지 — 오래된 것은 「부원」 명단에서 봅니다
+  joined = done.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 30)
   listeners.forEach((fn) => fn())
 }
 
@@ -105,4 +137,9 @@ export function useManagedJoins(): WaitingJoin[] {
   }, [key])
 
   return all
+}
+
+/** 받아 준 신청 — `useManagedJoins` 가 읽어 둔 것을 같이 씁니다 */
+export function useJoinedLately(): JoinedOne[] {
+  return useSyncExternalStore(subscribe, getJoined, getJoined)
 }

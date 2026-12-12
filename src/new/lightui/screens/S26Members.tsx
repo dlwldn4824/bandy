@@ -62,8 +62,13 @@ const S26Members = () => {
 
   const mates = members.filter((m) => m.role === 'member')
   const lastOne = managers.length <= 1
-  /** 자리를 넘길 수 있는 사람 — 나 말고 이 동아리에 있는 사람 전부 */
-  const heirs = members.filter((m) => !m.me)
+  /*
+    자리를 넘겨받을 수 있는 사람은 **부원**뿐입니다. 「나 말고 전부」 로 세고 있어서
+    이미 운영진인 사람이 넘겨받을 사람 목록에 떴습니다 — 운영진이 다섯인 동아리는
+    네 명이 전부 운영진인데도 「누구에게 넘길까요」 에 서 있었습니다.
+  */
+  const heirs = mates
+  const mine = members.find((m) => m.me)
   const picked = heirs.find((m) => m.id === heir)
 
   const closeHandOver = () => {
@@ -169,9 +174,13 @@ const S26Members = () => {
             <>
               <div className="s26__gap-14" />
               <button type="button" className="s26__hand" onClick={() => setHanding(true)}>
-                <span className="s26__hand-title">내 운영진 자리 넘기기</span>
+                <span className="s26__hand-title">
+                  {lastOne ? '내 운영진 자리 넘기기' : '운영진에서 물러나기'}
+                </span>
                 <span className="s26__hand-sub">
-                  고른 사람이 운영진이 되고, 나는 부원으로 돌아갑니다
+                  {lastOne
+                    ? '고른 부원이 운영진이 되고, 나는 부원으로 돌아갑니다'
+                    : `나는 부원으로 돌아가고, 다른 운영진 ${managers.length - 1}명이 계속 운영합니다`}
                 </span>
               </button>
             </>
@@ -209,7 +218,13 @@ const S26Members = () => {
       <Sheet
         open={ask !== null}
         title={
-          ask ? (ask.to === 'manager' ? t.promoteAsk(ask.m.name) : t.demoteAsk(ask.m.name)) : ''
+          ask
+            ? ask.to === 'manager'
+              ? t.promoteAsk(ask.m.name)
+              : ask.m.me
+                ? '부원으로 돌아갈까요?'
+                : t.demoteAsk(ask.m.name)
+            : ''
         }
         onClose={() => setAsk(null)}
       >
@@ -234,7 +249,7 @@ const S26Members = () => {
               setAsk(null)
             }}
           >
-            {ask?.to === 'manager' ? '올리기' : '내리기'}
+            {ask?.to === 'manager' ? '올리기' : ask?.m.me ? '돌아가기' : '빼기'}
           </Button>
         </div>
       </Sheet>
@@ -286,15 +301,25 @@ const S26Members = () => {
       {/* 넘기는 것은 내 권한이 사라지는 일입니다 — 누구에게 가는지까지 보고 누릅니다 */}
       <Sheet
         open={handing}
-        title={picked ? `${picked.name} 님에게 넘길까요?` : '누구에게 넘길까요?'}
+        title={
+          picked
+            ? `${picked.name} 님에게 넘길까요?`
+            : lastOne
+              ? '누구에게 넘길까요?'
+              : '운영진에서 물러날까요?'
+        }
         onClose={closeHandOver}
       >
         <p className="lui-menu__note">
-          {heirs.length === 0
-            ? '아직 우리 동아리에 다른 사람이 없어요. 먼저 부르고 나서 넘기세요. 운영진이 0명이 되면 공연도 못 올리고 정산도 못 받아요.'
-            : picked
-              ? `${picked.name} 님이 공연을 올리고 정산까지 하게 돼요. 나는 부원으로 남고 운영 화면은 닫혀요.`
-              : '넘길 사람을 고르세요. 넘겨도 나는 부원으로 남아요.'}
+          {picked
+            ? `${picked.name} 님이 공연을 올리고 정산까지 하게 돼요. 나는 부원으로 남고 운영 화면은 닫혀요.`
+            : !lastOne
+              ? `다른 운영진 ${managers.length - 1}명이 계속 운영합니다. 나는 부원으로 남고 운영 화면은 닫힙니다.${
+                  heirs.length > 0 ? ' 내 자리를 부원 한 명에게 넘기시려면 아래에서 고르세요.' : ''
+                }`
+              : heirs.length === 0
+                ? '아직 우리 동아리에 부원이 없어요. 먼저 부르고 나서 넘기세요. 운영진이 0명이 되면 공연도 못 올리고 정산도 못 받아요.'
+                : '넘길 부원을 고르세요. 넘겨도 나는 부원으로 남아요.'}
         </p>
 
         {heirs.length > 0 && (
@@ -324,7 +349,20 @@ const S26Members = () => {
           <Button variant="ghost" onClick={closeHandOver}>
             그대로 두기
           </Button>
-          {heirs.length === 0 ? (
+          {!lastOne && !heir ? (
+            /* 운영진이 더 있으면 넘기지 않고 물러날 수 있습니다 */
+            <Button
+              variant="danger"
+              onClick={() => {
+                if (mine) demote(mine.id)
+                if (membership) setMembership({ ...membership, role: 'member' })
+                closeHandOver()
+                navigate(P.me)
+              }}
+            >
+              물러나기
+            </Button>
+          ) : heirs.length === 0 ? (
             /* 막다른 길을 두지 않습니다 — 넘길 사람이 없으면 부르는 데서 시작합니다 */
             <Button
               onClick={() => {

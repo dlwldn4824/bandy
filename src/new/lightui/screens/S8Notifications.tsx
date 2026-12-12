@@ -11,6 +11,7 @@ import { P } from '../paths.ts'
 import { useNoticeFeed, type Notice } from '../notifications/feed.ts'
 import { switchMembership } from '../auth/membership.ts'
 import { notifications as n } from '../../mocks/bandyLight.ts'
+import { DEMO } from '../demo.ts'
 import './S8Notifications.css'
 
 /**
@@ -99,7 +100,7 @@ const S8Notifications = () => {
               {week.length > 0 && (
                 <>
                   <div className="s8__gap-26" />
-                  <SectionHeader title="이번 주" />
+                  <SectionHeader title={DEMO ? '이번 주' : '지난 알림'} />
                   <div className="lui-card s8__list">
                     {week.map((item) => (
                       <ListRow

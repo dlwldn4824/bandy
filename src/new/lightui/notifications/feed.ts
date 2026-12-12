@@ -1,7 +1,7 @@
 import { useMyReservations, type Reservation } from '../tickets/reservations.ts'
 import { useRemembered } from '../local/remember.ts'
 import { useRole } from '../auth/role.ts'
-import { useManagedJoins } from '../auth/managedJoins.ts'
+import { useManagedJoins, useJoinedLately } from '../auth/managedJoins.ts'
 import { getSession } from '../auth/kakao.ts'
 import { notifications as n } from '../../mocks/bandyLight.ts'
 import { DEMO } from '../demo.ts'
@@ -41,6 +41,14 @@ function dayStart(ms: number): number {
 function clock(ms: number): string {
   const d = new Date(ms)
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+/** 「12.12 받음」 — 날짜를 모르면 비웁니다 */
+function joinedDay(iso: string): string {
+  const ms = Date.parse(iso)
+  if (!Number.isFinite(ms) || ms <= 0) return ''
+  const d = new Date(ms)
+  return `${d.getMonth() + 1}.${d.getDate()} 받음`
 }
 
 /** 내 예매에서 알림을 만듭니다. 취소한 예매와 아직 못 올린 사본은 뺍니다 */
@@ -136,8 +144,20 @@ export function useNoticeFeed() {
   }))
 
   const today = mark(DEMO ? demo(n.today) : [...joins, ...noticesFrom(items, Date.now())], true)
-  // 「이번 주」 는 데모에만 있습니다 — 지난 소식을 서버에서 받아 오는 길이 아직 없습니다
-  const week = mark(DEMO ? demo(n.thisWeek) : [], false)
+  /*
+    지난 알림 — 받아 준 부원. 신청을 받고 나면 알림에서 사라져서, 누가 언제
+    들어왔는지 다시 볼 곳이 없었습니다. 받은 신청은 서버에 남아 있어 그것을 읽습니다.
+  */
+  const joinedLately = useJoinedLately()
+  const joinedRows: Omit<Notice, 'unread'>[] = joinedLately.map((j) => ({
+    key: `joined:${j.id}`,
+    initial: j.name.slice(0, 1),
+    title: `${j.name}님이 부원이 되었습니다`,
+    sub: [j.clubName, joinedDay(j.at)].filter(Boolean).join(' · '),
+    to: P.clubMembers,
+    clubId: j.clubId,
+  }))
+  const week = mark(DEMO ? demo(n.thisWeek) : joinedRows, false)
   const unread = today.filter((i) => i.unread).map((i) => i.key)
 
   return {

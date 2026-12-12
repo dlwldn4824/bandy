@@ -1485,12 +1485,13 @@ export const membersCopy = {
   aloneBody: (name: string) =>
     `지금은 ${name} 님만 공연을 올리고 정산을 받을 수 있어요. 졸업하거나 계정을 잃으면 동아리가 잠겨요. 한 명 더 올려 두세요.`,
   promote: '운영진으로 올리기',
-  demote: '부원으로 내리기',
+  demote: '운영진에서 빼기',
   promoteAsk: (name: string) => `${name} 님을 운영진으로 올릴까요?`,
   promoteBody:
     '공연 올리기, 입금 확인, 입장, 정산을 할 수 있게 돼요. 돈이 오가니 아는 사람에게만 주세요.',
-  demoteAsk: (name: string) => `${name} 님을 부원으로 내릴까요?`,
-  demoteBody: '운영 화면이 닫히고 우리 공연과 자기 순서만 보게 됩니다.',
+  demoteAsk: (name: string) => `${name} 님을 운영진에서 뺄까요?`,
+  demoteBody:
+    '부원으로 남고, 운영 화면은 닫힙니다. 운영진은 모두 같은 권한이라 누구나 서로 넣고 뺄 수 있으며, 마지막 한 명은 뺄 수 없습니다.',
   lastManager: '마지막 운영진이라 내릴 수 없어요. 다른 사람을 먼저 올려 주세요.',
   note: '권한은 동아리마다 따로입니다. 다른 동아리에서의 자격과 섞이지 않습니다.',
   /**

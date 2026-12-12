@@ -29,6 +29,7 @@ import { myTickets } from '../../mocks/bandyLight.ts'
 import { membersCopy } from '../../mocks/bandyLight.ts'
 import { me } from '../../mocks/bandyLight.ts'
 import { THEME_LABELS, useTheme, type ThemeMode } from '../theme.ts'
+import AddToHome from '../install/AddToHome.tsx'
 import './S14Me.css'
 
 /** S14 마이 — Figma 217:2 */
@@ -358,6 +359,8 @@ const S14Me = () => {
           <div className="s14__gap-26" />
           <SectionHeader title="설정" />
           <div className="lui-card s14__menu">
+            {/* 휴대폰 바탕에 아이콘을 두고 앱처럼 엽니다 — 이미 그렇게 열었으면 안 보입니다 */}
+            <AddToHome />
             {/* 화면 테마 — 기본은 시스템 설정을 따릅니다 */}
             <div className="s14-theme-row">
               <div className="s14-theme-row__head">
