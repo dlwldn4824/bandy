@@ -16,7 +16,7 @@ import VerifyEmail from '../auth/VerifyEmail.tsx'
 import VerifyPhone from '../auth/VerifyPhone.tsx'
 import { useBlocked } from '../safety/report.ts'
 import { useRole } from '../auth/role.ts'
-import { useMembership } from '../auth/membership.ts'
+import { getMemberships, useMembership } from '../auth/membership.ts'
 import { useMembers, fetchLeavePlan, type LeavePlan } from '../auth/members.ts'
 import { useClubJoin } from '../auth/clubJoin.ts'
 import { useFollows } from '../clubs/follows.ts'
@@ -179,6 +179,8 @@ const S14Me = () => {
   }, [leaveOpen, leaveClubId])
 
   const session = getSession()
+  /** 운영하는 동아리가 하나라도 있는가 — 보고 있는 동아리가 아니라 사람 기준입니다 */
+  const runsClub = getMemberships().some((m) => m.role === 'manager')
   const [verifying, setVerifying] = useState(false)
   const [verifyingPhone, setVerifyingPhone] = useState(false)
   const profileSub =
@@ -399,32 +401,10 @@ const S14Me = () => {
               </div>
             </div>
             {/*
-              메일 주소.
-
-              전에는 이 줄이 없었습니다. 카카오로 들어온 사람은 메일을
-              적을 데가 아예 없었고, 그래서 카카오를 못 쓰게 되면 들어올
-              길이 없었습니다. 예매 확인과 영수증도 보낼 곳이 없었고요.
-
-              확인했는지를 값에 적습니다 — 적어 두기만 하고 확인은 안 한
-              주소는 「보냈는데 안 왔다」 가 되기 때문입니다.
-            */}
-            {session && (
-              <MenuRow
-                title="메일 주소"
-                value={
-                  session.emailVerifiedAt
-                    ? session.email || '확인함'
-                    : session.email
-                      ? '확인 필요'
-                      : '없음'
-                }
-                onClick={() => setVerifying(true)}
-              />
-            )}
-            {/*
-              번호도 메일과 같게 갈라 보여 줍니다 — 적어 두기만 한 번호와
-              확인한 번호는 다릅니다. 공연이 미뤄질 때 알림이 가는 번호라,
-              확인 안 된 채로 두면 「연락 못 받았다」 가 됩니다.
+              전화번호가 먼저입니다. 누구나 하는 확인은 이것 하나입니다 —
+              메일함을 열어 코드를 찾는 것보다 문자가 빠릅니다. 공연이 미뤄질
+              때 알림이 가는 번호라, 확인 안 된 채로 두면 「연락 못 받았다」 가
+              됩니다.
             */}
             {session && (
               <MenuRow
@@ -437,6 +417,25 @@ const S14Me = () => {
                       : '없음'
                 }
                 onClick={() => setVerifyingPhone(true)}
+              />
+            )}
+            {/*
+              메일 주소는 동아리 운영진에게만 확인을 청합니다. 정산과 환불처럼
+              글로 남아야 하는 연락을 받는 사람이기 때문입니다. 관객과 부원에게는
+              줄을 두지 않습니다 — 이미 메일을 적어 둔 사람(메일로 가입한 사람)
+              에게만 그 주소를 보여 줍니다.
+            */}
+            {session && (runsClub || session.email) && (
+              <MenuRow
+                title="메일 주소"
+                value={
+                  session.emailVerifiedAt
+                    ? session.email || '확인함'
+                    : session.email || runsClub
+                      ? '확인 필요'
+                      : '없음'
+                }
+                onClick={() => setVerifying(true)}
               />
             )}
             {me.settings.map((raw) => {

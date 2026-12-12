@@ -20,6 +20,8 @@ import { showWhen } from '../calendar.ts'
 import { STAGE, useStages } from '../shows/stage.ts'
 import { useOpsTodo } from '../clubs/opsTodo.ts'
 import { useExchange } from '../clubs/exchange.ts'
+import { getSession } from '../auth/kakao.ts'
+import VerifyEmail from '../auth/VerifyEmail.tsx'
 import { clubConsole as c } from '../../mocks/bandyLight.ts'
 import './S18Console.css'
 
@@ -88,6 +90,13 @@ const S18Console = () => {
   const mine = memberships.filter((m) => m.role === 'manager')
   const { needPay, today } = useOpsTodo()
   const exchange = useExchange(club?.clubId)
+  /*
+    운영진은 메일 주소도 확인합니다. 정산 · 환불처럼 글로 남아야 하는 연락을
+    받는 사람이기 때문입니다. 관객과 부원에게는 청하지 않습니다.
+  */
+  const session = getSession()
+  const [verifyingMail, setVerifyingMail] = useState(false)
+  const needMail = !!session && !session.emailVerifiedAt
   /**
    * 적어 둔 공연·입금은 멜로딕 것입니다. 다른 동아리로 들어온 사람에게
    * 남의 42건을 보여 주느니 빈 화면이 낫습니다 — 그게 실제 모습입니다.
@@ -136,7 +145,7 @@ const S18Console = () => {
     할 일로 읽히지 않습니다.
   */
   const asked = exchange.pendingReceived
-  const todo = [
+  const todo: { key: string; title: string; sub: string; to?: string; run?: () => void; on: boolean }[] = [
     ...(today.length > 0
       ? [{ key: 'entry', title: '오늘 공연 · 입장 받기', sub: `${today[0].title} · QR 읽기`, to: P.entry, on: true }]
       : []),
@@ -152,6 +161,15 @@ const S18Console = () => {
           title: `받은 교류 신청 ${asked.length}건`,
           sub: asked.length === 1 ? `${asked[0].fromClubName}에서 보냈습니다` : `${asked[0].fromClubName} 외 ${asked.length - 1}곳`,
           to: P.connections,
+          on: false,
+        }]
+      : []),
+    ...(needMail
+      ? [{
+          key: 'mail',
+          title: '메일 주소 확인하기',
+          sub: '정산과 환불 안내를 받을 주소입니다',
+          run: () => setVerifyingMail(true),
           on: false,
         }]
       : []),
@@ -239,7 +257,7 @@ const S18Console = () => {
                     key={item.key}
                     type="button"
                     className={`s18-todo__row${item.on ? ' s18-todo__row--on' : ''}`}
-                    onClick={() => navigate(item.to)}
+                    onClick={() => (item.run ? item.run() : item.to && navigate(item.to))}
                   >
                     <span className="s18-todo__main">
                       <span className="s18-todo__title">{item.title}</span>
@@ -394,6 +412,7 @@ const S18Console = () => {
           공연 만들기
         </Button>
       </div>
+      <VerifyEmail open={verifyingMail} onClose={() => setVerifyingMail(false)} />
       <TabBar active="ops" />
     </Phone>
   )
