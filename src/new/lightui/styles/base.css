@@ -1,10 +1,27 @@
 @import './tokens.css';
 
-/* 기존 앱은 바탕이 검정입니다. 라이트 UI 가 떠 있는 동안만 테마 바탕으로 둡니다. */
+/* 기존 앱은 바탕이 검정입니다. 라이트 UI 가 떠 있는 동안만 테마 바탕으로 둡니다.
+   html 에도 같이 칠합니다 — 화면이 끝에서 튕길 때 드러나는 자리는 html 의 바탕입니다. */
+html.lui-page,
 body.lui-page,
 body.lui-page #root { background: #e9eaec; }
+html.lui-page[data-lui-theme='dark'],
 [data-lui-theme='dark'] body.lui-page,
 [data-lui-theme='dark'] body.lui-page #root { background: #0b0b0c; }
+
+/* 폰에서는 프레임이 화면을 다 채워서 회색 바탕이 보일 일이 없어야 합니다.
+   그런데 맨 아래에서 더 끌면 하단 바 밑으로 이 바탕이 드러났습니다.
+   폭이 프레임보다 좁을 때는 바탕을 하단 바와 같은 색으로 둡니다.
+   끌리는 것 자체는 막지 않습니다 — 막으면 당겨서 새로고침도 같이 막히고,
+   브라우저 주소창이 접히고 펴지는 것도 스크롤을 따라가기 때문입니다. */
+@media (max-width: 420px) {
+  html.lui-page,
+  body.lui-page,
+  body.lui-page #root { background: #ffffff; }
+  html.lui-page[data-lui-theme='dark'],
+  [data-lui-theme='dark'] body.lui-page,
+  [data-lui-theme='dark'] body.lui-page #root { background: #1c1d21; }
+}
 
 /* ── 프레임 ─────────────────────────────────────────────
    Figma 프레임 폭이 420px 입니다. 화면이 좁으면 그대로 줄어듭니다. */
@@ -13,6 +30,9 @@ body.lui-page #root { background: #e9eaec; }
   max-width: 420px;
   margin: 0 auto;
   min-height: 100dvh;
+  /* #root 는 재어 둔 화면 높이(--vh)만큼 섭니다. 프레임이 그보다 짧으면 하단 바
+     밑에 빈 띠가 남으므로 둘 중 큰 쪽에 맞춥니다 */
+  min-height: max(100dvh, calc(var(--vh, 1vh) * 100));
   background: var(--lui-bg);
   color: var(--lui-ink);
   font-family: var(--lui-font);

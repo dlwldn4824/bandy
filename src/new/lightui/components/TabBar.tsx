@@ -1,7 +1,9 @@
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from './Icon.tsx'
 import { P } from '../paths.ts'
 import { useMembership } from '../auth/membership.ts'
+import { reloadIfStale, watchVersion } from '../version.ts'
 
 /** 규칙 4 — solid 아이콘 26px + 라벨 11px. 탭은 넷, 운영진에게는 다섯 */
 export type TabKey = 'home' | 'ticket' | 'club' | 'my' | 'ops'
@@ -30,6 +32,12 @@ const TABS: { key: TabKey; label: string; to: string }[] = [
 const OPS = { key: 'ops' as TabKey, label: '운영', to: P.console }
 
 const TabBar = ({ active }: { active: TabKey }) => {
+  // 탭이 있는 화면은 적는 도중인 것이 없는 자리입니다 — 새 버전이 올라와 있으면 여기서 새로 읽습니다
+  useEffect(() => {
+    watchVersion()
+    reloadIfStale()
+  }, [])
+
   const { membership, memberships, switchMembership } = useMembership()
   /*
     운영하는 동아리가 하나라도 있으면 탭이 섭니다. 지금 보고 있는 동아리로만

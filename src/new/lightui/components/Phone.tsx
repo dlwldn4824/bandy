@@ -23,9 +23,14 @@ const Phone = ({ children, className }: PhoneProps) => {
 
   // 기존 앱은 body 가 검정입니다. 라이트 UI 가 떠 있는 동안만 테마 바탕으로 바꿉니다.
   useEffect(() => {
+    // html 에도 붙입니다 — 화면이 끝에서 튕길 때 보이는 바탕은 html 것입니다
+    document.documentElement.classList.add('lui-page')
     document.body.classList.add('lui-page')
     applyTheme()
-    return () => document.body.classList.remove('lui-page')
+    return () => {
+      document.documentElement.classList.remove('lui-page')
+      document.body.classList.remove('lui-page')
+    }
   }, [])
 
   return (
