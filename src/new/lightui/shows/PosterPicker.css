@@ -1,0 +1,18 @@
+/* 포스터 한 장 — 올리기 · 바꾸기 · 떼기 */
+.pposter { display: flex; flex-direction: column; }
+
+/* 그림이 올라간 뒤의 두 길. 그림을 다시 누르는 길은 아무도 못 찾습니다 */
+.pposter__acts { display: flex; gap: 14px; padding: 9px 2px 0; }
+.pposter__act {
+  font-size: 12.5px; font-weight: 600; color: var(--lui-accent);
+}
+.pposter__act--off { color: var(--lui-sub); }
+.pposter__act:disabled { color: var(--lui-sub-2); }
+
+.pposter__failed {
+  font-size: 13px;
+  color: var(--lui-point, #e0443f);
+  margin: 8px 0 0;
+  line-height: 1.5;
+  word-break: keep-all;
+}

@@ -18,7 +18,12 @@ import { useRole } from '../auth/role.ts'
 import { useMembership } from '../auth/membership.ts'
 import { useMembers, fetchLeavePlan, type LeavePlan } from '../auth/members.ts'
 import { useClubJoin } from '../auth/clubJoin.ts'
+import { useFollows } from '../clubs/follows.ts'
+import { useLikes } from '../likes.ts'
+import { useMyReservations } from '../tickets/reservations.ts'
 import { isDemoUser } from '../clubs/owner.ts'
+import { useClubLogos } from '../clubs/logos.ts'
+import InviteSheet from '../clubs/InviteSheet.tsx'
 import { myTickets } from '../../mocks/bandyLight.ts'
 import { membersCopy } from '../../mocks/bandyLight.ts'
 import { me } from '../../mocks/bandyLight.ts'
@@ -117,7 +122,38 @@ const S14Me = () => {
   const sent = useClubJoin()
   /** 예매·찜·팔로우는 사람에게 붙습니다 — 적어 둔 수는 데모 계정 것입니다 */
   const mine = isDemoUser()
+  /**
+   * 「예매 · 찜 · 팔로우」 세 줄.
+   *
+   * 셋 다 적어 둔 수(`me.booking`)를 그대로 보여 주고 있었습니다. 팔로우한
+   * 동아리가 둘인 사람에게도 0 이 떴고(적어 둔 8 은 데모 계정 것이라 가려
+   * 놓고 그 자리를 0 으로 채웠습니다), 예매가 셋인 사람에게도 0건이었습니다.
+   * 셋 다 실제로 세는 데서 가져옵니다.
+   *
+   * 가는 곳도 셋이 모두 내 티켓이었습니다 — 제목이 약속하는 곳으로 갑니다.
+   */
+  const { following } = useFollows()
+  const { count: likeCount } = useLikes()
+  /* 내 티켓 화면과 **같은 자리**에서 읽습니다 — 두 화면이 다른 수를 말하면
+     어느 쪽이 참인지 알 수 없습니다 (`tickets/reservations.ts`) */
+  const { items: myReservations } = useMyReservations()
+  const demoTickets = mine
+    ? myTickets.items.filter((t) => !myReservations.some((r) => r.eventId === t.id))
+    : []
+  const ticketCount = myReservations.length + demoTickets.length
   const [delOpen, setDelOpen] = useState(false)
+  /** 동아리가 올린 로고 — 없으면 이름 첫 글자 (`clubs/logos.ts`) */
+  const logoOf = useClubLogos()
+  /**
+   * 참여 코드는 **부를 때** 꺼냅니다.
+   *
+   * 「멜로딕 · 운영진 · 참여 코드 MELOJHWY」 처럼 목록에 늘 떠 있었습니다.
+   * 코드는 부원을 받을 때 한 번 쓰는 값인데, 늘 보이면 어깨너머로도 보이고
+   * 화면을 찍어 올릴 때도 같이 나갑니다. 운영진에게만 「부원 부르기」 를
+   * 두고, 코드는 그 시트 안에 있습니다.
+   */
+  const [inviting, setInviting] = useState<string | null>(null)
+  const invitingClub = myClubs.find((m) => m.clubId === inviting) ?? null
   const { count: blockedCount } = useBlocked()
   const [soon, setSoon] = useState<{ title: string; text: string } | null>(null)
 
@@ -178,7 +214,9 @@ const S14Me = () => {
               title={session ? session.nickname || '이름을 적어 주세요' : '로그인하기'}
               sub={profileSub}
               chevron
-              onClick={() => navigate(session ? P.onboarding() : P.join)}
+              /* 가입 온보딩이 아니라 고치기 화면으로. 이미 가입한 사람에게
+                 「어디서 오셨어요?」 를 다시 묻고 동의까지 다시 받고 있었습니다 */
+              onClick={() => navigate(session ? P.profile : P.join)}
             />
           </div>
 
@@ -197,14 +235,26 @@ const S14Me = () => {
             {myClubs.map((m) => (
               <ListRow
                 key={m.clubId}
-                avatar={m.clubName.slice(0, 1)}
+                avatar={<Face initial={m.clubName.slice(0, 1)} src={logoOf(m.clubId)} />}
                 title={m.clubName}
-                sub={`${m.role === 'manager' ? '운영진' : '부원'} · 참여 코드 ${m.code}`}
+                sub={m.role === 'manager' ? '운영진' : '부원'}
                 slot={
-                  <span className="lui-pill lui-pill--lg">
-                    {m.role === 'manager' ? '운영진' : '부원'}
-                  </span>
+                  m.role === 'manager' ? (
+                    <button
+                      type="button"
+                      className="lui-pill lui-pill--lg lui-pill--outline"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setInviting(m.clubId)
+                      }}
+                    >
+                      부원 부르기
+                    </button>
+                  ) : (
+                    <span className="lui-pill lui-pill--lg">부원</span>
+                  )
                 }
+                slotInteractive
                 onClick={() => {
                   switchMembership(m.clubId)
                   navigate(P.club(m.clubId))
@@ -274,22 +324,25 @@ const S14Me = () => {
           <div className="s14__gap-26" />
           <SectionHeader title="예매" />
           <div className="lui-card s14__menu">
-            {/* 「예매 내역 12건」 도 적어 둔 값이라, 티켓이 없는 사람에게도
-                12건이라고 말했습니다. 목록에서 셉니다 (clubs/owner.ts) */}
-            {me.booking.map((row) => (
-              <MenuRow
-                key={row.title}
-                title={row.title}
-                value={
-                  row.title === '예매 내역'
-                    ? `${mine ? myTickets.items.length : 0}건`
-                    : mine
-                      ? row.value
-                      : '0'
-                }
-                onClick={() => navigate(P.tickets)}
-              />
-            ))}
+            {/* 적어 둔 수(`me.booking`)가 아니라 센 수입니다. 하나도 없으면
+                「0건」 보다 「없음」 이 읽기 쉽습니다 — 아래 「차단한 사람」 과
+                같은 규칙입니다 */}
+            <MenuRow
+              title="예매 내역"
+              value={ticketCount > 0 ? `${ticketCount}건` : '없음'}
+              onClick={() => navigate(P.tickets)}
+            />
+            <MenuRow
+              title="찜한 공연"
+              value={likeCount > 0 ? `${likeCount}개` : '없음'}
+              onClick={() => navigate(P.likes)}
+            />
+            {/* 팔로우한 동아리는 동아리 탭에 모여 있습니다 */}
+            <MenuRow
+              title="팔로우한 동아리"
+              value={following.length > 0 ? `${following.length}곳` : '없음'}
+              onClick={() => navigate(P.clubs)}
+            />
           </div>
 
           <div className="s14__gap-26" />
@@ -409,8 +462,9 @@ const S14Me = () => {
             <MenuRow
               title="로그아웃"
               onClick={() => {
-                signOut()
-                navigate(P.start())
+                // signOut 이 주소를 통째로 다시 엽니다 — 화면만 옮기면
+                // 모듈들이 읽어 둔 앞사람의 값이 메모리에 그대로입니다
+                signOut(P.start())
               }}
             />
             <button type="button" className="s14-menu-row s14-menu-row--danger" onClick={() => setDelOpen(true)}>
@@ -531,6 +585,15 @@ const S14Me = () => {
         </Button>
       </Sheet>
 
+      {invitingClub && (
+        <InviteSheet
+          clubId={invitingClub.clubId}
+          clubName={invitingClub.clubName}
+          code={invitingClub.code}
+          open={inviting !== null}
+          onClose={() => setInviting(null)}
+        />
+      )}
       <VerifyEmail open={verifying} onClose={() => setVerifying(false)} />
       <DeleteAccount open={delOpen} onClose={() => setDelOpen(false)} />
       <TabBar active="my" />

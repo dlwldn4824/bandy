@@ -57,6 +57,20 @@
 .s4__past .lui-row { padding: 12px 0; }
 .s4__past .lui-row + .lui-row { border-top: 1px solid var(--lui-hairline); }
 
+/* 교류 동아리 — 지난 공연과 같은 줄 모양, 포스터 자리만 없습니다 */
+.s4__connected { padding: 4px 16px; }
+.s4__connected .lui-row { padding: 12px 0; }
+.s4__connected .lui-row + .lui-row { border-top: 1px solid var(--lui-hairline); }
+
+/* 교류가 지금 어디쯤인지 — 버튼 글자만으로는 모자란 한 줄 */
+.s4__standing {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--lui-sub);
+  padding: 10px 2px 0;
+  word-break: keep-all;
+}
+
 .s4__gap-14 { height: 14px; }
 .s4__gap-26 { height: 26px; }
 /* 누를 수 있는 통계 — 숫자 아래 점선으로만 표시합니다 */
@@ -328,3 +342,10 @@
   border-radius: var(--lui-r-sm, 10px); background: none;
   font-size: 12.5px; font-weight: 700; color: var(--lui-ink); cursor: pointer;
 }
+
+/* 지난 공연 칸이 비어 있을 때 — 운영진에게만 보이는 길 */
+.s4-pastnew { display: flex; align-items: center; gap: 10px; padding: 4px 0; text-align: left; }
+.s4-pastnew__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.s4-pastnew__title { font-size: 14px; font-weight: 700; color: var(--lui-ink); }
+.s4-pastnew__sub { font-size: 11.5px; line-height: 1.6; color: var(--lui-sub); word-break: keep-all; }
+.s4-pastnew__chev { color: var(--lui-sub-2); flex: none; }

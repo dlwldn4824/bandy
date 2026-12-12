@@ -21,6 +21,8 @@ import { handleClubsRequest } from './lib/clubsApi.js'
 import { handleClubEventsRequest } from './lib/clubEventsApi.js'
 import { handleClubJoinsRequest } from './lib/clubJoinsApi.js'
 import { handleClubConnectionsRequest } from './lib/clubConnectionsApi.js'
+import { handleClubRecruitsRequest } from './lib/clubRecruitsApi.js'
+import { handleSafetyRequest } from './lib/safetyApi.js'
 import { handleProfileCardsRequest } from './lib/profileCardsApi.js'
 import { handleVenueDaysRequest } from './lib/venueDaysApi.js'
 import { handleShowNoticesRequest } from './lib/showNoticesApi.js'
@@ -61,6 +63,8 @@ app.post('/api/clubs', handleClubsRequest)
 app.post('/api/club-events', handleClubEventsRequest)
 app.post('/api/club-joins', handleClubJoinsRequest)
 app.post('/api/club-connections', handleClubConnectionsRequest)
+app.post('/api/club-recruits', handleClubRecruitsRequest)
+app.post('/api/safety', handleSafetyRequest)
 app.post('/api/profile-cards', handleProfileCardsRequest)
 app.post('/api/venue-days', handleVenueDaysRequest)
 app.post('/api/show-notices', handleShowNoticesRequest)

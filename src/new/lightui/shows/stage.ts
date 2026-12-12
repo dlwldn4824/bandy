@@ -1,5 +1,7 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { getBank } from '../pay/deposit.ts'
+import { callEvents, JoinApiError, NoServerError } from '../auth/bandyApi.ts'
+import { getMembership, useMembership } from '../auth/membership.ts'
 
 /**
  * 공연이 지금 어디쯤인지.
@@ -17,7 +19,13 @@ import { getBank } from '../pay/deposit.ts'
  * 그리고 **예매 중 ⇄ 마감은 되돌릴 수 있어야 합니다.** 자리가 남았는데
  * 실수로 닫았다고 공연을 다시 만들 수는 없습니다.
  *
- * MOCK: 기기에만 저장합니다. 실제로는 공연 문서의 상태 필드입니다.
+ * 참은 **서버**입니다 — 공연 문서의 `stage` 칸(`club-set-stage`). 기기에
+ * 적어 두는 것은 화면을 빨리 그리기 위한 사본입니다. 한동안 사본만
+ * 있었습니다. 그래서 운영진이 「예매 열기」 를 눌러도 서버는 모르고,
+ * 폰을 바꾸면 팔던 공연이 다시 초안으로 보였습니다.
+ *
+ * 다만 **시계가 서버보다 먼저입니다** — 날이 지난 공연은 서버에 무엇이
+ * 적혀 있어도 정산입니다 (`resolve`).
  */
 
 export type Stage = 'draft' | 'gathering' | 'selling' | 'closed' | 'today' | 'settling'
@@ -41,6 +49,12 @@ export const STAGE = Object.fromEntries(STAGES.map((s) => [s.key, s])) as Record
 
 const KEY = 'bandy.lightui.showStage'
 const listeners = new Set<() => void>()
+
+/** 운영진이 고를 수 있는 네 단계 — 서버의 EVENT_STAGES 와 같습니다 */
+const SET_STAGES: SetStage[] = ['draft', 'gathering', 'selling', 'closed']
+
+/** 이번 세션에 서버에 물어본 공연 — 같은 것을 두 번 묻지 않게 */
+const loaded = new Set<string>()
 
 function read(): Record<string, SetStage> {
   try {
@@ -102,17 +116,39 @@ export function resolve(at: string | undefined, set: SetStage | undefined): Stag
   return chosen
 }
 
-/** 예매를 열기 전에 갖춰야 하는 것 */
-export function openChecklist(show: { at?: string; venue?: string }) {
+/**
+ * 예매를 열기 전에 갖춰야 하는 것.
+ *
+ * **무료 공연에는 계좌를 묻지 않습니다.** 받을 돈이 없으니 보낼 곳도
+ * 없습니다. 그런데 값에 상관없이 계좌를 받고 있어서, 무료로 여는
+ * 동아리가 「하나라도 비어 있으면 예매를 열 수 없습니다」 앞에서
+ * 막혔습니다. 쓰지도 않을 계좌번호를 적어야 다음으로 넘어갔습니다.
+ *
+ * 값을 모를 때(`price` 가 안 넘어왔을 때)는 묻습니다 — 돈을 받는데
+ * 계좌가 없는 쪽이 더 나쁩니다.
+ *
+ * 계좌는 **그 공연을 연 동아리** 것을 봅니다(`show.clubId`). 서버에 적힌
+ * 값이고, 화면이 열릴 때 `useBankAccount` 가 받아 둡니다 — 전에는 기기에
+ * 적힌 값을 봐서, 폰을 바꾸면 등록해 둔 계좌가 「없음」 으로 보였습니다.
+ */
+export function openChecklist(show: {
+  at?: string
+  venue?: string
+  price?: number
+  clubId?: string
+}) {
+  const free = show.price === 0
   return [
     { k: '공연 날짜', ok: Boolean(show.at), how: '공연 정보에서 날짜를 정하세요.' },
     { k: '공연장', ok: show.venue !== undefined ? Boolean(show.venue) : true, how: '공연장을 먼저 잡으세요.' },
     {
       k: '입금 계좌',
-      // 모듈 상수(BANK_READY)로 읽으면 방금 등록하고 돌아와도 false 입니다
-      ok: getBank().ready,
+      // 모듈 상수로 읽으면 방금 등록하고 돌아와도 false 입니다
+      ok: free || getBank(show.clubId).ready,
       // 계좌 없이 표를 팔면 돈 낼 길이 없는 공연을 파는 것입니다
-      how: '동아리 계좌를 등록해야 예매자가 돈을 보낼 수 있습니다.',
+      how: free
+        ? '무료 공연이라 계좌가 없어도 됩니다.'
+        : '동아리 계좌를 등록해야 예매자가 돈을 보낼 수 있습니다.',
     },
   ]
 }
@@ -123,22 +159,143 @@ export function setStage(showId: string, next: SetStage) {
   publish()
 }
 
+/**
+ * 서버에서 받은 단계를 사본에 적습니다.
+ *
+ * 공연 목록을 한 번 받으면 거기에 단계가 다 들어 있습니다 — 공연마다
+ * 또 물어볼 일이 없게, 받아 온 쪽이 여기에 부어 줍니다.
+ */
+export function cacheStages(rows: { id: string; stage?: string }[]) {
+  let changed = false
+  const next = { ...current }
+  for (const row of rows) {
+    const stage = row.stage as SetStage
+    if (!SET_STAGES.includes(stage)) continue
+    if (next[row.id] === stage) continue
+    next[row.id] = stage
+    loaded.add(row.id)
+    changed = true
+  }
+  if (!changed) return
+  current = next
+  publish()
+}
+
+/**
+ * 공연 하나의 단계를 서버에서 받습니다.
+ *
+ * 관객 화면도 이걸 씁니다. 전에는 운영진 폰에만 있어서, 「마감」 을
+ * 눌러도 다른 사람 화면에서는 계속 예매 중이었습니다.
+ */
+export async function loadStage(showId: string): Promise<void> {
+  if (!showId || loaded.has(showId)) return
+  loaded.add(showId)
+  try {
+    const data = await callEvents<{ event?: { id: string; stage?: string } }>('get', {
+      eventId: showId,
+    })
+    if (data.event) cacheStages([data.event])
+  } catch (e) {
+    // 못 받았으면 사본으로 돕니다. 다음에 다시 물어볼 수 있게 표를 떼어 둡니다.
+    if (e instanceof NoServerError) loaded.delete(showId)
+  }
+}
+
+/** 우리 동아리 공연 단계를 한 번에 — 공연 관리 목록이 씁니다 */
+export async function loadClubStages(clubId: string): Promise<void> {
+  if (!clubId || loaded.has(`club:${clubId}`)) return
+  loaded.add(`club:${clubId}`)
+  try {
+    const data = await callEvents<{ events?: { id: string; stage?: string }[] }>('list', {
+      clubId,
+      includePast: true,
+    })
+    cacheStages(data.events ?? [])
+  } catch (e) {
+    if (e instanceof NoServerError) loaded.delete(`club:${clubId}`)
+  }
+}
+
+/**
+ * 단계를 옮깁니다 — 서버에 적히면 참입니다.
+ *
+ * 올라가지 못했으면 **사본도 되돌립니다.** 화면에만 「예매 중」 이라고
+ * 적어 두면 운영진은 열었다고 알고 관객은 못 삽니다. 눌러도 아무 일
+ * 없는 버튼보다, 왜 안 됐는지 말하는 버튼이 낫습니다.
+ */
+export async function pushStage(
+  showId: string,
+  next: SetStage,
+): Promise<{ ok: true } | { ok: false; why: string }> {
+  const before = current[showId]
+  const clubId = getMembership()?.clubId ?? ''
+  if (!clubId) return { ok: false, why: '동아리 운영진만 단계를 바꿀 수 있어요.' }
+
+  // 먼저 그려 둡니다 — 누른 즉시 바뀌어야 두 번 누르지 않습니다
+  setStage(showId, next)
+  try {
+    await callEvents('club-set-stage', { clubId, eventId: showId, stage: next })
+    loaded.add(showId)
+    return { ok: true }
+  } catch (e) {
+    if (before === undefined) {
+      const rest = { ...current }
+      delete rest[showId]
+      current = rest
+      publish()
+    } else {
+      setStage(showId, before)
+    }
+    return { ok: false, why: stageFailMessage(e) }
+  }
+}
+
+/** 못 올린 까닭을 사람 말로 — 무엇을 하면 풀리는지까지 */
+export function stageFailMessage(error: unknown): string {
+  if (error instanceof NoServerError) {
+    return '지금 연결이 안 돼서 못 바꿨어요. 연결되면 다시 눌러 주세요. 그때까지는 예매자에게도 그대로 보입니다.'
+  }
+  const code = error instanceof JoinApiError ? error.code : ''
+  if (code === 'not_a_manager') return '운영진만 단계를 바꿀 수 있어요.'
+  if (code === 'club_not_found') {
+    return '서버에서 우리 동아리를 못 찾았어요. 로그인을 다시 하면 소속을 새로 받아 옵니다.'
+  }
+  if (code === 'forbidden') return '우리 동아리 공연이 아니에요.'
+  if (code === 'event_not_found') {
+    return '서버에 이 공연이 없어요. 공연 관리에서 다시 올려 주세요.'
+  }
+  return '단계를 못 바꿨어요. 잠시 뒤 다시 눌러 주세요.'
+}
+
 export function useStage(showId: string, at?: string) {
   const all = useSyncExternalStore(subscribe, get, get)
   const set = all[showId]
   const stage = resolve(at, set)
+
+  // 들어올 때 서버에 한 번 물어봅니다 — 사본이 옛것일 수 있습니다
+  useEffect(() => {
+    void loadStage(showId)
+  }, [showId])
+
   return {
     stage,
     /** 날짜가 정한 단계는 운영진이 못 바꿉니다 */
     locked: stage === 'today' || stage === 'settling',
-    move(next: SetStage) {
-      setStage(showId, next)
-    },
+    /** 서버에 적습니다. 못 적었으면 까닭을 돌려줍니다 */
+    move: (next: SetStage) => pushStage(showId, next),
   }
 }
 
 /** 목록에서 여러 공연의 단계를 한꺼번에 읽을 때 */
 export function useStages() {
   const all = useSyncExternalStore(subscribe, get, get)
+  const { membership } = useMembership()
+  const clubId = membership?.clubId ?? ''
+
+  // 목록 화면은 공연마다 묻지 않고 한 번에 받습니다
+  useEffect(() => {
+    void loadClubStages(clubId)
+  }, [clubId])
+
   return (show: { id: string; at?: string }) => resolve(show.at, all[show.id])
 }

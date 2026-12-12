@@ -17,23 +17,20 @@
 import { getBankAccount } from './bankAccount.ts'
 
 /**
- * 계좌는 `bankAccount.ts` 가 들고 있습니다 — 운영진이 화면에서 적고, 없으면
- * `.env` 의 `VITE_BANK_*` 로 떨어집니다.
+ * 계좌는 `bankAccount.ts` 가 들고 있고, **그 값은 서버에서 옵니다** —
+ * 운영진이 적으면 동아리 문서에 남습니다.
  *
- * 전에는 여기서 환경 변수만 읽었습니다. 그래서 키를 안 넣은 배포에서는
- * 계좌가 영영 없고, 「계좌를 등록해야 예매를 열 수 있습니다」 라는 안내만
- * 뜨고 등록할 자리는 없었습니다.
+ * 전에는 여기서 환경 변수(`VITE_BANK_*`)만 읽었습니다. 키를 안 넣은
+ * 배포에서는 계좌가 영영 없었고, 넣으면 **모든 공연이 같은 계좌**를
+ * 보여 줬습니다. 둘 다 틀려서 그 길을 없앴습니다.
+ *
+ * **어느 동아리 것인지 꼭 주세요.** 안 주면 보는 사람의 소속으로
+ * 떨어지는데, 입금 안내를 보는 사람은 예매자입니다.
  */
-export function getBank() {
-  const b = getBankAccount()
+export function getBank(clubId?: string) {
+  const b = getBankAccount(clubId)
   return { ready: b !== null, name: b?.name ?? '', account: b?.account ?? '', holder: b?.holder ?? '' }
 }
-
-/**
- * 불러온 시점의 값입니다. 같은 화면에서 저장해도 안 바뀌므로, 화면에서는
- * `useBankAccount()` 나 `getBank()` 를 쓰세요. 쓰던 곳이 있어 남겨 둡니다.
- */
-export const BANK_READY = getBankAccount() !== null
 
 /** 계좌가 없을 때 그 자리에 들어가는 말 */
 export const BANK_UNSET = {

@@ -8,6 +8,7 @@ import {
   CLUB_EVENTS_COLLECTION,
   EVENT_RESERVATIONS_COLLECTION,
   normalizeCategory,
+  normalizeBank,
   rememberUniversity,
   serializeClub,
 } from './bandyCore.js'
@@ -93,9 +94,13 @@ const USER_ACTIONS = new Set([
   'create',
   'profile',
   'profile-save',
+  // 입금 계좌 — 적는 것은 운영진만, 읽는 것은 공연에 붙어 누구에게나
+  'bank-save',
   'club-image',
   'verify-school-send',
   'verify-school-check',
+  // 내 프로필 사진 — 동아리 로고(`club-image`)와 같은 길입니다
+  'me-image',
   'mine',
   'cancel',
   'membership',
@@ -128,9 +133,13 @@ const COSTLY_ACTIONS = new Set([
   'claim',
   'create',
   'profile-save',
+  // 돈을 받을 곳을 바꾸는 길입니다. 세어 두지 않으면 쪽지 하나로
+  // 계좌를 끝없이 갈아 볼 수 있습니다.
+  'bank-save',
   // 남의 통에 파일을 쌓는 길입니다. 세어 두지 않으면 계정 하나로
   // 사진을 계속 밀어 넣을 수 있습니다.
   'club-image',
+  'me-image',
   'verify-school-send',
   'verify-school-check',
 ])
@@ -710,6 +719,47 @@ async function handleHandOverAndLeave(db, body, uid) {
 }
 
 /**
+ * 사람 사진 올리기.
+ *
+ * 동아리 로고와 같은 길을 씁니다(`club-image`) — 다른 점은 「그 동아리
+ * 운영진인가」 대신 **내 것만** 이라는 것뿐입니다. 쪽지의 uid 로 칸이
+ * 정해지니 남의 자리에 올릴 길이 없습니다.
+ *
+ * 카카오 사진은 아직 안 고른 사람의 기본값입니다. 여기서 한 번 올리면
+ * `profileImageOwn` 이 서고, 그 뒤로는 로그인이 덮지 않습니다
+ * (`userRecord.js` 의 `touchUser`).
+ */
+async function handleMeImage(db, body, uid) {
+  let bytes
+  try {
+    bytes = bytesFromDataUrl(body.image)
+  } catch {
+    return { status: 400, json: { ok: false, error: 'invalid_image' } }
+  }
+  if (!bytes) return { status: 400, json: { ok: false, error: 'invalid_image' } }
+  if (bytes.length > MAX_BYTES) return { status: 413, json: { ok: false, error: 'image_too_big' } }
+
+  // 앞머리 바이트로 봅니다 — 보내는 쪽이 말하는 종류는 믿을 게 못 됩니다
+  const kind = sniff(bytes)
+  if (!kind) return { status: 400, json: { ok: false, error: 'not_an_image' } }
+
+  let url
+  try {
+    url = await putPoster(uid, bytes, kind, FOLDERS.user)
+  } catch (error) {
+    if (error?.code === 'not_configured' || error?.code === 404) {
+      return { status: 503, json: { ok: false, error: 'storage_not_configured' } }
+    }
+    return { status: 502, json: { ok: false, error: 'upload_failed' } }
+  }
+
+  // 올린 그 자리에서 내 줄에 적습니다. 따로 저장을 누르게 하면, 안 누르고
+  // 나간 사람에게는 통에만 남고 화면에는 안 보이는 사진이 생깁니다.
+  const user = await saveUser(db, uid, { profileImage: url })
+  return { status: 200, json: { ok: true, url, user } }
+}
+
+/**
  * 동아리를 닫습니다 — 문서와 그 동아리에 매달린 줄까지.
  *
  * 마지막 한 사람이 나가거나 계정을 지울 때 부릅니다. 동아리만 지우고
@@ -843,15 +893,28 @@ async function planAccountDeletion(db, uid, body) {
 
     // 나 하나뿐이면 넘겨줄 사람이 없습니다 — 남겨 두면 주인 없는 동아리입니다
     if (members.length <= 1) {
-      const events = await db
-        .collection(CLUB_EVENTS_COLLECTION)
-        .where('clubId', '==', clubId)
-        .get()
+      /*
+        팔로워도 같이 셉니다.
+
+        전에는 부원 수만 봤습니다. 그런데 부원이 나 하나여도 밖에서
+        지켜보는 사람은 있을 수 있습니다 — 팔로우는 승인이 필요 없어서
+        누구나 바로 하기 때문입니다. 그 사람들에게는 어느 날 갑자기
+        팔로우하던 동아리가 없어집니다.
+
+        막지는 않습니다. 주인이 떠난 동아리를 남겨 두면 아무도 손댈 수
+        없는 채로 남습니다. 대신 몇 명이 보고 있었는지 누르기 전에
+        알려 줍니다 — 숫자를 보고 결정이 달라질 수 있습니다.
+      */
+      const [events, follows] = await Promise.all([
+        db.collection(CLUB_EVENTS_COLLECTION).where('clubId', '==', clubId).get(),
+        db.collection(CLUB_FOLLOWS_COLLECTION).where('clubId', '==', clubId).get(),
+      ])
       solo.push({
         clubId,
         clubName,
         kind: row.kind === 'venue' ? 'venue' : 'club',
         eventCount: events.size,
+        followerCount: follows.size,
       })
       continue
     }
@@ -1142,7 +1205,18 @@ async function handleProfile(db, body, uid) {
 
   const snap = await db.collection(CLUBS_COLLECTION).doc(clubId).get()
   if (!snap.exists) return { status: 404, json: { ok: false, error: 'club_not_found' } }
-  return { status: 200, json: { ok: true, club: serializeClub(clubId, snap.data()) } }
+  /**
+   * 계좌는 `serializeClub` 에 넣지 않고 여기서만 따로 붙입니다.
+   *
+   * `serializeClub` 은 동아리 **목록**도 씁니다 — 거기에 넣으면 한 번
+   * 부르는 것으로 모든 동아리의 계좌가 쏟아집니다. 예매자가 봐야 하는
+   * 것은 **지금 보는 공연을 연 동아리** 하나뿐이고, 그건 공연 응답에
+   * 붙여 보냅니다 (`clubEventsApi` 의 `get`).
+   */
+  return {
+    status: 200,
+    json: { ok: true, club: serializeClub(clubId, snap.data()), bank: normalizeBank(snap.data()?.bank) },
+  }
 }
 
 /**
@@ -1221,6 +1295,57 @@ async function handleProfileSave(db, body, uid) {
 
   const after = await ref.get()
   return { status: 200, json: { ok: true, club: serializeClub(clubId, after.data()) } }
+}
+
+/**
+ * 입금 계좌를 서버에 적습니다.
+ *
+ * 왜 따로 둔 action 인가
+ * ----------------------
+ * `profile-save` 에 얹을 수도 있었지만, 그쪽은 **보낸 적 없는 칸을 빈
+ * 값으로 덮습니다** (`tagline: normalizeText(body.tagline)`). 계좌만
+ * 고치러 부르면 한 줄 소개와 링크가 같이 지워집니다.
+ *
+ * 왜 서버인가
+ * -----------
+ * 전에는 이 값이 운영진 **기기에만** 있었습니다. 그래서 예매자 기기에는
+ * 그 동아리의 계좌가 아예 없었고, 입금 안내는 늘 「아직 등록 전」 이었습니다.
+ * 운영진이 폰을 바꾸면 그것마저 사라졌습니다.
+ *
+ * 동아리마다 하나입니다. 한 사람이 동아리를 둘 운영하면 계좌도 둘입니다 —
+ * 기기에 한 벌만 두면 노을 공연 티켓값이 멜로딕 계좌로 들어옵니다.
+ */
+async function handleBankSave(db, body, uid) {
+  const clubId = normalizeText(body.clubId, 80)
+  if (!clubId) return { status: 400, json: { ok: false, error: 'club_id_required' } }
+
+  // 읽는 것은 누구나지만 바꾸는 것은 운영진만입니다 — 돈이 들어오는 곳입니다
+  const denied = await requireManager(db, clubId, uid)
+  if (denied) return denied
+
+  const ref = db.collection(CLUBS_COLLECTION).doc(clubId)
+  const snap = await ref.get()
+  if (!snap.exists) return { status: 404, json: { ok: false, error: 'club_not_found' } }
+
+  // 「지워 주세요」 — 계좌를 내리면 예매도 못 열립니다. 그게 맞습니다.
+  if (body.clear === true) {
+    await ref.update({ bank: null, updatedAt: new Date() })
+    return { status: 200, json: { ok: true, bank: null } }
+  }
+
+  const bank = normalizeBank(body)
+  // 어디가 틀렸는지 말해 줍니다. 「저장 실패」 만 뜨면 운영진은 같은 값을
+  // 다시 넣어 보는 수밖에 없습니다.
+  if (!bank) {
+    const field =
+      !normalizeText(body.name, 20) ? 'name'
+      : !normalizeText(body.holder, 30) ? 'holder'
+      : 'account'
+    return { status: 400, json: { ok: false, error: 'invalid_bank', field } }
+  }
+
+  await ref.update({ bank, updatedAt: new Date() })
+  return { status: 200, json: { ok: true, bank } }
 }
 
 /* ───────────────────── 학교 딱지 ───────────────────── */
@@ -1517,8 +1642,14 @@ export async function handleClubJoinsRequest(req, res) {
       case 'profile-save':
         result = await handleProfileSave(db, body, uid)
         break
+      case 'bank-save':
+        result = await handleBankSave(db, body, uid)
+        break
       case 'me':
         result = { status: 200, json: { ok: true, user: await readUser(db, uid) } }
+        break
+      case 'me-image':
+        result = await handleMeImage(db, body, uid)
         break
       case 'me-save':
         result = { status: 200, json: { ok: true, user: await saveUser(db, uid, body) } }

@@ -1,13 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import SectionHeader from '../components/SectionHeader.tsx'
 import Icon from '../components/Icon.tsx'
 import { P } from '../paths.ts'
 import { mapShows as demoShows, type MapShow } from '../../mocks/bandyLight.ts'
 import { DEMO } from '../demo.ts'
-
-/** 지도와 같은 자리 — 적어 둔 공연이 운영 달력에도 찍혔습니다 */
-const mapShows: MapShow[] = DEMO ? demoShows : []
+import { usePublicShows, toBrowseShow } from '../shows/publicShows.ts'
 import {
   WEEKDAY_LABELS,
   dayLabel,
@@ -31,6 +29,20 @@ import './CalendarPanel.css'
  * 사용자 피드백으로 만든 화면입니다. 날짜 계산은 `calendar.ts` 에 모아 두었습니다.
  */
 const CalendarPanel = () => {
+  /*
+    달력이 적어 둔 공연만 보고 있었습니다. 데모를 끄면 빈 배열이라,
+    동아리가 공연을 올려도 달력에는 영영 아무 날도 안 찍혔습니다.
+    달력은 좌표를 안 쓰니 서버 값만으로 그대로 섭니다.
+  */
+  const feed = usePublicShows()
+  /*
+    `useMemo` 로 묶어 둡니다. 안 묶으면 그릴 때마다 새 배열이 나와서
+    아래 두 `useMemo` 의 의존 목록에 넣을 수가 없습니다.
+  */
+  const mapShows: MapShow[] = useMemo(
+    () => (DEMO ? demoShows : feed.shows.map((s) => toBrowseShow(s))),
+    [feed.shows],
+  )
   const navigate = useNavigate()
   const now = today()
 
@@ -46,6 +58,31 @@ const CalendarPanel = () => {
   })
   const [picked, setPicked] = useState<number | null>(null)
 
+  /*
+    공연은 서버에서 나중에 옵니다.
+
+    처음 열 때는 목록이 비어 있어서 「오늘이 든 달」 로 섭니다. 그 달에
+    공연이 없으면 빈 달을 보여 주고 끝이었습니다 — 1월로 갔다가 12월로
+    돌아와야 그제서야 보였습니다. 그래서 공연이 도착하면 한 번만,
+    사람이 아직 달을 넘겨 보지 않았을 때만 가까운 달로 옮깁니다.
+    넘겨 본 뒤에는 건드리지 않습니다 — 보던 달이 발밑에서 바뀌면
+    누른 적도 없는데 화면이 움직인 셈이 됩니다.
+  */
+  const moved = useRef(false)
+  useEffect(() => {
+    if (moved.current || mapShows.length === 0) return
+    moved.current = true
+    const here = { y: now.y, m: now.m }
+    if (mapShows.some((s) => sameMonth(ymOf(s.at), here))) return
+    const next = [...mapShows]
+      .sort((a, b) => a.at.localeCompare(b.at))
+      .find((s) => {
+        const { y, m } = ymOf(s.at)
+        return y * 12 + m >= here.y * 12 + here.m
+      })
+    if (next) setMonth(ymOf(next.at))
+  }, [mapShows, now.y, now.m])
+
   /** 이 달의 공연을 날짜별로 */
   const byDay = useMemo(() => {
     const map = new Map<number, MapShow[]>()
@@ -58,14 +95,14 @@ const CalendarPanel = () => {
     }
     for (const list of map.values()) list.sort((a, b) => a.at.localeCompare(b.at))
     return map
-  }, [month])
+  }, [month, mapShows])
 
   const monthShows = useMemo(
     () =>
       mapShows
         .filter((s) => sameMonth(ymOf(s.at), month))
         .sort((a, b) => a.at.localeCompare(b.at)),
-    [month],
+    [month, mapShows],
   )
 
   const shown = picked === null ? monthShows : (byDay.get(picked) ?? [])

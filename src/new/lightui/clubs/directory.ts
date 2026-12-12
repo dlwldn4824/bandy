@@ -20,6 +20,10 @@ interface ServerClub {
   university: string
   memberCount: number | null
   foundedYear: number | null
+  /** 올린 로고. 없으면 빈 값입니다 */
+  logoUrl?: string
+  category?: string
+  eventCount?: number
 }
 
 function toKnown(c: ServerClub): KnownClub {
@@ -32,6 +36,10 @@ function toKnown(c: ServerClub): KnownClub {
     // 모르는 값은 비워 둡니다. 0 을 넣으면 화면이 「부원 0명」 이라고 말합니다.
     ...(c.memberCount ? { members: c.memberCount } : {}),
     ...(c.foundedYear ? { since: String(c.foundedYear) } : {}),
+    // 서버가 주고 있었는데 여기서 버리고 있었습니다 — 화면은 첫 글자만 그렸습니다
+    ...(c.logoUrl ? { logo: c.logoUrl } : {}),
+    ...(c.category ? { category: c.category } : {}),
+    ...(c.eventCount ? { events: c.eventCount } : {}),
   }
 }
 

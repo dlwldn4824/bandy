@@ -16,6 +16,8 @@ import { handleClubsRequest } from '../server/lib/clubsApi.js'
 import { handleClubEventsRequest } from '../server/lib/clubEventsApi.js'
 import { handleClubJoinsRequest } from '../server/lib/clubJoinsApi.js'
 import { handleClubConnectionsRequest } from '../server/lib/clubConnectionsApi.js'
+import { handleClubRecruitsRequest } from '../server/lib/clubRecruitsApi.js'
+import { handleSafetyRequest } from '../server/lib/safetyApi.js'
 import { handleProfileCardsRequest } from '../server/lib/profileCardsApi.js'
 import { handleVenueDaysRequest } from '../server/lib/venueDaysApi.js'
 import { handleShowNoticesRequest } from '../server/lib/showNoticesApi.js'
@@ -96,6 +98,10 @@ export default async function handler(req, res) {
       return handleClubJoinsRequest(req, res)
     case 'club-connections':
       return handleClubConnectionsRequest(req, res)
+    case 'club-recruits':
+      return handleClubRecruitsRequest(req, res)
+    case 'safety':
+      return handleSafetyRequest(req, res)
     case 'profile-cards':
       return handleProfileCardsRequest(req, res)
     case 'venue-days':

@@ -3,8 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
 import Button from '../components/Button.tsx'
-import Icon from '../components/Icon.tsx'
-import Sheet from '../components/Sheet.tsx'
+import PickerField from '../components/PickerField.tsx'
 import { P } from '../paths.ts'
 import { getSession, saveProfile, pushProfile } from '../auth/kakao.ts'
 import { makeJoinCode, setMembership, getMembership } from '../auth/membership.ts'
@@ -19,111 +18,6 @@ import './S1bOnboarding.css'
  * Figma 에 이 프레임은 없습니다. 기존 입력·칩 스타일만 써서 한 화면으로 만들었고,
  * 디자인이 나오면 그대로 맞추면 됩니다.
  */
-/** 띄어쓰기·대소문자는 무시하고 견줍니다 — 「서울 과기대」 로 쳐도 찾히게 */
-const norm = (s: string) => s.replace(/\s+/g, '').toLowerCase()
-
-/**
- * 검색해서 고르거나, 목록에 없으면 그대로 적는 칸.
- *
- * 학교와 학과를 칩 네댓 개로만 주면 그 밖의 사람은 넣을 자리가 없습니다.
- * 적은 대로 저장되니 목록은 거들 뿐입니다.
- */
-/**
- * 눌러서 고르는 칸.
- *
- * 전에는 그냥 입력칸이었습니다. 치기 전에는 목록이 안 나와서, 학교가
- * 171개나 들어 있어도 화면만 보면 칩 네 개가 전부로 보였습니다. 무엇을
- * 칠 수 있는지 모르는 채로 치라는 꼴이라, 아무도 검색을 못 썼습니다.
- *
- * 그래서 누르면 목록이 통째로 열리는 시트로 바꿉니다. 위에서 좁히고,
- * 눌러서 고르고, 목록에 없으면 적은 그대로 씁니다.
- */
-const PickerField = ({
-  label,
-  value,
-  onChange,
-  options,
-  placeholder,
-  sheetTitle,
-}: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-  options: string[]
-  placeholder: string
-  sheetTitle: string
-}) => {
-  const [open, setOpen] = useState(false)
-  const [q, setQ] = useState('')
-
-  const nq = norm(q)
-  const matches = nq ? options.filter((o) => norm(o).includes(nq)) : options
-  // 적은 것과 똑같은 항목이 목록에 없으면 「그대로 쓰기」 를 내어 줍니다
-  const typed = q.trim()
-  const exact = matches.some((o) => norm(o) === nq)
-
-  const pick = (v: string) => {
-    onChange(v)
-    setOpen(false)
-    setQ('')
-  }
-
-  return (
-    <>
-      <span className="ob__label">{label}</span>
-      <button
-        type="button"
-        className={`ob-pick${value ? ' ob-pick--filled' : ''}`}
-        onClick={() => setOpen(true)}
-      >
-        <span className="ob-pick__value">{value || placeholder}</span>
-        <Icon name="chevron-right" size={17} className="ob-pick__chev" />
-      </button>
-
-      <Sheet open={open} title={sheetTitle} onClose={() => setOpen(false)}>
-        <input
-          className="lui-input"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="이름으로 찾기"
-          autoComplete="off"
-          autoFocus
-        />
-        <p className="ob-pick__count">
-          {nq ? `${matches.length}개` : `전체 ${options.length}개`}
-        </p>
-
-        <div className="ob-pick__list">
-          {matches.slice(0, 80).map((o) => (
-            <button
-              key={o}
-              type="button"
-              className={`ob-pick__row${o === value ? ' ob-pick__row--on' : ''}`}
-              onClick={() => pick(o)}
-            >
-              {o}
-            </button>
-          ))}
-
-          {matches.length > 80 && (
-            <p className="ob-pick__more">
-              {matches.length - 80}개 더 있습니다. 이름을 더 적어 좁혀 주세요.
-            </p>
-          )}
-
-          {typed && !exact && (
-            <button type="button" className="ob-pick__row ob-pick__row--new" onClick={() => pick(typed)}>
-              목록에 없어요 — <b>{typed}</b> 그대로 쓰기
-            </button>
-          )}
-
-          {matches.length === 0 && !typed && <p className="ob-pick__more">목록이 비어 있습니다.</p>}
-        </div>
-      </Sheet>
-    </>
-  )
-}
-
 /**
  * 입장마다 받을 것도, 끝나고 갈 곳도 다릅니다.
  *
@@ -144,14 +38,14 @@ const PickerField = ({
  *
  * 그래서 먼저 묻고, 답에 따라 학교를 묻거나 묻지 않습니다.
  */
-const WHO = [
+export const WHO = [
   { key: 'student', label: '대학생', needsSchool: true, hint: '재학 중' },
   { key: 'alumni', label: '졸업생', needsSchool: true, hint: '동아리에 남아 있어요' },
   { key: 'worker', label: '직장인', needsSchool: false, hint: '' },
   { key: 'other', label: '그 외', needsSchool: false, hint: '' },
 ] as const
 
-type WhoKey = (typeof WHO)[number]['key']
+export type WhoKey = (typeof WHO)[number]['key']
 
 /**
  * 적던 것을 잠깐 적어 둡니다.

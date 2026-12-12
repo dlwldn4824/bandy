@@ -1,8 +1,19 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import Sheet from '../components/Sheet.tsx'
 import Button from '../components/Button.tsx'
 import Icon from '../components/Icon.tsx'
-import { REASONS, blockUser, submitReport, useBlocked, type ReportKind } from './report.ts'
+import { P } from '../paths.ts'
+import { NoServerError } from '../auth/bandyApi.ts'
+import {
+  REASONS,
+  blockUser,
+  canReport,
+  hasReported,
+  submitReport,
+  useBlocked,
+  type ReportKind,
+} from './report.ts'
 import './ReportMenu.css'
 
 /**
@@ -23,7 +34,7 @@ const KIND_LABEL: Record<ReportKind, string> = {
   club: '이 동아리를',
 }
 
-type Phase = 'menu' | 'reason' | 'done' | 'blocked'
+type Phase = 'menu' | 'reason' | 'done' | 'blocked' | 'needLogin'
 
 const ReportMenu = ({
   targetId,
@@ -42,6 +53,7 @@ const ReportMenu = ({
   openedFromOutside?: boolean
   onOutsideClose?: () => void
 }) => {
+  const navigate = useNavigate()
   const { isBlocked } = useBlocked()
   const [ownOpen, setOwnOpen] = useState(false)
   const controlled = openedFromOutside !== undefined
@@ -50,19 +62,35 @@ const ReportMenu = ({
   const [phase, setPhase] = useState<Phase>('menu')
   const [reason, setReason] = useState<string>('')
   const [detail, setDetail] = useState('')
+  const [sending, setSending] = useState(false)
+  const [failed, setFailed] = useState('')
 
   const already = isBlocked(targetId)
+  // 이미 보낸 신고를 또 보내게 두면, 사람은 반응이 없다고 생각하고 같은
+  // 것을 계속 누릅니다. 보냈다는 것을 먼저 말해 줍니다.
+  const reportedBefore = hasReported(targetId)
 
   const close = () => {
     setOpen(false)
     setPhase('menu')
     setReason('')
     setDetail('')
+    setFailed('')
   }
 
   const send = () => {
-    submitReport({ kind, targetId, targetName, reason, detail: detail.trim() || undefined })
-    setPhase('done')
+    setFailed('')
+    setSending(true)
+    void submitReport({ kind, targetId, targetName, reason, detail: detail.trim() || undefined })
+      .then(() => setPhase('done'))
+      .catch((e) => {
+        if (e instanceof NoServerError) {
+          setFailed('지금 서버에 닿지 않아 보내지 못했어요. 잠시 뒤에 다시 눌러 주세요.')
+        } else {
+          setFailed('신고를 보내지 못했어요. 잠시 뒤에 다시 눌러 주세요.')
+        }
+      })
+      .finally(() => setSending(false))
   }
 
   return (
@@ -81,9 +109,19 @@ const ReportMenu = ({
       <Sheet open={open} title={phase === 'reason' ? '무엇이 문제인가요?' : targetName} onClose={close}>
         {phase === 'menu' && (
           <div className="reportmenu">
-            <button type="button" className="reportmenu__row" onClick={() => setPhase('reason')}>
-              <span className="reportmenu__title">신고하기</span>
-              <span className="reportmenu__sub">{KIND_LABEL[kind]} 운영자가 확인합니다</span>
+            <button
+              type="button"
+              className="reportmenu__row"
+              onClick={() => setPhase(canReport() ? 'reason' : 'needLogin')}
+            >
+              <span className="reportmenu__title">
+                {reportedBefore ? '한 번 더 신고하기' : '신고하기'}
+              </span>
+              <span className="reportmenu__sub">
+                {reportedBefore
+                  ? '이미 신고했어요. 또 보내면 운영자가 다시 봅니다'
+                  : `${KIND_LABEL[kind]} 밴디 운영자가 봅니다`}
+              </span>
             </button>
             {already ? (
               <div className="reportmenu__row reportmenu__row--flat">
@@ -130,16 +168,31 @@ const ReportMenu = ({
               onChange={(e) => setDetail(e.target.value)}
               maxLength={500}
             />
-            <Button block disabled={!reason} onClick={send}>
-              신고 보내기
+            {failed && <p className="reportmenu__failed">{failed}</p>}
+            <Button block disabled={!reason || sending} onClick={send}>
+              {sending ? '보내는 중…' : '신고 보내기'}
             </Button>
           </div>
         )}
 
+        {/*
+          「확인한 뒤 24시간 안에 조치합니다. 결과는 알림으로 알려
+          드려요」 라고 적혀 있었습니다.
+
+          24시간은 약관 제3조에 적어 둔 **운영자의 약속**이고 스토어가
+          요구하는 것이라 그대로 둡니다 (`legal/content.ts`). 다만 그
+          약속은 신고가 운영자에게 닿아야 뜻이 생깁니다 — 전에는
+          기기에만 쌓였으니 아무도 지킬 수 없었습니다. 이제 닿습니다.
+
+          「결과는 알림으로 알려 드려요」 는 걷어냈습니다. 신고 결과를
+          알리는 길이 없습니다. 기다리게 해 놓고 안 오는 알림은 안
+          알려 주는 것보다 나쁩니다.
+        */}
         {phase === 'done' && (
           <div className="reportmenu">
             <p className="lui-menu__note">
-              접수했습니다. 확인한 뒤 24시간 안에 조치합니다. 결과는 알림으로 알려 드려요.
+              보냈습니다. 밴디 운영자가 보고 판단합니다. 결과를 따로 알려 드리지는 못하니, 지금
+              안 보이게 하려면 아래에서 차단해 주세요.
             </p>
             <Button
               variant="ghost"
@@ -154,6 +207,31 @@ const ReportMenu = ({
             <div className="reportmenu__gap" />
             <Button block onClick={close}>
               확인
+            </Button>
+          </div>
+        )}
+
+        {/* 막혔으면 왜 막혔고 무엇을 하면 풀리는지 그 자리에서.
+            차단은 로그인 없이도 되니 그 길은 열어 둡니다 */}
+        {phase === 'needLogin' && (
+          <div className="reportmenu">
+            <p className="lui-menu__note">
+              신고는 로그인한 뒤에 보낼 수 있어요. 누가 보낸 신고인지 알 수 없으면 운영자가
+              판단할 수 없기 때문입니다. 지금 안 보이게만 하려면 차단은 로그인 없이도 됩니다.
+            </p>
+            <Button
+              variant="ghost"
+              block
+              onClick={() => {
+                blockUser(targetId, targetName)
+                setPhase('blocked')
+              }}
+            >
+              차단만 하기
+            </Button>
+            <div className="reportmenu__gap" />
+            <Button block onClick={() => navigate(P.start())}>
+              로그인하기
             </Button>
           </div>
         )}

@@ -73,6 +73,31 @@ export function normalizeText(value, maxLength = 200) {
   return String(value).trim().slice(0, maxLength)
 }
 
+/**
+ * 동아리 입금 계좌 — 동아리 문서의 `bank` 칸.
+ *
+ * **셋이 다 있어야 하나로 봅니다.** 은행만 적힌 계좌로는 돈을 못 보내는데,
+ * 반쯤 적힌 값을 들여보내면 예매 화면에 「국민 — —」 이 뜨고 예매자는
+ * 그게 고장인지 자기가 잘못 본 것인지 모릅니다. 모자라면 없는 것입니다.
+ *
+ * 계좌번호는 **숫자와 붙임표만** 받습니다. 「계좌는 디엠으로」 같은 말이
+ * 번호 자리에 들어오면 복사 버튼이 그 말을 복사해 주게 됩니다. 그리고
+ * 숫자가 여섯 자도 안 되는 것은 계좌번호가 아닙니다.
+ */
+const BANK_ACCOUNT_RE = /^[0-9][0-9-]*$/
+
+export function normalizeBank(value) {
+  if (!value || typeof value !== 'object') return null
+  const name = normalizeText(value.name, 20)
+  // 띄어쓰기는 떼 줍니다 — 통장에 적힌 대로 옮기다 보면 섞여 들어옵니다
+  const account = normalizeText(value.account, 40).replace(/\s+/g, '')
+  const holder = normalizeText(value.holder, 30)
+  if (!name || !holder) return null
+  if (account.length > 30 || !BANK_ACCOUNT_RE.test(account)) return null
+  if (account.replace(/-/g, '').length < 6) return null
+  return { name, account, holder }
+}
+
 export function normalizeTags(value, maxCount = 6) {
   if (!Array.isArray(value)) return []
   const seen = new Set()
@@ -270,8 +295,15 @@ export function normalizeStage(value, fallback = 'selling') {
   return EVENT_STAGES.includes(value) ? value : fallback
 }
 
-/** 티켓 한 장이 예매부터 입장까지 어디쯤인지 */
-export const PAY_STATES = ['waiting', 'reported', 'confirmed', 'entered', 'cancelled']
+/**
+ * 티켓 한 장이 예매부터 입장까지 어디쯤인지.
+ *
+ * `refunded` 는 **취소한 예매 중에서 돈을 돌려준 것**입니다. 밴디가 돈을
+ * 보내지는 않습니다(계좌이체라서) — 운영진이 통장에서 보내고 여기 표시만
+ * 합니다. 그래도 적어 두는 까닭은, 예매자 화면이 「운영진이 확인한 뒤
+ * 돌려줍니다」 라고 약속해 놓고 돌려받았는지를 볼 자리가 없었기 때문입니다.
+ */
+export const PAY_STATES = ['waiting', 'reported', 'confirmed', 'entered', 'cancelled', 'refunded']
 
 /**
  * 적힌 적 없는 예매는 옛 status 칸에서 읽어 옵니다.
@@ -289,7 +321,8 @@ export function normalizePayState(value, status) {
 /** payState 에서 옛 status 를 뽑습니다 — 두 칸이 어긋나지 않게 */
 export function statusForPayState(payState) {
   if (payState === 'entered') return 'attended'
-  if (payState === 'cancelled') return 'cancelled'
+  // 환불은 취소한 예매에서만 갑니다 — 옛 칸에서는 둘이 같은 취소입니다
+  if (payState === 'cancelled' || payState === 'refunded') return 'cancelled'
   return 'reserved'
 }
 
@@ -309,6 +342,8 @@ export function serializeReservation(id, data = {}, { includePhone = false } = {
     status: data.status === 'cancelled' || data.status === 'attended' ? data.status : 'reserved',
     payState: normalizePayState(data.payState, data.status),
     paidAt: toMillis(data.paidAt),
+    /** 운영진이 「돌려줬다」 고 표시한 시각 */
+    refundedAt: toMillis(data.refundedAt),
     startsAt: toMillis(data.startsAt),
     createdAt: toMillis(data.createdAt),
     attendedAt: toMillis(data.attendedAt),

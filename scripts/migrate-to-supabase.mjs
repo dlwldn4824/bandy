@@ -40,6 +40,10 @@ const COLLECTIONS = [
   'messages', 'songComments', 'userProfiles', 'guests_v2',
   // 사람 프로필. 파이어스토어에는 없던 모음이라 첫 목록에서 빠졌습니다
   'users',
+  // 적은 글이 남을 자리 — 모집 글 · 방명록 · 신고
+  'clubRecruits', 'eventGuestbook', 'reports',
+  // 공연장이 비워 둔 날과 그 날에 들어온 지원, 공연 당일 공지
+  'venueOpenDays', 'venueDayApplications', 'showNotices',
 ]
 
 const dry = process.argv.includes('--dry')
