@@ -1,0 +1,14 @@
+/* 홈 위쪽의 운영진 줄 — 할 일이 있을 때만 */
+.ops-strip { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+.ops-strip__row {
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; padding: 13px 16px;
+  border: 1px solid var(--lui-line); border-radius: 16px;
+  background: var(--lui-bg); color: var(--lui-ink);
+  text-align: left; font: inherit; cursor: pointer;
+}
+.ops-strip__row--on { background: var(--lui-accent); border-color: var(--lui-accent); color: #fff; }
+.ops-strip__main { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.ops-strip__title { font-size: 14px; font-weight: 800; letter-spacing: -0.28px; }
+.ops-strip__sub { font-size: 12px; color: var(--lui-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ops-strip__row--on .ops-strip__sub { color: rgba(255, 255, 255, 0.85); }

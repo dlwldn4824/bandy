@@ -4,6 +4,7 @@ import Phone from '../components/Phone.tsx'
 import TabBar from '../components/TabBar.tsx'
 import SectionHeader from '../components/SectionHeader.tsx'
 import ListRow from '../components/ListRow.tsx'
+import { useOpsTodo } from '../clubs/opsTodo.ts'
 import Face from '../components/Face.tsx'
 import Icon from '../components/Icon.tsx'
 import MoreMenu from '../components/MoreMenu.tsx'
@@ -47,6 +48,27 @@ const MenuRow = ({
     <Icon name="chevron-right" size={18} className="s14-menu-row__chev" />
   </button>
 )
+
+/** 운영진의 바로 가기 — 운영진일 때만 그려서 명단을 그때만 받습니다 */
+const OpsRows = () => {
+  const navigate = useNavigate()
+  const { needPay, today } = useOpsTodo()
+  return (
+    <div className="lui-card s14__menu">
+      <MenuRow
+        title="입금 확인"
+        value={needPay > 0 ? `${needPay}건` : '없음'}
+        onClick={() => navigate(P.deposits)}
+      />
+      <MenuRow
+        title="입장 받기"
+        value={today.length > 0 ? '오늘 공연' : 'QR 읽기'}
+        onClick={() => navigate(P.entry)}
+      />
+      <MenuRow title="공연 관리" value="공연 · 부원 · 정산" onClick={() => navigate(P.console)} />
+    </div>
+  )
+}
 
 const MODES: ThemeMode[] = ['system', 'light', 'dark']
 
@@ -313,13 +335,12 @@ const S14Me = () => {
             <>
               <div className="s14__gap-26" />
               <SectionHeader title="운영" />
-              <div className="lui-card s14__menu">
-                <MenuRow
-                  title="공연 관리"
-                  value="입금 · 입장 · 정산"
-                  onClick={() => navigate(P.console)}
-                />
-              </div>
+              {/*
+                줄 하나(「공연 관리」)뿐이어서, 제일 자주 하는 입금 확인과
+                입장이 여기서 두 번 더 들어가야 나왔습니다. 자주 하는 둘을
+                밖으로 꺼내고 나머지는 「공연 관리」 안에 둡니다.
+              */}
+              <OpsRows />
             </>
           )}
 
@@ -346,6 +367,22 @@ const S14Me = () => {
               onClick={() => navigate(P.clubs)}
             />
           </div>
+
+          {/*
+            내 명함과 친구 초대는 길이 하나씩뿐이었습니다. 명함은 공연 →
+            공연 당일 → 사람 → 명함(네 번), 초대는 티켓의 ⋯ 메뉴 안(세 번).
+            공연이 없는 날에는 명함을 만들 길이 아예 안 보였습니다.
+          */}
+          {session && (
+            <>
+              <div className="s14__gap-26" />
+              <SectionHeader title="교류" />
+              <div className="lui-card s14__menu">
+                <MenuRow title="내 명함" value="공연에서 주고받기" onClick={() => navigate(P.card)} />
+                <MenuRow title="친구 초대" value="링크 · 문자" onClick={() => navigate(P.invite)} />
+              </div>
+            </>
+          )}
 
           <div className="s14__gap-26" />
           <SectionHeader title="설정" />

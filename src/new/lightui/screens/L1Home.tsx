@@ -15,6 +15,8 @@ import { useLikes } from '../likes.ts'
 import { weekShows, nearby } from '../../mocks/bandyLight.ts'
 import { usePublicShows, thisWeek, upcoming, shortDate } from '../shows/publicShows.ts'
 import { DEMO } from '../demo.ts'
+import { useMembership } from '../auth/membership.ts'
+import OpsStrip from '../clubs/OpsStrip.tsx'
 import './L1Home.css'
 
 /**
@@ -43,6 +45,7 @@ const L1Home = () => {
    * 없어요」 였습니다. 서버의 `list` 는 진작 전체를 주고 있었습니다.
    */
   const feed = usePublicShows()
+  const runsClub = useMembership().membership?.role === 'manager'
   /*
     이번 주에 공연이 있으면 그것을, 없으면 가장 가까운 공연 다섯을 보여
     줍니다. 「이번 주엔 없어요」 로 끝내면 2주 뒤 공연이 올라와 있어도
@@ -143,6 +146,10 @@ const L1Home = () => {
         <div className="l1">
           {head}
           {switcher}
+
+          {/* 운영진에게만, 할 일이 있을 때만 — 입금 확인과 입장이 홈에서
+              세 번 눌러야 나왔습니다 */}
+          {runsClub && <OpsStrip />}
 
           <h1 className="l1__heading">
             오늘은 어떤
