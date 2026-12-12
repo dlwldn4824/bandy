@@ -28,9 +28,22 @@ import {
  *
  * 신원은 다른 길과 같습니다 — `Authorization: Bearer <세션 토큰>` 의 uid 로
  * `clubMembers` 를 보고 운영진인지 봅니다. 몸통에 적어 보낸 id 는 믿지
- * 않습니다. 공연장은 `claim-venue` 로 `clubMembers` 에 `kind: 'venue'` 문서가
- * 생기고 `clubs` 문서는 만들지 않으니, 공연장 확인은 그 부원 문서로만
- * 합니다 (`clubs` 를 보면 공연장은 전부 막힙니다).
+ * 않습니다. 공연장 확인은 `clubMembers` 의 `kind: 'venue'` 문서로만 합니다
+ * (공연장은 `clubs` 문서가 없어서, `clubs` 를 보면 전부 막힙니다).
+ *
+ * ── 공연장 쪽 액션은 **기다리는 중입니다** (2026-12-12 결정) ──
+ *
+ * 이 파일을 만든 뒤에 공연장 로그인이 없어졌습니다 (a33cbb9 — 공연장은
+ * 사람의 종류가 아니라 장소입니다). `claim-venue` 가 없으니 `kind: 'venue'`
+ * 문서를 새로 만들 길이 없고, 그래서 아래 VENUE_ACTIONS 는 지금 **운영자
+ * 토큰으로만** 열립니다. 부르는 화면도 없습니다.
+ *
+ * 잊은 것이 아니라 정한 것입니다: **공연장이 가입하기 시작하면 그때
+ * 잇습니다.** 그때 할 일은 둘입니다 — 공연장이 누구인지 정하는 길
+ * (`requireVenue` 한 곳만 바꾸면 됩니다)과, 날을 올리는 화면
+ * (`venues/days.ts` 의 `useVenueDays` 가 그 화면을 기다리고 있습니다).
+ * 동아리 쪽(`list` · `apply` · `withdraw` · `my-applications`)은 지금도
+ * 그대로 돌고, S30 이 씁니다.
  */
 
 export const VENUE_OPEN_DAYS_COLLECTION = 'venueOpenDays'
