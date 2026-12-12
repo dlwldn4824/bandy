@@ -115,6 +115,12 @@
   font-size: 15px;
   line-height: 1;
   cursor: pointer;
+  /* 버튼의 기본 안쪽 여백이 남아 있어서 × 가 왼쪽으로 밀렸습니다.
+     폭이 30px 인데 여백이 좌우로 먹으면 글자가 설 자리가 없습니다 */
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .s34__vadd { display: flex; gap: 8px; }
 .s34__vadd .lui-input { flex: 1; min-width: 0; }
@@ -129,3 +135,7 @@
   font-weight: 600;
   cursor: pointer;
 }
+
+/* 저장된 값을 못 읽었을 때 — 저장 버튼 위에 왜 막혔는지 적습니다 */
+.s34__loadfail { font-size: 12.5px; line-height: 19px; color: var(--lui-accent); text-align: center; word-break: keep-all; margin: 0 0 8px; }
+.s34__retry { font: inherit; font-weight: 700; color: inherit; text-decoration: underline; background: none; border: 0; padding: 0; cursor: pointer; }

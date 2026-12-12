@@ -70,6 +70,9 @@ const S34ClubProfile = () => {
   const [unknownYear, setUnknownYear] = useState(false)
 
   const [loaded, setLoaded] = useState(false)
+  /** 저장된 값을 못 읽었는가. 못 읽은 채로 저장하면 빈 칸이 올라갑니다 */
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [tries, setTries] = useState(0)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [done, setDone] = useState(false)
@@ -89,16 +92,29 @@ const S34ClubProfile = () => {
         setYoutube(data.club.youtube ?? '')
         setVideos(Array.isArray(data.club.videos) ? data.club.videos : [])
         setYear(data.club.foundedYear ? String(data.club.foundedYear) : '')
-        setUnknownYear(data.club.foundedYear === null)
+        /*
+          창단을 한 번도 안 적은 동아리에 「모르겠어요」 가 켜져 있었습니다.
+          서버는 안 적은 것도 모른다고 한 것도 null 로 주는데, 그걸 전부
+          「모른다고 골랐다」 로 읽었습니다. 켠 적 없는 체크는 켜 두지 않습니다.
+        */
+        setUnknownYear(false)
+        setLoadFailed(false)
+        setLoaded(true)
       } catch {
-        // 서버가 없으면 빈 칸으로 시작합니다 — 적는 것 자체는 막지 않습니다
+        /*
+          못 읽었으면 빈 칸으로 시작하지 않습니다.
+
+          전에는 빈 칸을 그대로 보여 주고 저장도 열어 뒀습니다. 그 상태로
+          저장을 누르면 적어 둔 소개와 링크가 빈 값으로 덮였습니다. 연결이
+          잠깐 끊긴 것만으로 동아리 소개가 사라지는 길이었습니다.
+        */
+        if (alive) setLoadFailed(true)
       }
-      if (alive) setLoaded(true)
     })()
     return () => {
       alive = false
     }
-  }, [clubId])
+  }, [clubId, tries])
 
   if (!membership || !isManager) {
     return (
@@ -355,6 +371,21 @@ const S34ClubProfile = () => {
       </div>
 
       <div className="lui-bottombar lui-bottombar--stack">
+        {loadFailed && (
+          <p className="s34__loadfail" role="alert">
+            저장된 소개를 못 읽었어요. 다시 읽기 전에는 저장할 수 없어요.{' '}
+            <button
+              type="button"
+              className="s34__retry"
+              onClick={() => {
+                setLoadFailed(false)
+                setTries((n) => n + 1)
+              }}
+            >
+              다시 읽기
+            </button>
+          </p>
+        )}
         <Button block disabled={!loaded || busy} onClick={save}>
           {busy ? '저장하는 중…' : '저장'}
         </Button>

@@ -190,6 +190,17 @@ const saved = check('운영진이 소개·링크·창단', await call(tokenB, 'p
   foundedYear: 2019,
 }), 200)
 console.log('  →', JSON.stringify({ tagline: saved.data.club.tagline, instagram: saved.data.club.instagram, youtube: saved.data.club.youtube, foundedYear: saved.data.club.foundedYear }))
+/*
+  안 보낸 칸은 그대로 있어야 합니다. 전에는 빈 값으로 덮여서, 영상만
+  고치러 부르면 적어 둔 소개와 링크가 같이 지워졌습니다.
+*/
+const partial = check('영상만 고쳐도', await call(tokenB, 'profile-save', { clubId, videos: [] }), 200)
+if (partial.data.club.tagline !== '노원에서 치는 밴드' || !partial.data.club.intro || !partial.data.club.instagram || !partial.data.club.youtube || partial.data.club.foundedYear !== 2019) {
+  console.log('  ✗ 안 보낸 칸이 지워졌습니다:', JSON.stringify({ tagline: partial.data.club.tagline, intro: partial.data.club.intro, instagram: partial.data.club.instagram, foundedYear: partial.data.club.foundedYear })); fails++
+} else console.log('  소개·링크·창단은 그대로')
+const blanked = check('빈 글자를 보내면 비워짐', await call(tokenB, 'profile-save', { clubId, tagline: '' }), 200)
+if (blanked.data.club.tagline !== '' || !blanked.data.club.intro) { console.log('  ✗ 비운 칸만 비워져야 합니다'); fails++ }
+else console.log('  비운 칸만 비워짐')
 const unknown = check('창단을 모르겠다고 두면', await call(tokenB, 'profile-save', { clubId, foundedYear: null, instagram: '@noeul_band' }), 200)
 console.log('  foundedYear:', unknown.data.club.foundedYear)
 const bad = check('엉뚱한 주소를 넣으면', await call(tokenB, 'profile-save', { clubId, instagram: 'https://evil.example.com/x', youtube: '아무말', foundedYear: 1800 }), 200)
@@ -214,9 +225,8 @@ if (JSON.stringify(readBack.data.bank) !== JSON.stringify(bank.data.bank)) {
   throw new Error('계좌가 서버에 안 남았습니다')
 }
 /*
-  `profile-save` 는 보낸 적 없는 칸을 빈 값으로 덮습니다. 계좌를 그쪽에
-  얹었다면 계좌만 고치러 온 운영진이 한 줄 소개를 같이 잃습니다. 그래서
-  action 을 따로 뒀고, 그게 지켜지는지 여기서 봅니다.
+  계좌는 action 이 따로입니다. 계좌를 고쳐도 소개가 그대로인지,
+  소개를 고쳐도 계좌가 그대로인지 여기서 봅니다.
 */
 check('소개를 다시 적고', await call(tokenB, 'profile-save', { clubId, intro: '2주에 한 번 합주합니다.', instagram: '@noeul_band' }), 200)
 check('계좌를 또 적어도', await call(tokenB, 'bank-save', { clubId, name: '시험은행', account: '110-222-333444', holder: '노을' }), 200)

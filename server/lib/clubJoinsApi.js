@@ -1258,18 +1258,34 @@ async function handleProfileSave(db, body, uid) {
     }
   }
 
+  /*
+    보낸 칸만 고칩니다.
+
+    전에는 한 줄 소개·소개·링크·창단을 **안 보내도 빈 값으로 덮었습니다.**
+    영상만 고치러 부르거나, 화면이 저장된 값을 미처 못 읽은 채로 저장을
+    누르면 적어 둔 소개와 링크가 같이 지워졌습니다. 사진과 영상은 이미
+    「보냈을 때만」 이었는데 글자 칸만 달랐습니다.
+
+    비우고 싶으면 빈 글자를 보내면 됩니다. 안 보낸 것과 비운 것은 다릅니다.
+  */
   const patch = {
     ...(body.logoUrl !== undefined ? { logoUrl } : {}),
     ...(body.coverUrl !== undefined ? { coverUrl } : {}),
-    tagline: normalizeText(body.tagline, 60),
-    intro: normalizeText(body.intro, 1000),
-    instagram: normalizeLink(body.instagram, ['instagram.com'], 'https://instagram.com/'),
-    youtube: normalizeLink(
-      body.youtube,
-      ['youtube.com', 'youtu.be', 'm.youtube.com'],
-      'https://youtube.com/@',
-    ),
-    foundedYear: normalizeFoundedYear(body.foundedYear),
+    ...(body.tagline !== undefined ? { tagline: normalizeText(body.tagline, 60) } : {}),
+    ...(body.intro !== undefined ? { intro: normalizeText(body.intro, 1000) } : {}),
+    ...(body.instagram !== undefined
+      ? { instagram: normalizeLink(body.instagram, ['instagram.com'], 'https://instagram.com/') }
+      : {}),
+    ...(body.youtube !== undefined
+      ? {
+          youtube: normalizeLink(
+            body.youtube,
+            ['youtube.com', 'youtu.be', 'm.youtube.com'],
+            'https://youtube.com/@',
+          ),
+        }
+      : {}),
+    ...(body.foundedYear !== undefined ? { foundedYear: normalizeFoundedYear(body.foundedYear) } : {}),
     ...(body.videos !== undefined ? { videos: normalizeVideos(body.videos) } : {}),
     updatedAt: new Date(),
   }
@@ -1284,9 +1300,9 @@ async function handleProfileSave(db, body, uid) {
  *
  * 왜 따로 둔 action 인가
  * ----------------------
- * `profile-save` 에 얹을 수도 있었지만, 그쪽은 **보낸 적 없는 칸을 빈
- * 값으로 덮습니다** (`tagline: normalizeText(body.tagline)`). 계좌만
- * 고치러 부르면 한 줄 소개와 링크가 같이 지워집니다.
+ * `profile-save` 에 얹을 수도 있었지만, 계좌는 동아리 소개와 보는 사람이
+ * 다릅니다 (소개는 누구나, 계좌는 그 공연을 예매하는 사람만). 길을 따로
+ * 두면 소개를 내보내는 자리에 계좌가 딸려 나갈 일이 없습니다.
  *
  * 왜 서버인가
  * -----------
