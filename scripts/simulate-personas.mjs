@@ -171,8 +171,10 @@ function checkSource() {
     '/ui/console/teams 만 열려 있으면 뒤로가기가 게이트로 갑니다')
 
   // 부원이 보는 「다음 공연」 이 공연 상세로 가는가
+  // 공연 id 를 어디서 읽는지는 그 뒤로 바뀌었습니다(`showRun.showId` → `id`).
+  // 갈림 자체를 봅니다 — 같은 id 로 운영진은 운영 화면, 부원은 상세로.
   check('FIX_MEMBER_SHOW_LINK',
-    /isManager \? P\.run\(showRun\.showId\) : P\.show\(showRun\.showId\)/.test(clubs),
+    /isManager \? P\.run\((\w+)\) : P\.show\(\1\)/.test(clubs),
     '부원이 「다음 공연」 을 누르면 운영진 게이트에 막힙니다')
 
   // 공연장이 자기 자리에서 수락·정산을 보는가
@@ -227,8 +229,15 @@ function checkSource() {
     '사지도 않은 공연에서 남의 예매번호와 QR 이 보입니다')
 
   // 아직 그대로인 전제들 — 고친 적이 없는 자리입니다
+  /*
+    학교를 **주소에서만** 읽습니다. 전에는 `getSession` 이 없는 것으로
+    봤는데, 그 뒤로 이름을 묻느라 `getSession` 이 들어왔습니다 — 학교와는
+    상관없는 쓰임이라 그것만으로는 어긋난 게 아닙니다. 그래서 묻는 것을
+    좁혔습니다: 학교가 세션에서 오지 않는가.
+  */
   check('CLUBPICK_READS_ONLY_PARAM',
-    /params\.get\('school'\)/.test(clubPick) && !/getSession/.test(clubPick))
+    /const school = params\.get\('school'\)/.test(clubPick) &&
+      !/getSession\(\)\?\.(school|university)/.test(clubPick))
   check('VENUE_FORM_NO_SCHOOL', /venue:\s*\{[^}]*school:\s*false/s.test(onboarding))
   check('FIND_CLUBS_NO_SCHOOL_RETURNS_ALL', /if \(!s\) return true/.test(authMocks))
 
@@ -249,11 +258,18 @@ function checkSource() {
 
   // 참여 신청(join)을 받아 주는 길 — 받는 화면은 운영진 전용이고,
   // 운영자 화면은 생성 신청만 다룹니다. 그래서 신청자는 부원이 못 됩니다.
-  check('JOIN_APPROVE_ONLY_OWN_DEVICE',
-    /current\.id !== requestId/.test(clubJoin) &&
-      /path="\/ui\/console\/joins"[\s\S]{0,120}ManagerOnly/.test(routes) &&
-      /localReq\.kind === 'create'/.test(admin),
-    'approveJoin 은 이 기기가 보낸 신청만, S27 은 운영진 전용, S32 는 생성 신청만')
+  /*
+    고쳐짐: 참여 신청이 서버 신청함을 거칩니다.
+    전에는 `approveJoin` 이 이 기기가 보낸 신청만 받아 줄 수 있었고, 받는
+    화면은 운영진 전용인데 운영자 화면은 생성 신청만 다뤘습니다. 그래서
+    있는 동아리에 신청한 사람은 **아무도 받아 줄 수 없었습니다.**
+    이제 운영진이 S27 에서 서버 신청함을 읽고 `decide` 로 답합니다.
+  */
+  check('FIX_JOIN_DECIDED_ON_SERVER',
+    /callJoins<\{ requests: ServerRequest\[\] \}>\('inbox'/.test(inbox) &&
+      /callJoins\('decide'/.test(inbox) &&
+      /S27JoinRequests/.test(routes),
+    '되돌아오면: 있는 동아리에 신청한 사람을 아무도 받아 줄 수 없습니다')
 
   // 고쳐짐: /ui/admin 이 운영자 코드를 서버에 물어서 열립니다
   check('ADMIN_GATED',
@@ -262,15 +278,24 @@ function checkSource() {
     '되돌아오면: 주소만 알면 신청자가 스스로 운영진이 됩니다')
 
   // 고쳐짐: 입금 계좌를 **공연을 연 동아리**에서 찾습니다
+  // 읽는 길이 바뀌었습니다 — 공연을 읽을 때 주최 동아리 계좌가 같이
+  // 내려옵니다(`usePublicShow`). 보는 사람의 소속에서 읽지 않는 것이 핵심입니다.
   check('BANK_LOOKED_UP_BY_HOST',
-    /useBankAccount\(ownerClubId\)/.test(deposit) && /showFacts/.test(deposit),
+    /usePublicShow\(showId\)/.test(deposit) && /found\?\.bank/.test(deposit) &&
+      !/useBankAccount\(getMembership/.test(deposit),
     '되돌아오면: 남의 공연 티켓값이 내 계좌로 들어옵니다')
 
-  // 공연장 빈 날 지원은 보내는 쪽만 있습니다 (받는 목록은 적어 둔 값)
-  check('VENUE_APPLY_LOCAL_ONLY',
-    /KEY = 'bandy\.lightui\.venueApplications'/.test(apps) &&
-      !/fetch\(/.test(apps) &&
-      /수락하면 알림이 와요/.test(mocks))
+  /*
+    고쳐짐: 빈 날과 지원이 한 서버를 같이 봅니다 (`/api/venue-days`).
+    전에는 보내는 쪽만 있었습니다 — 지원이 기기 안에만 남아 공연장 쪽
+    목록은 늘지 않았고, 그런데도 「수락하면 알림이 와요」 라고 적혀
+    있었습니다. 알림 길은 아직 없으니 그 글자도 같이 고쳤습니다.
+  */
+  check('FIX_VENUE_APPLY_SERVER',
+    /useDayApplications/.test(apps) &&
+      !/bandy\.lightui\.venueApplications/.test(apps) &&
+      !/수락하면 알림이 와요/.test(strip(mocks)),
+    '되돌아오면: 동아리가 눌러도 공연장에 닿지 않는데 알림이 간다고 말합니다')
 
   // 고쳐짐: 그 줄이 보는 사람에 따라 갈립니다 (운영진=입금 계좌, 관객=환불 안내)
   check('REFUND_ROW_SPLIT_BY_ROLE',
@@ -674,6 +699,7 @@ const ISSUES = {
     kind: 'deadend', sev: 'blocker',
     title: '있는 동아리에 참여 신청한 사람은 아직 부원이 되지 못한다',
     where: 'clubJoin.ts approveJoin · routes.tsx /ui/console/joins (운영진 전용) · S32Admin (생성 신청만)',
+    fixed: 'joinInbox.ts — 운영진이 S27 에서 서버 신청함을 읽고 받아 줍니다',
   },
   'admin-ungated': {
     kind: 'blocked', sev: 'blocker',
@@ -696,6 +722,7 @@ const ISSUES = {
     kind: 'deadend', sev: 'major',
     title: '공연장 빈 날에 지원해도 받는 쪽에 닿지 않는데 「수락하면 알림이 와요」 라고 말한다',
     where: 'shows/applications.ts · openDaysCopy.sent · L3Venue 의 지원 목록은 목',
+    fixed: 'venueDaysApi.js — 빈 날과 지원이 한 서버를 같이 봅니다 (알림은 없다고 적습니다)',
   },
   'refund-row-manager-gate': {
     kind: 'blocked', sev: 'major',
