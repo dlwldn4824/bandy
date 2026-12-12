@@ -75,7 +75,7 @@ const P1ShowLive = () => {
           lat: sale?.venueLat ?? 0,
           lng: sale?.venueLng ?? 0,
         },
-        notice: about ? '' : '순서와 셋리스트는 주최 동아리가 올리면 여기에 뜹니다.',
+        notice: about ? '' : '순서와 셋리스트는 주최 동아리가 등록하면 표시됩니다.',
       }
     : mock
 

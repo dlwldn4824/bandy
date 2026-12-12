@@ -177,7 +177,7 @@ const S26Members = () => {
             <div className="lui-card s26-empty">
               <p className="s26-empty__body">
                 {pending.length > 0
-                  ? `아직 부원이 없습니다. 신청한 ${pending.length}명을 받아 주면 여기에 나옵니다.`
+                  ? `아직 부원이 없습니다. 신청한 ${pending.length}명을 수락하시면 부원으로 등록됩니다.`
                   : '아직 부원이 없습니다. 아래에서 참여 코드를 보내면 들어올 수 있습니다.'}
               </p>
               {/* 막다른 길을 두지 않습니다 — 보고 있는 자리에서 부를 수 있어야 합니다 */}

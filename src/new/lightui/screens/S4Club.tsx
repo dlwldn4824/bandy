@@ -223,7 +223,7 @@ const S4Club = () => {
                 <span className="s4-door__main">
                   <span className="s4-door__title">같이 한 공연을 우리 기록에 남기기</span>
                   <span className="s4-door__sub">
-                    포스터와 날짜를 올리면 우리 동아리 페이지에 남습니다.
+                    포스터와 날짜를 올리시면 우리 동아리 페이지에 기록됩니다.
                   </span>
                 </span>
                 <Icon name="chevron-right" size={18} className="s4-door__chev" />
@@ -674,7 +674,7 @@ const S4Club = () => {
                   <span className="s4-pastnew__main">
                     <span className="s4-pastnew__title">지난 공연을 올려 두세요</span>
                     <span className="s4-pastnew__sub">
-                      제목 · 날짜 · 공연장 · 포스터 · 셋리스트만 적으면 여기 남습니다.
+                      제목 · 날짜 · 공연장 · 포스터 · 셋리스트만 입력하시면 이 페이지에 기록됩니다.
                       예매는 열리지 않습니다.
                     </span>
                   </span>

@@ -74,8 +74,8 @@ const VerifyEmail = ({ open, onClose }: { open: boolean; onClose: () => void }) 
     <Sheet open={open} title="메일 주소 확인" onClose={close}>
       <div className="vmail">
         <p className="vmail__why">
-          예매 확인과 영수증을 받는 곳이에요. 확인해 두면 카카오를 못 쓰게 돼도 이 주소로 들어올
-          수 있어요.
+          예매 확인과 영수증을 받는 주소입니다. 확인을 마치시면 카카오를 쓸 수 없게 되어도 이
+          주소로 로그인하실 수 있습니다.
         </p>
 
         <input

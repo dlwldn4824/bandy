@@ -33,8 +33,8 @@ const S24Likes = () => {
             <div className="lui-card s24-empty">
               <p className="s24-empty__title">아직 찜한 공연이 없어요</p>
               <p className="s24-empty__body">
-                공연 포스터의 하트를 누르면 여기에 모입니다. 예매가 열리면 다시 찾아오기
-                쉬워요.
+                공연 포스터의 하트를 누르시면 이 목록에 저장됩니다. 예매가 열렸을 때 다시
+                찾기 쉽습니다.
               </p>
               <Button variant="ghost" onClick={() => navigate(P.home)}>
                 공연 둘러보기

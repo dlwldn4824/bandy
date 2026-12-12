@@ -283,7 +283,7 @@ const P7Card = () => {
           <div className="lui-card p7-list">
             {exchanges.length === 0 && (
               <p className="p7-empty__body">
-                아직 없어요. 공연에서 만난 사람과 코드를 주고받으면 여기에 남아요.
+                아직 없습니다. 공연에서 만난 사람과 코드를 주고받으시면 이 목록에 저장됩니다.
               </p>
             )}
             {exchanges.map((x) => (

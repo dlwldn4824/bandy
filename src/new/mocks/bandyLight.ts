@@ -153,7 +153,7 @@ export const booking = {
     phoneLabel: '연락처',
     phonePlaceholder: '010-0000-0000',
     depositorLabel: '입금자명 (다를 경우)',
-    depositorPlaceholder: '비워 두면 이름과 같게 처리돼요',
+    depositorPlaceholder: '비워 두시면 이름과 같게 처리됩니다',
   },
 }
 
@@ -448,7 +448,7 @@ export const myClub = {
   /** 「멜로딕 ▾」 를 눌렀을 때 — 내가 든 동아리 목록 */
   switcherSheet: {
     title: '내 동아리',
-    note: '동아리를 여러 개 들었으면 여기서 바꿔요. 지금은 하나뿐이에요.',
+    note: '여러 동아리에 가입하셨다면 이 메뉴에서 전환하실 수 있습니다. 지금은 한 곳입니다.',
     joinTitle: '다른 동아리 참여하기',
     joinSub: '운영진에게 받은 참여 코드로',
   },
@@ -718,7 +718,7 @@ export function clubFor(key: string): ClubDetail | undefined {
  */
 export const clubNotFound = {
   title: '아직 밴디에 없는 동아리예요',
-  body: '등록하면 공연과 교류 기록이 이 페이지에 쌓입니다.',
+  body: '등록하시면 공연과 교류 기록이 이 페이지에 남습니다.',
   cta: '다른 동아리 찾아보기',
 }
 
@@ -1203,7 +1203,7 @@ export const adminCopy = {
   ],
   reasonOwn: '직접 쓰기',
   empty: '확인할 신청이 없습니다.',
-  emptyBody: '새 신청이 들어오면 여기에 뜹니다.',
+  emptyBody: '새 신청이 들어오면 이 화면에 표시됩니다.',
   done: '처리함',
   mine: '이 기기에서 보낸 신청입니다. 승인하면 이 기기에 운영진 소속이 생깁니다.',
   note: '이 화면은 밴디 운영자용입니다. 탭에도 메뉴에도 없고 주소로만 들어옵니다.',
@@ -1248,7 +1248,7 @@ export const openDaysCopy = {
   empty: '지금 공개된 날이 없어요.',
   // 「며칠 뒤에 다시 봐 주세요」 라고 적혀 있었습니다. 공연장이 아직 밴디에
   // 들어올 수 없어서(a33cbb9) 며칠 뒤에도 비어 있습니다 — 지킬 수 없는 말입니다.
-  emptyBody: '아직 날을 올린 공연장이 없어요. 올라오면 여기에 떠요.',
+  emptyBody: '아직 날을 등록한 공연장이 없습니다. 등록되면 이 화면에 표시됩니다.',
   been: '공연한 적 있음',
   apply: '지원하기',
   applied: '지원함',
@@ -1259,7 +1259,7 @@ export const openDaysCopy = {
   noShowBody: '공연장은 어떤 공연인지 보고 정해요. 먼저 공연을 만들어 주세요.',
   noShowCta: '공연 만들기',
   /* 알림을 보내는 길이 아직 없습니다 — 「알림이 와요」 는 지키지 못하는 말입니다 */
-  sent: '공연장이 답하면 여기에 수락·거절로 바뀌어요. 그 전에도 다른 날에 지원할 수 있어요.',
+  sent: '공연장이 답하면 수락 또는 거절로 표시됩니다. 그 전에도 다른 날에 지원하실 수 있습니다.',
   sentTitle: '보낸 지원',
   note: '수락되면 그 날짜로 공연이 확정되고, 정산에서 공연장 몫이 빠집니다.',
 }
@@ -1444,7 +1444,7 @@ export const joinInboxCopy = {
   /** 한 명이라도 기다리고 있으면 제일 위에 적습니다 */
   waiting: (n: number) => `${n}명이 기다리고 있어요`,
   empty: '기다리는 신청이 없습니다.',
-  emptyBody: '참여 코드를 동아리 단톡에 올리면 여기로 신청이 들어옵니다.',
+  emptyBody: '참여 코드를 동아리 단톡에 올리시면 신청을 받을 수 있습니다.',
   /** 빈 신청함에서 바로 부를 수 있게 — 기다리는 것 말고 할 일이 있어야 합니다 */
   invite: '부원 부르기',
   /**
@@ -1554,7 +1554,7 @@ export const notifications = {
     today: '오늘 온 알림이 없어요.',
     week: '이번 주에 온 알림이 없어요.',
     all: '아직 받은 알림이 없어요.',
-    allBody: '공연을 예매하거나 동아리를 팔로우해 두면 여기로 소식이 옵니다.',
+    allBody: '공연을 예매하거나 동아리를 팔로우하시면 소식이 전달됩니다.',
   },
   settings: [
     { id: 'before', title: '공연 하루 전 알림', sub: '예매한 공연만', on: true, who: 'all' as const },
@@ -1829,7 +1829,7 @@ export const relationsByClub: Record<string, Relation> = {
 }
 
 /** 기록이 없을 때 자리를 비우지 않게 */
-export const relationEmptyLog = '아직 함께한 기록이 없어요. 공연에 응원하러 가면 여기에 쌓여요.'
+export const relationEmptyLog = '아직 함께한 기록이 없습니다. 서로의 공연에 응원하러 가시면 기록됩니다.'
 
 /** 모르는 id 면 기본 관계 — 화면이 비는 것보다 낫습니다 */
 export const relationFor = (id: string): Relation => relationsByClub[id] ?? relation
@@ -1855,7 +1855,7 @@ export const connectionStages = {
       no: '3. 합동 공연 성사',
       tag: '신호',
       art: 'signal' as const,
-      lines: ['케이블을 따라 음파가 흐르고 두 밴드 이름이 함께 뜹니다. 약 2초.', '“우리의 첫 합동 공연이 만들어졌어요!”'],
+      lines: ['케이블을 따라 음파가 흐르고 두 밴드 이름이 함께 표시됩니다. 약 2초.', '“우리의 첫 합동 공연이 만들어졌어요!”'],
     },
     {
       no: '4. 공연 응원 방문',
@@ -1956,7 +1956,7 @@ export function showLiveFor(id: string): ShowLive | null {
     setlistOwner: '',
     setlist: [],
     canDo: [],
-    notice: '순서와 셋리스트는 주최 동아리가 올리면 여기에 뜹니다.',
+    notice: '순서와 셋리스트는 주최 동아리가 등록하면 표시됩니다.',
     thin: true,
   }
 }
@@ -2153,7 +2153,7 @@ export const guestbook = {
  */
 export const clubFeed = {
   emptyTitle: '아직 팔로우한 동아리가 없어요',
-  emptyBody: '공연에서 좋았던 밴드를 팔로우해 두면 다음 공연이 여기 먼저 뜹니다.',
+  emptyBody: '마음에 든 동아리를 팔로우하시면 다음 공연이 먼저 표시됩니다.',
   emptyCta: '동아리 둘러보기',
 
   /** 팔로우한 동아리 — 다음 공연이 있으면 같이 */

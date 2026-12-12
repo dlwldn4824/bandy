@@ -213,7 +213,7 @@ const S12Entry = () => {
           <div className="s12__scan">
             <img src={scanFrame} alt="" />
             <p className="s12__scan-hint">
-              {mock ? e.scanHint : '오늘 여는 공연이 있으면 여기서 QR 을 읽습니다.'}
+              {mock ? e.scanHint : '오늘 공연이 있으면 이 화면에서 QR 을 확인하실 수 있습니다.'}
             </p>
           </div>
         )}

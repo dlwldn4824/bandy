@@ -163,7 +163,7 @@ const RealRelation = () => {
       {
         strong: true,
         title: `${answerer}${subjectParticle(answerer)} 수락했어요`,
-        sub: '두 동아리 페이지의 교류 동아리에 서로가 뜹니다',
+        sub: '두 동아리 페이지의 교류 동아리에 서로 표시됩니다',
         at: exchangeDate(doc.respondedAt),
       },
     ]

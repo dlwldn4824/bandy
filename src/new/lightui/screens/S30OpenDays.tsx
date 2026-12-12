@@ -186,7 +186,7 @@ const S30OpenDays = () => {
 
                     {showDemo ? (
                       <p className="s30-day__gear">
-                        적어 둔 날입니다. 공연장이 날을 올리면 그 날이 이 자리에 뜹니다.
+                        예시로 넣어 둔 날입니다. 공연장이 날을 등록하면 이 화면에 표시됩니다.
                       </p>
                     ) : sent?.status === 'accepted' ? (
                       <p className="s30-day__gear">수락됐어요 · 이 날 공연합니다</p>

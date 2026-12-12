@@ -115,7 +115,7 @@ const RealConnected = () => {
             <div className="lui-card c4-none__card">
               <p className="c4-none__title">아직 연결된 동아리가 없어요</p>
               <p className="c4-none__body">
-                다른 동아리 페이지에서 교류를 신청하고, 상대가 수락하면 여기에 뜹니다.
+                다른 동아리 페이지에서 교류를 신청하시고, 상대가 수락하면 이 화면에 표시됩니다.
               </p>
               <Button block variant="ghost" onClick={() => navigate(P.clubs)}>
                 동아리 둘러보기

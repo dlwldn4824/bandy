@@ -166,7 +166,7 @@ const S10bShowEdit = () => {
             maxLength={160}
           />
           <p className="s10b__hint">
-            도로명 주소를 적어 두면 공연 화면과 지도 탭에 공연장이 찍히고 길찾기가 열립니다.
+            도로명 주소를 입력하시면 공연 화면과 지도 탭에 공연장이 표시되고 길찾기를 쓸 수 있습니다.
           </p>
 
           <div className="s10b__gap-14" />
@@ -193,7 +193,7 @@ const S10bShowEdit = () => {
             maxLength={7}
           />
           <p className="s10b__hint">
-            적어 두면 그만큼만 팔아요. 이미 받은 예매보다 적게 줄이지 마세요.
+            입력하신 수만큼만 판매됩니다. 이미 받은 예매보다 적게 줄이지 마세요.
           </p>
 
           <div className="s10b__gap-22" />

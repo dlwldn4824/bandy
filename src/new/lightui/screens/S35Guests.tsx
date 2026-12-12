@@ -123,8 +123,8 @@ const S35Guests = () => {
               <div className="s35__list">
                 {load.rows.length === 0 && (
                   <p className="s35__empty">
-                    아직 예매한 사람이 없어요. 공연 상태에서 「알리기」 로 링크를 보내면 여기에
-                    쌓입니다.
+                    아직 예매한 사람이 없습니다. 공연 상태에서 「알리기」 로 링크를 보내시면
+                    예매가 들어오는 대로 표시됩니다.
                   </p>
                 )}
                 {load.rows.map((row) => {

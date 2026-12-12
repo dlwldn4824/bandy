@@ -41,7 +41,7 @@ interface ConnectedResultProps {
  * 만들어지지 않은 동작입니다. 지금 수락으로 실제 바뀌는 것은 두 동아리
  * 페이지의 교류 동아리 목록뿐이라 그것만 말합니다.
  */
-const REAL_LINES = ['두 동아리 페이지의 교류 동아리에', '서로가 뜹니다.']
+const REAL_LINES = ['두 동아리 페이지의 교류 동아리에', '서로 표시됩니다.']
 
 const ConnectedResult = ({
   overlay,

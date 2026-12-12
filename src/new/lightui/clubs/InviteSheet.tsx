@@ -90,7 +90,7 @@ const InviteSheet = ({
     <Sheet open={open} title="부원 부르기" onClose={onClose}>
       <p className="inv__who">
         {clubName}
-        <span className="inv__when">코드를 받은 사람이 신청하면 「들어온 신청」 에 뜹니다</span>
+        <span className="inv__when">코드를 받은 사람이 신청하면 「들어온 신청」 에 표시됩니다</span>
       </p>
 
       {/* 받고 나서 올리는 것과, 부를 때 정해 두는 것은 다릅니다.
@@ -119,7 +119,7 @@ const InviteSheet = ({
       <p className="lui-menu__note">
         {asManager
           ? `한 사람만 쓸 수 있는 코드예요. 쓰면 사라지고${until ? `, ${until}까지 안 써도 사라져요` : ''}. 받는 것은 「들어온 신청」 에서 해요.`
-          : '계속 쓸 수 있는 코드예요. 단톡에 올려 두면 돼요. 받아 주면 부원이 돼요.'}
+          : '계속 사용할 수 있는 코드입니다. 단톡에 올려 주세요. 신청을 수락하시면 부원이 됩니다.'}
       </p>
 
       {/* 코드가 주인공입니다 — 눌러서 복사하고, 눈으로도 불러 줄 수 있게 */}

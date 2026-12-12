@@ -248,8 +248,8 @@ const L2Clubs = () => {
                   <b>{mySchool}</b>의 첫 번째 밴드가 되어 보시는 건 어떨까요?
                 </p>
                 <p className="l2-first__body">
-                  등록해 두면 공연과 교류 기록이 동아리 페이지에 쌓입니다. 뒤에 들어오는
-                  부원도 여기서 우리 동아리를 찾습니다.
+                  등록하시면 공연과 교류 기록이 동아리 페이지에 남습니다. 이후 가입하는
+                  부원도 동아리를 검색해 찾을 수 있습니다.
                 </p>
                 <Button onClick={() => navigate(P.clubPick(mySchool))}>동아리 등록하기</Button>
               </div>

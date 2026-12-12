@@ -44,8 +44,8 @@ const NoProposal = () => {
           <div className="lui-card s6__none">
             <p className="s6__none-title">받은 제안이 없어요</p>
             <p className="s6__none-body">
-              다른 동아리가 보낸 교류 신청은 「우리의 연결」 에 모입니다. 수락과 거절도 거기서
-              합니다.
+              다른 동아리가 보낸 교류 신청은 「우리의 연결」 에서 확인하실 수 있습니다. 수락과 거절도 같은
+              화면에서 하실 수 있습니다.
             </p>
             <Button block variant="ghost" onClick={() => navigate(P.connections)}>
               우리의 연결 보기

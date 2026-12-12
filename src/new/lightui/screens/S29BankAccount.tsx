@@ -107,7 +107,7 @@ const S29BankAccount = () => {
         <div className="s29">
           <div className="s29__gap-14" />
           <p className="s29__lead">
-            예매자가 여기로 돈을 보냅니다. 입금 안내와 정산 화면에 그대로 보이니{' '}
+            예매자가 입금하는 계좌입니다. 입금 안내와 정산 화면에 그대로 표시되니{' '}
             <b>동아리 계좌</b>를 적어 주세요. <b>동아리마다 따로</b> 둡니다.
           </p>
 
@@ -119,8 +119,8 @@ const S29BankAccount = () => {
               <div className="lui-card s29__none">
                 <p className="s29__none-title">계좌를 적을 동아리가 없어요</p>
                 <p className="s29__none-body">
-                  계좌는 동아리마다 둡니다. 동아리를 등록하거나 운영진으로 들어가면 여기에
-                  뜹니다.
+                  계좌는 동아리마다 둡니다. 동아리를 등록하거나 운영진이 되시면 이 화면에서
+                  등록하실 수 있습니다.
                 </p>
                 <div className="s29__gap-14" />
                 <Button block variant="ghost" onClick={() => navigate(P.clubs)}>

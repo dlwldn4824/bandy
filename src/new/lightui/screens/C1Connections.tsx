@@ -152,7 +152,7 @@ const C1Connections = () => {
               <div className="c1__gap-14" />
               <p className="c1__lead">
                 {seat
-                  ? '다른 동아리 페이지에서 교류를 신청하고, 받은 신청을 여기서 수락합니다.'
+                  ? '다른 동아리 페이지에서 교류를 신청하실 수 있고, 받은 신청은 이 화면에서 수락하실 수 있습니다.'
                   : c.lead}
               </p>
             </>
@@ -165,7 +165,7 @@ const C1Connections = () => {
               <div className="c1__gap-26" />
               <p className="c1__none c1__none--card">
                 교류는 동아리 운영진이 맺습니다. 동아리를 등록하거나 운영진으로
-                들어오면 여기에서 신청을 보내고 받을 수 있어요.
+                가입하시면 이 화면에서 신청을 보내고 받으실 수 있습니다.
               </p>
             </>
           )}
@@ -328,13 +328,13 @@ const C1Connections = () => {
               <div className="lui-card c1__list">
                 {seat && partners.length === 0 && (
                   <p className="c1__none">
-                    다른 동아리 페이지에서 「교류 신청」 을 누르면 신청이 갑니다. 상대가 수락하면
-                    두 동아리 모두에 교류 동아리로 뜹니다.
+                    다른 동아리 페이지에서 「교류 신청」 을 누르시면 신청이 전달됩니다. 상대가 수락하면
+                    두 동아리 모두에 교류 동아리로 표시됩니다.
                   </p>
                 )}
                 {!seat && demoRows.length === 0 && (
                   <p className="c1__none">
-                    교류를 맺으면 여기에 쌓입니다.
+                    교류를 맺으면 이 목록에 표시됩니다.
                   </p>
                 )}
                 {partners.map((peer) => (
@@ -434,7 +434,7 @@ const C1Connections = () => {
               <div className="c1__gap-14" />
               <p className="c1__notice">
                 {seat
-                  ? '수락한 교류만 두 동아리의 공개 프로필에 뜹니다. 기다리는 신청과 거절한 신청은 우리만 봅니다.'
+                  ? '수락한 교류만 두 동아리의 공개 프로필에 표시됩니다. 기다리는 신청과 거절한 신청은 우리만 봅니다.'
                   : c.notice}
               </p>
             </>
