@@ -83,7 +83,12 @@ const D1Show = () => {
     ? {
         id: mine.id,
         hero: mine.poster ?? '',
-        badges: ['우리 공연'],
+        /*
+          「우리 공연」 은 그 동아리에 든 사람에게만 답니다. 서버가 찾은 공연이면
+          누구에게나 달고 있어서, 예매 링크로 들어온 관객과 다른 동아리 사람도
+          「우리 공연」 을 봤습니다.
+        */
+        badges: memberships.some((m) => m.clubId === mine.clubId) ? ['우리 공연'] : [],
         titleLines: [mine.title, ''] as [string, string],
         host: mine.clubName,
         info: [
