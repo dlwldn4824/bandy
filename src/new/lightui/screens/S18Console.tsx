@@ -59,7 +59,6 @@ type MenuKey = (typeof c.menu)[number]['key']
 /** 줄을 묶는 순서 — 공연을 굴리는 일, 다른 동아리와의 일, 우리 동아리의 일 */
 // 「공연장 찾기」 는 아직 되는 일이 아니라 줄을 뺐습니다
 const SHOW_KEYS: MenuKey[] = ['deposits', 'entry', 'run', 'settlement']
-const CLUB_KEYS: MenuKey[] = ['joins', 'members']
 const ROW = Object.fromEntries(c.menu.map((row) => [row.key, row])) as Record<
   MenuKey,
   (typeof c.menu)[number]
@@ -87,6 +86,8 @@ const S18Console = () => {
    * 여기고요. 보고 나서 부르려면 부원 화면까지 들어가야 했습니다.
    */
   const [inviting, setInviting] = useState(false)
+  /** 끝난 공연을 다 펴 볼지 */
+  const [allPast, setAllPast] = useState(false)
   const club = membership?.role === 'manager' ? membership : null
   /** 운영하는 동아리만 — 부원으로 든 동아리를 고르면 이 탭이 열리지 않습니다 */
   const mine = memberships.filter((m) => m.role === 'manager')
@@ -273,8 +274,40 @@ const S18Console = () => {
             </>
           )}
 
+          {/*
+            부원 일은 맨 위에 둡니다. 「들어온 신청」 「부원」 「부원 부르기」 가 화면
+            맨 아래 「동아리」 묶음에 있어서, 신청을 받으려면 끝까지 내려야 했습니다.
+          */}
+          <div className="s18__gap-14" />
+          <div className="s18-quick">
+            {club && (
+              <button type="button" className="s18-quick__btn" onClick={() => setInviting(true)}>
+                <span className="s18-quick__title">부원 초대</span>
+                <span className="s18-quick__sub">링크 보내기</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className={`s18-quick__btn${pending.length > 0 ? ' s18-quick__btn--on' : ''}`}
+              onClick={() => navigate(P.joinRequests)}
+            >
+              <span className="s18-quick__title">들어온 신청</span>
+              <span className="s18-quick__sub">
+                {pending.length > 0 ? `${pending.length}명 기다림` : '없음'}
+              </span>
+            </button>
+            <button type="button" className="s18-quick__btn" onClick={() => navigate(P.clubMembers)}>
+              <span className="s18-quick__title">부원</span>
+              <span className="s18-quick__sub">{members.length}명</span>
+            </button>
+          </div>
+
           <div className="s18__gap-22" />
-          <SectionHeader title="다가오는 공연" aside={String(upcoming.length)} />
+          <SectionHeader
+            title={`다가오는 공연 ${upcoming.length}`}
+            aside="+ 공연 만들기"
+            onAside={() => navigate(P.showNew)}
+          />
           <div className="lui-card s18__group">
             {upcoming.length === 0 && (
               <div className="s18-empty">
@@ -298,24 +331,6 @@ const S18Console = () => {
                     </span>
                   ) : undefined
                 }
-                chevron
-                onClick={() => navigate(P.showStage(show.id))}
-              />
-            ))}
-          </div>
-
-          <div className="s18__gap-26" />
-          <SectionHeader title="끝난 공연" aside={String(past.length)} />
-          <div className="lui-card s18__group">
-            {past.length === 0 && <p className="s18-empty__line">{freshClub.past}</p>}
-            {past.map((show) => (
-              <ListRow
-                key={show.id}
-                /* 포스터를 아직 안 올린 공연 — 남의 포스터를 빌려 쓰지 않습니다 */
-                avatar={show.thumb ? <img src={show.thumb} alt="" /> : '공연'}
-                title={show.title}
-                sub={show.when}
-                slot={<span className="lui-pill lui-pill--lg lui-pill--outline">{show.state}</span>}
                 chevron
                 onClick={() => navigate(P.showStage(show.id))}
               />
@@ -358,19 +373,40 @@ const S18Console = () => {
           <div className="s18__gap-26" />
           <SectionHeader title="동아리" />
           <div className="lui-card s18__menu">
-            {rows(CLUB_KEYS)}
-            {/* 부원을 부르는 길. 참여 코드를 여기서 바로 보여 주고 보냅니다 */}
-            {club && (
-              <MenuRow
-                title="부원 부르기"
-                value={`참여 코드 ${club.code}`}
-                onClick={() => setInviting(true)}
-              />
-            )}
             {/* 소개·인스타·유튜브·창단 — 찾기 화면에서 두 동아리를 가르는 값입니다 */}
             <MenuRow title="동아리 소개" value="" onClick={() => navigate(P.clubProfile)} />
             <MenuRow title="입금 계좌" value="" onClick={() => navigate(P.bankAccount)} />
           </div>
+
+          {/*
+            끝난 공연은 맨 아래에, 둘만 보여 줍니다. 지난 공연을 여덟 개 올린 동아리는
+            화면 절반이 「정산」 이 붙은 줄이었습니다. 할 일은 위쪽 「지금 할 일」 에 있고,
+            여기는 찾아볼 때만 폅니다.
+          */}
+          {past.length > 0 && (
+            <>
+              <div className="s18__gap-26" />
+              <SectionHeader title={`끝난 공연 ${past.length}`} />
+              <div className="lui-card s18__group">
+                {(allPast ? past : past.slice(0, 2)).map((show) => (
+                  <ListRow
+                    key={show.id}
+                    /* 포스터를 아직 안 올린 공연 — 남의 포스터를 빌려 쓰지 않습니다 */
+                    avatar={show.thumb ? <img src={show.thumb} alt="" /> : '공연'}
+                    title={show.title}
+                    sub={show.when}
+                    chevron
+                    onClick={() => navigate(P.showStage(show.id))}
+                  />
+                ))}
+              </div>
+              {!allPast && past.length > 2 && (
+                <button type="button" className="s18__more" onClick={() => setAllPast(true)}>
+                  더보기
+                </button>
+              )}
+            </>
+          )}
 
           <div className="s18__gap-22" />
           <p className="s18__note">{c.note}</p>

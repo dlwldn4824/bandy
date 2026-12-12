@@ -91,13 +91,6 @@ const ShareShowSheet = ({
           {/* 떠 있는 말풍선은 아래 아이콘을 가립니다 — 자리를 차지하게 둡니다 */}
           {toast && <p className="shr__said">{toast}</p>}
 
-          {s.deviceOnly && (
-            /* 지어내지 않습니다 — 이 기기에만 있는 공연은 받은 사람이 못 엽니다 */
-            <p className="shr__warn">
-              이 공연은 아직 이 기기에만 있어요. 링크를 받은 사람은 열 수 없어요.
-            </p>
-          )}
-
           {/* 규칙 5 — 56px 원형 아이콘 버튼 + 아래 라벨 */}
           <div className="lui-share shr__ways">
             {canShareHere() && (

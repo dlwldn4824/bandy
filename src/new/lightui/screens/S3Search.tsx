@@ -11,6 +11,7 @@ import { useClubDirectory } from '../clubs/directory.ts'
 import { useFollows } from '../clubs/follows.ts'
 import { clubPlace, findClubs } from '../../mocks/auth.ts'
 import { useGoBack } from '../useGoBack.ts'
+import Face from '../components/Face.tsx'
 import './S3Search.css'
 
 /** S3 검색 — Figma 206:2 */
@@ -48,6 +49,8 @@ const S3Search = () => {
         id: c.id,
         name: c.name,
         initial: c.name.slice(0, 1),
+        // 동아리가 올린 로고 — 없으면 첫 글자로 그립니다
+        logo: c.logo,
         sub: clubPlace(c),
       })),
     [dir, query],
@@ -114,7 +117,7 @@ const S3Search = () => {
             {clubs.map((club) => (
               <ListRow
                 key={club.id}
-                avatar={club.initial}
+                avatar={<Face initial={club.initial} src={club.logo} />}
                 title={club.name}
                 sub={club.sub}
                 slot={

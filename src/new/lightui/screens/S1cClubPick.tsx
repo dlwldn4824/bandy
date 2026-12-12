@@ -12,6 +12,7 @@ import { useClubDirectoryLoad } from '../clubs/directory.ts'
 import { getSession } from '../auth/kakao.ts'
 import { callJoins, hasAuthToken, JoinApiError } from '../auth/bandyApi.ts'
 import { forgetPick, rememberPick } from '../auth/pendingPick.ts'
+import Face from '../components/Face.tsx'
 import './S1cClubPick.css'
 
 /**
@@ -259,7 +260,9 @@ const ClubPick = () => {
                     className="s1c-row"
                     onClick={() => joinExisting(club)}
                   >
-                    <span className="s1c-row__avatar">{club.name.slice(0, 1)}</span>
+                    <span className="s1c-row__avatar">
+                      <Face initial={club.name.slice(0, 1)} src={club.logo} />
+                    </span>
                     <span className="s1c-row__main">
                       <span className="s1c-row__name">{club.name}</span>
                       <span className="s1c-row__sub">

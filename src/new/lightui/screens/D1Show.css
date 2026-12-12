@@ -188,3 +188,11 @@
 .d1__round--on svg {
   fill: currentColor;
 }
+
+/* 이미 예매한 공연 — 아래 버튼 바로 위에 한 줄 */
+.d1__booked {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 20px; background: var(--lui-tint);
+  font-size: 12.5px; font-weight: 600; color: var(--lui-ink);
+}
+.d1__booked-more { flex: none; font-size: 12.5px; font-weight: 700; color: var(--lui-accent); text-decoration: underline; }

@@ -57,3 +57,7 @@
 .s1c-wait { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 10px; padding: 16px; }
 .s1c-wait__title { font-size: 14px; font-weight: 700; color: var(--lui-ink); }
 .s1c-wait__body { font-size: 12px; line-height: 1.8; color: var(--lui-sub); word-break: keep-all; }
+
+/* 동아리 로고 — 올려 둔 것이 있으면 첫 글자 대신 */
+.s1c-row__avatar { overflow: hidden; }
+.s1c-row__avatar img { width: 100%; height: 100%; object-fit: cover; }

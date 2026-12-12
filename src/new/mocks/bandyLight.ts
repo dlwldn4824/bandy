@@ -571,7 +571,7 @@ export type ClubDetail = Omit<typeof clubDetail, 'upcoming' | 'instagram' | 'pas
    * 교류를 맺은 동아리. 서버는 **수락된 것만** 내줍니다 — 기다리는 신청과
    * 거절된 신청은 그 동아리 운영진만 봅니다.
    */
-  connected?: { id: string; name: string; initial: string; sub: string }[]
+  connected?: { id: string; name: string; initial: string; sub: string; logo?: string }[]
 }
 
 /**

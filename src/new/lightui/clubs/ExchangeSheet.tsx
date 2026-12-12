@@ -65,17 +65,22 @@ const ExchangeSheet = ({
     const word =
       message.trim().length >= MESSAGE_MIN
         ? message.trim()
-        : `「${title}」 공연을 함께 했습니다. 교류 동아리로 신청합니다.`
+        : `「${title}」 공연을 함께 했습니다. 교류 동아리로 등록을 요청합니다.`
     const ok = await onSend(word, title ? { title, when: showWhen.trim() } : undefined)
     if (ok) setDone(true)
   }
 
   return (
-    <Sheet open={open} title="교류 신청" onClose={onClose}>
+    /*
+      같이 한 공연을 적었으면 「신청」 이 아니라 「등록」 입니다. 이미 한 일을 적는
+      것이라 「신청 보내기」 라고 하면 새로 무언가를 청하는 것처럼 읽힙니다. 상대
+      동아리가 확인해야 올라가는 것은 같습니다.
+    */
+    <Sheet open={open} title={title ? '같이 한 공연 등록' : '교류 신청'} onClose={onClose}>
       {done ? (
         <>
           <p className="exs__who">
-            {toClubName}에 신청을 보냈어요
+            {title ? `${toClubName}에 확인을 요청했습니다` : `${toClubName}에 신청을 보냈어요`}
             <span className="exs__when">
               상대 동아리 운영진이 수락하면 두 동아리 모두에 교류 동아리로 떠요. 답이 오기 전까지는 「우리의 연결」 에서 취소할 수 있어요.
             </span>
@@ -146,24 +151,29 @@ const ExchangeSheet = ({
             value={message}
             onChange={(e) => setMessage(e.target.value.slice(0, MESSAGE_MAX))}
             rows={4}
-            placeholder="어떤 공연을 같이 하고 싶은지 한 줄로 적어 주세요"
+            placeholder={
+              title
+                ? '덧붙일 말이 있으면 적어 주세요 (비워 두셔도 됩니다)'
+                : '어떤 공연을 같이 하고 싶은지 한 줄로 적어 주세요'
+            }
           />
           <p className="exs__count">
             {tooShort
               ? `${MESSAGE_MIN}자 이상`
               : message.trim().length >= MESSAGE_MIN
                 ? `${message.trim().length}자`
-                : '비워 두시면 같이 한 공연만 전달됩니다'}
+                : '비워 두셔도 됩니다'}
           </p>
 
           {error && <p className="exs__bad">{error}</p>}
 
           <Button block disabled={tooShort || sending} onClick={() => void send()}>
-            {sending ? '보내는 중…' : '신청 보내기'}
+            {sending ? '보내는 중…' : title ? '같이 한 공연 등록하기' : '신청 보내기'}
           </Button>
           <p className="exs__note">
-            수락하면 두 동아리의 교류 동아리 목록에 서로 표시됩니다. 거절해도 상대에게 누가
-            거절했는지는 알려 주지 않아요.
+            {title
+              ? '상대 동아리 운영진이 확인하면 두 동아리의 교류 동아리 목록에 이 공연과 함께 표시됩니다.'
+              : '수락하면 두 동아리의 교류 동아리 목록에 서로 표시됩니다. 거절해도 상대에게 누가 거절했는지는 알려 주지 않아요.'}
           </p>
         </>
       )}

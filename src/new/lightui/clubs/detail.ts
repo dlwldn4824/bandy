@@ -52,6 +52,7 @@ function connectedRow(c: ServerClub) {
     id: c.id,
     name: c.name,
     initial: c.emblem || c.name.slice(0, 1),
+    ...(c.logoUrl ? { logo: c.logoUrl } : {}),
     sub: [c.university || null, c.category ? LABELS[c.category] || null : null]
       .filter(Boolean)
       .join(' · '),

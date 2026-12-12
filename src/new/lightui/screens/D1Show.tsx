@@ -24,6 +24,7 @@ import Setlist from '../shows/Setlist.tsx'
 import { setlistRows, songCount } from '../shows/setlistRows.ts'
 import mapVenue from '../assets/map-venue.svg'
 import { hostLine } from '../shows/hostLine.ts'
+import { useReservation } from '../tickets/reservations.ts'
 import './D1Show.css'
 
 /**
@@ -46,6 +47,22 @@ const D1Show = () => {
   */
   const { showId = '' } = useParams()
   const { isLiked, toggleLike } = useLikes()
+  /*
+    이미 예매한 공연인가.
+
+    예매한 공연을 다시 열어도 「예매하기」 만 있어서, 예매가 됐는지 몰라 한 번 더
+    하는 사람이 있었습니다. 막지는 않습니다 — 친구 표를 나중에 더 사는 것은 보통
+    있는 일이고, 큰 예매처도 한 사람이 살 수 있는 매수까지는 여러 번 받습니다.
+    대신 예매한 사실을 먼저 보여 주고, 큰 버튼은 내 티켓으로 보냅니다.
+  */
+  const { reservation: mineBooked } = useReservation(showId)
+  const booked =
+    mineBooked &&
+    !mineBooked.pending &&
+    mineBooked.payState !== 'cancelled' &&
+    mineBooked.payState !== 'refunded'
+      ? mineBooked
+      : null
   /**
    * 「내가 운영진인가」 가 아니라 「이 공연을 올린 동아리의 운영진인가」
    * 입니다. 앞의 것만 보면 어느 동아리 운영진에게나 남의 공연에 수정
@@ -396,6 +413,14 @@ const D1Show = () => {
       <DirectionsSheet venue={s.venue} open={dirs} onClose={() => setDirs(false)} />
       <ShareShowSheet showId={showId} open={share} onClose={() => setShare(false)} />
 
+      {booked && stage === 'selling' && (
+        <p className="d1__booked">
+          이미 {booked.headcount}매 예매하신 공연입니다.
+          <button type="button" className="d1__booked-more" onClick={() => navigate(P.book(s.id))}>
+            추가로 예매하기
+          </button>
+        </p>
+      )}
       <div className="lui-bottombar">
         <div className="lui-bottombar__info">
           {/* 끝난 공연에 「가격 미정」 은 아직 정하는 중으로 읽힙니다.
@@ -405,12 +430,16 @@ const D1Show = () => {
           </span>
           <span className="lui-bottombar__label">{stage === 'settling' ? '' : s.remain}</span>
         </div>
-        <Button
-          disabled={!BOTTOM.on}
-          onClick={() => navigate(stage === 'today' ? P.live(s.id) : P.book(s.id))}
-        >
-          {BOTTOM.label}
-        </Button>
+        {booked && stage === 'selling' ? (
+          <Button onClick={() => navigate(P.ticket(s.id))}>내 티켓 보기</Button>
+        ) : (
+          <Button
+            disabled={!BOTTOM.on}
+            onClick={() => navigate(stage === 'today' ? P.live(s.id) : P.book(s.id))}
+          >
+            {BOTTOM.label}
+          </Button>
+        )}
       </div>
     </Phone>
   )

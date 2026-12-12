@@ -25,6 +25,7 @@ import {
   sentProposals,
   suggestedClubs,
 } from '../../mocks/bandyLight.ts'
+import Face from '../components/Face.tsx'
 import './L2Clubs.css'
 
 const man = (n: number) => `${(n / 10000).toLocaleString('ko-KR')}만 원`
@@ -277,6 +278,8 @@ const RecruitTab = () => {
         id: c.id,
         name: c.name,
         initial: c.name.slice(0, 1),
+        // 동아리가 올린 로고 — 없으면 첫 글자로 그립니다
+        logo: c.logo,
         same,
         events: c.events ?? 0,
         lines: [
@@ -350,7 +353,9 @@ const RecruitTab = () => {
       <div className="l2__sug">
         {suggest.map((club) => (
           <div key={club.name} className="lui-card l2-sug">
-            <span className="l2-sug__avatar">{club.initial}</span>
+            <span className="l2-sug__avatar">
+              <Face initial={club.initial} src={'logo' in club ? (club.logo as string | undefined) : undefined} />
+            </span>
             <span className="l2-sug__name">{club.name}</span>
             <span className="l2-sug__lines">
               {club.lines[0]}

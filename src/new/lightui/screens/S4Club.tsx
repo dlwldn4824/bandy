@@ -606,7 +606,7 @@ const S4Club = () => {
                 {c.connected.map((peer) => (
                   <ListRow
                     key={peer.id}
-                    avatar={peer.initial}
+                    avatar={<Face initial={peer.initial} src={peer.logo} />}
                     title={peer.name}
                     sub={peer.sub}
                     chevron
@@ -628,9 +628,32 @@ const S4Club = () => {
             전에는 그 자리에서 `glow` 로 떨어져 남의 공연이 열렸습니다.
           */}
           <div className="s4__gap-26" />
-          <SectionHeader title="다가오는 공연" aside={String(ahead.length)} />
+          {/*
+            이 동아리 운영진에게는 머리글 오른쪽이 「+ 공연 만들기」 입니다. 공연을
+            만들려면 운영 탭으로 가서 맨 아래 버튼을 찾아야 했는데, 공연이 보이는
+            자리에서 바로 만드는 쪽이 찾기 쉽습니다. 동아리를 둘 운영하면 보고 있는
+            이 동아리로 바꾼 뒤에 엽니다 — 다른 동아리 이름으로 만들어지지 않게.
+          */}
+          {myClub ? (
+            <SectionHeader
+              title={`다가오는 공연 ${ahead.length}`}
+              aside="+ 공연 만들기"
+              onAside={() => {
+                switchMembership(clubId)
+                navigate(P.showNew)
+              }}
+            />
+          ) : (
+            <SectionHeader title="다가오는 공연" aside={String(ahead.length)} />
+          )}
           <div className="lui-card s4__upcoming">
-            {ahead.length === 0 && <p className="s4__empty">잡힌 공연이 아직 없어요.</p>}
+            {ahead.length === 0 && (
+              <p className="s4__empty">
+                {myClub
+                  ? '잡힌 공연이 아직 없습니다. 「+ 공연 만들기」 를 누르시면 여기에 표시됩니다.'
+                  : '잡힌 공연이 아직 없어요.'}
+              </p>
+            )}
             {ahead.map((show) => (
               <ListRow
                 key={show.id ?? show.title}

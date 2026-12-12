@@ -29,11 +29,6 @@ export interface ShowShare {
   fullLink: string
   /** 문자·카카오에 같이 보내는 한 줄 */
   text: string
-  /**
-   * 이 기기에서 만든 공연인가.
-   * 그렇다면 받은 사람은 아직 못 엽니다 — 서버가 없어서 이 기기에만 있습니다.
-   */
-  deviceOnly: boolean
 }
 
 export function shareForShow(id: string): ShowShare | null {
@@ -48,7 +43,6 @@ export function shareForShow(id: string): ShowShare | null {
       link: `${SITE}/ui/show/${id}`,
       fullLink: `https://${SITE}/ui/show/${id}`,
       text: `${mine.title}\n${showWhen(mine.at)} · ${mine.venue}`,
-      deviceOnly: true,
     }
   }
 
@@ -65,6 +59,5 @@ export function shareForShow(id: string): ShowShare | null {
     link: `${SITE}/ui/show/${id}`,
     fullLink: `https://${SITE}/ui/show/${id}`,
     text: `${detail.titleLines.filter(Boolean).join(' ')}\n${when} · ${detail.venue.name}`,
-    deviceOnly: false,
   }
 }
