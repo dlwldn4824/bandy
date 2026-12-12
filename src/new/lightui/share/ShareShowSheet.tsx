@@ -6,6 +6,7 @@ import Icon from '../components/Icon.tsx'
 import { P } from '../paths.ts'
 import { useStage } from '../shows/stage.ts'
 import { shareForShow } from './showShare.ts'
+import PreviewImage from './PreviewImage.tsx'
 import type { MyShow } from '../shows/myShows.ts'
 import {
   canShareHere,
@@ -72,9 +73,11 @@ const ShareShowSheet = ({
         </>
       ) : (
         <>
-          {/* 받는 사람 대화창에 뜨는 모습 그대로 — 포스터 · 제목 · 일시 */}
+          {/* 받는 사람 대화창에 뜨는 모습 그대로 — 티켓 모양 카드 · 제목 · 일시 */}
           <div className="shr__card">
-            {s.poster && <img className="shr__poster" src={s.poster} alt={`${s.title} 포스터`} />}
+            {s.poster && (
+              <PreviewImage className="shr__poster" showId={showId} poster={s.poster} title={s.title} />
+            )}
             <p className="shr__what">
               {s.title}
               <span className="shr__when">{[s.when, s.venue].filter(Boolean).join(' · ')}</span>

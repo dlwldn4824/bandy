@@ -14,6 +14,7 @@ import { useMyReservations } from '../tickets/reservations.ts'
 import { usePublicShow } from '../shows/publicShow.ts'
 import { showWhen } from '../calendar.ts'
 import { DEMO } from '../demo.ts'
+import PreviewImage from '../share/PreviewImage.tsx'
 import './S15Invite.css'
 
 /**
@@ -171,8 +172,8 @@ const S15Invite = () => {
           <div className="s15__gap-14" />
           <SectionHeader title="받는 사람에게 보이는 모습" />
           <div className="lui-card s15__preview">
-            {/* 대화창에 뜨는 미리보기와 같은 값 — 포스터가 없으면 밴디 기본 그림입니다 */}
-            <img src={src.poster || '/og-bandy.png'} alt={`${src.title} 포스터`} />
+            {/* 대화창에 뜨는 미리보기와 같은 그림 — 포스터가 없으면 밴디 기본 그림입니다 */}
+            <PreviewImage showId={mine?.eventId ?? ''} poster={src.poster} title={src.title} />
             <div className="s15__meta">
               <span className="s15__title">{src.title}</span>
               <span className="s15__when">{src.when}</span>

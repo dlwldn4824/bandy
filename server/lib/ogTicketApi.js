@@ -1,6 +1,9 @@
 import { getAdminDb } from './firebaseAdmin.js'
 import { CLUB_EVENTS_COLLECTION, serializeClubEvent } from './bandyCore.js'
+import { Buffer } from 'node:buffer'
+import { createHash } from 'node:crypto'
 import { storageUrlFor } from './posterUpload.js'
+import { renderShowCard, CARD } from './ogCard.js'
 
 /**
  * 공연 링크의 미리보기 — 카카오톡 · 문자 · 인스타 DM 에 링크를 붙였을 때 뜨는 그림과 글.
@@ -14,9 +17,10 @@ import { storageUrlFor } from './posterUpload.js'
  * 그 공연의 제목 · 일시 · 포스터를 적은 짧은 문서를 내줍니다. 사람에게는
  * 지금처럼 앱 화면이 열립니다.
  *
- * 그림은 **올려 둔 포스터 그대로**입니다. 메신저가 가로로 잘라 보여 주기
- * 때문에 세로 포스터는 가운데만 보입니다. 포스터 전체가 들어간 가로 카드를
- * 서버에서 그리려면 그림을 합성하는 도구가 하나 더 있어야 합니다.
+ * 그림은 포스터를 통째로 올린 **티켓 모양 가로 카드**입니다(`ogCard.js`).
+ * 포스터를 그대로 주면 메신저가 가로로 잘라서 세로 포스터는 가운데만
+ * 보입니다. 카드를 못 그리면 포스터 그대로, 포스터가 없으면 밴디 기본
+ * 그림을 내줍니다.
  */
 
 const SITE = 'https://www.hibandy.com'
@@ -64,8 +68,33 @@ function posterOf(event) {
   return (event && storageUrlFor(event.poster, event.clubId)) || ''
 }
 
-/** `/api/og/:eventId` — 그 공연의 미리보기 그림으로 보냅니다 */
-export async function handleOgTicketRequest(req, res, eventId, db) {
+/** 포스터가 바뀌면 그림 주소도 바뀌게 — 메신저와 CDN 이 옛 그림을 들고 있지 않도록 */
+function versionOf(poster) {
+  return createHash('sha1').update(String(poster)).digest('hex').slice(0, 10)
+}
+
+/** 미리보기 그림 주소. 포스터가 없으면 밴디 기본 그림 */
+function cardUrl(id, poster) {
+  return poster ? `${SITE}/api/og/${encodeURIComponent(id)}?v=${versionOf(poster)}` : FALLBACK_IMAGE
+}
+
+/** 포스터를 받아 옵니다. 너무 크거나 오래 걸리면 그만둡니다 */
+async function fetchPoster(url) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(6000) })
+  if (!res.ok) throw new Error(`poster ${res.status}`)
+  if (Number(res.headers.get('content-length') || 0) > 8_000_000) throw new Error('poster too large')
+  const bytes = Buffer.from(await res.arrayBuffer())
+  if (bytes.length === 0 || bytes.length > 8_000_000) throw new Error('poster size')
+  return bytes
+}
+
+/**
+ * `/api/og/:eventId` — 그 공연의 미리보기 카드(1200×630 JPEG).
+ *
+ * `draw` 는 시험에서 갈아 끼우는 자리입니다. 평소에는 `sharp` 를 여기서
+ * 불러옵니다 — 맨 위에서 불러오면 이 도구가 없는 자리에서 API 전체가 죽습니다.
+ */
+export async function handleOgTicketRequest(req, res, eventId, db, draw) {
   if (!cleanId(eventId)) {
     return res.status(400).json({ ok: false, error: 'event_id_required' })
   }
@@ -75,8 +104,34 @@ export async function handleOgTicketRequest(req, res, eventId, db) {
   } catch {
     poster = ''
   }
-  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=600')
-  return res.redirect(302, poster || FALLBACK_IMAGE)
+  if (!poster) {
+    res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=600')
+    return res.redirect(302, FALLBACK_IMAGE)
+  }
+
+  try {
+    const render =
+      draw ??
+      (async (bytes) => {
+        const { default: sharp } = await import('sharp')
+        return renderShowCard(sharp, bytes)
+      })
+    const card = await render(await fetchPoster(poster))
+    res.setHeader('Content-Type', 'image/jpeg')
+    // 주소에 포스터 판(`v`)이 붙어 있으면 그 그림은 바뀌지 않습니다 — 오래 둡니다
+    res.setHeader(
+      'Cache-Control',
+      req?.query?.v
+        ? 'public, max-age=86400, s-maxage=2592000, immutable'
+        : 'public, max-age=300, s-maxage=600, stale-while-revalidate=3600',
+    )
+    return res.status(200).send(card)
+  } catch (e) {
+    console.error('og card failed', e?.message || e)
+    // 카드를 못 그렸으면 포스터 그대로 — 가운데만 보이더라도 로고보다 낫습니다
+    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=60')
+    return res.redirect(302, poster)
+  }
 }
 
 /** `/api/show-preview/:eventId` — 메신저가 읽어 가는 짧은 문서 */
@@ -95,7 +150,8 @@ export async function handleShowPreviewRequest(req, res, eventId, db) {
   const description = event
     ? [whenInSeoul(event.startsAt), event.venueName, host].filter(Boolean).join(' · ')
     : '대학 밴드 동아리 공연을 찾고 예매합니다.'
-  const image = posterOf(event) || FALLBACK_IMAGE
+  const poster = posterOf(event)
+  const image = cardUrl(id, poster)
 
   const html = `<!doctype html>
 <html lang="ko">
@@ -111,7 +167,9 @@ export async function handleShowPreviewRequest(req, res, eventId, db) {
 <meta property="og:url" content="${esc(url)}" />
 <meta property="og:title" content="${esc(title)}" />
 <meta property="og:description" content="${esc(description)}" />
-<meta property="og:image" content="${esc(image)}" />
+<meta property="og:image" content="${esc(image)}" />${poster ? `
+<meta property="og:image:width" content="${CARD.w}" />
+<meta property="og:image:height" content="${CARD.h}" />` : ''}
 <meta property="og:image:alt" content="${esc(event?.title || 'BANDY')}" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="${esc(title)}" />
