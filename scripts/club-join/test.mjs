@@ -2692,5 +2692,76 @@ console.log('\n── 알림을 많이 보낼 때 ──')
   })
 }
 
+console.log('\n── 예매가 몰릴 때 ──')
+/**
+ * 자리를 여덟 칸에 나눠 셉니다(seats.js). 서른 자리에 마흔 명이 한꺼번에
+ * 눌러도 서른을 넘지 않고, 거의 다 팔리고, 취소하면 그 자리가 돌아오는지.
+ * 이 방식 전에 들어온 예매(공연 문서에만 센 자리)도 같이 셉니다.
+ */
+{
+  const says = (ok, good, bad) => { if (!ok) fails++; console.log(`${ok ? '✓' : '✗'} ${ok ? good : bad}`) }
+  const { getAdminDb } = await import(`${BASE}firebaseAdmin.js`)
+  const rdb = getAdminDb()
+  const rushId = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '몰리는 공연', startsAt: Date.now() + 9 * 86400000, venueName: '소극장', capacity: 30 })).data.event.id
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: rushId, stage: 'selling' })
+
+  const people = Array.from({ length: 40 }, (_, i) => ({ name: `몰림${i}`, phone: `0105555${String(i).padStart(4, '0')}`, headcount: i % 3 === 0 ? 2 : 1 }))
+  const answers = await Promise.all(people.map((x) => callEv(null, 'reserve', { eventId: rushId, ...x })))
+  const seated = answers.reduce((sum, r, i) => sum + (r.status === 200 ? people[i].headcount : 0), 0)
+  const others = answers.filter((r) => r.status !== 200 && r.data.error !== 'sold_out')
+  says(others.length === 0, '매진 말고 다른 오류는 없음', `다른 오류 ${others.length}건: ${others[0]?.data.error}`)
+  says(seated <= 30, `서른 자리를 넘지 않음 (${seated}석)`, `정원을 넘겨 ${seated}석을 팔았습니다`)
+  says(seated >= 29, '거의 다 팔림 — 칸이 나뉘어도 자리가 남아 돌지 않음', `${seated}석만 팔렸습니다`)
+  const live = (await callEv(null, 'get', { eventId: rushId })).data.event
+  says(live.reservedCount === seated, '공연 화면의 예매 수가 맞음', `공연 화면은 ${live.reservedCount}, 실제로는 ${seated}`)
+  const shards = (await rdb.collection('eventSeatShards').where('eventId', '==', rushId).get()).docs.filter((d) => (d.data().count || 0) > 0)
+  says(shards.length >= 4, `여러 칸에 나뉘어 앉음 (${shards.length}칸)`, `${shards.length}칸에만 앉았습니다`)
+
+  // 두 자리 예매 하나를 취소하면 두 자리가 돌아옵니다
+  const twoIdx = answers.findIndex((r, i) => r.status === 200 && people[i].headcount === 2)
+  const two = people[twoIdx]
+  await callEv(null, 'cancel', { eventId: rushId, name: two.name, phone: two.phone })
+  const afterCancel = (await callEv(null, 'get', { eventId: rushId })).data.event
+  says(afterCancel.reservedCount === seated - 2, '취소한 두 자리가 돌아옴', `취소 뒤 ${afterCancel.reservedCount}`)
+  const again = await callEv(null, 'reserve', { eventId: rushId, name: '늦게온사람', phone: '01055559999', headcount: 2 })
+  says(again.status === 200 || seated < 30, '돌아온 자리로 다시 예매됨', `돌아온 자리에 예매가 안 됩니다: ${again.data.error}`)
+
+  // 매수 고치기 — 쥔 자리를 풀고 다시 잡습니다
+  const one = people[answers.findIndex((r, i) => r.status === 200 && people[i].headcount === 1)]
+  const before = (await callEv(null, 'get', { eventId: rushId })).data.event.reservedCount
+  const grow = await callEv(null, 'reserve', { eventId: rushId, name: one.name, phone: one.phone, headcount: 2 })
+  const after = (await callEv(null, 'get', { eventId: rushId })).data.event.reservedCount
+  if (grow.status === 200) says(after === before + 1, '한 장을 두 장으로 고치면 한 자리만 더 잡음', `${before} 에서 ${after} 로`)
+  else says(grow.data.error === 'sold_out' && after === before, '자리가 없으면 고치지 않고 그대로', `실패했는데 ${before} 에서 ${after} 로`)
+
+  // 이 방식 전의 공연 — 공연 문서에 다섯 자리가 이미 세어져 있습니다
+  const oldId = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '옛 방식 공연', startsAt: Date.now() + 9 * 86400000, venueName: '소극장', capacity: 8 })).data.event.id
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: oldId, stage: 'selling' })
+  await rdb.collection('clubEvents').doc(oldId).set({ reservedCount: 5 }, { merge: true })
+  await rdb.collection('eventReservations').doc(`${oldId}__01066660000`).set({ eventId: oldId, name: '옛관객', phone: '01066660000', headcount: 2, status: 'reserved', payState: 'waiting' })
+  const fill = await Promise.all([0, 1, 2, 3].map((i) => callEv(null, 'reserve', { eventId: oldId, name: `새관객${i}`, phone: `0106666100${i}` })))
+  says(fill.filter((r) => r.status === 200).length === 3, '옛 예매 다섯 자리를 빼고 세 자리만 더 팔림', `${fill.filter((r) => r.status === 200).length}자리가 팔렸습니다`)
+  const oldCancel = await callEv(null, 'cancel', { eventId: oldId, name: '옛관객', phone: '01066660000' })
+  const oldNow = (await callEv(null, 'get', { eventId: oldId })).data.event
+  says(oldCancel.status === 200 && oldNow.reservedCount === 6, '옛 예매를 취소하면 공연 문서에 센 자리에서 빠짐', `취소 뒤 ${oldNow.reservedCount}`)
+  const late = await callEv(null, 'reserve', { eventId: oldId, name: '새관객9', phone: '01066661009', headcount: 2 })
+  says(late.status === 200, '빠진 두 자리로 다시 예매됨', `안 됩니다: ${late.data.error}`)
+
+  // 예매가 남은 공연은 못 지웁니다. 하나 받고 취소한 공연을 지워 봅니다
+  const goneId = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '지울 공연', startsAt: Date.now() + 9 * 86400000, venueName: '소극장', capacity: 5 })).data.event.id
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: goneId, stage: 'selling' })
+  await callEv(null, 'reserve', { eventId: goneId, name: '잠깐관객', phone: '01077770001' })
+  await callEv(null, 'reserve', { eventId: goneId, name: '잠깐관객', phone: '01077770001', headcount: 3 })
+  const grown = (await callEv(null, 'get', { eventId: goneId })).data.event.reservedCount
+  says(grown === 3, '한 장을 세 장으로 고치면 세 자리', `고친 뒤 ${grown}`)
+  await callEv(null, 'cancel', { eventId: goneId, name: '잠깐관객', phone: '01077770001' })
+  const emptied = (await callEv(null, 'get', { eventId: goneId })).data.event.reservedCount
+  says(emptied === 0, '취소하면 세 자리 모두 돌아옴', `취소 뒤 ${emptied}`)
+  const gone = await callEv(tokenA, 'club-delete-event', { clubId, eventId: goneId })
+  const leftover = await rdb.collection('eventSeatShards').where('eventId', '==', goneId).get()
+  says(gone.status === 200, '예매가 없는 공연은 지워짐', `못 지웠습니다: ${gone.data.error}`)
+  says(leftover.docs.length === 0, '공연을 지우면 칸도 지워짐', `칸 ${leftover.docs.length}개가 남았습니다`)
+}
+
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)

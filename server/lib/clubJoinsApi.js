@@ -1,4 +1,5 @@
 import { getAdminDb } from './firebaseAdmin.js'
+import { readRelease, applyRelease, syncSeatCount, removeSeatShards } from './seats.js'
 import { verifyAdminToken, getBearerToken } from './adminToken.js'
 import { verifySessionToken } from './sessionToken.js'
 import {
@@ -1135,6 +1136,7 @@ async function closeClub(db, clubId, clubName) {
   ])
   await Promise.all([
     ...events.docs.map((d) => db.collection(CLUB_EVENTS_COLLECTION).doc(d.id).delete()),
+    ...events.docs.map((d) => removeSeatShards(db, d.id)),
     ...follows.docs.map((d) => db.collection(CLUB_FOLLOWS_COLLECTION).doc(d.id).delete()),
     ...joins.docs.map((d) => db.collection(CLUB_JOINS_COLLECTION).doc(d.id).delete()),
   ])
@@ -1413,17 +1415,22 @@ async function handleDeleteAccount(db, body, uid) {
   // 아직 안 지난 공연의 예매는 지웁니다. 끝난 공연의 것은 남깁니다.
   for (const row of plan.reservations) {
     if (row.finished) continue
-    await db.collection(EVENT_RESERVATIONS_COLLECTION).doc(row.id).delete()
-
-    // 자리 수를 같이 줄입니다 — 안 줄이면 동아리 쪽에 없는 관객이 남고
-    // 그만큼 표가 안 팔립니다
-    if (row.data.status !== 'reserved' || !row.data.eventId) continue
-    const ref = db.collection(CLUB_EVENTS_COLLECTION).doc(row.data.eventId)
-    const snap = await ref.get()
-    if (!snap.exists) continue
-    const head = Number(row.data.headcount) || 1
-    const reserved = Number(snap.data()?.reservedCount) || 0
-    await ref.update({ reservedCount: Math.max(0, reserved - head), updatedAt: new Date() })
+    /*
+      예매를 지우면서 자리도 돌려놓습니다 — 안 돌려놓으면 동아리 쪽에 없는
+      관객이 남고 그만큼 표가 안 팔립니다. 앉았던 칸에서 빼고, 옛 예매면
+      공연 문서의 수에서 뺍니다 (seats.js).
+    */
+    const resRef = db.collection(EVENT_RESERVATIONS_COLLECTION).doc(row.id)
+    const eventId = row.data.eventId
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(resRef)
+      if (!snap.exists) return
+      const data = snap.data() || {}
+      const release = eventId && data.status === 'reserved' ? await readRelease(tx, db, eventId, data) : null
+      tx.delete(resRef)
+      applyRelease(tx, release)
+    })
+    if (eventId && row.data.status === 'reserved') await syncSeatCount(db, eventId, { force: true })
   }
 
   // 사람 줄은 마지막에. 이것부터 지우면 중간에 끊겼을 때 「계정은 없는데

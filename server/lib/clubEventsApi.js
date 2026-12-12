@@ -15,6 +15,16 @@ import { openInvoice, closeInvoice } from './autoDeposit.js'
 import { depositHookAction } from './depositNotes.js'
 import { pushToUsers, pushPaid } from './push.js'
 import {
+  applyRelease,
+  liveReserved,
+  readRelease,
+  removeSeatShards,
+  reserveSeats,
+  seatBaseOf,
+  shardSum,
+  syncSeatCount,
+} from './seats.js'
+import {
   CLUBS_COLLECTION,
   CLUB_EVENTS_COLLECTION,
   CLUB_CONNECTIONS_COLLECTION,
@@ -254,6 +264,20 @@ async function handleGet(db, body, uid) {
 
   const event = serializeClubEvent(snap.id, snap.data())
 
+  /*
+    예매 화면이 보는 남은 자리는 그 자리에서 다시 셉니다. 공연 문서의 합계는
+    몰릴 때 1.5초에 한 번만 적어서 조금 늦을 수 있습니다 (seats.js).
+  */
+  if (event.stage === 'selling') {
+    try {
+      const reserved = await liveReserved(db, snap.id, snap.data())
+      event.reservedCount = reserved
+      event.seatsLeft = event.capacity > 0 ? Math.max(0, event.capacity - reserved) : null
+    } catch {
+      /* 못 세면 적어 둔 합계를 씁니다 */
+    }
+  }
+
   // 초안은 주소를 알아도 안 열립니다. 목록에서만 빼면 링크 하나로
   // 그대로 열려서, 「우리만 봅니다」 가 거짓말이 됩니다.
   if (event.stage === 'draft' && !(await isManagerOf(db, event.clubId, uid))) {
@@ -293,7 +317,7 @@ async function handleGet(db, body, uid) {
 }
 
 /**
- * 예약 — 정원을 초과하지 않도록 트랜잭션에서 reservedCount 를 갱신합니다.
+ * 예약 — 정원을 넘지 않게 여덟 칸에 나눠 자리를 잡습니다 (seats.js).
  * sourceClubId 가 있고 두 동아리가 수락된 교류 관계면 viaConnection 으로 표시해
  * "교류를 통해 유입된 관객" 지표로 집계합니다.
  */
@@ -324,24 +348,62 @@ async function handleReserve(db, body, req) {
     return { status: 400, json: { ok: false, error: 'invalid_payload' } }
   }
 
-  const clientIp = getClientIp(req)
-  const limit = await checkRateLimit(RESERVE_SCOPE, clientIp, {
-    maxFailures: 20,
-    windowMs: 10 * 60 * 1000,
-  })
-  if (!limit.allowed) {
-    return { status: 429, json: { ok: false, error: 'rate_limited', retryAfterMs: limit.retryAfterMs } }
+  /*
+    누구를 세는지.
+
+    전에는 IP 로만 셌습니다. 학교 와이파이는 수백 명이 IP 하나를 같이 써서,
+    예매가 열리면 스무 명째부터 「잠시 뒤에」 를 봤습니다. 로그인한 사람은
+    계정으로 셉니다. 로그인 없이 하는 예매만 IP 로 세고, 한도를 넉넉히 둡니다.
+
+    세다가 오류가 나면(몰려서 늦는 등) 예매를 막지 않습니다. 세는 장치 때문에
+    표를 못 사면 안 됩니다.
+  */
+  const limitKey = bookerId ? `user:${bookerId}` : getClientIp(req)
+  const limitWindow = { windowMs: 10 * 60 * 1000 }
+  try {
+    const limit = await checkRateLimit(RESERVE_SCOPE, limitKey, { maxFailures: bookerId ? 20 : 60, ...limitWindow })
+    if (!limit.allowed) {
+      return { status: 429, json: { ok: false, error: 'rate_limited', retryAfterMs: limit.retryAfterMs } }
+    }
+    await recordRateLimitFailure(RESERVE_SCOPE, limitKey, limitWindow)
+  } catch (error) {
+    console.warn('[reserve] 횟수를 못 셌습니다', error?.code || error?.message || error)
   }
-  await recordRateLimitFailure(RESERVE_SCOPE, clientIp, { windowMs: 10 * 60 * 1000 })
 
   const eventRef = db.collection(CLUB_EVENTS_COLLECTION).doc(eventId)
   const resRef = db.collection(EVENT_RESERVATIONS_COLLECTION).doc(reservationId(eventId, phone))
 
-  // 교류 경유 여부는 트랜잭션 밖에서 미리 확인 (읽기 전용)
+  /*
+    공연은 트랜잭션 밖에서 읽습니다.
+
+    전에는 예매마다 트랜잭션 안에서 공연 문서를 읽고 예매 수를 고쳤습니다.
+    그러면 예매가 공연 문서 앞에 한 줄로 서서, 예매가 열리는 순간 수백 명이
+    누르면 대부분 시간이 다 돼 오류를 봤습니다. 자리는 이제 여덟 칸에 나눠
+    셉니다(seats.js). 그 사이 운영진이 마감을 누르거나 정원을 바꾸면 그
+    순간 들어오던 예매 몇 건에는 늦게 반영될 수 있습니다.
+  */
+  const eventSnap = await eventRef.get()
+  if (!eventSnap.exists) return { status: 404, json: { ok: false, error: 'event_not_found' } }
+  const eventData = eventSnap.data() || {}
+  if (eventData.status === 'closed') return { status: 409, json: { ok: false, error: 'event_closed', seatsLeft: null } }
+
+  /**
+   * 「예매 중」 일 때만 받습니다.
+   *
+   * 단계가 폰 안에만 있을 때는 여기서 볼 것이 없었습니다. 그래서
+   * 운영진이 마감을 눌러도 서버는 계속 받았고, 아직 초안인 공연에도
+   * 주소만 알면 예매가 들어왔습니다. 여닫는 버튼이 그림이었습니다.
+   */
+  const stage = normalizeStage(eventData.stage)
+  if (stage !== 'selling') return { status: 409, json: { ok: false, error: `not_selling_${stage}`, seatsLeft: null } }
+
+  const capacity = normalizeCount(eventData.capacity, { fallback: 0 })
+  const base = seatBaseOf(eventData)
+
+  // 교류 경유 여부 (읽기 전용)
   let viaConnection = false
   if (sourceClubId) {
-    const eventSnap = await eventRef.get()
-    const hostClubId = eventSnap.exists ? eventSnap.data()?.clubId : ''
+    const hostClubId = eventData.clubId || ''
     if (hostClubId && hostClubId !== sourceClubId) {
       const [a, b] = await Promise.all([
         db
@@ -363,38 +425,13 @@ async function handleReserve(db, body, req) {
     }
   }
 
-  const outcome = await db.runTransaction(async (tx) => {
-    const eventSnap = await tx.get(eventRef)
-    if (!eventSnap.exists) return { error: 'event_not_found' }
+  const startsOverFor = (existing) => {
+    const was = normalizePayState(existing?.payState, existing?.status)
+    return !existing || was === 'cancelled' || was === 'refunded'
+  }
 
-    const eventData = eventSnap.data() || {}
-    if (eventData.status === 'closed') return { error: 'event_closed' }
-
-    /**
-     * 「예매 중」 일 때만 받습니다.
-     *
-     * 단계가 폰 안에만 있을 때는 여기서 볼 것이 없었습니다. 그래서
-     * 운영진이 마감을 눌러도 서버는 계속 받았고, 아직 초안인 공연에도
-     * 주소만 알면 예매가 들어왔습니다. 여닫는 버튼이 그림이었습니다.
-     */
-    const stage = normalizeStage(eventData.stage)
-    if (stage !== 'selling') return { error: `not_selling_${stage}` }
-
-    const capacity = normalizeCount(eventData.capacity, { fallback: 0 })
-    const reservedCount = normalizeCount(eventData.reservedCount, { fallback: 0 })
-
-    const existingSnap = await tx.get(resRef)
-    const existing = existingSnap.exists ? existingSnap.data() || {} : null
-    const previousHeadcount =
-      existing && existing.status === 'reserved'
-        ? normalizeCount(existing.headcount, { min: 1, max: 20, fallback: 1 })
-        : 0
-
-    const nextReserved = reservedCount - previousHeadcount + headcount
-    if (capacity > 0 && nextReserved > capacity) {
-      return { error: 'sold_out', seatsLeft: Math.max(0, capacity - reservedCount + previousHeadcount) }
-    }
-
+  /** 자리를 잡는 트랜잭션 안에서 부릅니다 — `existing` 은 그 순간의 예매입니다 */
+  const payloadFor = (existing, seatShards) => {
     /**
      * 취소했던 자리에 다시 예매하면 **입금은 처음부터**입니다.
      *
@@ -415,6 +452,8 @@ async function handleReserve(db, body, req) {
       name,
       phone,
       headcount,
+      // 어느 칸에 앉았는지 — 취소하면 그 칸에서 뺍니다 (seats.js)
+      seatShards,
       viaConnection: viaConnection || existing?.viaConnection === true,
       sourceClubId: sourceClubId || existing?.sourceClubId || '',
       status: 'reserved',
@@ -444,21 +483,26 @@ async function handleReserve(db, body, req) {
         : {}),
     }
 
-    tx.set(resRef, payload, { merge: true })
-    tx.set(eventRef, { reservedCount: nextReserved, updatedAt: new Date() }, { merge: true })
+    return payload
+  }
 
-    return {
-      reservation: payload,
-      seatsLeft: capacity > 0 ? Math.max(0, capacity - nextReserved) : null,
-      updated: previousHeadcount > 0,
-      startsOver,
-      price: eventData.price,
-    }
-  })
-
-  if (outcome.error) {
-    const status = outcome.error === 'event_not_found' ? 404 : 409
-    return { status, json: { ok: false, error: outcome.error, seatsLeft: outcome.seatsLeft ?? null } }
+  const seated = await reserveSeats(db, { eventId, resRef, capacity, base, headcount, payloadFor })
+  if (seated.error) {
+    return { status: 409, json: { ok: false, error: seated.error, seatsLeft: seated.seatsLeft ?? null } }
+  }
+  const previousHeadcount =
+    seated.existing && seated.existing.status === 'reserved'
+      ? normalizeCount(seated.existing.headcount, { min: 1, max: 20, fallback: 1 })
+      : 0
+  // 목록 화면이 보는 합계를 맞춥니다. 옛 예매의 매수를 고쳤으면 칸 밖의 자리도 줄입니다
+  await syncSeatCount(db, eventId, { baseDelta: -seated.legacyFreed })
+  const nowReserved = base - seated.legacyFreed + (await shardSum(db, eventId))
+  const outcome = {
+    reservation: seated.payload,
+    seatsLeft: capacity > 0 ? Math.max(0, capacity - nowReserved) : null,
+    updated: previousHeadcount > 0,
+    startsOver: startsOverFor(seated.existing),
+    price: eventData.price,
   }
 
   /**
@@ -565,7 +609,6 @@ async function handleCancel(db, body, req) {
     return { status: 400, json: { ok: false, error: 'invalid_payload' } }
   }
 
-  const eventRef = db.collection(CLUB_EVENTS_COLLECTION).doc(eventId)
   const resRef = db.collection(EVENT_RESERVATIONS_COLLECTION).doc(reservationId(eventId, phone))
 
   const outcome = await db.runTransaction(async (tx) => {
@@ -576,17 +619,9 @@ async function handleCancel(db, body, req) {
     if (normalizeName(data.name) !== name) return { error: 'reservation_not_found' }
     if (data.status === 'cancelled') return { alreadyCancelled: true }
 
-    const eventSnap = await tx.get(eventRef)
-    const headcount = normalizeCount(data.headcount, { min: 1, max: 20, fallback: 1 })
-
-    if (eventSnap.exists) {
-      const reservedCount = normalizeCount(eventSnap.data()?.reservedCount, { fallback: 0 })
-      tx.set(
-        eventRef,
-        { reservedCount: Math.max(0, reservedCount - headcount), updatedAt: new Date() },
-        { merge: true }
-      )
-    }
+    // 앉았던 칸에서 자리를 뺍니다. 옛 예매면 공연 문서의 수에서 뺍니다 (seats.js)
+    const release = await readRelease(tx, db, eventId, data)
+    applyRelease(tx, release)
 
     // 두 칸을 같이 적습니다. 한쪽만 적으면 목록에는 취소인데 티켓
     // 화면에는 「입금 확인됨」 이 떠 있습니다.
@@ -597,6 +632,8 @@ async function handleCancel(db, body, req) {
         payState: 'cancelled',
         cancelledAt: new Date(),
         updatedAt: new Date(),
+        // 돌려준 칸은 비웁니다 — 두 번 돌려주지 않게
+        seatShards: [],
       },
       { merge: true }
     )
@@ -607,6 +644,8 @@ async function handleCancel(db, body, req) {
 
   // 방금 취소된 것에만 보냅니다. 이미 취소된 예매를 또 눌렀을 때는 안 갑니다.
   if (outcome.cancelled) {
+    // 목록 화면이 보는 합계도 바로 맞춥니다
+    await syncSeatCount(db, eventId, { force: true })
     await notifyCancelled(req, { reservation: outcome.reservation })
     // 기다리던 입금 주문도 닫습니다. 안 닫으면 같은 이름 · 같은 금액으로
     // 뒤에 들어온 남의 돈이 취소된 예매에 맞습니다
@@ -1113,6 +1152,7 @@ async function deleteEvent(db, body) {
   const poster = snap.exists ? snap.data()?.poster : ''
 
   await ref.delete()
+  await removeSeatShards(db, id)
 
   // 공연을 지우면 포스터도 같이. 안 지우면 아무도 안 보는 그림이 요금만
   // 쓰면서 남고, 주소를 아는 사람에게는 계속 열립니다.

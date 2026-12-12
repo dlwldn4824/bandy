@@ -71,6 +71,9 @@ function query(col, filters, opts = {}) {
   }
 }
 
+/** 트랜잭션을 한 줄로 세우는 자리 */
+let txChain = Promise.resolve()
+
 export function getAdminDb() {
   return {
     collection(col) {
@@ -104,13 +107,22 @@ export function getAdminDb() {
      * 읽고 쓰면 됩니다 — 겹칠 일이 없습니다.
      */
     async runTransaction(fn) {
-      return fn({
-        get: (ref) => ref.get(),
-        // options 를 버리고 있었습니다 — 트랜잭션 안의 merge 도 똑같이 날렸습니다
-        set: (ref, data, options) => ref.set(data, options),
-        update: (ref, patch) => ref.update(patch),
-        delete: (ref) => ref.delete(),
-      })
+      /*
+        한 번에 하나씩 돕니다. 진짜 데이터베이스도 같은 문서를 건드리는
+        트랜잭션은 차례로 돌립니다. 한꺼번에 여러 예매를 넣는 시험에서 둘이
+        같은 수를 읽고 둘 다 써 버리면, 없는 버그를 보게 됩니다.
+      */
+      const run = txChain.then(() =>
+        fn({
+          get: (ref) => ref.get(),
+          // options 를 버리고 있었습니다 — 트랜잭션 안의 merge 도 똑같이 날렸습니다
+          set: (ref, data, options) => ref.set(data, options),
+          update: (ref, patch) => ref.update(patch),
+          delete: (ref) => ref.delete(),
+        }),
+      )
+      txChain = run.catch(() => {})
+      return run
     },
   }
 }
