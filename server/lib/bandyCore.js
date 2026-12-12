@@ -7,6 +7,7 @@
 
 import crypto from 'crypto'
 import { runPlanOrNull } from './runPlan.js'
+import { shopOf, encoreOf } from './showExtras.js'
 
 export const CLUBS_COLLECTION = 'clubs'
 /**
@@ -278,6 +279,10 @@ export function serializeClubEvent(id, data = {}) {
     stage: normalizeStage(data.stage),
     /** 공연 당일 타임라인의 재료 — 서는 팀과 조건. 안 짰으면 `null` */
     runPlan: runPlanOrNull(data.runPlan),
+    /** 굿즈 · 음료 — 동아리가 공연마다 등록합니다. 없으면 빈 배열 */
+    shop: shopOf(data.shop),
+    /** 앵콜 곡 투표 — 켜 두면 입장한 티켓에서 고릅니다 */
+    encore: encoreOf(data.encore),
     createdAt: toMillis(data.createdAt),
     updatedAt: toMillis(data.updatedAt),
   }

@@ -1,6 +1,7 @@
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useNoticeFeed } from '../notifications/feed.ts'
 import OtherClubJoins from '../auth/OtherClubJoins.tsx'
+import AddToHome from '../install/AddToHome.tsx'
 import PushAsk from '../push/PushAsk.tsx'
 import Phone from '../components/Phone.tsx'
 import TabBar from '../components/TabBar.tsx'
@@ -185,6 +186,9 @@ const L1Home = () => {
               </button>
             </div>
           )}
+
+          {/* 아직 홈 화면에 추가하지 않은 휴대폰에만 — 추가하는 방법을 알려 줍니다 */}
+          <AddToHome banner />
 
           {/* 참여 신청을 폰 알림으로 — 켤 수 있는 기기의 운영진에게만 묻습니다 */}
           <PushAsk manager={runsAny} />

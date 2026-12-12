@@ -3,6 +3,7 @@ import { useMembership, getMembership } from '../auth/membership.ts'
 import { callEvents, NoServerError, JoinApiError } from '../auth/bandyApi.ts'
 import { setStage, type SetStage } from './stage.ts'
 import { shrink } from '../photos.ts'
+import type { ShopItem } from './extras.ts'
 
 /**
  * 우리가 만든 공연. 서버에 남습니다.
@@ -201,6 +202,8 @@ export async function createShow(draft: {
   setlist?: string
   /** 함께 여는 동아리 (연합 공연). 없으면 보내지 않습니다 */
   coHosts?: { clubId: string; clubName: string }[]
+  /** 굿즈 · 음료. 적은 것이 없으면 보내지 않습니다 */
+  shop?: ShopItem[]
   /**
    * 처음 단계. 보통은 초안이고, **지난 공연은 'closed'** 입니다 —
    * 초안으로 두면 우리만 보여서 동아리 페이지에 안 뜹니다.
@@ -223,6 +226,7 @@ export async function createShow(draft: {
     description: draft.description ?? '',
     ...(draft.setlist ? { setlist: draft.setlist } : {}),
     ...(draft.coHosts?.length ? { coHosts: draft.coHosts } : {}),
+    ...(draft.shop?.length ? { shop: draft.shop } : {}),
     poster: draft.poster ?? '',
     stage: draft.stage ?? 'draft',
   })

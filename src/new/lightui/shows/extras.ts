@@ -1,0 +1,127 @@
+import { callEvents, JoinApiError } from '../auth/bandyApi.ts'
+import { getMembership } from '../auth/membership.ts'
+
+/**
+ * 공연에 딸린 것 — 굿즈 · 음료와 앵콜 곡 투표.
+ *
+ * 무엇을 파는지는 동아리가 공연마다 적습니다. 서버의 공연 문서에 같이
+ * 살고(`shop` · `encore`), 공연 정보와는 따로 고칩니다(`club-set-extras`).
+ */
+
+export type ShopKind = 'goods' | 'drink'
+
+export interface ShopItem {
+  id: string
+  kind: ShopKind
+  name: string
+  price: number
+  /** 준비한 수량. 안 적었으면 `null` 입니다 — 0 은 「다 나감」 이라 뜻이 다릅니다 */
+  stock: number | null
+  /** 올린 그림 주소. 없으면 빈 글자 */
+  image: string
+}
+
+export interface Encore {
+  on: boolean
+  songs: string[]
+}
+
+export interface EncoreTally {
+  rows: { song: string; count: number }[]
+  total: number
+}
+
+export const SHOP_MAX = 30
+export const ENCORE_SONGS_MAX = 10
+export const KIND_LABEL: Record<ShopKind, string> = { goods: '굿즈', drink: '음료' }
+
+export const won = (n: number) => (n > 0 ? `${n.toLocaleString('ko-KR')}원` : '무료')
+
+/** 서버에서 온 값을 그대로 믿지 않고 모양을 맞춥니다 */
+export function shopFrom(value: unknown): ShopItem[] {
+  if (!Array.isArray(value)) return []
+  return value
+    .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
+    .filter((x) => typeof x.name === 'string' && x.name !== '')
+    .map((x) => ({
+      id: String(x.id ?? ''),
+      kind: x.kind === 'drink' ? 'drink' : 'goods',
+      name: String(x.name),
+      price: Number(x.price) > 0 ? Number(x.price) : 0,
+      stock: x.stock === null || x.stock === undefined ? null : Math.max(0, Number(x.stock) || 0),
+      image: typeof x.image === 'string' ? x.image : '',
+    }))
+}
+
+export function encoreFrom(value: unknown): Encore {
+  const v = (value ?? {}) as { on?: unknown; songs?: unknown }
+  const songs = Array.isArray(v.songs) ? v.songs.filter((s): s is string => typeof s === 'string' && s !== '') : []
+  return { on: v.on === true && songs.length >= 2, songs }
+}
+
+/** 후보 칸에 적은 글을 곡 목록으로 — 한 줄에 한 곡 */
+export function songsFromText(text: string): string[] {
+  const out: string[] = []
+  for (const line of text.split('\n')) {
+    const song = line.trim().slice(0, 60)
+    if (song && !out.includes(song)) out.push(song)
+  }
+  return out.slice(0, ENCORE_SONGS_MAX)
+}
+
+type Saved = { event?: { shop?: unknown; encore?: unknown } }
+
+/** 보낸 칸만 고칩니다 */
+export async function saveExtras(
+  showId: string,
+  patch: { shop?: ShopItem[]; encore?: Encore },
+): Promise<{ shop: ShopItem[]; encore: Encore }> {
+  const clubId = getMembership()?.clubId ?? ''
+  if (!clubId) throw new Error('no_club')
+  const data = await callEvents<Saved>('club-set-extras', { clubId, eventId: showId, ...patch })
+  return { shop: shopFrom(data.event?.shop), encore: encoreFrom(data.event?.encore) }
+}
+
+export async function loadEncoreTally(showId: string): Promise<EncoreTally> {
+  const clubId = getMembership()?.clubId ?? ''
+  if (!clubId) throw new Error('no_club')
+  const data = await callEvents<{ tally?: EncoreTally }>('club-encore-tally', { clubId, eventId: showId })
+  return data.tally ?? { rows: [], total: 0 }
+}
+
+export interface EncoreState {
+  encore: Encore
+  entered: boolean
+  vote: string
+  tally: EncoreTally | null
+}
+
+type Who = { eventId: string; name: string; phone: string }
+
+function stateFrom(data: Partial<EncoreState>): EncoreState {
+  return {
+    encore: encoreFrom(data.encore),
+    entered: data.entered === true,
+    vote: typeof data.vote === 'string' ? data.vote : '',
+    tally: data.tally ?? null,
+  }
+}
+
+export async function loadEncoreState(who: Who): Promise<EncoreState> {
+  return stateFrom(await callEvents<Partial<EncoreState>>('encore-state', who))
+}
+
+export async function voteEncore(who: Who, song: string): Promise<EncoreState> {
+  return stateFrom(await callEvents<Partial<EncoreState>>('encore-vote', { ...who, song }))
+}
+
+export function extrasFailMessage(error: unknown): string {
+  const code = error instanceof JoinApiError ? error.code : ''
+  if (code === 'encore_needs_songs') return '투표를 켜려면 후보 곡이 두 곡 이상 있어야 합니다.'
+  if (code === 'not_a_manager' || code === 'forbidden') return '운영진만 고칠 수 있습니다.'
+  if (code === 'encore_closed') return '투표가 닫혔습니다.'
+  if (code === 'not_entered') return '입장 확인이 끝난 티켓만 투표할 수 있습니다.'
+  if (code === 'invalid_song') return '후보가 바뀌었습니다. 화면을 다시 열어 주세요.'
+  if (code === 'rate_limited') return '잠시 뒤 다시 눌러 주세요.'
+  return '저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'
+}

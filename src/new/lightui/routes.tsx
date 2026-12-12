@@ -54,6 +54,7 @@ import C1Connections from './screens/C1Connections.tsx'
 import C2Relation from './screens/C2Relation.tsx'
 import P1ShowLive from './screens/P1ShowLive.tsx'
 import P2Preorder from './screens/P2Preorder.tsx'
+import S29ShowExtras from './screens/S29ShowExtras.tsx'
 import P3Entered from './screens/P3Entered.tsx'
 import P4People from './screens/P4People.tsx'
 import P6Guestbook from './screens/P6Guestbook.tsx'
@@ -154,6 +155,11 @@ export const lightUiRoutes = [
   <Route key="ui-show-guests" path="/ui/show/:showId/guests" element={
       <ManagerOnly title="예매자" what="예매자 보기">
         <S35Guests />
+      </ManagerOnly>
+    } />,
+  <Route key="ui-show-extras" path="/ui/show/:showId/extras" element={
+      <ManagerOnly title="굿즈 · 음료 · 앵콜 투표" what="굿즈 · 음료 등록과 앵콜 투표 설정">
+        <S29ShowExtras />
       </ManagerOnly>
     } />,
   <Route key="ui-show-crew" path="/ui/show/:showId/crew" element={

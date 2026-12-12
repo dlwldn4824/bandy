@@ -3,6 +3,8 @@ import Sheet from '../components/Sheet.tsx'
 import Button from '../components/Button.tsx'
 import Icon from '../components/Icon.tsx'
 import { copyText } from '../share/share.ts'
+import { useRemembered } from '../local/remember.ts'
+import '../auth/OtherClubJoins.css'
 import './AddToHome.css'
 
 /**
@@ -97,8 +99,14 @@ const STEPS: Record<Where, { lead: string; steps: string[] }> = {
   },
 }
 
-const AddToHome = () => {
+/**
+ * `banner` 는 홈 맨 위에 두는 안내입니다 — 아직 홈 화면에 추가하지 않은 휴대폰에만
+ * 보입니다. 마이까지 들어가야 보이던 줄이라 있는 줄 모르는 사람이 많았습니다.
+ * 「나중에」 를 누르면 두 주 동안 다시 묻지 않습니다.
+ */
+const AddToHome = ({ banner = false }: { banner?: boolean }) => {
   const [, tick] = useState(0)
+  const [later, setLater] = useRemembered<number>('addToHomeLater', 0)
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
 
@@ -115,6 +123,8 @@ const AddToHome = () => {
 
   const at = where()
   const guide = STEPS[at]
+  // 컴퓨터에서는 추가할 것이 없고, 미룬 사람에게는 두 주 뒤에 다시 보입니다
+  if (banner && (at === 'desktop' || Date.now() - later < 14 * 24 * 60 * 60 * 1000)) return null
 
   const press = async () => {
     if (ready) {
@@ -131,11 +141,36 @@ const AddToHome = () => {
 
   return (
     <>
-      <button type="button" className="s14-menu-row" onClick={() => void press()}>
-        <span className="s14-menu-row__title">홈 화면에 추가</span>
-        <span className="s14-menu-row__value">앱처럼 바로 열기</span>
-        <Icon name="chevron-right" size={18} className="s14-menu-row__chev" />
-      </button>
+      {banner ? (
+        <div className="ocj">
+          <div className="ocj__row">
+            <span className="ocj__main">
+              <span className="ocj__title">밴디를 앱처럼 쓸 수 있습니다</span>
+              <span className="ocj__sub">
+                {ready
+                  ? '홈 화면에 추가하시면 아이콘을 눌러 바로 열립니다'
+                  : at === 'inapp'
+                    ? 'Safari 나 Chrome 으로 여신 뒤 홈 화면에 추가하시면 됩니다'
+                    : at === 'android'
+                      ? '브라우저 메뉴(⋮)에서 「홈 화면에 추가」 를 누르시면 아이콘이 생깁니다'
+                      : '공유 버튼에서 「홈 화면에 추가」 를 누르시면 아이콘이 생깁니다'}
+              </span>
+            </span>
+            <button type="button" className="ocj__go" onClick={() => setLater(Date.now())}>
+              나중에
+            </button>
+            <button type="button" className="ocj__go ocj__go--on" onClick={() => void press()}>
+              {ready ? '추가' : '방법 보기'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className="s14-menu-row" onClick={() => void press()}>
+          <span className="s14-menu-row__title">홈 화면에 추가</span>
+          <span className="s14-menu-row__value">앱처럼 바로 열기</span>
+          <Icon name="chevron-right" size={18} className="s14-menu-row__chev" />
+        </button>
+      )}
       <Sheet open={open} title="홈 화면에 추가" onClose={() => setOpen(false)}>
         <p className="lui-menu__note">{guide.lead}</p>
         {guide.steps.length > 0 && (

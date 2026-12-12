@@ -12,6 +12,7 @@ import { P } from '../paths.ts'
 import { useGoBack } from '../useGoBack.ts'
 import { showLiveFor, showMissing } from '../../mocks/bandyLight.ts'
 import { usePublicShow } from '../shows/publicShow.ts'
+import ShopList from '../shows/ShopList.tsx'
 import { showWhen } from '../calendar.ts'
 import ShareShowSheet from '../share/ShareShowSheet.tsx'
 import './P1ShowLive.css'
@@ -256,6 +257,14 @@ const P1ShowLive = () => {
             })}
           </div>
 
+            </>
+          )}
+
+          {sale && sale.shop.length > 0 && (
+            <>
+              <div className="p1__gap-26" />
+              <SectionHeader title="굿즈 · 음료" aside="공연장에서 판매" />
+              <ShopList items={sale.shop} />
             </>
           )}
 

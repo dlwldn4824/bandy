@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { callEvents } from '../auth/bandyApi.ts'
 import { putBankAccount, type BankAccount } from '../pay/bankAccount.ts'
 import type { MyShow } from './myShows.ts'
+import { shopFrom, encoreFrom, type ShopItem, type Encore } from './extras.ts'
 
 /**
  * 공연 하나를 누구나 읽습니다.
@@ -36,6 +37,8 @@ interface ServerEvent {
   seatsLeft?: number | null
   stage?: string
   runPlan?: RunPlan | null
+  shop?: unknown
+  encore?: unknown
 }
 
 /**
@@ -81,6 +84,10 @@ export interface ShowSale {
   runPlan: RunPlan | null
   /** 함께 여는 동아리 (연합 공연). 없으면 빈 배열 */
   coHosts: { clubId: string; clubName: string }[]
+  /** 동아리가 이 공연에 등록한 굿즈 · 음료. 없으면 빈 배열 */
+  shop: ShopItem[]
+  /** 앵콜 곡 투표 — 열려 있는지와 후보 곡 */
+  encore: Encore
 }
 
 function toLocalInput(ms: number): string {
@@ -136,6 +143,8 @@ export function usePublicShow(showId: string): ShowLoad {
                   doorsAt: data.event.doorsAt || '',
                   runPlan: data.event.runPlan ?? null,
                   coHosts: Array.isArray(data.event.coHosts) ? data.event.coHosts : [],
+                  shop: shopFrom(data.event.shop),
+                  encore: encoreFrom(data.event.encore),
                 },
                 /** 돈을 보낼 곳 — 없으면 `null`. 지어내지 않습니다 */
                 bank: data.club?.bank ?? null,

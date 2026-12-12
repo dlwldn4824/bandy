@@ -93,6 +93,7 @@ export const P = {
   showGuests: (id: string) => `/ui/show/${id}/guests`, // S35
   /** 이 공연에 서는 부원을 고르기 — 운영진만 */
   showCrew: (id: string) => `/ui/show/${id}/crew`,     // S36
+  showExtras: (id: string) => `/ui/show/${id}/extras`, // S29 굿즈 · 음료 · 앵콜 투표
   /**
    * 공연진이 보는 공연 정보 — 셋리스트·시간·공연장.
    *

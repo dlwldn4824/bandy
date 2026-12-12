@@ -1,0 +1,43 @@
+/* 굿즈 · 음료 적는 자리 */
+.shopedit { display: flex; flex-direction: column; gap: 10px; }
+.shopedit__row { display: grid; grid-template-columns: 76px minmax(0, 1fr); column-gap: 12px; row-gap: 8px; padding: 12px; }
+.shopedit__photo {
+  grid-row: 1 / span 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 12px;
+  border: 1px dashed var(--lui-field-line);
+  background: var(--lui-soft);
+  color: var(--lui-sub);
+  font-size: 11.5px;
+  overflow: hidden;
+  padding: 0;
+}
+.shopedit__photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shopedit__photo:has(img) { border-style: solid; border-color: var(--lui-line); }
+/* 이름까지는 사진 옆에, 가격 · 수량은 아래 한 줄을 다 씁니다 — 옆에 두면 숫자가 잘립니다 */
+.shopedit__fields { display: contents; }
+.shopedit__top { display: flex; align-items: center; justify-content: space-between; }
+.shopedit__remove { font-size: 12px; color: var(--lui-sub); padding: 4px 2px; }
+.shopedit__pair { grid-column: 1 / -1; display: flex; gap: 12px; }
+.shopedit__num { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--lui-sub); }
+.shopedit__num span { flex: none; }
+.shopedit__num em { flex: none; font-style: normal; }
+.shopedit__num .lui-input { min-width: 0; padding: 10px; text-align: right; }
+.shopedit__add { display: flex; gap: 8px; }
+.shopedit__addbtn {
+  flex: 1;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--lui-line);
+  background: var(--lui-card);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lui-ink);
+  text-align: center;
+}
+.shopedit__hint { font-size: 11.5px; line-height: 1.55; color: var(--lui-sub); }
+.shopedit__failed { font-size: 12px; color: var(--lui-accent); }

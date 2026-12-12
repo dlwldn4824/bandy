@@ -17,6 +17,7 @@ import { showDetailFor, showMissing, mapShows } from '../../mocks/bandyLight.ts'
 import { useStage } from '../shows/stage.ts'
 import { getMyShow } from '../shows/myShows.ts'
 import { usePublicShow } from '../shows/publicShow.ts'
+import ShopList from '../shows/ShopList.tsx'
 import { DEMO } from '../demo.ts'
 import { showWhen } from '../calendar.ts'
 import ShareShowSheet from '../share/ShareShowSheet.tsx'
@@ -358,6 +359,14 @@ const D1Show = () => {
                 onAside={longSetlist ? () => setAllSongs((v) => !v) : undefined}
               />
               <Setlist rows={longSetlist && !allSongs ? setlist.slice(0, SONGS_SHOWN) : setlist} card />
+            </>
+          )}
+
+          {sale && sale.shop.length > 0 && (
+            <>
+              <div className="d1__gap-26" />
+              <SectionHeader title="굿즈 · 음료" aside="공연장에서 판매" />
+              <ShopList items={sale.shop} />
             </>
           )}
 

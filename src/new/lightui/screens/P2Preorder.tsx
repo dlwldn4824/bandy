@@ -11,6 +11,8 @@ import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
 import { preorder as pre } from '../../mocks/bandyLight.ts'
 import { DEMO } from '../demo.ts'
+import { usePublicShow } from '../shows/publicShow.ts'
+import ShopList from '../shows/ShopList.tsx'
 import './P2Preorder.css'
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
@@ -39,6 +41,9 @@ const P2Preorder = () => {
     없으면 없다고 해야 합니다.
   */
   const { showId = '' } = useParams()
+  // 동아리가 이 공연에 등록한 것. 견본 공연은 서버에 없어 묻지 않습니다
+  const remote = usePublicShow(DEMO ? '' : showId)
+  const shop = remote.state === 'found' ? remote.sale.shop : []
   const [filter, setFilter] = useState(pre.filters[0])
   const [drinks, setDrinks] = useState<Record<string, number>>(
     Object.fromEntries(pre.drinks.map((d) => [d.id, d.initialQty])),
@@ -69,16 +74,24 @@ const P2Preorder = () => {
   if (!DEMO) {
     return (
       <Phone>
-        <TopBar fallback={P.live(showId)} title="사전 구매" />
+        <TopBar fallback={P.live(showId)} title="굿즈 · 음료" />
         <div className="lui-body">
           <div className="p2">
             <div className="p2__gap-14" />
-            <div className="lui-card p2-closed">
-              <p className="p2-closed__title">이 공연은 사전 구매를 받지 않습니다</p>
-              <p className="p2-closed__body">
-                음료와 굿즈는 공연 당일 현장에서 사실 수 있습니다.
-              </p>
-            </div>
+            {shop.length > 0 ? (
+              <>
+                <p className="p2__lead">공연 당일 공연장에서 사실 수 있습니다.</p>
+                <div className="p2__gap-14" />
+                <ShopList items={shop} />
+                <div className="p2__gap-26" />
+              </>
+            ) : (
+              <div className="lui-card p2-closed">
+                <p className="p2-closed__title">
+                  {remote.state === 'loading' ? '불러오는 중…' : '이 공연에 등록된 굿즈 · 음료가 없습니다'}
+                </p>
+              </div>
+            )}
           </div>
         </div>
         <div className="lui-bottombar">

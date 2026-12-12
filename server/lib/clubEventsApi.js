@@ -8,6 +8,7 @@ import { normalizeName, normalizePhone } from './guestNormalize.js'
 import { checkRateLimit, recordRateLimitFailure, getClientIp } from './rateLimit.js'
 import { geocodeAddress, readCoords } from './geocode.js'
 import { cleanRunPlan } from './runPlan.js'
+import { cleanShop, cleanEncore, encoreOf, shopOf, tallyEncore } from './showExtras.js'
 import { readUser, readLikes, changeLikes, LIKES_MAX } from './userRecord.js'
 import { notifyReceipt, notifyPaid, notifyCancelled, notifyChanged } from './bookingSms.js'
 import { openInvoice, closeInvoice } from './autoDeposit.js'
@@ -60,6 +61,9 @@ const PUBLIC_ACTIONS = new Set([
   'report-paid',
   // 방명록은 누구나 읽습니다. 적는 것은 로그인한 사람만(USER_ACTIONS).
   'guestbook-list',
+  // 앵콜 곡 투표. 예매와 같이 이름과 번호로 찾고, 입장한 티켓만 받습니다
+  'encore-state',
+  'encore-vote',
 ])
 
 /**
@@ -96,6 +100,8 @@ const CLUB_ACTIONS = new Set([
   'club-poster-upload',
   'club-set-stage',
   'club-set-run-plan',
+  'club-set-extras',
+  'club-encore-tally',
   'club-confirm-paid',
   'club-deposit-hook',
   'club-mark-refunded',
@@ -104,6 +110,12 @@ const ADMIN_ACTIONS = new Set(['upsert', 'delete', 'all-reservations', 'stats'])
 
 const RESERVE_SCOPE = 'club-event-reserve'
 const LOOKUP_SCOPE = 'club-event-lookup'
+/**
+ * 앵콜 투표는 따로 셉니다. 공연장에서는 관객 수십 명이 같은 와이파이(같은
+ * 주소)로 한꺼번에 누릅니다. 예매 조회와 같은 한도를 쓰면 몇 명만 눌러도
+ * 나머지가 막힙니다.
+ */
+const ENCORE_SCOPE = 'club-event-encore'
 
 function reservationId(eventId, phone) {
   // 한 행사 · 한 연락처 = 한 예약 (재예약은 같은 문서를 갱신)
@@ -906,6 +918,10 @@ async function upsertEvent(db, body) {
   if (Array.isArray(body.coHosts)) {
     built.payload.coHosts = await coHostsFrom(db, body.coHosts, clubId, built.payload.clubName)
   }
+  // 굿즈 · 음료도 보냈을 때만. 「공연 만들기」 에서 같이 적을 수 있습니다
+  if (Array.isArray(body.shop)) {
+    built.payload.shop = cleanShop(body.shop, clubId)
+  }
 
   // 제목만으로 id 를 지으면 같은 제목의 공연이 서로를 덮어씁니다.
   // 「정기 공연」 을 해마다 올리는 동아리에게는 그게 보통입니다.
@@ -1060,6 +1076,166 @@ async function handleClubSetRunPlan(db, body, uid) {
   await ref.set({ runPlan: plan, updatedAt: new Date() }, { merge: true })
   const saved = await ref.get()
   return { status: 200, json: { ok: true, event: serializeClubEvent(saved.id, saved.data()) } }
+}
+
+/* ───────────────────────── 굿즈 · 음료 · 앵콜 투표 ───────────────────────── */
+
+/**
+ * 굿즈 · 음료 목록과 앵콜 투표 설정을 고칩니다. 보낸 칸만 고칩니다.
+ *
+ * 공연 정보를 고치는 길(`club-upsert-event`)과 따로 둡니다. 거기는 제목과
+ * 일시가 있어야 하고, 공연 중에 투표를 켜고 끄는 데 그것까지 보낼 까닭이
+ * 없습니다.
+ */
+async function handleClubSetExtras(db, body, uid) {
+  const access = await requireClubAccess(db, body, uid)
+  if (access.error) return access.error
+
+  const id = normalizeText(body.eventId || body.id, 120)
+  if (!id) return { status: 400, json: { ok: false, error: 'invalid_event_id' } }
+
+  const ref = db.collection(CLUB_EVENTS_COLLECTION).doc(id)
+  const snap = await ref.get()
+  if (!snap.exists) return { status: 404, json: { ok: false, error: 'event_not_found' } }
+  if (snap.data()?.clubId !== access.clubId) {
+    return { status: 403, json: { ok: false, error: 'forbidden' } }
+  }
+
+  const patch = {}
+  if (Array.isArray(body.shop)) {
+    patch.shop = cleanShop(body.shop, access.clubId)
+    // 목록에서 빠진 그림은 저장소에서도 지웁니다. 못 지워도 저장은 합니다
+    const kept = new Set(patch.shop.map((item) => item.image).filter(Boolean))
+    await Promise.all(
+      shopOf(snap.data()?.shop)
+        .filter((item) => item.image && !kept.has(item.image))
+        .map((item) => removePoster(item.image, access.clubId).catch(() => {}))
+    )
+  }
+  if (body.encore && typeof body.encore === 'object') {
+    const cleaned = cleanEncore(body.encore)
+    if (cleaned.error) return { status: 400, json: { ok: false, error: cleaned.error } }
+    patch.encore = cleaned.encore
+  }
+  if (Object.keys(patch).length === 0) {
+    return { status: 400, json: { ok: false, error: 'nothing_to_save' } }
+  }
+
+  await ref.set({ ...patch, updatedAt: new Date() }, { merge: true })
+  const saved = await ref.get()
+  return { status: 200, json: { ok: true, event: serializeClubEvent(saved.id, saved.data()) } }
+}
+
+/** 그 공연의 예매에 적힌 표를 모읍니다 */
+async function encoreVotes(db, eventId) {
+  const snap = await db.collection(EVENT_RESERVATIONS_COLLECTION).where('eventId', '==', eventId).get()
+  return snap.docs.map((d) => d.data()?.encoreVote).filter((v) => typeof v === 'string' && v)
+}
+
+/** 운영진이 보는 집계 */
+async function handleClubEncoreTally(db, body, uid) {
+  const access = await requireClubAccess(db, body, uid)
+  if (access.error) return access.error
+
+  const id = normalizeText(body.eventId || body.id, 120)
+  if (!id) return { status: 400, json: { ok: false, error: 'invalid_event_id' } }
+  const snap = await db.collection(CLUB_EVENTS_COLLECTION).doc(id).get()
+  if (!snap.exists) return { status: 404, json: { ok: false, error: 'event_not_found' } }
+  if (snap.data()?.clubId !== access.clubId) {
+    return { status: 403, json: { ok: false, error: 'forbidden' } }
+  }
+
+  const encore = encoreOf(snap.data()?.encore)
+  // 꺼 둔 동안에도 모인 표는 보입니다
+  return {
+    status: 200,
+    json: { ok: true, encore, tally: tallyEncore(encore.songs, await encoreVotes(db, id)) },
+  }
+}
+
+/**
+ * 이름과 번호로 그 공연의 내 예매를 찾습니다. 남의 이름이면 못 찾은 것으로
+ * 답합니다 — 번호만 알아서는 남의 표를 못 던집니다.
+ */
+async function findMyReservation(db, body, req) {
+  const eventId = normalizeText(body.eventId, 120)
+  const name = normalizeName(body.name)
+  const phone = normalizePhone(body.phone)
+  if (!eventId || !name || phone.length < 9) {
+    return { error: { status: 400, json: { ok: false, error: 'invalid_identity' } } }
+  }
+
+  const clientIp = getClientIp(req)
+  const limit = await checkRateLimit(ENCORE_SCOPE, clientIp, { maxFailures: 1500, windowMs: 10 * 60 * 1000 })
+  if (!limit.allowed) return { error: { status: 429, json: { ok: false, error: 'rate_limited' } } }
+  await recordRateLimitFailure(ENCORE_SCOPE, clientIp, { windowMs: 10 * 60 * 1000 })
+
+  const eventSnap = await db.collection(CLUB_EVENTS_COLLECTION).doc(eventId).get()
+  if (!eventSnap.exists) return { error: { status: 404, json: { ok: false, error: 'event_not_found' } } }
+
+  const ref = db.collection(EVENT_RESERVATIONS_COLLECTION).doc(reservationId(eventId, phone))
+  const snap = await ref.get()
+  if (!snap.exists || normalizeName(snap.data()?.name) !== name) {
+    return { error: { status: 404, json: { ok: false, error: 'reservation_not_found' } } }
+  }
+  const data = snap.data() || {}
+  return {
+    eventId,
+    ref,
+    encore: encoreOf(eventSnap.data()?.encore),
+    entered: normalizePayState(data.payState, data.status) === 'entered',
+    vote: typeof data.encoreVote === 'string' ? data.encoreVote : '',
+  }
+}
+
+/** 티켓이 투표 칸을 그릴 때 읽는 값. 집계는 표를 던진 사람에게만 보입니다 */
+async function handleEncoreState(db, body, req) {
+  const mine = await findMyReservation(db, body, req)
+  if (mine.error) return mine.error
+
+  const vote = mine.encore.songs.includes(mine.vote) ? mine.vote : ''
+  return {
+    status: 200,
+    json: {
+      ok: true,
+      encore: mine.encore,
+      entered: mine.entered,
+      vote,
+      tally: vote ? tallyEncore(mine.encore.songs, await encoreVotes(db, mine.eventId)) : null,
+    },
+  }
+}
+
+/**
+ * 앵콜 곡에 표를 던집니다. 예매 하나에 한 표이고, 켜져 있는 동안은 바꿀 수
+ * 있습니다.
+ *
+ * 입장한 티켓만 받습니다. 예매만 해 두고 안 온 사람이 공연장에 있는 사람들의
+ * 앵콜을 정하면 안 됩니다.
+ */
+async function handleEncoreVote(db, body, req) {
+  const mine = await findMyReservation(db, body, req)
+  if (mine.error) return mine.error
+
+  if (!mine.encore.on) return { status: 409, json: { ok: false, error: 'encore_closed' } }
+  if (!mine.entered) return { status: 403, json: { ok: false, error: 'not_entered' } }
+
+  const song = normalizeText(body.song, 60)
+  if (!mine.encore.songs.includes(song)) {
+    return { status: 400, json: { ok: false, error: 'invalid_song' } }
+  }
+
+  await mine.ref.set({ encoreVote: song, encoreVotedAt: new Date() }, { merge: true })
+  return {
+    status: 200,
+    json: {
+      ok: true,
+      encore: mine.encore,
+      entered: true,
+      vote: song,
+      tally: tallyEncore(mine.encore.songs, await encoreVotes(db, mine.eventId)),
+    },
+  }
 }
 
 /**
@@ -1315,6 +1491,13 @@ async function handleClubDeleteEvent(db, body, uid) {
   const gb = await db.collection(EVENT_GUESTBOOK_COLLECTION).where('eventId', '==', id).get()
   await Promise.all(
     gb.docs.map((d) => db.collection(EVENT_GUESTBOOK_COLLECTION).doc(d.id).delete())
+  )
+
+  // 굿즈 · 음료 그림도 함께. 포스터는 deleteEvent 가 지웁니다
+  await Promise.all(
+    shopOf(snap.exists ? snap.data()?.shop : []).map((item) =>
+      item.image ? removePoster(item.image, access.clubId).catch(() => {}) : null
+    )
   )
 
   // 공연진 명단도 함께. 남겨 두면 지워진 공연이 「내가 서는 공연」 에 남습니다.
@@ -1769,6 +1952,18 @@ export async function handleClubEventsRequest(req, res) {
         break
       case 'club-set-stage':
         result = await handleClubSetStage(db, body, uid)
+        break
+      case 'club-set-extras':
+        result = await handleClubSetExtras(db, body, uid)
+        break
+      case 'club-encore-tally':
+        result = await handleClubEncoreTally(db, body, uid)
+        break
+      case 'encore-state':
+        result = await handleEncoreState(db, body, req)
+        break
+      case 'encore-vote':
+        result = await handleEncoreVote(db, body, req)
         break
       case 'club-set-run-plan':
         result = await handleClubSetRunPlan(db, body, uid)

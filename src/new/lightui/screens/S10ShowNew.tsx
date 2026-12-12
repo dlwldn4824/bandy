@@ -9,6 +9,8 @@ import { P } from '../paths.ts'
 import { showForm as f } from '../../mocks/bandyLight.ts'
 import { useMembership } from '../auth/membership.ts'
 import { useIsDemoClub } from '../clubs/owner.ts'
+import ShopEditor from '../shows/ShopEditor.tsx'
+import type { ShopItem } from '../shows/extras.ts'
 import PosterPicker from '../shows/PosterPicker.tsx'
 import { createShow } from '../shows/myShows.ts'
 import CoHosts from '../shows/CoHosts.tsx'
@@ -67,6 +69,9 @@ const S10ShowNew = () => {
    */
   /** 함께 여는 동아리 — 연합 공연 */
   const [coHosts, setCoHosts] = useState<CoHost[]>([])
+  /** 굿즈 · 음료. 만든 뒤에도 공연 상태 화면에서 고칠 수 있습니다 */
+  const [shop, setShop] = useState<ShopItem[]>([])
+  const [shopBusy, setShopBusy] = useState(false)
   const askedPast = params.get('past') === '1'
   const past = at ? new Date(at).getTime() < Date.now() : askedPast
 
@@ -227,6 +232,13 @@ const S10ShowNew = () => {
                 />
               </div>
 
+              <div className="s10__gap-14" />
+              <span className="s10__label">굿즈 · 음료</span>
+              <ShopEditor items={shop} onChange={setShop} onBusy={setShopBusy} />
+              <p className="s10__hint">
+                나중에 「공연 상태」 의 「굿즈 · 음료 · 앵콜 투표」 에서 고치실 수 있습니다. 앵콜 곡 투표도 거기서 켜고 끕니다.
+              </p>
+
               <div className="s10__gap-26" />
               <p className="s10__notice">{f.notice}</p>
             </>
@@ -240,7 +252,7 @@ const S10ShowNew = () => {
         {failed && <p className="s10__failed">{failed}</p>}
         <Button
           block
-          disabled={!ready || posterBusy || saving}
+          disabled={!ready || posterBusy || shopBusy || saving}
           onClick={() => {
             setFailed('')
             setSaving(true)
@@ -252,6 +264,7 @@ const S10ShowNew = () => {
               venueAddress: address.trim() || undefined,
               coHosts,
               setlist: setlist.trim(),
+              shop: past ? undefined : shop.filter((item) => item.name.trim() !== ''),
               // 올린 순간 이미 끝난 공연입니다. 초안으로 두면 우리만
               // 보여서 동아리 페이지의 「지난 공연」 에 안 뜹니다.
               stage: past ? 'closed' : 'draft',
@@ -275,6 +288,8 @@ const S10ShowNew = () => {
         >
           {posterBusy
             ? '포스터 올리는 중…'
+            : shopBusy
+              ? '사진 올리는 중…'
             : saving
               ? past
                 ? '올리는 중…'

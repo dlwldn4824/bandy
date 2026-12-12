@@ -309,6 +309,12 @@ const S28ShowStage = () => {
             공연진 정하기
           </Button>
 
+          {/* 무엇을 파는지와 앵콜 곡 투표. 투표는 공연 중에 여기서 켜고 끕니다 */}
+          <div className="s28__gap-12" />
+          <Button variant="ghost" block onClick={() => navigate(P.showExtras(show.id))}>
+            굿즈 · 음료 · 앵콜 투표
+          </Button>
+
           {/* 예매 중일 때만 되돌리는 길을 둡니다. 초안으로 내리는 건
               둘러보기에서 공연이 사라지는 일이라 조용히 두면 안 됩니다 */}
           {!locked && stage === 'gathering' && (

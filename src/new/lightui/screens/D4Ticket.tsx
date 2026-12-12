@@ -18,6 +18,7 @@ import PayHere from '../pay/PayHere.tsx'
 import { useReservation } from '../tickets/reservations.ts'
 import CancelBookingSheet from '../tickets/CancelBookingSheet.tsx'
 import { usePublicShow } from '../shows/publicShow.ts'
+import EncoreVote from '../shows/EncoreVote.tsx'
 import { useMyCrewShows } from '../shows/crew.ts'
 import Setlist from '../shows/Setlist.tsx'
 import { setlistRows, songCount } from '../shows/setlistRows.ts'
@@ -249,6 +250,13 @@ const D4Ticket = () => {
                 <SectionHeader title="셋리스트" aside={`${songCount(setlist)}곡`} />
                 <Setlist rows={setlist} card />
               </>
+            )}
+
+            {/* 운영진이 열어 둔 공연에서, 입장 확인이 끝난 티켓에만 나옵니다.
+                입장했는지와 투표가 열렸는지는 서버에 묻습니다 — 이 화면은 QR 을
+                찍힌 뒤에도 스스로 새로 읽지 않아서, 여기 값으로 가리면 안 나옵니다 */}
+            {canEnter && (
+              <EncoreVote showId={showId} name={reservation.name} phone={reservation.phone} />
             )}
 
             {iAmCrew && (

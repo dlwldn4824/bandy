@@ -1,0 +1,21 @@
+/* 관객이 보는 굿즈 · 음료 */
+.shoplist { display: flex; flex-direction: column; gap: 16px; }
+.shoplist__kind { font-size: 12px; font-weight: 600; color: var(--lui-sub); margin-bottom: 8px; }
+.shoplist__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.shoplist__item { display: flex; flex-direction: column; gap: 3px; padding: 10px; min-width: 0; }
+.shoplist__photo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1 / 1;
+  border-radius: 10px;
+  background: var(--lui-soft);
+  color: var(--lui-sub);
+  font-size: 12px;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+.shoplist__photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shoplist__name { font-size: 13.5px; font-weight: 600; color: var(--lui-ink); overflow-wrap: anywhere; }
+.shoplist__price { font-size: 13px; color: var(--lui-ink); }
+.shoplist__stock { font-size: 11.5px; color: var(--lui-sub); }
