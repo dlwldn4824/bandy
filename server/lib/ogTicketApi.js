@@ -4,6 +4,7 @@ import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { storageUrlFor } from './posterUpload.js'
 import { renderShowCard, CARD } from './ogCard.js'
+import { eventJsonLd, jsonLd } from './seoPages.js'
 
 /**
  * 공연 링크의 미리보기 — 카카오톡 · 문자 · 인스타 DM 에 링크를 붙였을 때 뜨는 그림과 글.
@@ -152,6 +153,8 @@ export async function handleShowPreviewRequest(req, res, eventId, db) {
     : '대학 밴드 동아리 공연을 찾고 예매합니다.'
   const poster = posterOf(event)
   const image = cardUrl(id, poster)
+  // 구글은 이걸 읽어 검색 결과에 날짜와 장소가 붙은 「이벤트」 칸을 만듭니다
+  const ld = event ? eventJsonLd(event, url, image) : null
 
   const html = `<!doctype html>
 <html lang="ko">
@@ -175,10 +178,14 @@ export async function handleShowPreviewRequest(req, res, eventId, db) {
 <meta name="twitter:title" content="${esc(title)}" />
 <meta name="twitter:description" content="${esc(description)}" />
 <meta name="twitter:image" content="${esc(image)}" />
+${ld ? jsonLd(ld) : ''}
 </head>
 <body>
 <h1>${esc(event?.title || 'BANDY')}</h1>
 <p>${esc(description)}</p>
+${event?.venueAddress ? `<p>${esc(event.venueAddress)}</p>` : ''}
+${event?.description ? `<p>${esc(String(event.description).slice(0, 2000))}</p>` : ''}
+${event?.clubId ? `<p><a href="${esc(`${SITE}/ui/club/${encodeURIComponent(event.clubId)}`)}">${esc(event.clubName || '동아리')}</a></p>` : ''}
 <p><a href="${esc(url)}">공연 보기</a></p>
 </body>
 </html>

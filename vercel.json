@@ -36,6 +36,21 @@
       "destination": "/api?path=show-preview/:id"
     },
     {
+      "source": "/ui/club/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(kakaotalk-scrap|facebookexternalhit|Facebot|Twitterbot|Slackbot|Discordbot|TelegramBot|LinkedInBot|Yeti|Googlebot|bingbot|Daumoa|SkypeUriPreview|Iframely).*"
+        }
+      ],
+      "destination": "/api?path=club-preview/:id"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api?path=sitemap"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api?path=$1"
     },

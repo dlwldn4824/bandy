@@ -22,6 +22,7 @@ import { handleProfileCardsRequest } from '../server/lib/profileCardsApi.js'
 import { handleVenueDaysRequest } from '../server/lib/venueDaysApi.js'
 import { handleShowNoticesRequest } from '../server/lib/showNoticesApi.js'
 import { handleOgTicketRequest, handleShowPreviewRequest } from '../server/lib/ogTicketApi.js'
+import { handleClubPreviewRequest, handleSitemapRequest } from '../server/lib/seoPages.js'
 import { handleKakaoAuthRequest } from '../server/lib/kakaoAuthApi.js'
 import { handleEmailAuthRequest } from '../server/lib/emailAuthApi.js'
 import { handleRemindCronRequest } from '../server/lib/bookingSms.js'
@@ -60,6 +61,16 @@ export default async function handler(req, res) {
   // 메신저가 공연 링크를 읽어 갈 때 내주는 문서 — vercel.json 이 /ui/show/:id 에서 돌려보냅니다
   if (segments[0] === 'show-preview') {
     return handleShowPreviewRequest(req, res, segments[1])
+  }
+
+  // 검색 로봇이 동아리 화면을 읽어 갈 때 — vercel.json 이 /ui/club/:id 에서 돌려보냅니다
+  if (segments[0] === 'club-preview') {
+    return handleClubPreviewRequest(req, res, segments[1])
+  }
+
+  // 사이트맵 — 동아리와 공연을 데이터에서 바로 뽑습니다 (vercel.json 이 /sitemap.xml 에서 돌려보냅니다)
+  if (segments[0] === 'sitemap') {
+    return handleSitemapRequest(req, res)
   }
 
   // 이메일 로그인 — auth/email/send · auth/email/verify
