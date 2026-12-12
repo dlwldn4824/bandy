@@ -55,8 +55,7 @@ function whenLine(ms: number): string {
 const L2Clubs = () => {
   const navigate = useNavigate()
   const { memberships, inClub, isManager, switchMembership } = useMembership()
-  // 동아리만. 공연장 소속은 이 탭이 다루는 것이 아닙니다
-  const myClubs = memberships.filter((m) => m.kind === 'club')
+  const myClubs = memberships
   /**
    * 한마디 — 소식은 읽기만 할 수 있었습니다.
    * 글쓰기 화면을 따로 만들면 아무도 안 쓰니 목록 바로 위에 한 줄 칸을 둡니다.

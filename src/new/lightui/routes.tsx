@@ -1,6 +1,5 @@
 import { Navigate, Route } from 'react-router-dom'
 import ManagerOnly from './components/ManagerOnly.tsx'
-import AllowedOnly from './components/AllowedOnly.tsx'
 import L1Home from './screens/L1Home.tsx'
 import D1Show from './screens/D1Show.tsx'
 import D2Book from './screens/D2Book.tsx'
@@ -14,7 +13,6 @@ import S26Members from './screens/S26Members.tsx'
 import S27JoinRequests from './screens/S27JoinRequests.tsx'
 import S28ShowStage from './screens/S28ShowStage.tsx'
 import S30OpenDays from './screens/S30OpenDays.tsx'
-import S31VenuePayout from './screens/S31VenuePayout.tsx'
 import S32Admin from './screens/S32Admin.tsx'
 import S33SchoolVerify from './screens/S33SchoolVerify.tsx'
 import S34ClubProfile from './screens/S34ClubProfile.tsx'
@@ -27,7 +25,6 @@ import S10ShowNew from './screens/S10ShowNew.tsx'
 import S10bShowEdit from './screens/S10bShowEdit.tsx'
 import S11Deposits from './screens/S11Deposits.tsx'
 import S13Settlement from './screens/S13Settlement.tsx'
-import L3Venue from './screens/L3Venue.tsx'
 import S12Entry from './screens/S12Entry.tsx'
 import S0Join from './screens/S0Join.tsx'
 import S1Start from './screens/S1Start.tsx'
@@ -156,26 +153,6 @@ export const lightUiRoutes = [
         <S13Settlement />
       </ManagerOnly>
     } />,
-  <Route
-    key="ui-venue"
-    path="/ui/venue"
-    element={
-      // 게이트가 없어서 관객이 알림 한 줄로 남의 공연장 운영 화면을 열었습니다 —
-      // 거절하기·공개 내리기·조건 수정이 다 있는 화면입니다
-      <AllowedOnly need="venue" title="공연장" what="공연장 운영">
-        <L3Venue />
-      </AllowedOnly>
-    }
-  />,
-  <Route
-    key="ui-venue-payout"
-    path="/ui/venue/payout"
-    element={
-      <AllowedOnly need="venue" title="정산" what="공연장 정산">
-        <S31VenuePayout />
-      </AllowedOnly>
-    }
-  />,
   // 밴디 운영자용 — 게이트를 달지 않았습니다. 가짜 자물쇠를 달면 막아 둔
   // 줄 알게 되고, 진짜로 막는 것은 서버가 붙을 때입니다
   <Route key="ui-club-profile" path="/ui/console/profile" element={<S34ClubProfile />} />,

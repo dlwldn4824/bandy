@@ -219,7 +219,6 @@ export async function claimClub(req: { clubName: string; school: string }): Prom
   if (!hasAuthToken()) {
     // 서버가 없으면 이 기기에만. 다른 기기에서는 안 보입니다.
     const membership: Membership = {
-      kind: 'club',
       clubId: req.clubName,
       clubName: req.clubName,
       role: 'manager',
@@ -263,7 +262,6 @@ export function approveClubJoin(): Membership | null {
 
   const req = current
   const membership: Membership = {
-    kind: 'club',
     clubId: req.clubId ?? req.clubName,
     clubName: req.clubName,
     role: 'member',

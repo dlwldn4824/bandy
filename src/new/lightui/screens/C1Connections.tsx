@@ -36,10 +36,14 @@ import './C1Connections.css'
 const C1Connections = () => {
   const navigate = useNavigate()
   const { membership } = useMembership()
-  /** 교류는 동아리가 맺습니다 — 보고 있는 내 동아리의 운영진일 때만 열립니다 */
-  const seat =
-    membership?.kind === 'club' && membership.role === 'manager' ? membership : null
-  const owner = membership?.kind === 'club' ? membership.clubName : ''
+  /*
+    교류는 동아리가 맺습니다 — 보고 있는 내 동아리의 운영진일 때만 열립니다.
+
+    `kind === 'club'` 을 보던 줄이 있었는데, 공연장이라는 사람 종류가
+    없어지면서 같이 지웠습니다. 이제 소속은 동아리뿐입니다.
+  */
+  const seat = membership?.role === 'manager' ? membership : null
+  const owner = membership?.clubName ?? ''
   const exchange = useExchange(seat?.clubId)
   const { pendingReceived, pendingSent, declinedSent, partners, markSeen } = exchange
 

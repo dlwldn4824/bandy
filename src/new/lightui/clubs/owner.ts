@@ -16,20 +16,12 @@ import { DEMO } from '../demo.ts'
 
 /** 적어 둔 목이 누구 것인지 */
 const DEMO_CLUB_ID = 'melodic'
-const DEMO_VENUE = '라디오가가'
 
 /** 지금 보고 있는 사람이 그 동아리 사람인가 */
 export function useIsDemoClub() {
   const { membership } = useMembership()
   if (!DEMO) return false
-  return membership?.kind !== 'venue' && (membership?.clubId ?? DEMO_CLUB_ID) === DEMO_CLUB_ID
-}
-
-export function useIsDemoVenue() {
-  const { membership } = useMembership()
-  if (!DEMO) return false
-  if (membership?.kind !== 'venue') return true
-  return membership.clubName === DEMO_VENUE
+  return (membership?.clubId ?? DEMO_CLUB_ID) === DEMO_CLUB_ID
 }
 
 /** 갓 만든 동아리가 보게 되는 말 */
@@ -46,12 +38,6 @@ export const freshClub = {
   joins: '아직 들어온 신청이 없어요.',
   // 다른 화면으로 가라고 하지 않습니다 — 아래 「부원 부르기」 가 그 자리에 있습니다
   joinsBody: '참여 코드를 동아리 단톡에 올리면 신청이 들어옵니다.',
-}
-
-/** 갓 등록한 공연장이 보게 되는 말 */
-export const freshVenue = {
-  title: '아직 올린 날이 없어요',
-  body: '비어 있는 날을 공개하면 동아리가 지원합니다.',
 }
 
 /**

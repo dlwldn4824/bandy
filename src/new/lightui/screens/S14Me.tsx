@@ -52,17 +52,18 @@ const MODES: ThemeMode[] = ['system', 'light', 'dark']
 /**
  * 설정 줄이 어디로 가는지.
  *
- * 전에는 「알림 설정」 만 목적지가 있고 나머지 셋은 눌러도 아무 일이
- * 없었습니다. 그중 「공연장으로 등록하기」 가 특히 아팠습니다 — 공연장
- * 화면으로 가는 의도된 길이 **가입 첫 화면에서 공연장을 고르는 것 하나뿐**
- * 이라, 나중에 공연장이 된 사람은 들어갈 데가 없었습니다.
+ * 전에는 「알림 설정」 만 목적지가 있고 나머지는 눌러도 아무 일이
+ * 없었습니다.
+ *
+ * 「공연장으로 등록하기」 도 여기 있었습니다. 공연장이라는 **사람 종류**를
+ * 없애면서 같이 뺐습니다 — 공연장은 공연이 열리는 장소이지 가입하는
+ * 사람이 아닙니다.
  *
  * 갈 데가 아직 없는 줄은 「준비 중」 이라고 말합니다. 눌러도 아무 일이
  * 없으면 고장으로 읽힙니다.
  */
 const SETTING_TO: Record<string, string> = {
   '알림 설정': P.notifications,
-  '공연장으로 등록하기': P.onboarding('venue'),
   /**
    * 한 줄이 두 사람 것이었습니다.
    *
@@ -98,8 +99,7 @@ const S14Me = () => {
   const { mode, resolved, setMode } = useTheme()
   const { role, isManager } = useRole()
   const { membership, memberships, inClub, setMembership, switchMembership } = useMembership()
-  // 동아리만. 공연장 소속은 이 줄이 다루는 것이 아닙니다
-  const myClubs = memberships.filter((m) => m.kind === 'club')
+  const myClubs = memberships
   const [leaveOpen, setLeaveOpen] = useState(false)
   // 마지막 운영진이 그냥 나가면 공연도 못 올리고 정산도 못 받는 동아리가 남습니다
   const { members, alone, handOverAndLeave } = useMembers()

@@ -34,7 +34,7 @@ const S27JoinRequests = () => {
   const { pending, done, accept, reject, mineId } = useJoinInbox()
   const { add } = useMembers()
   const { membership } = useMembership()
-  const club = membership?.kind === 'club' && membership.role === 'manager' ? membership : null
+  const club = membership?.role === 'manager' ? membership : null
   /** 부를 때 잡아 둔 자리 — 운영진으로 불렀으면 'manager' 입니다 */
   const { role: invitedAs } = useInviteRole(club?.clubId ?? '')
   const [ask, setAsk] = useState<{ r: JoinRequest; to: 'accept' | 'reject' } | null>(null)
