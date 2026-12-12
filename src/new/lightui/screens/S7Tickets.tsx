@@ -8,6 +8,7 @@ import { myTickets as t } from '../../mocks/bandyLight.ts'
 import { useTicketStates, COPY } from '../pay/ticketState.ts'
 import { useMyReservations } from '../tickets/reservations.ts'
 import { whenText, isToday } from '../shows/myTickets.ts'
+import { usePublicShows } from '../shows/publicShows.ts'
 import { useMyCrewShows } from '../shows/crew.ts'
 import { isDemoUser } from '../clubs/owner.ts'
 import '../shows/crew.css'
@@ -83,8 +84,21 @@ const S7Tickets = () => {
   const { load: crew } = useMyCrewShows()
   const crewShows = crew.state === 'ready' ? crew.shows : []
 
+  /*
+    포스터는 예매 문서에 없고 공연 문서에 있습니다.
+
+    그래서 티켓 목록의 포스터 자리가 늘 빈 네모였습니다. 어느 공연인지는
+    제목으로만 알 수 있었고, 같은 동아리 공연이 둘이면 그마저 헷갈렸습니다.
+    공연 목록을 한 번 받아 공연 id 로 포스터를 찾습니다 — 둘러보기가 이미
+    부르는 길이라 새로 물어볼 것이 없습니다.
+  */
+  const feed = usePublicShows()
+  const posterOf = (eventId: string) =>
+    feed.shows.find((s) => s.id === eventId)?.poster || undefined
+
   const real: Row[] = mine.map((r) => ({
     id: r.eventId,
+    thumb: posterOf(r.eventId),
     tab:
       r.payState === 'cancelled'
         ? 'cancelled'

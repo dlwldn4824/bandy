@@ -40,6 +40,7 @@ const ReportMenu = ({
   targetId,
   targetName,
   kind,
+  blockId,
   /** 글 옆에 붙을 때는 작게 */
   compact,
   /** 밖에서 열 때 — ⋯ 메뉴 안의 「신고하기」 처럼 버튼이 따로 있는 자리 */
@@ -49,6 +50,17 @@ const ReportMenu = ({
   targetId: string
   targetName: string
   kind: ReportKind
+  /**
+   * 차단할 **사람**의 id. 신고는 글(`targetId`)에 하고 차단은 사람에게 합니다.
+   *
+   * 둘을 한 값으로 쓰고 있었습니다. 방명록에서는 `targetId` 가 글 id 라서
+   * 「차단」 을 눌러도 글 id 가 차단 목록에 들어갔고, 목록은 글쓴이 id 로
+   * 거르니 그 사람 글이 하나도 안 빠졌습니다. 차단했다고 하고 그대로
+   * 보이는 것이었습니다.
+   *
+   * 안 주면 `targetId` 를 씁니다 (대화 상대·동아리처럼 둘이 같은 자리).
+   */
+  blockId?: string
   compact?: boolean
   openedFromOutside?: boolean
   onOutsideClose?: () => void
@@ -65,7 +77,8 @@ const ReportMenu = ({
   const [sending, setSending] = useState(false)
   const [failed, setFailed] = useState('')
 
-  const already = isBlocked(targetId)
+  const who = blockId ?? targetId
+  const already = isBlocked(who)
   // 이미 보낸 신고를 또 보내게 두면, 사람은 반응이 없다고 생각하고 같은
   // 것을 계속 누릅니다. 보냈다는 것을 먼저 말해 줍니다.
   const reportedBefore = hasReported(targetId)
@@ -133,7 +146,7 @@ const ReportMenu = ({
                 type="button"
                 className="reportmenu__row reportmenu__row--danger"
                 onClick={() => {
-                  blockUser(targetId, targetName)
+                  blockUser(who, targetName)
                   setPhase('blocked')
                 }}
               >
@@ -198,7 +211,7 @@ const ReportMenu = ({
               variant="ghost"
               block
               onClick={() => {
-                blockUser(targetId, targetName)
+                blockUser(who, targetName)
                 setPhase('blocked')
               }}
             >
@@ -223,7 +236,7 @@ const ReportMenu = ({
               variant="ghost"
               block
               onClick={() => {
-                blockUser(targetId, targetName)
+                blockUser(who, targetName)
                 setPhase('blocked')
               }}
             >

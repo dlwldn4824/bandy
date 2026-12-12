@@ -137,6 +137,7 @@ const P6Guestbook = () => {
                     compact
                     kind="guestbook"
                     targetId={entry.id}
+                    blockId={entry.authorId}
                     targetName={entry.name}
                   />
                 </div>

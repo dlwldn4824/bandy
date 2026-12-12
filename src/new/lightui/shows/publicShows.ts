@@ -90,6 +90,18 @@ export function thisWeek(shows: PublicShow[], now = Date.now()): PublicShow[] {
   return shows.filter((s) => s.startsAt >= now - 12 * 60 * 60 * 1000 && s.startsAt <= end)
 }
 
+/**
+ * 아직 안 끝난 공연을 가까운 날 순으로.
+ *
+ * 홈이 「이번 주」 만 보고 있어서, 공연이 2주 뒤에 있으면 올라와 있는데도
+ * 「없어요」 였습니다. 이번 주가 비면 이 목록의 앞쪽을 대신 보여 줍니다.
+ */
+export function upcoming(shows: PublicShow[], now = Date.now()): PublicShow[] {
+  return shows
+    .filter((s) => s.startsAt >= now - 12 * 60 * 60 * 1000)
+    .sort((a, b) => a.startsAt - b.startsAt)
+}
+
 /** '12/26' 꼴로 */
 export function shortDate(ms: number): string {
   if (!ms) return ''

@@ -13,7 +13,7 @@ import CalendarPanel from '../browse/CalendarPanel.tsx'
 import { P } from '../paths.ts'
 import { useLikes } from '../likes.ts'
 import { weekShows, nearby } from '../../mocks/bandyLight.ts'
-import { usePublicShows, thisWeek, shortDate } from '../shows/publicShows.ts'
+import { usePublicShows, thisWeek, upcoming, shortDate } from '../shows/publicShows.ts'
 import { DEMO } from '../demo.ts'
 import './L1Home.css'
 
@@ -43,7 +43,14 @@ const L1Home = () => {
    * 없어요」 였습니다. 서버의 `list` 는 진작 전체를 주고 있었습니다.
    */
   const feed = usePublicShows()
-  const live = thisWeek(feed.shows).map((s) => ({
+  /*
+    이번 주에 공연이 있으면 그것을, 없으면 가장 가까운 공연 다섯을 보여
+    줍니다. 「이번 주엔 없어요」 로 끝내면 2주 뒤 공연이 올라와 있어도
+    홈이 비어 보였습니다. 제목도 같이 바뀝니다 (아래 `soon`).
+  */
+  const week = thisWeek(feed.shows)
+  const soon = week.length === 0
+  const live = (soon ? upcoming(feed.shows).slice(0, 5) : week).map((s) => ({
     id: s.id,
     genre: s.clubName,
     title: s.title,
@@ -145,7 +152,7 @@ const L1Home = () => {
 
           {/* 이번 주만 보여 주면 다음 달 공연을 찾을 곳이 없습니다 */}
           <SectionHeader
-            title="이번 주 열리는 행사"
+            title={!DEMO && soon && live.length > 0 ? '곧 열리는 공연' : '이번 주 공연'}
             aside="달력으로"
             onAside={() => goView('calendar')}
           />
@@ -161,8 +168,8 @@ const L1Home = () => {
                   : feed.state === 'failed'
                     ? '공연을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'
                     : feed.shows.length > 0
-                      ? '이번 주엔 열리는 공연이 없어요. 달력에서 다음 공연을 볼 수 있어요.'
-                      : '이번 주엔 열리는 공연이 없어요.'}
+                      ? '예정된 공연이 없어요. 지난 공연은 달력에서 볼 수 있어요.'
+                      : '아직 올라온 공연이 없어요.'}
               </p>
             )}
             {shows.map((show) => (

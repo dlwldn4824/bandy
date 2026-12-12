@@ -4,7 +4,7 @@ import Logo from '../components/Logo.tsx'
 import Icon from '../components/Icon.tsx'
 import { P } from '../paths.ts'
 import { joinSides } from '../../mocks/auth.ts'
-import { rememberSide } from '../auth/side.ts'
+import { forgetSide, rememberSide } from '../auth/side.ts'
 import './S0Join.css'
 
 /**
@@ -66,10 +66,32 @@ const S0Join = () => {
           </div>
 
           <div className="s0__gap-18" />
-          {/* 고르기 전에도 공연은 둘러볼 수 있어야 합니다 */}
-          <button type="button" className="s0__browse" onClick={() => navigate(P.home)}>
-            그냥 둘러볼게요
-          </button>
+          {/*
+            이미 가입한 사람이 갈 곳이 없었습니다. 로그아웃했다가 돌아오면
+            「어느 쪽으로 시작할까요」 를 다시 골라야 했고, 고른 쪽이 전과
+            다르면 온보딩이 또 떴습니다. 고르지 않고 바로 로그인으로 갑니다.
+            적어 둔 쪽은 지웁니다. 남아 있으면 로그인한 뒤 그쪽 가입 길로
+            끌려갑니다.
+          */}
+          <div className="s0__foot">
+            <button
+              type="button"
+              className="s0__browse"
+              onClick={() => {
+                forgetSide()
+                navigate(P.start())
+              }}
+            >
+              이미 계정이 있어요
+            </button>
+            <span className="s0__dot" aria-hidden>
+              ·
+            </span>
+            {/* 고르기 전에도 공연은 둘러볼 수 있어야 합니다 */}
+            <button type="button" className="s0__browse" onClick={() => navigate(P.home)}>
+              그냥 둘러볼게요
+            </button>
+          </div>
 
           <div className="s0__gap-26" />
         </div>
