@@ -93,9 +93,12 @@ const D2Book = () => {
 
   const ticketTotal = tickets * unitPrice
   const addonTotal = offered.reduce((sum, a) => sum + a.price * (addons[a.id] ?? 0), 0)
-  // 공짜 공연에는 수수료를 안 붙입니다 — 0원짜리에 수수료만 받는 꼴이 됩니다
-  const fee = unitPrice > 0 ? tickets * booking.feePerTicket : 0
-  const total = ticketTotal + addonTotal + fee
+  /*
+    예매 수수료는 받지 않습니다. 시안의 「장당 500원」 을 여기서만 더하고 있어서,
+    이 화면은 5,500원을 보내라고 하고 티켓 · 입금 관리 · 자동 확인은 5,000원을
+    기다렸습니다. 서버에 수수료 칸이 생기기 전에는 어느 화면도 더하지 않습니다.
+  */
+  const total = ticketTotal + addonTotal
 
   /*
     머리글도 **그 공연 것**을 씁니다.
@@ -244,7 +247,6 @@ const D2Book = () => {
                   k: `${a.name}${(addons[a.id] ?? 0) > 1 ? ` ×${addons[a.id]}` : ''}`,
                   v: won(a.price * (addons[a.id] ?? 0)),
                 })),
-              { k: '예매 수수료', v: won(fee) },
               { k: '결제 금액', v: won(total), total: true, accent: true, divider: true },
             ]}
           />

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { callEvents } from '../auth/bandyApi.ts'
 import { getSession } from '../auth/kakao.ts'
 import { usePublicShow } from './publicShow.ts'
-import { booking } from '../../mocks/bandyLight.ts'
 
 /**
  * 입금 화면이 보여 줄 값 — **방금 잡은 자리 하나**.
@@ -115,9 +114,9 @@ export function useThisReservation(showId: string, passed?: Booked): DepositView
   }
 
   const unit = load.state === 'found' ? load.sale.price : 0
-  // 공짜 공연에는 수수료를 안 붙입니다 — 0원짜리에 수수료만 받는 꼴이 됩니다
-  const fee = unit > 0 ? found.headcount * booking.feePerTicket : 0
-  const amountValue = found.headcount * unit + fee
+  // 티켓값만입니다. 티켓의 입금할 곳 · 입금 관리 · 자동 확인과 같은 금액이어야
+  // 보낸 돈이 「금액이 다름」 으로 빠지지 않습니다
+  const amountValue = found.headcount * unit
   const title = found.eventTitle || (load.state === 'found' ? load.show.title : '')
 
   return {
