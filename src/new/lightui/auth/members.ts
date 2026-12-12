@@ -88,11 +88,14 @@ interface ServerMember {
   role: 'manager' | 'member'
   joined: string
   me?: boolean
+  title?: string
 }
 
 let serverRows: ClubMember[] | null = null
 let serverSnapshot: ClubMember[] | null = serverRows
 let askedFor = ''
+/** 마지막으로 읽은 때 — 화면을 열 때마다 묻되, 연달아 두 번은 안 묻습니다 */
+let askedAt = 0
 const serverListeners = new Set<() => void>()
 
 function publishServer(rows: ClubMember[] | null) {
@@ -108,8 +111,19 @@ function subscribeServer(fn: () => void) {
   }
 }
 
+/**
+ * 신청을 받아 준 뒤에 부릅니다.
+ *
+ * 받자마자 명단을 읽으면 서버가 부원을 적기 전이라 옛 명단이 왔고, 그 뒤로는
+ * 다시 읽지 않아서 받은 사람이 「부원」 화면에 안 보였습니다.
+ */
+export function refreshMembers() {
+  if (askedFor) void hydrateMembers(askedFor)
+}
+
 async function hydrateMembers(clubId: string) {
   if (!clubId || !hasAuthToken()) return
+  askedAt = Date.now()
   try {
     const data = await callJoins<{ members: ServerMember[] }>('members', { clubId })
     publishServer(
@@ -121,6 +135,7 @@ async function hydrateMembers(clubId: string) {
         role: m.role,
         joined: m.joined || '',
         ...(m.me ? { me: true } : {}),
+        ...(m.title ? { title: m.title } : {}),
       })),
     )
   } catch (e) {
@@ -167,7 +182,12 @@ export function useMembers() {
   useEffect(() => {
     if (!clubId) return
     if (askedFor !== clubId) {
+      // 다른 동아리의 명단을 잠깐이라도 이 동아리 것처럼 보여 주지 않습니다
+      if (askedFor) publishServer(null)
       askedFor = clubId
+      void hydrateMembers(clubId)
+    } else if (Date.now() - askedAt > 3000) {
+      // 화면을 열 때마다 다시 읽습니다. 방금 받은 사람이 바로 보여야 합니다
       void hydrateMembers(clubId)
     }
     const onVisible = () => {
@@ -206,6 +226,28 @@ export function useMembers() {
     managers,
     /** 운영진이 한 명뿐이면 그 사람이 사라질 때 동아리가 잠깁니다 */
     alone: managers.length === 1,
+
+    /** 직책을 적습니다 — 비워 보내면 지워집니다. 권한은 안 바뀝니다 */
+    setTitle(id: string, title: string) {
+      const next = title.trim().slice(0, 12)
+      if (onServer) {
+        publishServer(
+          members.map((m) => (m.id === id ? { ...m, title: next || undefined } : m)),
+        )
+        const send = async () => {
+          try {
+            await callJoins('set-title', { clubId, userId: id, title: next })
+          } catch (e) {
+            if (!(e instanceof NoServerError)) console.warn('[members] 직책 반영 실패', e)
+          }
+          await hydrateMembers(clubId)
+        }
+        void send()
+        return
+      }
+      current = current.map((m) => (m.id === id ? { ...m, title: next || undefined } : m))
+      publish()
+    },
 
     promote(id: string) {
       if (onServer) {

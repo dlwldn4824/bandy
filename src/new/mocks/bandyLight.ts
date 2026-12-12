@@ -1364,6 +1364,8 @@ export interface ClubMember {
   joined: string
   /** 나 자신인지 — 내 권한은 내가 못 올립니다 */
   me?: boolean
+  /** 직책 — 「회장」 「총무」. 권한과는 상관없이 명단에 표시되는 말입니다 */
+  title?: string
 }
 
 /** MOCK: 실제로는 동아리 멤버 문서를 읽습니다 */

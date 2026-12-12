@@ -34,7 +34,9 @@ import './S26Members.css'
  */
 const S26Members = () => {
   const navigate = useNavigate()
-  const { members, managers, alone, promote, demote, handOverSeat } = useMembers()
+  const { members, managers, alone, promote, demote, handOverSeat, setTitle } = useMembers()
+  /** 직책을 적는 시트 — 누구 것인지와 적고 있는 글 */
+  const [titling, setTitling] = useState<{ m: ClubMember; text: string } | null>(null)
   const { pending } = useJoinInbox()
   const { membership, setMembership } = useMembership()
   /** 확인 시트에 올려 둔 사람. 올릴 건지 내릴 건지도 같이 */
@@ -84,7 +86,11 @@ const S26Members = () => {
             {m.me && <span className="s26__me">나</span>}
           </>
         }
-        sub={`${m.sub} · ${m.joined}`}
+        sub={`${m.title ? `${m.title} · ` : ''}${m.sub} · ${m.joined}`}
+        // 이름 쪽을 누르면 직책을 적습니다 (운영진만)
+        {...(club
+          ? { onClick: () => setTitling({ m, text: m.title ?? '' }), slotInteractive: true }
+          : {})}
         slot={
           blocked ? (
             <span className="s26__locked">{t.lastManager}</span>
@@ -229,6 +235,51 @@ const S26Members = () => {
             }}
           >
             {ask?.to === 'manager' ? '올리기' : '내리기'}
+          </Button>
+        </div>
+      </Sheet>
+      {/* 직책 — 권한과는 따로, 명단에 같이 표시되는 말 */}
+      <Sheet
+        open={titling !== null}
+        title={titling ? `${titling.m.name} 님의 직책` : ''}
+        onClose={() => setTitling(null)}
+      >
+        <p className="lui-menu__note">
+          회장 · 총무처럼 동아리에서 부르는 직책을 적으세요. 명단에 같이 표시됩니다. 운영진
+          권한과는 상관없고, 비워 두시면 지워집니다.
+        </p>
+        <input
+          className="lui-input"
+          value={titling?.text ?? ''}
+          onChange={(e) =>
+            setTitling((now) => (now ? { ...now, text: e.target.value.slice(0, 12) } : now))
+          }
+          placeholder="예) 회장"
+          maxLength={12}
+        />
+        <div className="s26__titles">
+          {['회장', '부회장', '총무'].map((word) => (
+            <button
+              key={word}
+              type="button"
+              className={`s26-title${titling?.text === word ? ' s26-title--on' : ''}`}
+              onClick={() => setTitling((now) => (now ? { ...now, text: word } : now))}
+            >
+              {word}
+            </button>
+          ))}
+        </div>
+        <div className="s26__ask">
+          <Button variant="ghost" onClick={() => setTitling(null)}>
+            그대로 두기
+          </Button>
+          <Button
+            onClick={() => {
+              if (titling) setTitle(titling.m.id, titling.text)
+              setTitling(null)
+            }}
+          >
+            저장
           </Button>
         </div>
       </Sheet>

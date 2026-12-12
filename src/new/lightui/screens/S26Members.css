@@ -127,3 +127,11 @@
   background: var(--lui-ink);
   box-shadow: inset 0 0 0 4px var(--lui-card);
 }
+
+/* 직책 — 자주 쓰는 말은 눌러서 채웁니다 */
+.s26__titles { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0 4px; }
+.s26-title {
+  padding: 8px 12px; border: 1px solid var(--lui-field-line); border-radius: 999px;
+  background: var(--lui-field); font-size: 12.5px; font-weight: 600; color: var(--lui-sub);
+}
+.s26-title--on { border-color: var(--lui-accent); color: var(--lui-accent); background: var(--lui-box); }

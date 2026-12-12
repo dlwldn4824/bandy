@@ -5,6 +5,7 @@ import { useIsDemoClub } from '../clubs/owner.ts'
 import { useMembership } from './membership.ts'
 import { callJoins, hasAuthToken, NoServerError } from './bandyApi.ts'
 import { refreshManagedJoins } from './managedJoins.ts'
+import { refreshMembers } from './members.ts'
 
 /**
  * 들어온 신청함 — 우리 동아리로 들어온 참여 신청.
@@ -205,6 +206,8 @@ export function useJoinInbox() {
         await hydrateInbox(clubId)
         // 처리한 신청이 알림에 남지 않게 합니다
         refreshManagedJoins()
+        // 받은 사람이 명단에 바로 보이게 — 서버가 부원을 적은 뒤에 읽습니다
+        if (state === 'approved') refreshMembers()
       } catch (e) {
         if (e instanceof NoServerError) return
         console.warn('[joinInbox] 서버 반영 실패', e)

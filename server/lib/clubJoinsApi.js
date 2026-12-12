@@ -120,6 +120,8 @@ const USER_ACTIONS = new Set([
   'decide',
   'members',
   'set-role',
+  // 직책(회장 · 총무 …) 적기 — 권한은 안 바뀝니다
+  'set-title',
   // 부원·운영진 초대 — 부원 코드는 여러 번, 운영진 코드는 한 번
   'invite',
   // 받은 코드가 어느 동아리 것인지 찾습니다
@@ -286,6 +288,8 @@ function serializeMember(data = {}) {
     name: data.name || '',
     sub: data.school || '',
     role: data.role === 'manager' ? 'manager' : 'member',
+    /** 직책 — 「회장」 「총무」 처럼 동아리가 적는 말. 권한과는 상관없습니다 */
+    title: data.title || '',
     joined: when ? `${when.getFullYear()}.${String(when.getMonth() + 1).padStart(2, '0')}` : '',
   }
 }
@@ -782,6 +786,30 @@ async function handleSetRole(db, body, uid) {
 
   await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, userId)).update({ role })
   return { status: 200, json: { ok: true } }
+}
+
+/**
+ * 직책 적기 — 「회장」 「부회장」 「총무」.
+ *
+ * 권한과는 따로입니다. 운영진이냐 부원이냐는 `role` 이 정하고, 이것은 명단에
+ * 같이 표시되는 말일 뿐입니다. 운영진만 적을 수 있고, 비워 보내면 지워집니다.
+ */
+const TITLE_MAX = 12
+
+async function handleSetTitle(db, body, uid) {
+  const clubId = normalizeText(body.clubId, 80)
+  const userId = normalizeText(body.userId, 120)
+  if (!clubId || !userId) return { status: 400, json: { ok: false, error: 'invalid_input' } }
+
+  const denied = await requireManager(db, clubId, uid)
+  if (denied) return denied
+
+  const target = await readMember(db, clubId, userId)
+  if (!target) return { status: 404, json: { ok: false, error: 'member_not_found' } }
+
+  const title = normalizeText(body.title, TITLE_MAX)
+  await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, userId)).update({ title })
+  return { status: 200, json: { ok: true, title } }
 }
 
 async function handleHandOverAndLeave(db, body, uid) {
@@ -1875,6 +1903,9 @@ export async function handleClubJoinsRequest(req, res) {
         break
       case 'set-role':
         result = await handleSetRole(db, body, uid)
+        break
+      case 'set-title':
+        result = await handleSetTitle(db, body, uid)
         break
       case 'hand-over-and-leave':
         result = await handleHandOverAndLeave(db, body, uid)

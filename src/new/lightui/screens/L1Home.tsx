@@ -1,5 +1,6 @@
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useNoticeFeed } from '../notifications/feed.ts'
+import OtherClubJoins from '../auth/OtherClubJoins.tsx'
 import Phone from '../components/Phone.tsx'
 import TabBar from '../components/TabBar.tsx'
 import SectionHeader from '../components/SectionHeader.tsx'
@@ -157,6 +158,9 @@ const L1Home = () => {
         <div className="l1">
           {head}
           {switcher}
+
+          {/* 참여 신청이 기다리고 있으면 홈 맨 위에서 알립니다 */}
+          <OtherClubJoins all onOpen={() => navigate(P.joinRequests)} />
 
           {/* 운영진에게만, 할 일이 있을 때만 — 입금 확인과 입장이 홈에서
               세 번 눌러야 나왔습니다 */}

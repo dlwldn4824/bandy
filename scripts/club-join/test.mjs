@@ -289,6 +289,33 @@ for (let i = 0; i < 10; i++) {
   if (i === 9) check('11번째 운영진 (한도 10)', up, 409)
 }
 
+console.log('  ── 직책 (회장 · 총무) ──')
+/**
+ * 직책은 명단에 같이 표시되는 말입니다. 운영진만 적고, 권한은 안 바뀝니다.
+ * 이 시점에 A 는 운영진, B 는 부원입니다.
+ */
+{
+  check('부원이 직책 적기', await call(tokenB, 'set-title', { clubId, userId: B, title: '회장' }), 403)
+  check('쪽지 없이 직책 적기', await call(null, 'set-title', { clubId, userId: B, title: '회장' }), 401)
+  check('없는 사람에게 직책', await call(tokenA, 'set-title', { clubId, userId: 'kakao_nobody', title: '회장' }), 404)
+  check('운영진이 부원에게 직책', await call(tokenA, 'set-title', { clubId, userId: B, title: '  총무  ' }), 200)
+  check('운영진이 자기 직책', await call(tokenA, 'set-title', { clubId, userId: A, title: '회장' }), 200)
+  const roster = (await call(tokenA, 'members', { clubId })).data.members
+  const a = roster.find((m) => m.userId === A)
+  const b = roster.find((m) => m.userId === B)
+  if (a?.title !== '회장' || b?.title !== '총무') { console.log('  ✗ 명단에 직책이 안 보입니다:', a?.title, b?.title); fails++ }
+  else console.log('  명단에 직책이 보임 (앞뒤 빈칸은 뗌)')
+  if (a?.role !== 'manager' || b?.role !== 'member') { console.log('  ✗ 직책을 적었더니 권한이 바뀌었습니다:', a?.role, b?.role); fails++ }
+  else console.log('  권한은 그대로')
+  const long = await call(tokenA, 'set-title', { clubId, userId: B, title: '아주아주아주아주아주아주긴직책이름' })
+  if ((long.data.title || '').length > 12) { console.log('  ✗ 열두 자를 넘겼습니다:', long.data.title); fails++ }
+  else console.log('  열두 자까지만')
+  check('비워 보내면 지워짐', await call(tokenA, 'set-title', { clubId, userId: B, title: '' }), 200)
+  const after = (await call(tokenA, 'members', { clubId })).data.members.find((m) => m.userId === B)
+  if (after?.title !== '') { console.log('  ✗ 직책이 안 지워졌습니다:', after?.title); fails++ }
+  else console.log('  지워짐')
+}
+
 console.log('\n── 8. 이미 부원인데 또 신청 ──')
 const again = check('create(A) 다시', await call(tokenA, 'create', { kind: 'join', clubId, clubName: '테스트동아리', school: '테스트대' }), 200)
 console.log('  alreadyMember:', again.data.alreadyMember)
