@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import TabBar from '../components/TabBar.tsx'
@@ -80,8 +79,12 @@ const L1Home = () => {
               ? '지도에서 어디서 열리는지 볼 수 있어요.'
               : '아직 등록된 공연이 없어요.',
       }
-  // 레이더 스윕이 끝나면 아래 줄의 숫자가 올라갑니다
-  const [counted, setCounted] = useState(false)
+  /*
+    숫자는 공연 목록을 받는 대로 올립니다. 전에는 레이더가 한 바퀴 다 돌 때까지
+    기다렸다가 올려서, 이미 아는 숫자를 몇 초 뒤에야 보여 줬습니다. 레이더는
+    그대로 돌고, 정보는 먼저 나옵니다.
+  */
+  const counted = DEMO || feed.state !== 'loading'
   const { isLiked, toggleLike } = useLikes()
   const [params, setParams] = useSearchParams()
 
@@ -217,7 +220,7 @@ const L1Home = () => {
           <SectionHeader title="내 주변" aside="지도로 보기" onAside={() => goView('map')} />
 
           <div className="lui-card l1__map">
-            <RadarMap className="l1__map-canvas" pins={near.shows > 0} onDone={() => setCounted(true)} />
+            <RadarMap className="l1__map-canvas" pins={near.shows > 0} />
             <ListRow
               className="l1__map-row"
               title={

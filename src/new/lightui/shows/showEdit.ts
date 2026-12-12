@@ -29,8 +29,10 @@ export interface ShowDraft {
   /** 입력 칸의 값이라 글자입니다. 비운 것과 0원이 다릅니다 */
   price: string
   capacity: string
-  /** 공연 소개 · 셋리스트. 줄바꿈으로 적습니다 (2000자) */
+  /** 공연 소개. 줄바꿈으로 적습니다 (2000자) */
   description: string
+  /** 셋리스트 — 한 줄에 한 곡 (3000자) */
+  setlist: string
   /** 올라간 포스터 주소. 없으면 빈 값 */
   poster: string
 }
@@ -60,6 +62,7 @@ interface ServerEvent {
   price?: number
   capacity?: number
   description?: string
+  setlist?: string
   poster?: string
   category?: string
   tags?: string[]
@@ -113,6 +116,7 @@ export function useShowEdit(eventId: string): EditLoad {
             price: e.price ? String(e.price) : '',
             capacity: e.capacity ? String(e.capacity) : '',
             description: e.description || '',
+            setlist: e.setlist || '',
             poster: e.poster || '',
           },
           keep: {
@@ -152,6 +156,7 @@ export async function saveShow(eventId: string, draft: ShowDraft, keep: ShowKeep
     price: numberOf(draft.price),
     capacity: numberOf(draft.capacity),
     description: draft.description.slice(0, 2000),
+    setlist: draft.setlist.slice(0, 3000),
     poster: draft.poster,
   })
   if (!data.event) throw new Error('no_event')

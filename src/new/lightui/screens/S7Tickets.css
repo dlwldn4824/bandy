@@ -32,3 +32,5 @@
 
 /* 서버에 못 물어본 때 */
 .s7__offline { font-size: 12px; line-height: 1.6; color: var(--lui-sub); margin: 0; }
+
+.s7-item__row--tap { cursor: pointer; }

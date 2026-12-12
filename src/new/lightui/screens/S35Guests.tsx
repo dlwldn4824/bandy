@@ -52,6 +52,16 @@ const S35Guests = () => {
   const clubId = mine?.clubId || getMembership()?.clubId || ''
   const { load, reload } = useClubReservations(clubId, showId)
   const needPay = load.state === 'ready' ? load.rows.filter((r) => needsPay(r.payState)).length : 0
+  /** 다른 동아리에서 온 관객 — 동아리별 사람 수. 취소한 예매는 세지 않습니다 */
+  const fromClubs = (() => {
+    if (load.state !== 'ready') return []
+    const by = new Map<string, number>()
+    for (const r of load.rows) {
+      if (!r.sourceClubName || r.payState === 'cancelled') continue
+      by.set(r.sourceClubName, (by.get(r.sourceClubName) ?? 0) + (r.headcount || 1))
+    }
+    return [...by.entries()].map(([name, people]) => ({ name, people })).sort((a, b) => b.people - a.people)
+  })()
 
   return (
     <Phone>
@@ -114,6 +124,33 @@ const S35Guests = () => {
               >
                 {needPay > 0 ? `입금 확인하러 가기 · ${needPay}건` : '입금 관리'}
               </Button>
+
+              {/*
+                어느 동아리에서 왔는지. 예매할 때 그 사람이 든 동아리를 적어
+                두는데 어느 화면에도 안 나왔습니다.
+              */}
+              <div className="s35__gap-26" />
+              <SectionHeader
+                title="다른 동아리에서 온 관객"
+                aside={fromClubs.length > 0 ? `${fromClubs.length}곳` : undefined}
+              />
+              <div className="lui-card" style={{ padding: 16 }}>
+                {fromClubs.length === 0 ? (
+                  <p className="s35__from-none">
+                    아직 없습니다. 다른 동아리 부원이 로그인한 상태로 예매하면 어느 동아리에서
+                    왔는지 표시됩니다.
+                  </p>
+                ) : (
+                  <ul className="s35__from">
+                    {fromClubs.map((c) => (
+                      <li key={c.name}>
+                        <span>{c.name}</span>
+                        <span className="s35__from-n">{c.people}명</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
 
               <div className="s35__gap-26" />
               <SectionHeader

@@ -19,7 +19,8 @@ import { useReservation } from '../tickets/reservations.ts'
 import CancelBookingSheet from '../tickets/CancelBookingSheet.tsx'
 import { usePublicShow } from '../shows/publicShow.ts'
 import { useMyCrewShows } from '../shows/crew.ts'
-import Setlist, { setlistRows, songCount } from '../shows/Setlist.tsx'
+import Setlist from '../shows/Setlist.tsx'
+import { setlistRows, songCount } from '../shows/setlistRows.ts'
 import PendingNotice from '../tickets/PendingNotice.tsx'
 import { CANCEL_RULES, cancelBlock } from '../tickets/reservations.ts'
 import { isDemoUser } from '../clubs/owner.ts'
@@ -79,7 +80,7 @@ const D4Ticket = () => {
    * 비어 있었습니다.
    */
   const publicShow = usePublicShow(showId)
-  const setlist = publicShow.state === 'found' ? setlistRows(publicShow.sale.description) : []
+  const setlist = publicShow.state === 'found' ? setlistRows(publicShow.sale.setlist) : []
   /**
    * 입금 전인 티켓에는 **보낼 곳을 바로 둡니다.**
    *

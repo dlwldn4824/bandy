@@ -243,6 +243,8 @@ export function serializeClubEvent(id, data = {}) {
     title: data.title || '',
     category: normalizeCategory(data.category),
     description: data.description || '',
+    /** 셋리스트 — 한 줄에 한 곡. 공연 소개(`description`)와 따로 둡니다 */
+    setlist: data.setlist || '',
     startsAt: toMillis(data.startsAt),
     doorsAt: data.doorsAt || '',
     venueName: data.venueName || '',
@@ -312,8 +314,10 @@ export function serializeCrewShow(id, data = {}) {
     /** 공연장 좌표. 모르면 `null` 이고, 지도는 그 공연에 핀을 안 꽂습니다 */
     venueLat: coordOrNull(data.venueLat),
     venueLng: coordOrNull(data.venueLng),
-    /** 공연 소개 · 셋리스트 — 한 줄에 한 곡 */
+    /** 공연 소개 */
     description: data.description || '',
+    /** 셋리스트 — 한 줄에 한 곡 */
+    setlist: data.setlist || '',
     poster: data.poster || '',
     stage: normalizeStage(data.stage),
   }
