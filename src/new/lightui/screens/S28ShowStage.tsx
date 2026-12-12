@@ -112,8 +112,8 @@ const S28ShowStage = () => {
       .catch((e) => {
         if (e instanceof ShowHasReservations) {
           setRemoveFail(
-            `예매가 ${e.count}건 있어 지울 수 없어요. 지우면 그 표가 가리킬 공연이 없어집니다. ` +
-              '공연이 엎어졌다면 아래 「마감」 으로 내려 주세요 — 예매는 더 안 들어오고, 이미 예매한 사람의 표는 그대로 남습니다.',
+            `예매가 ${e.count}건 있어서 지울 수 없어요. ` +
+              '공연이 취소됐으면 아래 「마감」 으로 내려 주세요. 예매는 더 안 들어오고 이미 산 표는 그대로 남아요.',
           )
         } else {
           setRemoveFail('지우지 못했어요. 잠시 뒤 다시 눌러 주세요.')
@@ -221,6 +221,17 @@ const S28ShowStage = () => {
               <div className="s28__gap-22" />
               <p className="s28__locked">{stage === 'today' ? t.lockedToday : t.lockedDone}</p>
               <div className="s28__gap-14" />
+              {/* 공연 날 운영진이 제일 먼저 할 일은 입구에서 사람을 들이는 것입니다.
+                  QR 읽는 화면이 마이 > 운영 안에만 있어서, 공연을 보고 있다가
+                  거기까지 돌아 나가야 했습니다 */}
+              {stage === 'today' && (
+                <>
+                  <Button block onClick={() => navigate(P.entry)}>
+                    입장 받기 · QR 읽기
+                  </Button>
+                  <div className="s28__gap-12" />
+                </>
+              )}
               <Button
                 variant="ghost"
                 block
@@ -277,6 +288,16 @@ const S28ShowStage = () => {
               <Button variant="ghost" block onClick={() => navigate(P.showGuests(show.id))}>
                 예매자 보기
               </Button>
+              {/* 공연 날이 되기 전에도 어디서 입장을 받는지는 보여야 합니다.
+                  당일에는 위에 큰 버튼으로 따로 있습니다 */}
+              {stage !== 'today' && stage !== 'settling' && (
+                <>
+                  <div className="s28__gap-12" />
+                  <Button variant="ghost" block onClick={() => navigate(P.entry)}>
+                    입장 관리 · 공연 날 QR 읽기
+                  </Button>
+                </>
+              )}
             </>
           )}
 
@@ -376,7 +397,7 @@ const S28ShowStage = () => {
             : ask === 'close'
               ? t.closeBody
               : ask === 'remove'
-                ? '공연이 둘러보기에서 사라지고, 올린 포스터와 남겨진 방명록도 같이 지워집니다. 되돌릴 수 없어요. 예매가 한 건이라도 있으면 지우지 않습니다 — 그 표가 가리킬 공연이 없어지기 때문입니다.'
+                ? '둘러보기에서 사라지고 포스터와 방명록도 같이 지워져요. 되돌릴 수 없어요. 예매가 한 건이라도 있으면 못 지워요.'
                 : t.backBody}
         </p>
         {removeFail && <p className="s28__removefail">{removeFail}</p>}

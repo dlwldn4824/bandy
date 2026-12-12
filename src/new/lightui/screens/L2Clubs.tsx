@@ -40,7 +40,11 @@ interface FollowCard {
   /** 올린 로고. 없으면 첫 글자를 그립니다 */
   logo: string
   sub: string
-  next: { title: string; when: string; venue: string; poster: string } | null
+  /**
+   * 다음 공연. `id` 는 서버 공연에만 있습니다 (적어 둔 데모 카드에는 없습니다).
+   * 있으면 카드가 그 공연으로 바로 갑니다.
+   */
+  next: { id?: string; title: string; when: string; venue: string; poster: string } | null
 }
 
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토']
@@ -127,6 +131,7 @@ const L2Clubs = () => {
       sub: '',
       next: next
         ? {
+            id: next.id,
             title: next.title,
             when: whenLine(next.startsAt),
             venue: next.venueName,
@@ -477,7 +482,11 @@ const L2Clubs = () => {
                       key={club.id}
                       type="button"
                       className="l2-fav"
-                      onClick={() => navigate(P.club(club.id))}
+                      /* 카드는 공연 포스터인데 누르면 동아리로 갔습니다.
+                         보이는 것이 공연이니 공연으로 갑니다 */
+                      onClick={() =>
+                        navigate(club.next?.id ? P.show(club.next.id) : P.club(club.id))
+                      }
                     >
                       <span className="l2-fav__poster">
                         {club.next?.poster ? <img src={club.next.poster} alt="" /> : null}
