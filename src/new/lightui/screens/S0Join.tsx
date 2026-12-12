@@ -33,7 +33,9 @@ const S0Join = () => {
             시작할까요?
           </h1>
           <div className="s0__gap-10" />
-          <p className="s0__lead">나중에 마이에서 바꿀 수 있어요.</p>
+          <p className="s0__lead">
+            고르신 뒤 카카오로 로그인합니다. 나중에 마이에서 바꿀 수 있어요.
+          </p>
 
           <div className="s0__gap-26" />
           <div className="s0__cards">

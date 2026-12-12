@@ -1,6 +1,7 @@
 import { useMyReservations, type Reservation } from '../tickets/reservations.ts'
 import { useRemembered } from '../local/remember.ts'
 import { useRole } from '../auth/role.ts'
+import { useManagedJoins } from '../auth/managedJoins.ts'
 import { getSession } from '../auth/kakao.ts'
 import { notifications as n } from '../../mocks/bandyLight.ts'
 import { DEMO } from '../demo.ts'
@@ -10,9 +11,9 @@ import { P } from '../paths.ts'
  * 알림 목록 — 알림 화면과 홈의 종 아이콘이 같이 씁니다.
  *
  * 알림을 서버에서 받아 오는 길은 아직 없습니다. 그래서 실제로 쓰는 사람의
- * 알림 화면은 늘 비어 있었습니다. 지금은 **내 예매에서 알 수 있는 것**만
- * 알림으로 만듭니다 — 예매가 확정됐는지, 공연이 내일인지, 오늘인지.
- * 지어낸 소식은 없습니다.
+ * 알림 화면은 늘 비어 있었습니다. 지금은 **내 예매에서 알 수 있는 것**
+ * (예매가 확정됐는지, 공연이 내일인지, 오늘인지)과 **내가 운영하는 동아리에
+ * 들어온 참여 신청**을 알림으로 만듭니다. 지어낸 소식은 없습니다.
  *
  * 읽었는지는 기기에 남습니다. 알림 화면을 열었다 나가면 읽은 것으로 칩니다.
  */
@@ -24,6 +25,8 @@ export interface Notice {
   sub: string
   /** 누르면 가는 곳. 갈 곳이 없는 알림도 있습니다 */
   to?: string
+  /** 어느 동아리 일인지 — 누르면 그 동아리로 바꾼 뒤에 갑니다 */
+  clubId?: string
   unread: boolean
 }
 
@@ -118,7 +121,21 @@ export function useNoticeFeed() {
   const mark = (rows: Omit<Notice, 'unread'>[], fresh: boolean): Notice[] =>
     rows.map((i) => ({ ...i, unread: fresh && !read.includes(i.key) }))
 
-  const today = mark(DEMO ? demo(n.today) : noticesFrom(items, Date.now()), true)
+  /*
+    참여 신청 — 받아 주기 전까지 남습니다. 동아리를 둘 운영하면 보고 있지 않은
+    쪽 신청도 여기 표시됩니다.
+  */
+  const waiting = useManagedJoins()
+  const joins: Omit<Notice, 'unread'>[] = waiting.map((w) => ({
+    key: `join:${w.id}`,
+    initial: w.name.slice(0, 1),
+    title: `${w.name}님이 참여를 신청했어요`,
+    sub: `${w.clubName} · 들어온 신청에서 받으실 수 있습니다`,
+    to: P.joinRequests,
+    clubId: w.clubId,
+  }))
+
+  const today = mark(DEMO ? demo(n.today) : [...joins, ...noticesFrom(items, Date.now())], true)
   // 「이번 주」 는 데모에만 있습니다 — 지난 소식을 서버에서 받아 오는 길이 아직 없습니다
   const week = mark(DEMO ? demo(n.thisWeek) : [], false)
   const unread = today.filter((i) => i.unread).map((i) => i.key)

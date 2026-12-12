@@ -57,3 +57,14 @@
   padding-top: 14px;
   word-break: keep-all;
 }
+
+/* 전에 같이 한 공연 — 이름과 언제 */
+.exs__label { display: block; margin: 0 0 7px 2px; font-size: 12px; font-weight: 700; color: var(--lui-sub); }
+.exs__show { display: flex; gap: 8px; padding-bottom: 12px; }
+.exs__field {
+  flex: 1; min-width: 0; padding: 12px 14px;
+  border: 1px solid var(--lui-field-line); border-radius: 12px;
+  background: var(--lui-card); font-size: 13.5px; outline: none;
+}
+.exs__field--when { flex: none; width: 112px; }
+.exs__field::placeholder { color: var(--lui-placeholder); }

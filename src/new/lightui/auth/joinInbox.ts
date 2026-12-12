@@ -4,6 +4,7 @@ import { joinRequests, me, type JoinRequest } from '../../mocks/bandyLight.ts'
 import { useIsDemoClub } from '../clubs/owner.ts'
 import { useMembership } from './membership.ts'
 import { callJoins, hasAuthToken, NoServerError } from './bandyApi.ts'
+import { refreshManagedJoins } from './managedJoins.ts'
 
 /**
  * 들어온 신청함 — 우리 동아리로 들어온 참여 신청.
@@ -202,6 +203,8 @@ export function useJoinInbox() {
           ...(role ? { role } : {}),
         })
         await hydrateInbox(clubId)
+        // 처리한 신청이 알림에 남지 않게 합니다
+        refreshManagedJoins()
       } catch (e) {
         if (e instanceof NoServerError) return
         console.warn('[joinInbox] 서버 반영 실패', e)

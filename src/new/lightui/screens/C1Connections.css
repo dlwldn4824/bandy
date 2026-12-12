@@ -81,3 +81,6 @@
   border-radius: var(--lui-r-card, 16px);
   background: var(--lui-card, #fff);
 }
+
+/* 동아리 찾기 — 찾은 줄은 칸 바로 아래에 */
+.c1__found { margin-top: 8px; }

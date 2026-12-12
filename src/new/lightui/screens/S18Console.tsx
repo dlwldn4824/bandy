@@ -23,6 +23,7 @@ import { useExchange } from '../clubs/exchange.ts'
 import { getSession } from '../auth/kakao.ts'
 import VerifyEmail from '../auth/VerifyEmail.tsx'
 import { clubConsole as c } from '../../mocks/bandyLight.ts'
+import OtherClubJoins from '../auth/OtherClubJoins.tsx'
 import './S18Console.css'
 
 /**
@@ -225,6 +226,7 @@ const S18Console = () => {
       />
       <div className="lui-body">
         <div className="s18">
+          <OtherClubJoins />
           {/* 한 사람이 동아리를 둘 이상 운영할 수 있습니다 — 학교 동아리와
               직장인 밴드처럼. 둘 이상일 때만 바꾸는 자리를 둡니다. */}
           {mine.length > 1 ? (

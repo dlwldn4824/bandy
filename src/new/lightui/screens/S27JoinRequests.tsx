@@ -6,6 +6,7 @@ import SectionHeader from '../components/SectionHeader.tsx'
 import Button from '../components/Button.tsx'
 import Sheet from '../components/Sheet.tsx'
 import { useJoinInbox } from '../auth/joinInbox.ts'
+import OtherClubJoins from '../auth/OtherClubJoins.tsx'
 import { freshClub } from '../clubs/owner.ts'
 import { approveJoin, rejectClubJoin } from '../auth/clubJoin.ts'
 import { useMembers } from '../auth/members.ts'
@@ -107,6 +108,8 @@ const S27JoinRequests = () => {
       <div className="lui-body">
         <div className="s27">
           <div className="s27__gap-14" />
+          {/* 보고 있는 동아리 것만 보이는 화면이라, 다른 동아리에 온 신청을 먼저 알립니다 */}
+          <OtherClubJoins />
 
           {pending.length === 0 ? (
             <div className="lui-card s27-empty">

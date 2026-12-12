@@ -8,7 +8,8 @@ import SectionHeader from '../components/SectionHeader.tsx'
 import ListRow from '../components/ListRow.tsx'
 import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
-import { useNoticeFeed } from '../notifications/feed.ts'
+import { useNoticeFeed, type Notice } from '../notifications/feed.ts'
+import { switchMembership } from '../auth/membership.ts'
 import { notifications as n } from '../../mocks/bandyLight.ts'
 import './S8Notifications.css'
 
@@ -27,6 +28,12 @@ const S8Notifications = () => {
   const feed = useNoticeFeed()
   const { today, week } = feed
   const nothing = today.length === 0 && week.length === 0
+
+  /** 다른 동아리 일이면 그 동아리로 바꾼 뒤에 갑니다 */
+  const open = (item: Notice) => {
+    if (item.clubId) switchMembership(item.clubId)
+    if (item.to) navigate(item.to)
+  }
 
   /*
     이 화면을 나가면 읽은 것으로 칩니다. 들어오자마자 읽음으로 바꾸면
@@ -84,7 +91,7 @@ const S8Notifications = () => {
                     sub={item.sub}
                     slot={item.unread ? <span className="lui-unread" /> : undefined}
                     chevron={!item.unread}
-                    onClick={() => item.to && navigate(item.to)}
+                    onClick={() => open(item)}
                   />
                 ))}
               </div>
@@ -101,7 +108,7 @@ const S8Notifications = () => {
                         title={item.title}
                         sub={item.sub}
                         chevron
-                        onClick={() => item.to && navigate(item.to)}
+                        onClick={() => open(item)}
                       />
                     ))}
                   </div>

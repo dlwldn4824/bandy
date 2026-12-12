@@ -14,7 +14,10 @@ import ConnectionGraph from '../components/ConnectionGraph.tsx'
 import Sheet from '../components/Sheet.tsx'
 import Button from '../components/Button.tsx'
 import { downloadConnectionImage } from '../share/share.ts'
-import { exchangeDate, useExchange } from '../clubs/exchange.ts'
+import { exchangeDate, sharedShowLine, useExchange } from '../clubs/exchange.ts'
+import ExchangeSheet from '../clubs/ExchangeSheet.tsx'
+import { useClubDirectory } from '../clubs/directory.ts'
+import { useMyShows } from '../shows/myShows.ts'
 import { subjectParticle } from '../korean.ts'
 import './C1Connections.css'
 
@@ -58,6 +61,34 @@ const C1Connections = () => {
   /** 거절은 한 번 누르면 상대에게 그대로 전해집니다 — 한 번 더 묻습니다 */
   const [refusing, setRefusing] = useState<string | null>(null)
   const [unlinking, setUnlinking] = useState<string | null>(null)
+
+  /*
+    동아리를 찾아 여기서 바로 신청합니다. 전에는 「다른 동아리 페이지에서 신청하실
+    수 있습니다」 라고만 하고, 그 페이지를 찾는 길은 이 화면에 없었습니다.
+  */
+  const directory = useClubDirectory()
+  const [q, setQ] = useState('')
+  const [asking, setAsking] = useState<{ id: string; name: string } | null>(null)
+  const myShows = useMyShows()
+  const key = (v: string) => v.replace(/\s+/g, '').toLowerCase()
+  const found = q.trim()
+    ? directory
+        .filter((club) => club.id !== seat?.clubId)
+        .filter((club) => key(`${club.name}${club.school ?? ''}`).includes(key(q)))
+        .slice(0, 6)
+    : []
+  /** 그 동아리와 지금 어떤 사이인가 — 이미 맺었거나 답을 기다리는 곳에는 다시 못 보냅니다 */
+  const tieWith = (clubId: string): string => {
+    if (partners.some((p) => p.clubId === clubId)) return '교류 중'
+    if (pendingSent.some((s) => s.toClubId === clubId)) return '답을 기다리는 중'
+    if (pendingReceived.some((r) => r.fromClubId === clubId)) return '받은 신청이 있습니다'
+    return ''
+  }
+  /** 우리 지난 공연 — 「같이 한 공연」 칸을 채울 거리 */
+  const pastShows = myShows
+    .filter((s) => s.at && new Date(s.at).getTime() < Date.now())
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .map((s) => ({ title: s.title, when: s.at.slice(0, 7).replace('-', '.') }))
 
   /** 이 화면이 받은함입니다 — 열어 본 신청은 안 본 표시를 지웁니다 */
   useEffect(() => {
@@ -152,7 +183,7 @@ const C1Connections = () => {
               <div className="c1__gap-14" />
               <p className="c1__lead">
                 {seat
-                  ? '다른 동아리 페이지에서 교류를 신청하실 수 있고, 받은 신청은 이 화면에서 수락하실 수 있습니다.'
+                  ? '동아리를 찾아 교류를 신청하실 수 있고, 받은 신청은 이 화면에서 수락하실 수 있습니다.'
                   : c.lead}
               </p>
             </>
@@ -198,6 +229,42 @@ const C1Connections = () => {
             </>
           )}
 
+          {seat && (
+            <>
+              <div className="c1__gap-26" />
+              <SectionHeader title="동아리 찾기" />
+              <input
+                className="lui-input"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="동아리 이름이나 학교"
+                maxLength={40}
+              />
+              {q.trim() && (
+                <div className="lui-card c1__list c1__found">
+                  {found.length === 0 && (
+                    <p className="c1__none">밴디에 등록된 동아리 중에는 없습니다.</p>
+                  )}
+                  {found.map((club) => {
+                    const tie = tieWith(club.id)
+                    return (
+                      <ListRow
+                        key={club.id}
+                        avatar={club.name.slice(0, 1)}
+                        title={club.name}
+                        sub={tie || club.school || '교류 신청하기'}
+                        chevron
+                        onClick={() =>
+                          tie ? navigate(P.club(club.id)) : setAsking({ id: club.id, name: club.name })
+                        }
+                      />
+                    )
+                  })}
+                </div>
+              )}
+            </>
+          )}
+
           {/* 받은 신청 — 답을 기다리는 쪽이 있는 자리라 맨 위에 둡니다 */}
           {seat && pendingReceived.length > 0 && (
             <>
@@ -226,6 +293,9 @@ const C1Connections = () => {
                       </span>
                       <span className="c1-row__chev">›</span>
                     </button>
+                    {ask.sharedShow && (
+                      <p className="c1-ask__word">같이 한 공연 · {sharedShowLine(ask.sharedShow)}</p>
+                    )}
                     {ask.message && <p className="c1-ask__word">{ask.message}</p>}
                     {refusing === ask.id ? (
                       <div className="c1-ask__acts">
@@ -328,8 +398,8 @@ const C1Connections = () => {
               <div className="lui-card c1__list">
                 {seat && partners.length === 0 && (
                   <p className="c1__none">
-                    다른 동아리 페이지에서 「교류 신청」 을 누르시면 신청이 전달됩니다. 상대가 수락하면
-                    두 동아리 모두에 교류 동아리로 표시됩니다.
+                    위에서 동아리를 찾아 신청하시면 상대에게 전달됩니다. 상대가 수락하면 두 동아리
+                    모두에 교류 동아리로 표시됩니다.
                   </p>
                 )}
                 {!seat && demoRows.length === 0 && (
@@ -351,6 +421,11 @@ const C1Connections = () => {
                           {peer.since ? `${exchangeDate(peer.since)}부터` : '교류 중'}
                           {peer.incoming ? ' · 먼저 신청해 왔어요' : ' · 우리가 신청했어요'}
                         </span>
+                        {peer.sharedShow && (
+                          <span className="c1-row__sub">
+                            같이 한 공연 · {sharedShowLine(peer.sharedShow)}
+                          </span>
+                        )}
                       </span>
                       <span className="c1-row__chev">›</span>
                     </button>
@@ -459,6 +534,24 @@ const C1Connections = () => {
         )}
       </Sheet>
       <TabBar active="club" />
+      {seat && asking && (
+        <ExchangeSheet
+          open
+          from={seat}
+          alsoManages={[]}
+          onSwitchFrom={() => {}}
+          toClubName={asking.name}
+          sending={exchange.busy !== null}
+          error={exchange.error}
+          pastShows={pastShows}
+          onSend={(message, shared) => exchange.request(asking.id, message, undefined, shared)}
+          onClose={() => {
+            exchange.clearError()
+            setAsking(null)
+            setQ('')
+          }}
+        />
+      )}
     </Phone>
   )
 }

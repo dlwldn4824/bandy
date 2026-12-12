@@ -25,8 +25,22 @@ export interface ClubConnection {
   message: string
   requesterName: string
   requesterContact: string
+  /** 신청하며 적은 「같이 한 공연」. 없으면 `null` */
+  sharedShow?: SharedShow | null
   createdAt: number | null
   respondedAt: number | null
+}
+
+/** 전에 같이 한 공연 — 이름과 언제였는지 (「2025.12」 처럼 적은 글 그대로) */
+export interface SharedShow {
+  title: string
+  when: string
+}
+
+/** 「Encore · 2025.12」 */
+export function sharedShowLine(show: SharedShow | null | undefined): string {
+  if (!show?.title) return ''
+  return show.when ? `${show.title} · ${show.when}` : show.title
 }
 
 /** 교류 신청에 적는 한마디 — 서버가 요구하는 가장 짧은 길이 */
@@ -49,6 +63,8 @@ export interface Partner {
   since: number | null
   /** 상대가 먼저 손을 내밀었는가 */
   incoming: boolean
+  /** 신청할 때 적은 「같이 한 공연」 */
+  sharedShow: SharedShow | null
 }
 
 function partnerOf(conn: ClubConnection, myClubId: string): Partner {
@@ -59,6 +75,7 @@ function partnerOf(conn: ClubConnection, myClubId: string): Partner {
     clubName: (incoming ? conn.fromClubName : conn.toClubName) || '이름 없는 동아리',
     since: conn.respondedAt ?? conn.createdAt,
     incoming,
+    sharedShow: conn.sharedShow ?? null,
   }
 }
 
@@ -92,12 +109,14 @@ export async function requestExchange(params: {
   toClubId: string
   message: string
   requesterName?: string
+  sharedShow?: SharedShow
 }): Promise<ClubConnection> {
   const data = await callConnections<{ connection?: ClubConnection }>('request', {
     fromClubId: params.fromClubId,
     toClubId: params.toClubId,
     message: params.message,
     ...(params.requesterName ? { requesterName: params.requesterName } : {}),
+    ...(params.sharedShow?.title ? { sharedShow: params.sharedShow } : {}),
   })
   if (!data.connection) throw new JoinApiError('server_error')
   return data.connection
@@ -188,10 +207,10 @@ export function useExchange(clubId: string | undefined) {
   )
 
   const request = useCallback(
-    (toClubId: string, message: string, requesterName?: string) => {
+    (toClubId: string, message: string, requesterName?: string, sharedShow?: SharedShow) => {
       if (!clubId) return Promise.resolve(false)
       return act(`request:${toClubId}`, () =>
-        requestExchange({ fromClubId: clubId, toClubId, message, requesterName }),
+        requestExchange({ fromClubId: clubId, toClubId, message, requesterName, sharedShow }),
       )
     },
     [act, clubId],

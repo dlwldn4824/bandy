@@ -347,6 +347,10 @@ export function serializeConnection(id, data = {}) {
     message: data.message || '',
     requesterName: data.requesterName || '',
     requesterContact: data.requesterContact || '',
+    /** 신청하며 적은 「같이 한 공연」 — 없으면 `null`. 적은 쪽의 말이고, 받는 쪽이 보고 수락합니다 */
+    sharedShow: data.sharedShowTitle
+      ? { title: String(data.sharedShowTitle), when: String(data.sharedShowWhen || '') }
+      : null,
     createdAt: toMillis(data.createdAt),
     respondedAt: toMillis(data.respondedAt),
   }

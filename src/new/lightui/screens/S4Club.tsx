@@ -726,7 +726,7 @@ const S4Club = () => {
           toClubName={c.name}
           sending={exchange.busy !== null}
           error={exchange.error}
-          onSend={(message) => exchange.request(clubId, message)}
+          onSend={(message, shared) => exchange.request(clubId, message, undefined, shared)}
           onClose={() => {
             exchange.clearError()
             setAsking(false)

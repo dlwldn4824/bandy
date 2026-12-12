@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import Sheet from '../components/Sheet.tsx'
 import Button from '../components/Button.tsx'
 import type { Membership } from '../auth/membership.ts'
-import { MESSAGE_MAX, MESSAGE_MIN } from './exchange.ts'
+import { MESSAGE_MAX, MESSAGE_MIN, type SharedShow } from './exchange.ts'
 import './ExchangeSheet.css'
 
 /**
@@ -26,6 +26,7 @@ const ExchangeSheet = ({
   error,
   onSend,
   onClose,
+  pastShows,
 }: {
   open: boolean
   /** 보내는 동아리 — 지금 보고 있는 내 동아리 */
@@ -37,21 +38,35 @@ const ExchangeSheet = ({
   sending: boolean
   error: string | null
   /** 보냈으면 true — 시트를 닫습니다 */
-  onSend: (message: string) => Promise<boolean>
+  onSend: (message: string, sharedShow?: SharedShow) => Promise<boolean>
   onClose: () => void
+  /** 우리 동아리의 지난 공연 — 누르면 「같이 한 공연」 칸이 채워집니다 */
+  pastShows?: SharedShow[]
 }) => {
   const [message, setMessage] = useState('')
   const [done, setDone] = useState(false)
+  /*
+    전에 같이 한 공연. 있으면 적어 보냅니다 — 받는 쪽은 동아리 이름과 한마디만
+    보고 수락을 정하는데, 「그 공연 같이 했던 곳」 이면 고를 거리가 됩니다.
+  */
+  const [showTitle, setShowTitle] = useState('')
+  const [showWhen, setShowWhen] = useState('')
 
   useEffect(() => {
     if (!open) return
     setDone(false)
   }, [open])
 
-  const tooShort = message.trim().length < MESSAGE_MIN
+  const title = showTitle.trim()
+  // 같이 한 공연을 적었으면 한마디는 비워도 됩니다. 그 공연이 한마디가 됩니다
+  const tooShort = message.trim().length < MESSAGE_MIN && !title
 
   const send = async () => {
-    const ok = await onSend(message.trim())
+    const word =
+      message.trim().length >= MESSAGE_MIN
+        ? message.trim()
+        : `「${title}」 공연을 함께 했습니다. 교류 동아리로 신청합니다.`
+    const ok = await onSend(word, title ? { title, when: showWhen.trim() } : undefined)
     if (ok) setDone(true)
   }
 
@@ -92,6 +107,40 @@ const ExchangeSheet = ({
             </div>
           )}
 
+          <span className="exs__label">전에 같이 한 공연 (있으면)</span>
+          <div className="exs__show">
+            <input
+              className="exs__field"
+              value={showTitle}
+              onChange={(e) => setShowTitle(e.target.value.slice(0, 60))}
+              placeholder="공연 이름"
+            />
+            <input
+              className="exs__field exs__field--when"
+              value={showWhen}
+              onChange={(e) => setShowWhen(e.target.value.slice(0, 20))}
+              placeholder="예) 2025.12"
+            />
+          </div>
+          {pastShows && pastShows.length > 0 && (
+            <div className="exs__from">
+              {pastShows.slice(0, 6).map((s) => (
+                <button
+                  key={`${s.title}:${s.when}`}
+                  type="button"
+                  className={`exs-from${title === s.title ? ' exs-from--on' : ''}`}
+                  onClick={() => {
+                    setShowTitle(s.title)
+                    setShowWhen(s.when)
+                  }}
+                >
+                  {s.title}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <span className="exs__label">한마디</span>
           <textarea
             className="exs__input"
             value={message}
@@ -100,7 +149,11 @@ const ExchangeSheet = ({
             placeholder="어떤 공연을 같이 하고 싶은지 한 줄로 적어 주세요"
           />
           <p className="exs__count">
-            {tooShort ? `${MESSAGE_MIN}자 이상` : `${message.trim().length}자`}
+            {tooShort
+              ? `${MESSAGE_MIN}자 이상`
+              : message.trim().length >= MESSAGE_MIN
+                ? `${message.trim().length}자`
+                : '비워 두시면 같이 한 공연만 전달됩니다'}
           </p>
 
           {error && <p className="exs__bad">{error}</p>}

@@ -1341,6 +1341,36 @@ const gone = await callConn(tokenT, 'inbox', { clubId: thirdClub })
 if (gone.data.received?.length !== 0) { console.log('  ✗ 물린 신청이 받은함에 남았습니다:', gone.data.received?.length); fails++ }
 else console.log('  받은함에서 사라짐')
 
+console.log('  ── 같이 한 공연 ──')
+/**
+ * 교류 화면에서 동아리를 찾아 신청할 때 「전에 같이 한 공연」 을 적을 수 있습니다.
+ * 받는 쪽이 이것을 보고 수락합니다. 거절된 뒤 다시 보낸 신청에 옛 공연이
+ * 남으면 안 됩니다.
+ */
+{
+  const withShow = check('같이 한 공연을 적어 신청', await callConn(tokenA, 'request', { fromClubId: clubId, toClubId: thirdClub, message: hello, sharedShow: { title: '  겨울 연합 공연  ', when: '2025.12' } }), 200)
+  const sent = withShow.data.connection?.sharedShow
+  if (sent?.title !== '겨울 연합 공연' || sent?.when !== '2025.12') { console.log('  ✗ 적은 공연이 안 남았습니다:', JSON.stringify(sent)); fails++ }
+  else console.log('  공연 이름과 때가 남음 (앞뒤 빈칸은 뗌)')
+  const seenT = await callConn(tokenT, 'inbox', { clubId: thirdClub })
+  const got = seenT.data.received?.find((x) => x.fromClubId === clubId)?.sharedShow
+  if (got?.title !== '겨울 연합 공연') { console.log('  ✗ 받은 쪽에 공연이 안 보입니다:', JSON.stringify(got)); fails++ }
+  else console.log('  받은 쪽에 같이 한 공연이 보임')
+  await callConn(tokenT, 'respond', { connectionId: withShow.data.connection.id, decision: 'decline' })
+  const plain = check('거절된 뒤 공연 없이 다시 신청', await callConn(tokenA, 'request', { fromClubId: clubId, toClubId: thirdClub, message: hello }), 200)
+  if (plain.data.connection?.sharedShow !== null) { console.log('  ✗ 옛 공연이 새 신청에 남았습니다:', JSON.stringify(plain.data.connection?.sharedShow)); fails++ }
+  else console.log('  새 신청에는 옛 공연이 안 남음')
+  const again = (await callConn(tokenT, 'inbox', { clubId: thirdClub })).data.received?.find((x) => x.fromClubId === clubId)
+  if (again?.sharedShow !== null) { console.log('  ✗ 받은 쪽에 옛 공연이 남았습니다:', JSON.stringify(again?.sharedShow)); fails++ }
+  else console.log('  받은 쪽에도 안 남음')
+  const noTitle = await callConn(tokenA, 'withdraw', { connectionId: plain.data.connection.id })
+  check('시험한 신청 물리기', noTitle, 200)
+  const whenOnly = check('공연 이름 없이 때만 적으면', await callConn(tokenA, 'request', { fromClubId: clubId, toClubId: thirdClub, message: hello, sharedShow: { when: '2025.12' } }), 200)
+  if (whenOnly.data.connection?.sharedShow !== null) { console.log('  ✗ 이름 없는 공연이 남았습니다'); fails++ }
+  else console.log('  이름이 없으면 공연으로 안 침')
+  check('시험한 신청 물리기', await callConn(tokenA, 'withdraw', { connectionId: whenOnly.data.connection.id }), 200)
+}
+
 console.log('  ── 옛 운영진 코드 길 ──')
 /**
  * 앱이 생기기 전에 등록한 동아리는 쪽지가 아니라 코드로 들어옵니다.

@@ -90,6 +90,9 @@ async function handleRequest(db, body, req, uid) {
   const fromClubId = access.clubId
   const toClubId = normalizeText(body.toClubId, 80)
   const message = normalizeText(body.message, 600)
+  // 전에 같이 한 공연 — 있으면 적습니다. 받는 쪽이 이것을 보고 수락합니다
+  const sharedShowTitle = normalizeText(body.sharedShow?.title, 60)
+  const sharedShowWhen = sharedShowTitle ? normalizeText(body.sharedShow?.when, 20) : ''
 
   if (!toClubId) return { status: 400, json: { ok: false, error: 'invalid_target_club' } }
   if (toClubId === fromClubId) return { status: 400, json: { ok: false, error: 'same_club' } }
@@ -133,6 +136,9 @@ async function handleRequest(db, body, req, uid) {
     toClubName: toClub.name || '',
     status: 'pending',
     message,
+    // 비었을 때도 적습니다. 거절된 뒤 다시 보낸 신청에 옛 공연이 남으면 안 됩니다
+    sharedShowTitle,
+    sharedShowWhen,
     requesterName: normalizeText(body.requesterName, 40) || `${access.club.name || ''} 운영진`,
     requesterContact: normalizeText(body.requesterContact, 80) || access.club.instagram || '',
     createdAt: new Date(),

@@ -1,0 +1,108 @@
+import { useEffect, useSyncExternalStore } from 'react'
+import { callJoins, hasAuthToken } from './bandyApi.ts'
+import { useMembership } from './membership.ts'
+
+/**
+ * 내가 운영하는 **모든** 동아리에 기다리는 참여 신청.
+ *
+ * 「들어온 신청」 화면은 지금 보고 있는 동아리 것만 읽습니다. 동아리를 둘
+ * 운영하는 사람이 노을을 보고 있으면 Melodic 에 들어온 신청은 어디에도 안
+ * 떴습니다. 알림(홈의 종)과 운영 화면 맨 위의 안내가 이 목록을 같이 씁니다.
+ */
+export interface WaitingJoin {
+  id: string
+  clubId: string
+  clubName: string
+  /** 신청한 사람 이름 */
+  name: string
+  at: string
+}
+
+interface Club {
+  clubId: string
+  clubName: string
+}
+
+let rows: WaitingJoin[] = []
+let loadedKey = ''
+let loadedAt = 0
+let latest: Club[] = []
+const listeners = new Set<() => void>()
+
+function subscribe(fn: () => void) {
+  listeners.add(fn)
+  return () => {
+    listeners.delete(fn)
+  }
+}
+
+const get = () => rows
+
+async function load(clubs: Club[]) {
+  const key = clubs.map((c) => c.clubId).join(',')
+  loadedKey = key
+  loadedAt = Date.now()
+  if (!key || !hasAuthToken()) {
+    if (rows.length > 0) {
+      rows = []
+      listeners.forEach((fn) => fn())
+    }
+    return
+  }
+  const next: WaitingJoin[] = []
+  for (const club of clubs) {
+    try {
+      const data = await callJoins<{
+        requests?: { id: string; state?: string; userName?: string; at?: string }[]
+      }>('inbox', { clubId: club.clubId })
+      for (const r of data.requests ?? []) {
+        if (r.state !== 'pending') continue
+        next.push({
+          id: r.id,
+          clubId: club.clubId,
+          clubName: club.clubName,
+          name: r.userName || '이름 없음',
+          at: r.at ?? '',
+        })
+      }
+    } catch {
+      /* 못 읽은 동아리는 건너뜁니다 — 다른 동아리 것은 그대로 보여 줍니다 */
+    }
+  }
+  // 그 사이에 동아리 구성이 바뀌었으면 늦게 온 답은 버립니다
+  if (loadedKey !== key) return
+  rows = next.sort((a, b) => b.at.localeCompare(a.at))
+  listeners.forEach((fn) => fn())
+}
+
+/** 신청을 받거나 거절한 뒤에 부릅니다 — 처리한 줄이 알림에 남지 않게 */
+export function refreshManagedJoins() {
+  void load(latest)
+}
+
+const STALE = 30 * 1000
+
+export function useManagedJoins(): WaitingJoin[] {
+  const { memberships } = useMembership()
+  const all = useSyncExternalStore(subscribe, get, get)
+  const key = memberships
+    .filter((m) => m.role === 'manager')
+    .map((m) => m.clubId)
+    .join(',')
+
+  useEffect(() => {
+    latest = memberships
+      .filter((m) => m.role === 'manager')
+      .map((m) => ({ clubId: m.clubId, clubName: m.clubName }))
+    if (key !== loadedKey || Date.now() - loadedAt > STALE) void load(latest)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void load(latest)
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+    // 동아리 구성이 바뀔 때만 다시 묻습니다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+
+  return all
+}
