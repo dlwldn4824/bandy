@@ -4,6 +4,7 @@ import TopBar from '../components/TopBar.tsx'
 import TabBar from '../components/TabBar.tsx'
 import SectionHeader from '../components/SectionHeader.tsx'
 import Button from '../components/Button.tsx'
+import Icon from '../components/Icon.tsx'
 import { P } from '../paths.ts'
 import { getMyShow } from '../shows/myShows.ts'
 import { getMembership } from '../auth/membership.ts'
@@ -36,6 +37,9 @@ const bookedAt = (ms: number) => {
   return `${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())} 예매`
 }
 
+/** 운영진이 통장을 보고 확인해야 하는 예매인가 */
+const needsPay = (state: string) => state === 'waiting' || state === 'reported'
+
 const S35Guests = () => {
   const navigate = useNavigate()
   const { showId = '' } = useParams()
@@ -47,6 +51,7 @@ const S35Guests = () => {
    */
   const clubId = mine?.clubId || getMembership()?.clubId || ''
   const { load, reload } = useClubReservations(clubId, showId)
+  const needPay = load.state === 'ready' ? load.rows.filter((r) => needsPay(r.payState)).length : 0
 
   return (
     <Phone>
@@ -96,6 +101,20 @@ const S35Guests = () => {
                 </span>
               </div>
 
+              {/*
+                입금 관리로 가는 길이 화면 맨 아래 회색 글자 한 줄이었습니다.
+                누를 수 있는 줄로 안 보였고, 예매자가 많으면 끝까지 내려야
+                나왔습니다. 확인할 입금이 있으면 몇 건인지와 함께 위에 둡니다.
+              */}
+              <div className="s35__gap-14" />
+              <Button
+                variant={needPay > 0 ? 'primary' : 'ghost'}
+                block
+                onClick={() => navigate(P.deposits)}
+              >
+                {needPay > 0 ? `입금 확인하러 가기 · ${needPay}건` : '입금 관리'}
+              </Button>
+
               <div className="s35__gap-26" />
               <SectionHeader
                 title="예매자"
@@ -108,23 +127,42 @@ const S35Guests = () => {
                     쌓입니다.
                   </p>
                 )}
-                {load.rows.map((row) => (
-                  <div
-                    key={row.id}
-                    className={`lui-card s35-row${row.payState === 'cancelled' ? ' s35-row--off' : ''}`}
-                  >
-                    <span className="s35-row__main">
-                      <span className="s35-row__name">
-                        {row.name} · {row.headcount}매
+                {load.rows.map((row) => {
+                  const body = (
+                    <>
+                      <span className="s35-row__main">
+                        <span className="s35-row__name">
+                          {row.name} · {row.headcount}매
+                        </span>
+                        <span className="s35-row__sub">
+                          {phoneText(row.phone)}
+                          {row.createdAt ? ` · ${bookedAt(row.createdAt)}` : ''}
+                        </span>
                       </span>
-                      <span className="s35-row__sub">
-                        {phoneText(row.phone)}
-                        {row.createdAt ? ` · ${bookedAt(row.createdAt)}` : ''}
-                      </span>
-                    </span>
-                    <span className="lui-pill lui-pill--outline">{COPY[row.payState].pill}</span>
-                  </div>
-                ))}
+                      <span className="lui-pill lui-pill--outline">{COPY[row.payState].pill}</span>
+                    </>
+                  )
+                  /* 「입금 전」·「입금 확인 중」 인 줄은 눌러서 입금 관리로 갑니다 */
+                  return needsPay(row.payState) ? (
+                    <button
+                      key={row.id}
+                      type="button"
+                      className="lui-card s35-row s35-row--go"
+                      aria-label={`${row.name} 입금 확인하러 가기`}
+                      onClick={() => navigate(P.deposits)}
+                    >
+                      {body}
+                      <Icon name="chevron-right" size={16} className="s35-row__chev" />
+                    </button>
+                  ) : (
+                    <div
+                      key={row.id}
+                      className={`lui-card s35-row${row.payState === 'cancelled' ? ' s35-row--off' : ''}`}
+                    >
+                      {body}
+                    </div>
+                  )
+                })}
               </div>
 
               <div className="s35__gap-26" />
@@ -134,15 +172,6 @@ const S35Guests = () => {
             </>
           )}
 
-          <div className="s35__gap-26" />
-          <button
-            type="button"
-            className="s35__empty"
-            style={{ background: 'none', border: 0, textAlign: 'left', padding: 0 }}
-            onClick={() => navigate(P.deposits)}
-          >
-            입금 확인은 「입금 관리」 에서 합니다
-          </button>
           <div className="s35__gap-26" />
         </div>
       </div>
