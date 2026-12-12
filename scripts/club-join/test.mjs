@@ -1046,6 +1046,16 @@ if (onePost.data.post?.venueName !== '몽향') { console.log('  ✗ 공연장이
 check('남이 우리 글을 고치기', await callRc(tokenD, 'upsert', { clubId: otherClub, recruitId, title: '가로챈 모집' }), 403)
 check('남이 우리 글을 닫기', await callRc(tokenD, 'close', { clubId: otherClub, recruitId }), 403)
 check('남이 우리 글을 지우기', await callRc(tokenD, 'delete', { clubId: otherClub, recruitId }), 403)
+/*
+  몸통에 관리자 표시를 적어 보내는 길. 쪽지가 없어도, 남의 쪽지여도
+  운영진 확인을 건너뛰었습니다 (이 파일의 다른 길들은 전부터 막혀 있었고
+  모집 글만 빠져 있었습니다).
+*/
+check('쪽지 없이 관리자 표시만 적어 글 올리기', await callRc(null, 'upsert', { clubId, __adminOverride: true, title: '몰래 올린 모집', startsAt: Date.now() + 30 * 86400000, venueName: '어딘가', teamsWanted: 2 }), 403)
+check('쪽지 없이 관리자 표시만 적어 우리 글 닫기', await callRc(null, 'close', { clubId, recruitId, __adminOverride: true }), 403)
+check('쪽지 없이 관리자 표시만 적어 우리 글 지우기', await callRc(null, 'delete', { clubId, recruitId, __adminOverride: true }), 403)
+check('남이 관리자 표시를 적어 우리 글 지우기', await callRc(tokenD, 'delete', { clubId, recruitId, __adminOverride: true }), 403)
+check('쪽지 없이 관리자 표시만 적어 우리 글 목록 읽기', await callRc(null, 'mine', { clubId, __adminOverride: true }), 403)
 const stillOurs = await callRc(null, 'get', { recruitId })
 if (stillOurs.data.post?.title !== '연합 공연 같이 할 팀 3팀 구해요') { console.log('  ✗ 제목이 바뀌었습니다:', stillOurs.data.post?.title); fails++ }
 else console.log('  제목 그대로')

@@ -277,6 +277,16 @@ export async function handleClubRecruitsRequest(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ ok: false })
 
   const { action, ...body } = req.body || {}
+  /*
+    몸통에서 온 깃발을 먼저 치웁니다.
+
+    `__adminOverride` 는 관리자 토큰이 확인됐을 때 저희가 세우는 표시입니다.
+    같은 표시를 쓰는 다른 길(공연 · 교류 · 공지 · 공연장)은 치우고 시작하는데
+    여기만 빠져 있었습니다. 몸통은 보내는 사람이 적는 것이라, 쪽지 하나 없이
+    그 칸에 true 를 적어 보내면 운영진 확인이 통째로 지나갔습니다 — 아무
+    동아리 이름으로 모집 글을 올리고, 남의 글을 닫고 지울 수 있었습니다.
+  */
+  delete body.__adminOverride
   const isPublic = PUBLIC_ACTIONS.has(action)
   const isClub = CLUB_ACTIONS.has(action)
   if (!isPublic && !isClub) {
