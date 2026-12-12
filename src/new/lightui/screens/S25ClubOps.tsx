@@ -345,7 +345,9 @@ const RecruitTab = () => {
             : '아직 추천할 동아리가 없어요.'}
         </p>
       )}
-      <div className="l2__suggest">
+      {/* 동아리 탭의 추천과 같은 줄입니다 (옆으로 넘깁니다). 전에 쓰던 틀 이름이
+          스타일에서 빠진 뒤로 카드가 세로로 붙어 나왔습니다 */}
+      <div className="l2__sug">
         {suggest.map((club) => (
           <div key={club.name} className="lui-card l2-sug">
             <span className="l2-sug__avatar">{club.initial}</span>

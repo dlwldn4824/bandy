@@ -267,6 +267,9 @@
 .l2-sug__who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .l2-sug__name { font-size: 14.5px; font-weight: 700; color: var(--lui-ink); letter-spacing: -0.1px; }
 .l2-sug__sub { font-size: 11px; color: var(--lui-sub-2); }
+/* 교류 화면(S25)의 추천 카드 — 근거 두 줄과 「동아리 보기」 */
+.l2-sug__lines { font-size: 12px; line-height: 1.55; color: var(--lui-sub); word-break: keep-all; }
+.l2-sug .lui-btn { margin-top: auto; height: 40px; border-radius: 11px; font-size: 13px; }
 /* 근거는 한 줄씩 — 앞에 점을 찍어 「왜 떴는지」 가 눈에 들어오게 */
 .l2-sug__why { display: flex; flex-direction: column; gap: 5px; }
 .l2-sug__reason {
@@ -338,7 +341,7 @@
 /* 아무것도 없는 카드가 줄 하나로 남던 자리 */
 .lui-card.l2__pastlist:empty,
 .l2__posts:empty,
-.l2__suggest:empty { display: none; }
+.l2__sug:empty { display: none; }
 
 /* 탭 바로 밑에 머리글이 붙어 있었습니다.
 
