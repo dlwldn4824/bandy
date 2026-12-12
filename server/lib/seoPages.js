@@ -168,8 +168,9 @@ export async function handleClubPreviewRequest(req, res, clubId, db) {
     )
   }
 
+  // 「기타」 는 악기 이름으로 읽혀서(기타 동아리) 갈래를 붙이지 않습니다
   const label = CLUB_CATEGORIES.find((c) => c.id === club.category)?.label || '밴드'
-  const kind = `${label} 동아리`
+  const kind = label === '기타' ? '동아리' : `${label} 동아리`
   const title = `${club.name}${club.university ? ` · ${club.university}` : ''} ${kind} | BANDY`
   const description =
     [club.tagline, club.intro].map((s) => String(s || '').trim()).find(Boolean)?.slice(0, 160) ||
