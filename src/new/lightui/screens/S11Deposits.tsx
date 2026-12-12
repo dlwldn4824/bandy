@@ -342,7 +342,7 @@ const S11Deposits = () => {
                          들어와 있는 사람이 입금 전으로 돌아갑니다 */
                       note={row.payState === 'entered' ? '입장함' : undefined}
                       actLabel={
-                        row.payState === 'entered' ? undefined : busy === row.id ? '올리는 중' : '확인 물리기'
+                        row.payState === 'entered' ? undefined : busy === row.id ? '올리는 중' : '확인 취소'
                       }
                       act={
                         row.payState === 'entered'
@@ -385,7 +385,7 @@ const S11Deposits = () => {
                       pending={view.pending}
                       line={i < server.refund.length - 1}
                       actLabel={
-                        busy === row.id ? '올리는 중' : done ? '표시 물리기' : '돌려줬다고 표시'
+                        busy === row.id ? '올리는 중' : done ? '환불 표시 취소' : '돌려줬다고 표시'
                       }
                       act={() => void run(row.id, () => markRefunded(row.id, !done))}
                     />

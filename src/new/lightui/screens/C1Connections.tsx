@@ -290,7 +290,7 @@ const C1Connections = () => {
                         disabled={exchange.busy === mine.id}
                         onClick={() => void exchange.withdraw(mine.id)}
                       >
-                        {exchange.busy === mine.id ? '…' : '신청 물리기'}
+                        {exchange.busy === mine.id ? '…' : '신청 취소'}
                       </Button>
                     </div>
                   </div>

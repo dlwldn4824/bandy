@@ -14,6 +14,7 @@ import DirectionsSheet from '../components/DirectionsSheet.tsx'
 import { P } from '../paths.ts'
 import { ticketFor, ticketMissing, showLiveFor } from '../../mocks/bandyLight.ts'
 import { useTicketState } from '../pay/ticketState.ts'
+import PayHere from '../pay/PayHere.tsx'
 import { useReservation } from '../tickets/reservations.ts'
 import CancelBookingSheet from '../tickets/CancelBookingSheet.tsx'
 import { usePublicShow } from '../shows/publicShow.ts'
@@ -55,7 +56,7 @@ const D4Ticket = () => {
    * 예전에는 입금 대기인 티켓에서도 열려서, 입금 안 한 사람이 입구까지
    * 갔다가 거기서 막혔습니다. 막을 거면 집에서 알려 줘야 합니다.
    */
-  const { state, canEnter, copy } = useTicketState(showId)
+  const { state, canEnter, copy, report } = useTicketState(showId)
   // 순서는 공연마다 다릅니다 — 어느 티켓에서나 멜로딕 11.22 순서가 떴습니다
   const live = showLiveFor(showId)
   const [refund, setRefund] = useState(false)
@@ -78,6 +79,30 @@ const D4Ticket = () => {
    */
   const publicShow = usePublicShow(showId)
   const setlist = publicShow.state === 'found' ? setlistLines(publicShow.sale.description) : []
+  /**
+   * 입금 전인 티켓에는 **보낼 곳을 바로 둡니다.**
+   *
+   * 「입금하고 알려 주세요」 라고만 하고 계좌는 예매 직후 화면에만 있었습니다.
+   * 티켓을 다시 연 사람은 어디로 얼마를 보내는지 찾을 수 없었습니다.
+   */
+  const bank = publicShow.state === 'found' ? publicShow.bank : null
+  const price = publicShow.state === 'found' ? publicShow.sale.price : 0
+  const [telling, setTelling] = useState(false)
+  const [tellMsg, setTellMsg] = useState('')
+  const tellPaid = async () => {
+    if (telling) return
+    setTelling(true)
+    setTellMsg('')
+    try {
+      const r = await report()
+      if (r.ok) return
+      // 누구 예매인지 모를 때는 입금 안내 화면이 그 자리에서 물어봅니다
+      if ('need' in r) navigate(P.deposit(showId))
+      else setTellMsg(r.why)
+    } finally {
+      setTelling(false)
+    }
+  }
   /**
    * 내가 이 공연에 서는 사람인가. 공연진이면 공연 정보 쪽으로 가는 줄을
    * 둡니다 — 관객에게는 셋리스트까지입니다.
@@ -125,6 +150,28 @@ const D4Ticket = () => {
               <>
                 <div className="d4__gap-14" />
                 <PendingNotice reservation={reservation} />
+              </>
+            )}
+
+            {state === 'waiting' && !reservation.pending && price > 0 && bank && (
+              <>
+                <div className="d4__gap-14" />
+                <SectionHeader title="입금할 곳" aside={reservation.clubName || undefined} />
+                <PayHere
+                  bank={bank}
+                  amount={price * reservation.headcount}
+                  payerName={reservation.name}
+                />
+                <div className="d4__gap-14" />
+                <Button disabled={telling} onClick={() => void tellPaid()}>
+                  {telling ? '알리는 중' : '입금했어요'}
+                </Button>
+                {tellMsg !== '' && (
+                  <>
+                    <div className="d4__gap-14" />
+                    <p className="payhere-msg">{tellMsg}</p>
+                  </>
+                )}
               </>
             )}
 

@@ -20,7 +20,7 @@ const TABS: { key: TabKey; label: string; to: string }[] = [
 ]
 
 /**
- * 운영 — 동아리를 운영하는 사람에게만 서는 여섯째 탭.
+ * 운영 — 동아리를 운영하는 사람에게만 있는 탭. 동아리 탭 바로 옆, 셋째 자리입니다.
  *
  * 입금 확인 · 입장 · 부원 · 교류는 마이 안에 있었습니다. 운영진이 제일 자주
  * 여는 화면인데 마이를 거쳐야 했고, 교류는 동아리 탭과 마이에 나뉘어
@@ -35,7 +35,7 @@ const TabBar = ({ active }: { active: TabKey }) => {
     따지면, 부원으로 든 동아리를 보는 동안 탭이 사라졌다 나타났다 합니다.
   */
   const runs = memberships.filter((m) => m.role === 'manager')
-  const tabs = runs.length > 0 ? [...TABS.slice(0, 4), OPS, TABS[4]] : TABS
+  const tabs = runs.length > 0 ? [...TABS.slice(0, 2), OPS, ...TABS.slice(2)] : TABS
   // 운영 화면인데 탭이 없는 사람(부원이 주소로 들어온 때)에게는 마이를 켭니다
   const lit: TabKey = active === 'ops' && runs.length === 0 ? 'my' : active
 
