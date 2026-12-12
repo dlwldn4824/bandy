@@ -98,7 +98,8 @@ const S18Console = () => {
     id: show.id,
     thumb: show.poster,
     title: show.title,
-    when: `${showWhen(show.at)} · ${show.venue}`,
+    // 공연장을 안 적은 공연에 「18:00 · 」 처럼 가운뎃점만 남지 않게
+    when: [showWhen(show.at), show.venue].filter(Boolean).join(' · '),
     at: show.at,
     paid: 0,
     total: 0,
