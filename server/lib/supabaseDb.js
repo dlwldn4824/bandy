@@ -24,13 +24,22 @@ let pool = null
 async function getPool() {
   if (pool) return pool
   if (!pg) pg = await import('pg')
-  const url = process.env.SUPABASE_DB_URL
+  const { SUPABASE_DB_URL: url, SUPABASE_POOL_MAX: poolMax } = process.env
   if (!url) throw new Error('SUPABASE_DB_URL 이 없습니다')
   pool = new pg.default.Pool({
     connectionString: url,
-    // 서버리스라 한 번 깨어날 때 하나면 충분합니다. 많이 열면 슈퍼베이스가
-    // 먼저 막습니다
-    max: 1,
+    /*
+      연결 수.
+
+      하나로 두었습니다. 그런데 버셀 함수 하나는 요청 여럿을 같이 받아서,
+      예매가 몰리면 모든 요청이 연결 하나 앞에 줄을 섰습니다. 트랜잭션이
+      연결을 쥔 채 그 안에서 바깥 읽기를 하나만 해도 영영 기다렸습니다.
+
+      셋으로 둡니다. 「Session pooler」 는 함수 수 × 셋만큼 연결을 붙잡으므로,
+      슈퍼베이스의 연결 한도(Settings → Database → Pool size)와 같이 봐야
+      합니다. 시험용 프로젝트에서 재 보고 SUPABASE_POOL_MAX 로 맞춥니다.
+    */
+    max: Number(poolMax) || 3,
     idleTimeoutMillis: 10000,
     connectionTimeoutMillis: 10000,
     ssl: { rejectUnauthorized: false },
@@ -38,8 +47,11 @@ async function getPool() {
   return pool
 }
 
-/** 표 이름은 우리가 적은 것만 받습니다 — 밖에서 온 글자를 넣지 않습니다 */
-const TABLES = new Set([
+/**
+ * 표 이름은 우리가 적은 것만 받습니다 — 밖에서 온 글자를 넣지 않습니다.
+ * 옮기기(`scripts/migrate-to-supabase.mjs`)와 시험이 이 목록을 같이 씁니다.
+ */
+export const SUPABASE_TABLES = [
   'clubs', 'clubEvents', 'clubMembers', 'clubJoins', 'clubFollows',
   'clubConnections', 'clubVerifications', 'eventReservations', 'bookings',
   'profileCards', 'profileExchanges', 'chat', 'meta', 'onlineUsers',
@@ -56,7 +68,15 @@ const TABLES = new Set([
   'venueOpenDays', 'venueDayApplications',
   // 공연 당일 공지 (showNoticesApi.js)
   'showNotices',
-])
+  /*
+    12-13 에 찾은 빠진 모음. 이대로 바꾸면 그 길이 「모르는 모음」 으로
+    던졌습니다 — 알림 켜기, 은행 입금 알림 전달, 문자 인증, 예매 자리 세기.
+    bookingInfo · performanceData 는 옛 앱이 씁니다.
+  */
+  'pushTokens', 'depositHooks', 'phoneAuthCodes', 'eventSeatShards',
+  'bookingInfo', 'performanceData',
+]
+const TABLES = new Set(SUPABASE_TABLES)
 
 function table(name) {
   if (!TABLES.has(name)) throw new Error(`모르는 모음: ${name}`)
@@ -99,6 +119,21 @@ function queryResult(rows) {
 /* ─────────────────────── 거르기 ─────────────────────── */
 
 /**
+ * 칸 이름을 SQL 에 그대로 적습니다.
+ *
+ * 전에는 칸 이름도 값처럼 넘겼습니다(`data -> $1`). 그러면 포스트그레스가
+ * 어느 칸을 보는지 미리 몰라 색인을 못 쓰고, 거를 때마다 표를 처음부터
+ * 끝까지 읽었습니다. 칸 이름은 우리 코드에 적힌 것뿐이라 그대로 적고,
+ * 영문 · 숫자 · 밑줄이 아니면 멈춥니다.
+ */
+function fieldSql(field) {
+  if (typeof field !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(field)) {
+    throw new Error(`칸 이름으로 못 쓰는 글자: ${field}`)
+  }
+  return `data -> '${field}'`
+}
+
+/**
  * where 를 SQL 로.
  *
  * `==` 와 `array-contains` 만 씁니다 (서른일곱 군데 중 서른다섯과 둘).
@@ -113,15 +148,11 @@ function whereSql(filters, params) {
   for (const [field, op, value] of filters) {
     const useOp = op === undefined ? '==' : op
     if (useOp === '==') {
-      params.push(field)
-      const fieldIdx = params.length
       params.push(JSON.stringify(toJson(value) ?? null))
-      parts.push(`data -> $${fieldIdx}::text = $${params.length}::jsonb`)
+      parts.push(`${fieldSql(field)} = $${params.length}::jsonb`)
     } else if (useOp === 'array-contains') {
-      params.push(field)
-      const fieldIdx = params.length
       params.push(JSON.stringify([toJson(value)]))
-      parts.push(`data -> $${fieldIdx}::text @> $${params.length}::jsonb`)
+      parts.push(`${fieldSql(field)} @> $${params.length}::jsonb`)
     } else {
       throw new Error(`아직 못 다루는 연산자: ${useOp}`)
     }
@@ -135,8 +166,7 @@ function buildSelect(name, filters, opts) {
   let sql = `select id, data from ${table(name)} ${where}`
   if (opts.order) {
     const [field, dir] = opts.order
-    params.push(field)
-    sql += ` order by data -> $${params.length}::text ${dir === 'desc' ? 'desc' : 'asc'}`
+    sql += ` order by ${fieldSql(field)} ${dir === 'desc' ? 'desc' : 'asc'}`
   }
   if (opts.limit != null) {
     params.push(opts.limit)
@@ -150,6 +180,11 @@ function buildSelect(name, filters, opts) {
 async function run(client, sql, params) {
   const c = client || (await getPool())
   return c.query(sql, params)
+}
+
+/** 문서 하나 지우기 */
+function removeDoc(client, name, id) {
+  return run(client, `delete from ${table(name)} where id = $1`, [id])
 }
 
 async function setDoc(client, name, id, data, options) {
@@ -238,6 +273,39 @@ function collection(name, client) {
   }
 }
 
+/* ─────────────────────── 트랜잭션 ─────────────────────── */
+
+async function runOnce(fn) {
+  const p = await getPool()
+  const client = await p.connect()
+  try {
+    await client.query('begin')
+    const tx = {
+      async get(ref) {
+        if (!ref || ref._collection === undefined) {
+          throw new Error('트랜잭션 안에서는 문서 하나씩만 읽습니다')
+        }
+        table(ref._collection)
+        await client.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [
+          `${ref._collection}/${ref._id}`,
+        ])
+        return docRef(ref._collection, ref._id, client).get()
+      },
+      set: (ref, data, options) => setDoc(client, ref._collection, ref._id, data, options),
+      update: (ref, data) => updateDoc(client, ref._collection, ref._id, data),
+      delete: (ref) => removeDoc(client, ref._collection, ref._id),
+    }
+    const result = await fn(tx)
+    await client.query('commit')
+    return result
+  } catch (e) {
+    await client.query('rollback').catch(() => {})
+    throw e
+  } finally {
+    client.release()
+  }
+}
+
 /* ─────────────────────── 바깥에 내보내는 것 ─────────────────────── */
 
 export function getSupabaseDb() {
@@ -255,29 +323,27 @@ export function getSupabaseDb() {
      * 하지만, 포스트그레스는 그럴 필요가 없습니다. 같은 연결 안에서
      * 그냥 순서대로 합니다.
      *
-     * 되돌리기(retry)는 안 합니다 — 파이어스토어가 되돌리던 자리를
-     * 여기서는 행 잠금이 막습니다.
+     * **트랜잭션 안에서 읽은 문서는 잠급니다.** 전에는 그냥 읽어서, 남은
+     * 한 자리에 둘이 같이 들어오면 둘 다 「한 자리 남음」 을 읽고 둘 다
+     * 예매됐습니다. 파이어스토어는 이걸 막아 주는데 여기서는 안 막혔습니다.
+     *
+     * 행 잠금(`for update`)이 아니라 문서 이름으로 잠급니다
+     * (`pg_advisory_xact_lock`). 아직 없는 문서도 잠가야 하기 때문입니다 —
+     * 예매 자리 칸이나 새 예매처럼, 둘이 동시에 「없음」 을 읽고 둘 다
+     * 만들면 하나가 사라집니다. 잠금은 트랜잭션이 끝나면 풀립니다.
+     *
+     * 둘이 서로의 잠금을 기다리면(교착) 포스트그레스가 한쪽을 멈춥니다.
+     * 파이어스토어처럼 처음부터 다시 돌립니다 — 다섯 번까지.
      */
     async runTransaction(fn) {
-      const p = await getPool()
-      const client = await p.connect()
-      try {
-        await client.query('begin')
-        const tx = {
-          get: (ref) => docRef(ref._collection, ref._id, client).get(),
-          set: (ref, data, options) => setDoc(client, ref._collection, ref._id, data, options),
-          update: (ref, data) => updateDoc(client, ref._collection, ref._id, data),
-          delete: (ref) =>
-            run(client, `delete from ${table(ref._collection)} where id = $1`, [ref._id]),
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return await runOnce(fn)
+        } catch (e) {
+          const retry = e && (e.code === '40P01' || e.code === '40001')
+          if (!retry || attempt >= 5) throw e
+          await new Promise((r) => setTimeout(r, 20 * attempt + Math.random() * 30))
         }
-        const result = await fn(tx)
-        await client.query('commit')
-        return result
-      } catch (e) {
-        await client.query('rollback').catch(() => {})
-        throw e
-      } finally {
-        client.release()
       }
     },
 

@@ -13,6 +13,7 @@
  * `--dry` 를 붙이면 세어만 보고 아무것도 안 적습니다.
  */
 
+import { SUPABASE_TABLES } from '../server/lib/supabaseDb.js'
 import pg from 'pg'
 import dotenv from 'dotenv'
 
@@ -29,22 +30,14 @@ dotenv.config({ path: '.env.supabase' })
 dotenv.config({ path: '.env.local' })
 dotenv.config()
 
-const COLLECTIONS = [
-  'clubs', 'clubEvents', 'clubMembers', 'clubJoins', 'clubFollows',
-  'clubConnections', 'clubVerifications', 'eventReservations', 'bookings',
-  'profileCards', 'profileExchanges', 'chat', 'meta', 'onlineUsers',
-  'rateLimits',
-  // api 라우터가 쓰는 나머지. 첫 판에서 빠져 있었습니다 —
-  // emailAuthCodes·loginTokens 가 없으면 이메일 로그인이 죽습니다
-  'analytics_events', 'drinkOrders', 'emailAuthCodes', 'loginTokens',
-  'messages', 'songComments', 'userProfiles', 'guests_v2',
-  // 사람 프로필. 파이어스토어에는 없던 모음이라 첫 목록에서 빠졌습니다
-  'users',
-  // 적은 글이 남을 자리 — 모집 글 · 방명록 · 신고
-  'clubRecruits', 'eventGuestbook', 'reports',
-  // 공연장이 비워 둔 날과 그 날에 들어온 지원, 공연 당일 공지
-  'venueOpenDays', 'venueDayApplications', 'showNotices',
-]
+/*
+  옮길 모음 — 어댑터가 아는 표 전부입니다.
+
+  따로 적어 두었더니 두 목록이 어긋났습니다. 공연진(eventCrew)이 옮기기에서
+  빠져 있었고, 알림 기기 · 입금 알림 전달 · 문자 인증 · 예매 자리 칸은 둘
+  다에서 빠져 있었습니다. 이제 한 곳(server/lib/supabaseDb.js)에서 읽습니다.
+*/
+const COLLECTIONS = SUPABASE_TABLES
 
 const dry = process.argv.includes('--dry')
 

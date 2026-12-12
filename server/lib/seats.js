@@ -143,7 +143,8 @@ export async function readRelease(tx, db, eventId, data) {
     const minus = new Map()
     for (const i of held) minus.set(i, (minus.get(i) || 0) + 1)
     const shards = []
-    for (const [i, n] of minus) {
+    // 칸 번호 순서로 잠급니다 — 둘이 서로 다른 순서로 잠그면 서로를 기다립니다
+    for (const [i, n] of [...minus].sort((a, b) => a[0] - b[0])) {
       const ref = shardRef(db, eventId, i)
       shards.push({ ref, count: countOf(await tx.get(ref)), n })
     }

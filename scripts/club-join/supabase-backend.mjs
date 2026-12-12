@@ -16,19 +16,15 @@
  */
 
 import dotenv from 'dotenv'
-import { getSupabaseDb } from '../../server/lib/supabaseDb.js'
+import { getSupabaseDb, SUPABASE_TABLES } from '../../server/lib/supabaseDb.js'
 
 /* 비밀번호가 터미널 기록에 남지 않게 파일에서 읽습니다 */
 dotenv.config({ path: '.env.supabase' })
 dotenv.config({ path: '.env.local' })
 dotenv.config()
 
-const TABLES = [
-  'clubs', 'clubEvents', 'clubMembers', 'clubJoins', 'clubFollows',
-  'clubConnections', 'clubVerifications', 'eventReservations', 'bookings',
-  'profileCards', 'profileExchanges', 'chat', 'meta', 'onlineUsers',
-  'rateLimits', 'users',
-]
+/** 비울 표 — 어댑터가 아는 표 전부입니다. 빠진 표는 지난 회차 것이 남아 답을 흐립니다 */
+const TABLES = SUPABASE_TABLES
 
 let db = null
 
