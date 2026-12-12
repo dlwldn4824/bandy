@@ -36,6 +36,8 @@ import S1dClubSent from './screens/S1dClubSent.tsx'
 import S3Search from './screens/S3Search.tsx'
 import S7Tickets from './screens/S7Tickets.tsx'
 import S35Guests from './screens/S35Guests.tsx'
+import S36Crew from './screens/S36Crew.tsx'
+import S37CrewShow from './screens/S37CrewShow.tsx'
 import S8Notifications from './screens/S8Notifications.tsx'
 import S14Me from './screens/S14Me.tsx'
 import S24Likes from './screens/S24Likes.tsx'
@@ -138,6 +140,15 @@ export const lightUiRoutes = [
         <S35Guests />
       </ManagerOnly>
     } />,
+  <Route key="ui-show-crew" path="/ui/show/:showId/crew" element={
+      <ManagerOnly title="공연진" what="공연진 정하기">
+        <S36Crew />
+      </ManagerOnly>
+    } />,
+  // 공연진이 보는 자리라 ManagerOnly 를 달지 않습니다. 운영진만 열리게 하면
+  // 정작 서는 사람이 못 봅니다. 누가 볼 수 있는지는 서버가 가립니다
+  // (`event-crew` → 명단에 없고 운영진도 아니면 403).
+  <Route key="ui-crew-show" path="/ui/show/:showId/crew-show" element={<S37CrewShow />} />,
   <Route key="ui-run" path="/ui/show/:showId/run" element={
       <ManagerOnly title="공연 당일" what="공연 당일 운영">
         <S19Run />

@@ -198,3 +198,41 @@ export async function verifyMyEmail(db, uid, body) {
 
   return { status: 200, json: { ok: true, user: { ...(snap.data() || {}), ...patch } } }
 }
+
+/**
+ * 번호를 확인하고 그 때를 적습니다.
+ *
+ * 메일 확인과 같은 모양입니다. 쪽지는 여기서도 안 내줍니다 — 이미 로그인한
+ * 사람의 줄에 「확인했다」를 적는 일이고, 로그인 수단을 바꾸는 일이
+ * 아닙니다.
+ *
+ * **이름도 생년월일도 안 받습니다.** 이건 번호 확인이고 본인확인이
+ * 아닙니다 (server/lib/phoneAuthApi.js 의 머리말).
+ */
+export async function verifyMyPhone(db, uid, body) {
+  const { consumePhoneCode } = await import('./phoneAuthApi.js')
+  const out = await consumePhoneCode(db, body.phone, body.code)
+  if (!out.ok) return { status: out.status, json: { ok: false, error: out.error } }
+
+  const now = new Date()
+  const ref = db.collection(USERS_COLLECTION).doc(uid)
+  const snap = await ref.get()
+
+  const patch = { phone: out.phone, phoneVerifiedAt: now, updatedAt: now }
+  if (snap.exists) await ref.update(patch)
+  else await ref.set({ id: uid, nickname: '', createdAt: now, ...patch })
+
+  return { status: 200, json: { ok: true, user: { ...(snap.data() || {}), ...patch } } }
+}
+
+/**
+ * 코드를 보냅니다 — 로그인한 사람의 번호로.
+ *
+ * 보내는 자리를 따로 둔 까닭: 로그인 전에 열려 있는 입구를 하나 더 만들지
+ * 않으려고요. 번호 확인은 이미 들어온 사람이 자기 번호를 확인하는 일이라,
+ * 쪽지를 들고 와야 부를 수 있게 했습니다.
+ */
+export async function sendMyPhoneCode(db, req, body) {
+  const { sendPhoneCode } = await import('./phoneAuthApi.js')
+  return sendPhoneCode(db, req, body.phone)
+}

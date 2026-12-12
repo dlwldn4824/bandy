@@ -90,6 +90,14 @@ export const P = {
   showStage: (id: string) => `/ui/show/${id}/stage`,   // S28
   /** 이 공연을 누가 몇 장 예매했는지 — 운영진만 */
   showGuests: (id: string) => `/ui/show/${id}/guests`, // S35
+  /** 이 공연에 서는 부원을 고르기 — 운영진만 */
+  showCrew: (id: string) => `/ui/show/${id}/crew`,     // S36
+  /**
+   * 공연진이 보는 공연 정보 — 셋리스트·시간·공연장.
+   *
+   * 운영진 전용이 아닙니다. 서는 사람이면 열립니다(서버가 가립니다).
+   */
+  crewShow: (id: string) => `/ui/show/${id}/crew-show`, // S37
   run: (id: string) => `/ui/show/${id}/run`,            // S19 공연 당일 운영 (타임라인·공지)
   /** 입금 계좌 — 예매자가 돈을 보낼 곳. 없으면 예매를 못 엽니다 */
   bankAccount: '/ui/console/account',                   // S29

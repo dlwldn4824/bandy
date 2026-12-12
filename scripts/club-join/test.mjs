@@ -1164,5 +1164,86 @@ const kept = await readUser(udb, PHOTO_USER)
 if (kept.nickname !== '사진사람' || kept.school !== '어느대학교') { console.log('  ✗ 사진을 고치면서 다른 칸이 날아갔습니다:', JSON.stringify(kept)); fails++ }
 else console.log('  사진만 고쳐도 이름·학교는 그대로')
 
+console.log('\n── 22. 공연진 — 서는 사람은 보고, 운영은 못 한다 ──')
+/**
+ * 부원으로 들어온 사람이 자기가 서는 공연을 볼 길이 없었습니다. 공연
+ * 정보를 보여 주려고 운영진으로 올리면, 그 사람이 예매자 전화번호와
+ * 입금 확인까지 들고 갑니다 — 공연이 끝난 뒤에도.
+ *
+ * 그래서 여기서 보는 것은 둘입니다 — **공연진이 공연 정보를 보는가**,
+ * **운영진 쪽에는 못 들어가는가.** 화면에서 단추를 숨기는 것으로는
+ * 모자랍니다. 주소를 치면 그대로 들어옵니다. 서버가 막아야 합니다.
+ */
+const crewSetlist = ['1. 여름의 끝', '2. 밤의 노원', '3. 앵콜 — 다시 여름'].join('\n')
+const crewShowId = (await callEv(tokenA, 'club-upsert-event', {
+  clubId,
+  title: '여름공연',
+  startsAt: Date.now() + 60 * 86400000,
+  venueName: '몽향',
+  venueAddress: '서울 노원구',
+  description: crewSetlist,
+})).data.event.id
+
+check('쪽지 없이 명단 보기', await callEv(null, 'event-crew', { eventId: crewShowId }), 401)
+check('쪽지 없이 내가 서는 공연', await callEv(null, 'my-crew-shows'), 401)
+check('부원이 명단을 정하기', await callEv(tokenB, 'club-set-crew', { clubId, eventId: crewShowId, userIds: [B] }), 403)
+
+// 부원이 아닌 사람은 안 올라갑니다 — 화면이 명단만 보여 줘도 주소로는 아무 id 나 보냅니다
+const outsiderPut = check('부원 아닌 사람을 올리기', await callEv(tokenA, 'club-set-crew', { clubId, eventId: crewShowId, userIds: ['kakao_지나가는사람'] }), 200)
+if (outsiderPut.data.crew?.length !== 0) { console.log('  ✗ 부원이 아닌데 올라갔습니다:', JSON.stringify(outsiderPut.data.crew)); fails++ }
+if (!outsiderPut.data.notMembers?.includes('kakao_지나가는사람')) { console.log('  ✗ 왜 안 올라갔는지 알려 줘야 화면이 그 자리에서 말합니다'); fails++ }
+else console.log('  안 올라감 · 까닭:', outsiderPut.data.notMembers.join(', '))
+
+check('너무 많이 올리기', await callEv(tokenA, 'club-set-crew', { clubId, eventId: crewShowId, userIds: Array.from({ length: 61 }, (_, i) => `kakao_${i}`) }), 400)
+check('남의 동아리 공연에 명단 올리기', await callEv(tokenLead, 'club-set-crew', { clubId: inviteClub, eventId: crewShowId, userIds: [] }), 403)
+
+const crewPut = check('운영진이 B 를 공연진으로', await callEv(tokenA, 'club-set-crew', { clubId, eventId: crewShowId, userIds: [B], parts: { [B]: '드럼' } }), 200)
+if (crewPut.data.crew?.length !== 1) { console.log('  ✗ 한 명이어야 하는데', crewPut.data.crew?.length); fails++ }
+else console.log('  명단:', crewPut.data.crew.map((c) => `${c.name || c.userId}/${c.part || '-'}`).join(', '))
+
+// 두 번 올려도 한 줄입니다 — 같은 사람이 두 번 서지는 않습니다
+const crewAgain = check('같은 사람을 또 올리기', await callEv(tokenA, 'club-set-crew', { clubId, eventId: crewShowId, userIds: [B, B], parts: { [B]: '드럼' } }), 200)
+if (crewAgain.data.crew?.length !== 1) { console.log('  ✗ 두 줄이 됐습니다:', crewAgain.data.crew?.length); fails++ }
+
+const crewMine = check('공연진이 공연 정보를 봄', await callEv(tokenB, 'event-crew', { eventId: crewShowId }), 200)
+if (crewMine.data.youAreCrew !== true) { console.log('  ✗ 공연진으로 안 읽힙니다:', crewMine.data.youAreCrew); fails++ }
+if (crewMine.data.youAreManager !== false) { console.log('  ✗ 부원인데 운영진으로 읽힙니다'); fails++ }
+if (crewMine.data.show?.description !== crewSetlist) { console.log('  ✗ 셋리스트가 안 넘어왔습니다:', JSON.stringify(crewMine.data.show?.description)); fails++ }
+else console.log('  셋리스트', crewSetlist.split('\n').length, '줄 ·', crewMine.data.show.venueName, '·', crewMine.data.show.venueAddress)
+// 공연진에게 몇 장 팔렸는지까지 줄 일은 없습니다
+if ('reservedCount' in (crewMine.data.show || {})) { console.log('  ✗ 예매 수가 같이 넘어갔습니다'); fails++ }
+else console.log('  예매 수는 안 넘어감')
+
+const crewShows = check('내가 서는 공연', await callEv(tokenB, 'my-crew-shows'), 200)
+if (crewShows.data.shows?.length !== 1) { console.log('  ✗ 한 개여야 하는데', crewShows.data.shows?.length); fails++ }
+else console.log('  →', crewShows.data.shows[0].title, '·', crewShows.data.shows[0].part)
+
+// 여기가 핵심입니다 — 공연진은 운영진이 아닙니다
+check('공연진이 예매자 명단 보기', await callEv(tokenB, 'club-reservations', { clubId }), 403)
+check('공연진이 입금 확인하기', await callEv(tokenB, 'club-confirm-paid', { clubId, reservationId: 'x' }), 403)
+check('공연진이 단계 바꾸기', await callEv(tokenB, 'club-set-stage', { clubId, eventId: crewShowId, stage: 'selling' }), 403)
+check('공연진이 공연 지우기', await callEv(tokenB, 'club-delete-event', { clubId, eventId: crewShowId }), 403)
+
+// 남의 동아리 명단은 안 열립니다. C 는 명단에서 빠진 사람입니다 (12번).
+check('남이 공연진 명단 보기', await callEv(tokenC, 'event-crew', { eventId: crewShowId }), 403)
+const byManager = check('운영진은 명단에 없어도 봄', await callEv(tokenA, 'event-crew', { eventId: crewShowId }), 200)
+if (byManager.data.youAreManager !== true) { console.log('  ✗ 운영진으로 안 읽힙니다'); fails++ }
+if (byManager.data.youAreCrew !== false) { console.log('  ✗ 명단에 없는데 공연진으로 읽힙니다'); fails++ }
+check('없는 공연의 명단', await callEv(tokenA, 'event-crew', { eventId: '없는공연' }), 404)
+
+// 명단에서 빼면 그 자리에서 닫혀야 합니다. 안 닫히면 한 번 선 사람이 계속 봅니다.
+check('명단에서 빼기', await callEv(tokenA, 'club-set-crew', { clubId, eventId: crewShowId, userIds: [] }), 200)
+check('빠진 뒤에는 못 봄', await callEv(tokenB, 'event-crew', { eventId: crewShowId }), 403)
+const crewGone = await callEv(tokenB, 'my-crew-shows')
+if (crewGone.data.shows?.length !== 0) { console.log('  ✗ 빠졌는데 내가 서는 공연에 남았습니다:', crewGone.data.shows?.length); fails++ }
+else console.log('  빠지면 내가 서는 공연에서도 사라짐')
+
+// 공연이 지워지면 명단도 가리킬 곳이 없습니다
+await callEv(tokenA, 'club-set-crew', { clubId, eventId: crewShowId, userIds: [B] })
+check('공연 지우기', await callEv(tokenA, 'club-delete-event', { clubId, eventId: crewShowId }), 200)
+const orphan = await callEv(tokenB, 'my-crew-shows')
+if (orphan.data.shows?.length !== 0) { console.log('  ✗ 지워진 공연이 내가 서는 공연에 남았습니다'); fails++ }
+else console.log('  공연이 지워지면 명단도 같이 사라짐')
+
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)
