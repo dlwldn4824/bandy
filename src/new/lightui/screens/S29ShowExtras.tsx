@@ -17,6 +17,7 @@ import {
   type ShopItem,
 } from '../shows/extras.ts'
 import { P } from '../paths.ts'
+import { useGoBack } from '../useGoBack.ts'
 import './S29ShowExtras.css'
 
 /**
@@ -31,6 +32,7 @@ import './S29ShowExtras.css'
 const S29ShowExtras = () => {
   const { showId = '' } = useParams()
   const navigate = useNavigate()
+  const goBack = useGoBack(P.showStage(showId))
   const remote = usePublicShow(showId)
 
   const [items, setItems] = useState<ShopItem[]>([])
@@ -71,12 +73,12 @@ const S29ShowExtras = () => {
     setNote('')
     setSaving(true)
     void saveExtras(showId, { shop: items.filter((item) => item.name.trim() !== '') })
-      .then((saved) => {
-        setItems(saved.shop)
-        setNote('저장했습니다.')
+      // 「공연 정보 수정」 과 같습니다 — 저장하면 들어온 화면으로 돌아갑니다
+      .then(() => goBack())
+      .catch((error) => {
+        fail(error)
+        setSaving(false)
       })
-      .catch(fail)
-      .finally(() => setSaving(false))
   }
 
   /** 투표 설정을 바로 올립니다 — 켜고 끄기와 곡 빼기 */
@@ -226,7 +228,7 @@ const S29ShowExtras = () => {
         {failed && <p className="s29__failed">{failed}</p>}
         {note && <p className="s29__note">{note}</p>}
         <Button block disabled={!loaded || busy || saving} onClick={save}>
-          {busy ? '사진 올리는 중…' : saving ? '저장하는 중…' : '저장'}
+          {busy ? '사진 올리는 중…' : saving ? '저장하는 중…' : '저장하기'}
         </Button>
       </div>
     </Phone>

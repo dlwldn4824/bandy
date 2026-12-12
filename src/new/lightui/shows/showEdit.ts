@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { callEvents, JoinApiError } from '../auth/bandyApi.ts'
 import { noteServerEvent } from './myShows.ts'
-import { shopFrom, type ShopItem } from './extras.ts'
+import { encoreFrom, shopFrom, type Encore, type ShopItem } from './extras.ts'
 
 /**
  * 올려 둔 공연을 고칩니다.
@@ -52,7 +52,15 @@ export interface ShowKeep {
 
 export type EditLoad =
   | { state: 'loading' }
-  | { state: 'found'; draft: ShowDraft; keep: ShowKeep; stage: string; clubName: string }
+  | {
+      state: 'found'
+      draft: ShowDraft
+      keep: ShowKeep
+      stage: string
+      clubName: string
+      /** 앵콜 곡 투표 — 정보와 따로 저장됩니다(누르는 즉시) */
+      encore: Encore
+    }
   | { state: 'missing' }
 
 interface ServerEvent {
@@ -75,6 +83,7 @@ interface ServerEvent {
   stage?: string
   coHosts?: { clubId: string; clubName: string }[]
   shop?: unknown
+  encore?: unknown
 }
 
 /** `2026-12-13T19:00` 과 밀리초 사이. 서버는 숫자로, 칸은 글자로 다룹니다 */
@@ -136,6 +145,7 @@ export function useShowEdit(eventId: string): EditLoad {
           },
           stage: e.stage || '',
           clubName: e.clubName || '',
+          encore: encoreFrom(e.encore),
         })
       } catch {
         if (alive) setLoad({ state: 'missing' })

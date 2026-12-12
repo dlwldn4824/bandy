@@ -13,6 +13,8 @@ import { showMissing } from '../../mocks/bandyLight.ts'
 import CoHosts from '../shows/CoHosts.tsx'
 import ShopEditor from '../shows/ShopEditor.tsx'
 import ListRow from '../components/ListRow.tsx'
+import Toggle from '../components/Toggle.tsx'
+import { extrasFailMessage, saveExtras, type Encore } from '../shows/extras.ts'
 import './S10bShowEdit.css'
 
 /**
@@ -40,6 +42,9 @@ const S10bShowEdit = () => {
   const [draft, setDraft] = useState<ShowDraft | null>(null)
   const [posterBusy, setPosterBusy] = useState(false)
   const [shopBusy, setShopBusy] = useState(false)
+  const [encore, setEncore] = useState<Encore | null>(null)
+  const [flipping, setFlipping] = useState(false)
+  const [encoreMsg, setEncoreMsg] = useState('')
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState('')
 
@@ -48,6 +53,10 @@ const S10bShowEdit = () => {
   useEffect(() => {
     if (loaded) setDraft(loaded)
   }, [loaded])
+  const loadedEncore = load.state === 'found' ? load.encore : null
+  useEffect(() => {
+    if (loadedEncore) setEncore(loadedEncore)
+  }, [loadedEncore])
 
   /*
     포스터를 올릴 때 서버는 **지금 켜 둔 동아리**로 올립니다. 두 동아리를
@@ -256,12 +265,50 @@ const S10bShowEdit = () => {
               chevron
               onClick={() => navigate(P.recruitNew)}
             />
-            <ListRow
-              title="앵콜 곡 투표"
-              sub="후보 곡을 적고 켜고 끕니다"
-              chevron
-              onClick={() => navigate(P.showExtras(showId))}
-            />
+          </div>
+
+          {/*
+            앵콜 투표가 켜져 있는지 이 화면에서 보여야 합니다. 줄만 있으면 들어가
+            보기 전에는 받고 있는지 알 수 없었습니다. 켜고 끄는 것은 누르는 즉시
+            저장됩니다 (아래 「저장하기」 와 따로).
+          */}
+          <div className="s10b__gap-22" />
+          <span className="s10b__label">앵콜 곡 투표</span>
+          <div className="lui-card s10b__encore">
+            <div className="s10b__encore-top">
+              <span className="s10b__encore-text">
+                <b>{encore?.on ? '투표 받는 중' : '투표 꺼짐'}</b>
+                <span>
+                  {!encore || encore.all.length < 2
+                    ? '셋리스트에 곡이 두 곡 이상 있어야 켤 수 있습니다. 셋리스트를 저장하신 뒤 켜 주세요.'
+                    : encore.on
+                      ? `셋리스트 ${encore.all.length}곡 중 ${encore.songs.length}곡이 입장한 관객의 티켓에 표시됩니다.`
+                      : `켜시면 셋리스트 ${encore.all.length}곡이 입장한 관객의 티켓에 표시됩니다.`}
+                </span>
+              </span>
+              <Toggle
+                on={encore?.on === true}
+                label="앵콜 곡 투표"
+                disabled={!encore || encore.all.length < 2 || flipping}
+                onChange={(next) => {
+                  setEncoreMsg('')
+                  setFlipping(true)
+                  void saveExtras(showId, { encore: { on: next } })
+                    .then((saved) => setEncore(saved.encore))
+                    .catch((e) => setEncoreMsg(extrasFailMessage(e)))
+                    .finally(() => setFlipping(false))
+                }}
+              />
+            </div>
+            {encoreMsg && <p className="s10b__failed">{encoreMsg}</p>}
+            {encore && encore.all.length >= 2 && (
+              <ListRow
+                title="곡 고르기 · 투표 결과"
+                sub={encore.excluded.length > 0 ? `${encore.excluded.length}곡 제외` : '셋리스트 전곡'}
+                chevron
+                onClick={() => navigate(P.showExtras(showId))}
+              />
+            )}
           </div>
 
           <div className="s10b__gap-26" />
