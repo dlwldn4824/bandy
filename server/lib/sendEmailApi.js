@@ -1,15 +1,5 @@
-import nodemailer from 'nodemailer'
+import { mailConfigured, sendMail } from './mailer.js'
 import { verifyAdminToken, getBearerToken } from './adminToken.js'
-
-function createTransporter() {
-  return nodemailer.createTransport({
-    service: 'gmail',
-    auth: {
-      user: process.env.GMAIL_USER,
-      pass: process.env.GMAIL_APP_PASSWORD,
-    },
-  })
-}
 
 export async function handleSendEmailRequest(req, res) {
   if (req.method !== 'POST') {
@@ -28,21 +18,17 @@ export async function handleSendEmailRequest(req, res) {
       return res.status(400).json({ success: false, error: '받는 사람 정보가 필요합니다.' })
     }
 
-    if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
+    if (!mailConfigured()) {
       return res.status(503).json({ success: false, error: 'email_not_configured' })
     }
 
-    const transporter = createTransporter()
-    const mailOptions = {
-      from: process.env.GMAIL_USER,
+    const via = await sendMail({
       to,
       subject: subject || '공연 예매 안내',
       html,
       text: text || (typeof html === 'string' ? html.replace(/<[^>]*>/g, '') : ''),
-    }
-
-    const info = await transporter.sendMail(mailOptions)
-    return res.status(200).json({ success: true, messageId: info.messageId })
+    })
+    return res.status(200).json({ success: true, via })
   } catch (error) {
     console.error('[sendEmailApi] error:', error)
     return res.status(500).json({

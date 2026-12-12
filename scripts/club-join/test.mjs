@@ -2763,5 +2763,57 @@ console.log('\n── 예매가 몰릴 때 ──')
   says(leftover.docs.length === 0, '공연을 지우면 칸도 지워짐', `칸 ${leftover.docs.length}개가 남았습니다`)
 }
 
+console.log('\n── 메일은 발송 서비스로, 안 되면 Gmail 로 ──')
+/**
+ * 실제로는 한 통도 보내지 않습니다. 보내는 자리를 바꿔 끼우고, 마지막에는
+ * 진짜 Resend 요청의 모양을 가짜 fetch 로 받아 봅니다.
+ */
+{
+  const says = (ok, good, bad) => { if (!ok) fails++; console.log(`${ok ? '✓' : '✗'} ${ok ? good : bad}`) }
+  const mailer = await import(`${BASE}mailer.js`)
+  const KEYS = ['RESEND_API_KEY', 'MAIL_FROM', 'GMAIL_USER', 'GMAIL_APP_PASSWORD']
+  const saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]))
+  const setEnv = (vals) => KEYS.forEach((k) => { if (vals[k] === undefined) delete process.env[k]; else process.env[k] = vals[k] })
+  const sentBy = []
+  mailer.setMailSenders({
+    resend: async (m) => { sentBy.push(['resend', m.to]); if (m.to.startsWith('busy')) { const e = new Error('limit'); e.status = 429; throw e } },
+    gmail: async (m) => { sentBy.push(['gmail', m.to]) },
+  })
+  const mail = (to) => ({ to, subject: '시험', html: '<p>시험</p>', text: '시험' })
+
+  setEnv({ RESEND_API_KEY: 're_test', MAIL_FROM: 'BANDY <bandy@example.com>', GMAIL_USER: 'g@example.com', GMAIL_APP_PASSWORD: 'x' })
+  says((await mailer.sendMail(mail('a@example.com'))) === 'resend' && sentBy.length === 1, '발송 서비스가 있으면 그쪽으로', `엉뚱한 길: ${JSON.stringify(sentBy)}`)
+  sentBy.length = 0
+  says((await mailer.sendMail(mail('busy@example.com'))) === 'gmail' && sentBy.map((x) => x[0]).join() === 'resend,gmail', '발송 서비스가 막히면 Gmail 로 한 번 더', `엉뚱한 길: ${JSON.stringify(sentBy)}`)
+
+  setEnv({ RESEND_API_KEY: 're_test', MAIL_FROM: 'BANDY <bandy@example.com>' })
+  let threw = null
+  try { await mailer.sendMail(mail('busy@example.com')) } catch (e) { threw = e }
+  says(threw?.status === 429, '예비가 없으면 못 보냈다고 알림', '못 보냈는데 조용합니다')
+
+  setEnv({ RESEND_API_KEY: 're_test' })
+  says(!mailer.mailConfigured(), '보내는 주소(MAIL_FROM)가 없으면 발송 서비스를 안 씀', 'MAIL_FROM 없이 보내려 합니다')
+  setEnv({})
+  threw = null
+  try { await mailer.sendMail(mail('a@example.com')) } catch (e) { threw = e }
+  says(threw?.code === 'not_configured', '아무 길도 없으면 not_configured', `다르게 답합니다: ${threw?.message}`)
+
+  // 진짜 Resend 요청 모양 — fetch 를 가짜로
+  mailer.setMailSenders(null)
+  setEnv({ RESEND_API_KEY: 're_test', MAIL_FROM: 'BANDY <bandy@example.com>' })
+  const realFetch = globalThis.fetch
+  let seen = null
+  globalThis.fetch = async (url, init) => { seen = { url, init }; return { ok: true, json: async () => ({ id: 'x' }) } }
+  try { await mailer.sendMail(mail('to@example.com')) } finally { globalThis.fetch = realFetch }
+  const sentBody = seen ? JSON.parse(seen.init.body) : {}
+  says(
+    seen?.url === 'https://api.resend.com/emails' && seen.init.headers.Authorization === 'Bearer re_test' &&
+      sentBody.from === 'BANDY <bandy@example.com>' && sentBody.to?.[0] === 'to@example.com' && sentBody.subject === '시험',
+    'Resend 에 보내는 요청 모양이 맞음',
+    `요청이 다릅니다: ${JSON.stringify(seen)}`,
+  )
+  setEnv(saved)
+}
+
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)

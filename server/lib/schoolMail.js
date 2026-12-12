@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import nodemailer from 'nodemailer'
+import { sendMail } from './mailer.js'
 
 /**
  * 학교 메일 인증 — 동아리에 학교 딱지를 다는 유일한 자동 경로.
@@ -27,8 +27,8 @@ export const CODE_TTL_MS = 10 * 60 * 1000
 export const MAX_ATTEMPTS = 5
 export const RESEND_COOLDOWN_MS = 60 * 1000
 
-export const mailConfigured = () =>
-  Boolean(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD)
+// 보낼 길이 있는지는 mailer.js 가 압니다 (Resend 또는 Gmail)
+export { mailConfigured } from './mailer.js'
 
 /**
  * 코드를 응답에 담아도 되는 자리인가.
@@ -68,16 +68,10 @@ function body(code, clubName) {
 }
 
 export async function sendSchoolCode(email, code, clubName) {
-  await nodemailer
-    .createTransport({
-      service: 'gmail',
-      auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD },
-    })
-    .sendMail({
-      from: `BANDY 밴디 <${process.env.GMAIL_USER}>`,
-      to: email,
-      subject: `[밴디] ${clubName} 학교 인증 코드 ${code}`,
-      html: body(code, clubName),
-      text: `밴디 학교 인증 코드: ${code}\n10분 안에 넣어 주세요.`,
-    })
+  await sendMail({
+    to: email,
+    subject: `[밴디] ${clubName} 학교 인증 코드 ${code}`,
+    html: body(code, clubName),
+    text: `밴디 학교 인증 코드: ${code}\n10분 안에 넣어 주세요.`,
+  })
 }

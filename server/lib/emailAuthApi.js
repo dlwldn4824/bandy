@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import nodemailer from 'nodemailer'
+import { mailConfigured, sendMail } from './mailer.js'
 import { getAdminDb } from './firebaseAdmin.js'
 import { getClientIp, checkRateLimit, recordRateLimitFailure, resetRateLimit } from './rateLimit.js'
 import { issueSessionToken } from './sessionToken.js'
@@ -30,8 +30,6 @@ const RESEND_COOLDOWN_MS = 60 * 1000
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
-const mailConfigured = () => Boolean(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD)
-
 function hashCode(email, code) {
   // 주소를 같이 넣어, 다른 주소의 같은 코드로는 맞지 않게 합니다
   return crypto.createHash('sha256').update(`${email}:${code}`).digest('hex')
@@ -44,13 +42,6 @@ function newCode() {
 
 /** 주소를 문서 id 로 — 그대로 쓰면 점·슬래시가 경로가 됩니다 */
 const docIdFor = (email) => crypto.createHash('sha256').update(email).digest('hex').slice(0, 40)
-
-function transporter() {
-  return nodemailer.createTransport({
-    service: 'gmail',
-    auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD },
-  })
-}
 
 function mailBody(code) {
   return `<div style="font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;max-width:420px;margin:0 auto;padding:32px 24px;color:#17181c">
@@ -122,8 +113,7 @@ async function sendCode(req, res) {
   }
 
   try {
-    await transporter().sendMail({
-      from: `BANDY 밴디 <${process.env.GMAIL_USER}>`,
+    await sendMail({
       to: email,
       subject: `[밴디] 인증 코드 ${code}`,
       html: mailBody(code),
