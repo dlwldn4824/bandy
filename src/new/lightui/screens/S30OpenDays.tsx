@@ -306,7 +306,7 @@ const S30OpenDays = () => {
           </Button>
         </div>
       </Sheet>
-      <TabBar active="my" />
+      <TabBar active="ops" />
     </Phone>
   )
 }

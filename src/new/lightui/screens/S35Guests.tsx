@@ -175,7 +175,7 @@ const S35Guests = () => {
           <div className="s35__gap-26" />
         </div>
       </div>
-      <TabBar active="my" />
+      <TabBar active="ops" />
     </Phone>
   )
 }

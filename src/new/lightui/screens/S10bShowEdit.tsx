@@ -84,7 +84,7 @@ const S10bShowEdit = () => {
             </div>
           </div>
         </div>
-        <TabBar active="my" />
+        <TabBar active="ops" />
       </Phone>
     )
   }
@@ -236,7 +236,7 @@ const S10bShowEdit = () => {
                 : '공연명과 일시를 적어 주세요'}
         </Button>
       </div>
-      <TabBar active="my" />
+      <TabBar active="ops" />
     </Phone>
   )
 }

@@ -96,7 +96,7 @@ const S25ClubOps = () => {
           {tab === 'sent' && isManager && <SentTab />}
         </div>
       </div>
-      <TabBar active="my" />
+      <TabBar active="ops" />
     </Phone>
   )
 }

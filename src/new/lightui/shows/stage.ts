@@ -262,7 +262,7 @@ export function stageFailMessage(error: unknown): string {
   }
   if (code === 'forbidden') return '우리 동아리 공연이 아니에요.'
   if (code === 'event_not_found') {
-    return '서버에 이 공연이 없어요. 공연 관리에서 다시 올려 주세요.'
+    return '서버에 이 공연이 없어요. 운영 탭에서 다시 올려 주세요.'
   }
   return '단계를 못 바꿨어요. 잠시 뒤 다시 눌러 주세요.'
 }

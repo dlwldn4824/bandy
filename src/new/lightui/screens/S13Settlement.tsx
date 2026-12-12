@@ -47,7 +47,7 @@ const S13Settlement = () => {
               <p className="s13-empty__title">{freshClub.settlement}</p>
               <p className="s13-empty__body">{freshClub.settlementBody}</p>
               <Button variant="ghost" onClick={() => navigate(P.console)}>
-                공연 관리로
+                운영으로
               </Button>
             </div>
           </div>

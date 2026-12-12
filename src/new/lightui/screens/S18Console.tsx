@@ -18,15 +18,21 @@ import { freshClub, useIsDemoClub } from '../clubs/owner.ts'
 import { useMyShows } from '../shows/myShows.ts'
 import { showWhen } from '../calendar.ts'
 import { STAGE, useStages } from '../shows/stage.ts'
+import { useOpsTodo } from '../clubs/opsTodo.ts'
+import { useExchange } from '../clubs/exchange.ts'
 import { clubConsole as c } from '../../mocks/bandyLight.ts'
 import './S18Console.css'
 
 /**
- * S18 공연 관리 — 운영진의 출발점.
+ * S18 운영 — 운영진의 탭.
  *
- * 입금 관리·입장 관리·정산 화면은 전부터 있었는데 서로의 ⋯ 메뉴로만 이어져 있어서,
- * 주소를 직접 치지 않으면 들어갈 길이 없었습니다. 이 화면이 그 입구입니다.
- * 마이 > 내 동아리와 동아리 상세의 ⋯ 에서 들어옵니다.
+ * 「공연 관리」 라는 이름으로 마이 안에 있던 화면입니다. 운영진이 제일 자주
+ * 여는 곳인데 마이를 거쳐야 했고, 교류는 동아리 탭과 동아리 페이지의 ⋯ 에
+ * 흩어져 있었습니다. 아래 막대에 운영진에게만 서는 탭으로 올리고, 할 일 ·
+ * 공연 · 교류 · 동아리를 한 화면에 모읍니다.
+ *
+ * 맨 위는 **지금 할 일**입니다. 확인할 입금, 오늘 공연의 입장, 들어온 참여
+ * 신청, 받은 교류 신청 — 기다리는 사람이 있는 것만 섭니다.
  */
 
 const MenuRow = ({
@@ -45,18 +51,15 @@ const MenuRow = ({
   </button>
 )
 
-const TO: Record<(typeof c.menu)[number]['key'], string> = {
-  joins: P.joinRequests,
-  members: P.clubMembers,
-  venues: P.openDays,
-  teams: P.clubOps,
-  // 「공연 당일」 은 다가오는 첫 공연을 엽니다. 전에는 인자가 없어
-  // 기본값(멜로딕 glow)으로 갔습니다 — 다른 동아리도 거기로 갔습니다.
-  run: P.run(c.upcoming[0]?.id ?? ''),
-  deposits: P.deposits,
-  entry: P.entry,
-  settlement: P.settlement,
-}
+type MenuKey = (typeof c.menu)[number]['key']
+
+/** 줄을 묶는 순서 — 공연을 굴리는 일, 다른 동아리와의 일, 우리 동아리의 일 */
+const SHOW_KEYS: MenuKey[] = ['deposits', 'entry', 'run', 'settlement', 'venues']
+const CLUB_KEYS: MenuKey[] = ['joins', 'members']
+const ROW = Object.fromEntries(c.menu.map((row) => [row.key, row])) as Record<
+  MenuKey,
+  (typeof c.menu)[number]
+>
 
 const S18Console = () => {
   const navigate = useNavigate()
@@ -81,6 +84,10 @@ const S18Console = () => {
    */
   const [inviting, setInviting] = useState(false)
   const club = membership?.role === 'manager' ? membership : null
+  /** 운영하는 동아리만 — 부원으로 든 동아리를 고르면 이 탭이 열리지 않습니다 */
+  const mine = memberships.filter((m) => m.role === 'manager')
+  const { needPay, today } = useOpsTodo()
+  const exchange = useExchange(club?.clubId)
   /**
    * 적어 둔 공연·입금은 멜로딕 것입니다. 다른 동아리로 들어온 사람에게
    * 남의 42건을 보여 주느니 빈 화면이 낫습니다 — 그게 실제 모습입니다.
@@ -123,13 +130,70 @@ const S18Console = () => {
     ...(demo ? c.past : []),
   ]
 
+  /*
+    지금 할 일. 기다리는 사람이 있는 것만 올립니다 — 늘 깔려 있는 줄은
+    할 일로 읽히지 않습니다.
+  */
+  const asked = exchange.pendingReceived
+  const todo = [
+    ...(today.length > 0
+      ? [{ key: 'entry', title: '오늘 공연 · 입장 받기', sub: `${today[0].title} · QR 읽기`, to: P.entry, on: true }]
+      : []),
+    ...(needPay > 0
+      ? [{ key: 'pay', title: `확인할 입금 ${needPay}건`, sub: '통장을 보고 확인하면 관객 QR 이 열립니다', to: P.deposits, on: false }]
+      : []),
+    ...(pending.length > 0
+      ? [{ key: 'joins', title: `들어온 참여 신청 ${pending.length}명`, sub: '받아 주면 부원이 됩니다', to: P.joinRequests, on: false }]
+      : []),
+    ...(asked.length > 0
+      ? [{
+          key: 'exchange',
+          title: `받은 교류 신청 ${asked.length}건`,
+          sub: asked.length === 1 ? `${asked[0].fromClubName}에서 보냈습니다` : `${asked[0].fromClubName} 외 ${asked.length - 1}곳`,
+          to: P.connections,
+          on: false,
+        }]
+      : []),
+  ]
+
+  /** 메뉴 한 줄이 어디로 가는지. 갈 곳이 없으면 줄을 안 그립니다 */
+  const to = (key: MenuKey): string | null => {
+    if (key === 'joins') return P.joinRequests
+    if (key === 'members') return P.clubMembers
+    if (key === 'venues') return P.openDays
+    if (key === 'teams') return P.clubOps
+    if (key === 'deposits') return P.deposits
+    if (key === 'entry') return P.entry
+    if (key === 'settlement') return P.settlement
+    /*
+      「공연 당일」 은 다가오는 첫 공연을 엽니다. 전에는 적어 둔 공연의 id 를
+      넣어서, 어느 동아리든 멜로딕 견본 공연의 타임라인이 열렸습니다.
+    */
+    return upcoming[0] ? P.run(upcoming[0].id) : null
+  }
+  const valueOf = (key: MenuKey): string => {
+    if (key === 'members') return `${members.length}명 · 운영진 ${managers.length}명`
+    if (key === 'joins') return pending.length > 0 ? `${pending.length}명 기다림` : '없음'
+    if (demo) return ROW[key].value
+    if (key === 'deposits') return needPay > 0 ? `확인 ${needPay}건` : ''
+    if (key === 'entry') return today.length > 0 ? '오늘 공연' : ''
+    if (key === 'run') return upcoming[0]?.title ?? ''
+    return ''
+  }
+  const rows = (keys: MenuKey[]) =>
+    keys.map((key) => {
+      const dest = to(key)
+      return dest ? (
+        <MenuRow key={key} title={ROW[key].title} value={valueOf(key)} onClick={() => navigate(dest)} />
+      ) : null
+    })
+
   return (
     <Phone>
-      {/* 마이에서 들어오는 자리입니다. 기록에 기대면 주소로 바로 들어온
-          사람이 나갈 데가 없습니다 */}
+      {/* 탭의 첫 화면이라 뒤로 가기가 없습니다 */}
       <TopBar
-        title="공연 관리"
-        back={P.me}
+        title="운영"
+        back={false}
         right={
           <MoreMenu
             items={[
@@ -143,7 +207,7 @@ const S18Console = () => {
         <div className="s18">
           {/* 한 사람이 동아리를 둘 이상 운영할 수 있습니다 — 학교 동아리와
               직장인 밴드처럼. 둘 이상일 때만 바꾸는 자리를 둡니다. */}
-          {memberships.length > 1 ? (
+          {mine.length > 1 ? (
             <button
               type="button"
               className="s18__club s18__club--switch"
@@ -160,11 +224,32 @@ const S18Console = () => {
             {/* 셉니다 — 방금 만든 공연이 있는데 「없어요」 라고 하면 안 만들어진 줄 압니다 */}
             {demo
               ? c.summaryLine
-              : upcoming.length === 0
-                ? freshClub.shows
-                : `다가오는 공연 ${upcoming.length}개`}
+              : todo.length > 0
+                ? `지금 할 일 ${todo.length}가지`
+                : '지금 기다리는 일이 없어요'}
           </p>
 
+          {todo.length > 0 && (
+            <>
+              <div className="s18__gap-14" />
+              <div className="s18-todo">
+                {todo.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className={`s18-todo__row${item.on ? ' s18-todo__row--on' : ''}`}
+                    onClick={() => navigate(item.to)}
+                  >
+                    <span className="s18-todo__main">
+                      <span className="s18-todo__title">{item.title}</span>
+                      <span className="s18-todo__sub">{item.sub}</span>
+                    </span>
+                    <Icon name="chevron-right" size={16} />
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
 
           <div className="s18__gap-22" />
           <SectionHeader title="다가오는 공연" aside={String(upcoming.length)} />
@@ -216,26 +301,42 @@ const S18Console = () => {
           </div>
 
           <div className="s18__gap-26" />
-          <SectionHeader title="관리" />
+          <SectionHeader title="공연 운영" />
+          <div className="lui-card s18__menu">{rows(SHOW_KEYS)}</div>
+
+          {/*
+            교류 — 다른 동아리와 주고받는 일. 받은함은 동아리 탭 안에, 모집 글은
+            마이 안에 따로 있어서 둘이 같은 일이라는 것이 안 보였습니다.
+          */}
+          <div className="s18__gap-26" />
+          <SectionHeader title="교류" />
           <div className="lui-card s18__menu">
-            {c.menu.map((row) => (
-              <MenuRow
-                key={row.key}
-                title={row.title}
-                value={
-                  row.key === 'members'
-                    ? `${members.length}명 · 운영진 ${managers.length}명`
-                    : row.key === 'joins'
-                      ? pending.length > 0
-                        ? `${pending.length}명 기다림`
-                        : '없음'
-                      : demo
-                        ? row.value
-                        : ''
-                }
-                onClick={() => navigate(TO[row.key])}
-              />
-            ))}
+            <MenuRow
+              title="교류 동아리"
+              value={
+                demo
+                  ? ''
+                  : exchange.state !== 'ready'
+                    ? ''
+                    : asked.length > 0
+                      ? `받은 신청 ${asked.length}건`
+                      : exchange.partners.length > 0
+                        ? `${exchange.partners.length}곳`
+                        : '아직 없음'
+              }
+              onClick={() => navigate(P.connections)}
+            />
+            <MenuRow
+              title={ROW.teams.title}
+              value={demo ? ROW.teams.value : '모집 글 · 교류해 볼 동아리'}
+              onClick={() => navigate(P.clubOps)}
+            />
+          </div>
+
+          <div className="s18__gap-26" />
+          <SectionHeader title="동아리" />
+          <div className="lui-card s18__menu">
+            {rows(CLUB_KEYS)}
             {/* 부원을 부르는 길. 참여 코드를 여기서 바로 보여 주고 보냅니다 */}
             {club && (
               <MenuRow
@@ -245,11 +346,8 @@ const S18Console = () => {
               />
             )}
             {/* 소개·인스타·유튜브·창단 — 찾기 화면에서 두 동아리를 가르는 값입니다 */}
-            <MenuRow
-              title="동아리 소개"
-              value=""
-              onClick={() => navigate(P.clubProfile)}
-            />
+            <MenuRow title="동아리 소개" value="" onClick={() => navigate(P.clubProfile)} />
+            <MenuRow title="입금 계좌" value="" onClick={() => navigate(P.bankAccount)} />
           </div>
 
           <div className="s18__gap-22" />
@@ -259,7 +357,7 @@ const S18Console = () => {
 
       <Sheet open={switching} title="어느 동아리로 볼까요" onClose={() => setSwitching(false)}>
         <div className="s18-switch">
-          {memberships.map((m) => (
+          {mine.map((m) => (
             <button
               key={m.clubId}
               type="button"
@@ -295,8 +393,7 @@ const S18Console = () => {
           공연 만들기
         </Button>
       </div>
-      {/* 운영 화면의 집은 마이 > 운영입니다 — 들어온 길과 켜진 탭이 같아야 합니다 */}
-      <TabBar active="my" />
+      <TabBar active="ops" />
     </Phone>
   )
 }

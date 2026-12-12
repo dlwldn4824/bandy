@@ -301,7 +301,7 @@ const S4Club = () => {
                         onSelect: () => enterOps(P.clubOps),
                       },
                       {
-                        label: '공연 관리',
+                        label: '운영',
                         sub: '입금 · 입장 · 정산',
                         onSelect: () => enterOps(P.console),
                       },

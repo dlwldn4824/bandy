@@ -4,7 +4,6 @@ import Phone from '../components/Phone.tsx'
 import TabBar from '../components/TabBar.tsx'
 import SectionHeader from '../components/SectionHeader.tsx'
 import ListRow from '../components/ListRow.tsx'
-import { useOpsTodo } from '../clubs/opsTodo.ts'
 import Face from '../components/Face.tsx'
 import Icon from '../components/Icon.tsx'
 import MoreMenu from '../components/MoreMenu.tsx'
@@ -48,27 +47,6 @@ const MenuRow = ({
     <Icon name="chevron-right" size={18} className="s14-menu-row__chev" />
   </button>
 )
-
-/** 운영진의 바로 가기 — 운영진일 때만 그려서 명단을 그때만 받습니다 */
-const OpsRows = () => {
-  const navigate = useNavigate()
-  const { needPay, today } = useOpsTodo()
-  return (
-    <div className="lui-card s14__menu">
-      <MenuRow
-        title="입금 확인"
-        value={needPay > 0 ? `${needPay}건` : '없음'}
-        onClick={() => navigate(P.deposits)}
-      />
-      <MenuRow
-        title="입장 받기"
-        value={today.length > 0 ? '오늘 공연' : 'QR 읽기'}
-        onClick={() => navigate(P.entry)}
-      />
-      <MenuRow title="공연 관리" value="공연 · 부원 · 정산" onClick={() => navigate(P.console)} />
-    </div>
-  )
-}
 
 const MODES: ThemeMode[] = ['system', 'light', 'dark']
 
@@ -330,19 +308,11 @@ const S14Me = () => {
             )}
           </div>
 
-          {/* 운영진에게만 — 입금·입장·정산 화면으로 들어가는 상설 입구 */}
-          {isManager && (
-            <>
-              <div className="s14__gap-26" />
-              <SectionHeader title="운영" />
-              {/*
-                줄 하나(「공연 관리」)뿐이어서, 제일 자주 하는 입금 확인과
-                입장이 여기서 두 번 더 들어가야 나왔습니다. 자주 하는 둘을
-                밖으로 꺼내고 나머지는 「공연 관리」 안에 둡니다.
-              */}
-              <OpsRows />
-            </>
-          )}
+          {/*
+            운영진의 입금 · 입장 · 공연 관리는 여기 있었습니다. 아래 막대의
+            「운영」 탭으로 옮겼습니다 — 같은 줄을 두 군데 두면 어느 쪽이
+            맞는지 헷갈립니다.
+          */}
 
           <div className="s14__gap-26" />
           <SectionHeader title="예매" />

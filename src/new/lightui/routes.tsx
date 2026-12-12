@@ -115,7 +115,7 @@ export const lightUiRoutes = [
       </ManagerOnly>
     } />,
   <Route key="ui-console" path="/ui/console" element={
-      <ManagerOnly title="공연 관리" what="공연 관리">
+      <ManagerOnly title="운영" what="동아리 운영">
         <S18Console />
       </ManagerOnly>
     } />,

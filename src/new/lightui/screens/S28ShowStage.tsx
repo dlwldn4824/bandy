@@ -135,7 +135,7 @@ const S28ShowStage = () => {
             </div>
           </div>
         </div>
-        <TabBar active="my" />
+        <TabBar active="ops" />
       </Phone>
     )
   }
@@ -440,8 +440,8 @@ const S28ShowStage = () => {
             ))}
         </div>
       </Sheet>
-      {/* 운영 화면의 집은 마이 > 운영입니다 — 들어온 길과 켜진 탭이 같아야 합니다 */}
-      <TabBar active="my" />
+      {/* 운영 화면의 집은 운영 탭입니다 — 들어온 길과 켜진 탭이 같아야 합니다 */}
+      <TabBar active="ops" />
     </Phone>
   )
 }

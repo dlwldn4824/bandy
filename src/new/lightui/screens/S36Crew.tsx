@@ -218,7 +218,7 @@ const S36Crew = () => {
           <div className="cw__gap-26" />
         </div>
       </div>
-      <TabBar active="my" />
+      <TabBar active="ops" />
     </Phone>
   )
 }
