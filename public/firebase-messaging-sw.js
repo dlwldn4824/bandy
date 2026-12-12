@@ -40,7 +40,9 @@ if (config.projectId && config.messagingSenderId) {
     const tag = (payload.data && payload.data.tag) || 'bandy'
     const link = (payload.data && payload.data.link) || '/ui'
 
-    self.registration.showNotification(title, {
+    // 돌려줘야 알림이 뜰 때까지 서비스 워커가 살아 있습니다. 아이폰은 알림 없이 끝난
+    // 푸시가 몇 번 쌓이면 그 기기의 구독을 끊습니다
+    return self.registration.showNotification(title, {
       body,
       tag,
       icon: '/favicon-64.png',
