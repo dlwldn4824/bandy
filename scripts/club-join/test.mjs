@@ -1480,5 +1480,275 @@ const orphan = await callEv(tokenB, 'my-crew-shows')
 if (orphan.data.shows?.length !== 0) { console.log('  ✗ 지워진 공연이 내가 서는 공연에 남았습니다'); fails++ }
 else console.log('  공연이 지워지면 명단도 같이 사라짐')
 
+console.log('\n── 23. 예매 알림 문자 ──')
+/**
+ * 알림톡 대신 문자로 보냅니다. **시험은 실제로 보내지 않습니다** — 전송
+ * 함수를 바꿔 끼워, 나갔을 문자를 모아 두고 그걸 봅니다.
+ *
+ * 보는 것: 설정이 없으면 예매는 그대로 되고 문자는 안 나간다 · 새 예매에
+ * 한 통, 매수만 고치면 안 나간다 · 입금 확인에 한 통, 확인 취소에는 안
+ * 나간다 · 취소에 한 통 · 날짜를 바꾸면 살아 있는 예매자에게만 · 하루 전
+ * 작업이 두 번 돌아도 한 번만 · 90바이트 맞추기.
+ */
+{
+  const sms = await import(`${BASE}sms.js`)
+  const bookingSms = await import(`${BASE}bookingSms.js`)
+  const { sendPhoneCode } = await import(`${BASE}phoneAuthApi.js`)
+  const { getAdminDb } = await import(`${BASE}firebaseAdmin.js`)
+  const { resetRateLimit, recordRateLimitFailure } = await import(`${BASE}rateLimit.js`)
+  const smsDb = getAdminDb()
+  const says = (ok, good, bad) => { if (ok) console.log('  ' + good); else { console.log('  ✗ ' + bad); fails++ } }
+
+  const outbox = []
+  sms.setSmsTransport(async (messages) => { outbox.push(...messages); return true })
+  /** 이 일을 하는 동안 나간 문자만 돌려줍니다 */
+  const during = async (work) => { const from = outbox.length; const result = await work(); return { result, sent: outbox.slice(from) } }
+
+  // 보내는 번호는 아무도 안 쓰는 번호입니다. 전송은 위에서 가로챘습니다.
+  const SENDER = '010-0000-0000'
+  const smsOn = () => { process.env.SOLAPI_API_KEY = 'test-key'; process.env.SOLAPI_API_SECRET = 'test-secret'; process.env.SOLAPI_SENDER = SENDER }
+  const smsOff = () => { delete process.env.SOLAPI_API_KEY; delete process.env.SOLAPI_API_SECRET; delete process.env.SOLAPI_SENDER }
+  /** 제한은 IP 하나로 셉니다. 시험은 전부 한 IP 라 묶음마다 0부터 */
+  const freshLimits = async () => {
+    await resetRateLimit('club-event-reserve', 'unknown')
+    await resetRateLimit('booking-sms-receipt-ip', 'unknown')
+    await resetRateLimit('booking-sms-cancel-ip', 'unknown')
+    await resetRateLimit('booking-sms-day', 'all')
+  }
+  await freshLimits()
+
+  console.log('  ── 길이 ──')
+  says(sms.smsBytes('밴디 QR\n') === 8, '한글 2바이트 · 영문과 줄바꿈 1바이트', '바이트를 잘못 셉니다: ' + sms.smsBytes('밴디 QR\n'))
+  says(sms.shortenToBytes('겨울 정기공연', 9) === '겨울 정…', '줄이면 끝에 「…」', '줄인 모양이 다릅니다: ' + sms.shortenToBytes('겨울 정기공연', 9))
+  says(sms.shortenToBytes('겨울 정기공연', 8) === '겨울…', '띄어쓰기에서 끊기면 빈칸을 남기지 않음', '빈칸이 남았습니다: ' + JSON.stringify(sms.shortenToBytes('겨울 정기공연', 8)))
+
+  const longTitle = '2026 겨울 정기공연 — 다시 여름, 마지막 밤의 앵콜과 그 뒤에 남은 이야기'
+  const fixtureBank = { name: '시험은행', account: '110-222-333444', holder: '노을' }
+  const at = Date.UTC(2026, 11, 24, 10, 0) // 한국 시간 12월 24일 19:00
+  const fitted = {
+    '예매 접수(계좌)': bookingSms.receiptText({ title: longTitle, bank: fixtureBank, amount: 16000 }),
+    '예매 접수(주소)': bookingSms.receiptText({ title: longTitle, amount: 0 }),
+    '입금 확인': bookingSms.paidText({ title: longTitle }),
+    '예매 취소': bookingSms.cancelText({ title: longTitle }),
+    '일정 변경': bookingSms.changeText({ title: longTitle, startsAt: at, venueName: '소극장' }),
+    '하루 전': bookingSms.remindText({ title: longTitle, startsAt: at, venueName: '소극장' }),
+  }
+  for (const [kind, text] of Object.entries(fitted)) {
+    says(sms.smsBytes(text) <= 90 && text.includes('…'), `${kind}: 긴 제목을 줄여 ${sms.smsBytes(text)}바이트`, `${kind}: ${sms.smsBytes(text)}바이트 — ${JSON.stringify(text)}`)
+  }
+  says(fitted['예매 접수(계좌)'].includes('시험은행 110-222-333444 노을\n16,000원 입금 후 QR 발급'), '계좌와 금액은 줄이지 않음', '계좌 줄이 잘렸습니다: ' + JSON.stringify(fitted['예매 접수(계좌)']))
+  says(fitted['일정 변경'].includes('\n12.24 (목) 19:00 소극장\nhibandy.com/ui/tickets'), '시각은 한국 시간으로', '시각이 다릅니다: ' + JSON.stringify(fitted['일정 변경']))
+  says(bookingSms.kstDateTime(Date.UTC(2026, 11, 24, 15, 30)) === '12.25 (금) 00:30', '자정을 넘으면 날짜도 한국 날짜', '날짜가 UTC 로 나옵니다: ' + bookingSms.kstDateTime(Date.UTC(2026, 11, 24, 15, 30)))
+  // 제목을 다 지워도 안 맞는 문자는 줄이지 않고 그대로 보냅니다 (LMS)
+  const tooLong = bookingSms.cancelText({ title: '겨울 정기공연', paid: true, clubName: '이름이 아주 긴 동아리 연합 준비 위원회 사무국' })
+  says(sms.smsBytes(tooLong) > 90 && tooLong.includes('겨울 정기공연 예매가'), '제목을 줄여도 안 맞으면 그대로 (LMS)', '줄일 수 없는 문자의 제목을 줄였습니다: ' + JSON.stringify(tooLong))
+  // 제목에 적은 주소가 눌리는 링크로 나가면 안 됩니다
+  const linky = bookingSms.cancelText({ title: '쿠폰 http://a.example.com/x Vol.2\n둘째 줄' })
+  says(!/https?:|\.com|\n/.test(linky) && linky.includes('Vol.2'), '제목의 주소와 줄바꿈은 풀어서', '제목이 그대로 나갔습니다: ' + JSON.stringify(linky))
+
+  console.log('  ── 설정이 없으면 ──')
+  check('계좌를 적어 두고', await call(tokenA, 'bank-save', { clubId, ...fixtureBank }), 200)
+  const smsShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '문자 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장', price: 8000 })).data.event.id
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: smsShow, stage: 'selling' })
+  smsOff()
+  const off = await during(() => callEv(null, 'reserve', { eventId: smsShow, name: '문자없음', phone: '01041000001' }))
+  check('설정이 없어도 예매는 됨', off.result, 200)
+  says(off.sent.length === 0, '문자는 안 나감', '설정이 없는데 나갔습니다: ' + off.sent.length)
+
+  console.log('  ── 예매 접수 ──')
+  smsOn()
+  const first = await during(() => callEv(null, 'reserve', { eventId: smsShow, name: '문자하나', phone: '010-4100-0002', headcount: 2 }))
+  check('새 예매', first.result, 200)
+  const smsResId = first.result.data.reservation?.id
+  says(first.sent.length === 1, '접수 문자 한 통', '한 통이어야 하는데 ' + first.sent.length)
+  says(first.sent[0]?.to === '01041000002' && first.sent[0]?.from === '01000000000', '받는 번호 · 보내는 번호는 숫자만', '번호가 다릅니다: ' + JSON.stringify(first.sent[0]))
+  says(first.sent[0]?.text === '[밴디] 문자 시험 예매 접수\n시험은행 110-222-333444 노을\n16,000원 입금 후 QR 발급', '계좌와 금액(8,000원 × 2매)', '문구가 다릅니다: ' + JSON.stringify(first.sent[0]?.text))
+  says(sms.smsBytes(first.sent[0]?.text) <= 90, `${sms.smsBytes(first.sent[0]?.text)}바이트 — SMS 한 통`, '90바이트를 넘습니다')
+
+  const more = await during(() => callEv(null, 'reserve', { eventId: smsShow, name: '문자하나', phone: '01041000002', headcount: 3 }))
+  check('매수만 고치기', more.result, 200)
+  says(more.sent.length === 0, '매수만 고치면 안 나감', '매수만 고쳤는데 나갔습니다')
+
+  const freeShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '무료 문자 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장' })).data.event.id
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: freeShow, stage: 'selling' })
+  const free = await during(() => callEv(null, 'reserve', { eventId: freeShow, name: '무료관객', phone: '01041000003' }))
+  says(free.sent[0]?.text === '[밴디] 무료 문자 시험 예매 접수\nhibandy.com/ui/tickets', '무료 공연은 계좌 없이 티켓 주소만', '문구가 다릅니다: ' + JSON.stringify(free.sent[0]?.text))
+  const freeId = free.result.data.reservation?.id
+
+  const home = await during(() => callEv(null, 'reserve', { eventId: smsShow, name: '집전화', phone: '02-123-4567' }))
+  check('집 전화로 예매', home.result, 200)
+  says(home.sent.length === 0, '휴대폰 번호가 아니면 안 보냄', '집 전화로 나갔습니다')
+
+  console.log('  ── 입금 확인 ──')
+  const paid = await during(() => callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: smsResId }))
+  check('운영진이 확인', paid.result, 200)
+  says(paid.sent.length === 1 && paid.sent[0].to === '01041000002', '확인 문자 한 통', '한 통이어야 하는데 ' + paid.sent.length)
+  says(paid.sent[0]?.text === '[밴디] 문자 시험 입금 확인. 입장 QR이 발급되었습니다.\nhibandy.com/ui/tickets', '문구', '문구가 다릅니다: ' + JSON.stringify(paid.sent[0]?.text))
+  const unpaid = await during(() => callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: smsResId, paid: false }))
+  says(unpaid.result.status === 200 && unpaid.sent.length === 0, '확인 취소에는 안 나감', '확인 취소에 나갔습니다')
+  const repaid = await during(() => callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: smsResId }))
+  says(repaid.result.status === 200 && repaid.sent.length === 0, '다시 확인해도 또 가지 않음 — 예매 하나에 한 번', '확인을 누를 때마다 나갑니다')
+  const freePaid = await during(() => callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: freeId }))
+  says(freePaid.sent[0]?.text.includes('무료 문자 시험 예매 확정. 입장 QR이'), '무료 공연은 「예매 확정」', '무료인데 입금이라고 적었습니다: ' + JSON.stringify(freePaid.sent[0]?.text))
+
+  console.log('  ── 예매 취소 ──')
+  const gone = await during(() => callEv(null, 'cancel', { eventId: smsShow, name: '문자하나', phone: '01041000002' }))
+  check('예매자가 취소', gone.result, 200)
+  says(gone.sent.length === 1 && gone.sent[0].text === '[밴디] 문자 시험 예매가 취소되었습니다. 환불은 테스트동아리에서 진행합니다.', '낸 돈이 있으면 환불할 곳까지', '문구가 다릅니다: ' + JSON.stringify(gone.sent.map((m) => m.text)))
+  const goneAgain = await during(() => callEv(null, 'cancel', { eventId: smsShow, name: '문자하나', phone: '01041000002' }))
+  says(goneAgain.result.status === 200 && goneAgain.sent.length === 0, '이미 취소된 것을 또 눌러도 안 나감', '두 번 나갔습니다')
+  const notMine = await during(() => callEv(null, 'cancel', { eventId: smsShow, name: '남의이름', phone: '01041000002' }))
+  says(notMine.result.status === 404 && notMine.sent.length === 0, '남이 누른 취소에는 안 나감', '남의 취소에 나갔습니다')
+  const unpaidGone = await during(() => callEv(null, 'cancel', { eventId: freeShow, name: '문자없음', phone: '01041000001' }))
+  says(unpaidGone.sent.length === 0, '없는 예매의 취소에는 안 나감', '없는 예매에 나갔습니다')
+  const plainGone = await during(() => callEv(null, 'cancel', { eventId: smsShow, name: '문자없음', phone: '01041000001' }))
+  says(plainGone.sent[0]?.text === '[밴디] 문자 시험 예매가 취소되었습니다.', '낸 돈이 없으면 환불 말은 없음', '문구가 다릅니다: ' + JSON.stringify(plainGone.sent[0]?.text))
+
+  // 취소한 뒤 다시 예매하면 처음부터입니다 — 접수도 확인도 다시 갑니다
+  const back = await during(() => callEv(null, 'reserve', { eventId: smsShow, name: '문자하나', phone: '01041000002' }))
+  says(back.sent.length === 1 && back.sent[0].text.includes('8,000원 입금 후'), '취소 뒤 다시 예매하면 접수 문자', '다시 예매했는데 안 나갔습니다')
+  const backPaid = await during(() => callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: smsResId }))
+  says(backPaid.sent.length === 1, '새 예매의 입금 확인도 다시', '새 예매인데 확인 문자가 안 나갔습니다')
+
+  console.log('  ── 문자가 안 나가도 ──')
+  sms.setSmsTransport(async () => { throw new Error('솔라피가 답이 없음') })
+  check('전송이 터져도 예매는 됨', await callEv(null, 'reserve', { eventId: smsShow, name: '불통', phone: '01041000004' }), 200)
+  sms.setSmsTransport(async () => false)
+  check('전송이 거절돼도 취소는 됨', await callEv(null, 'cancel', { eventId: smsShow, name: '불통', phone: '01041000004' }), 200)
+  sms.setSmsTransport(async (messages) => { outbox.push(...messages); return true })
+
+  console.log('  ── 남용 막기 ──')
+  await freshLimits()
+  const flood = await during(async () => {
+    const statuses = []
+    for (let i = 0; i < 7; i += 1) {
+      statuses.push((await callEv(null, 'reserve', { eventId: freeShow, name: `몰아치기${i}`, phone: `0104200000${i}` })).status)
+    }
+    return statuses
+  })
+  says(flood.result.every((code) => code === 200), '한 IP 에서 일곱 번 예매 — 예매는 전부 받음', '예매가 막혔습니다: ' + flood.result.join(','))
+  says(flood.sent.length === 5, '문자는 한 시간에 다섯 통까지', '다섯 통이어야 하는데 ' + flood.sent.length)
+  const floodCancel = await during(async () => {
+    for (let i = 0; i < 7; i += 1) await callEv(null, 'cancel', { eventId: freeShow, name: `몰아치기${i}`, phone: `0104200000${i}` })
+  })
+  says(floodCancel.sent.length === 5, '취소 문자도 다섯 통까지', '다섯 통이어야 하는데 ' + floodCancel.sent.length)
+
+  await freshLimits()
+  await recordRateLimitFailure('booking-sms-day', 'all', { windowMs: 86400000, count: bookingSms.DAILY_SMS_MAX })
+  const capped = await during(() => callEv(null, 'reserve', { eventId: freeShow, name: '상한뒤', phone: '01041000005' }))
+  says(capped.result.status === 200 && capped.sent.length === 0, `하루 ${bookingSms.DAILY_SMS_MAX}통을 넘으면 예매만 받고 문자는 멈춤`, '상한을 넘어 나갔습니다')
+  await freshLimits()
+
+  console.log('  ── 일정 · 장소 변경 ──')
+  const moveAt = Date.now() + 12 * 86400000
+  const moveShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '옮기는 공연', startsAt: moveAt, venueName: '소극장', price: 5000 })).data.event.id
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: moveShow, stage: 'selling' })
+  await callEv(null, 'reserve', { eventId: moveShow, name: '오는사람', phone: '01043000001' })
+  const movePaid = (await callEv(null, 'reserve', { eventId: moveShow, name: '낸사람', phone: '01043000002' })).data.reservation.id
+  await callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: movePaid })
+  await callEv(null, 'reserve', { eventId: moveShow, name: '안오는사람', phone: '01043000003' })
+  await callEv(null, 'cancel', { eventId: moveShow, name: '안오는사람', phone: '01043000003' })
+  const movedTo = Date.UTC(2031, 4, 9, 9, 30) // 한국 시간 2031년 5월 9일 (금) 18:30
+  const edit = (patch) => callEv(tokenA, 'club-upsert-event', { clubId, eventId: moveShow, title: '옮기는 공연', startsAt: moveAt, venueName: '소극장', price: 5000, ...patch })
+
+  const renamed = await during(() => edit({ title: '옮기는 공연 (수정)' }))
+  says(renamed.result.status === 200 && renamed.sent.length === 0, '제목만 고치면 안 나감', '제목만 고쳤는데 나갔습니다: ' + renamed.sent.length)
+  const moved = await during(() => edit({ startsAt: movedTo }))
+  check('날짜를 바꿈', moved.result, 200)
+  says(moved.sent.length === 2 && moved.sent.map((m) => m.to).sort().join() === '01043000001,01043000002', '살아 있는 예매자 둘에게만 — 취소한 사람은 빠짐', '받는 사람이 다릅니다: ' + moved.sent.map((m) => m.to).join())
+  says(moved.sent[0]?.text === '[밴디] 옮기는 공연 일정 변경\n05.09 (금) 18:30 소극장\nhibandy.com/ui/tickets', '바뀐 날짜를 한국 시간으로', '문구가 다릅니다: ' + JSON.stringify(moved.sent[0]?.text))
+  const sameAgain = await during(() => edit({ startsAt: movedTo }))
+  says(sameAgain.sent.length === 0, '같은 값으로 또 저장하면 안 나감', '안 바뀌었는데 나갔습니다')
+  const newVenue = await during(() => edit({ startsAt: movedTo, venueName: '대강당' }))
+  says(newVenue.sent.length === 2 && newVenue.sent[0].text.includes('05.09 (금) 18:30 대강당'), '공연장만 바꿔도 감', '공연장을 바꿨는데 안 나갔습니다')
+  await edit({ startsAt: movedTo + 3600000, venueName: '대강당' })
+  const fourth = await during(() => edit({ startsAt: movedTo + 7200000, venueName: '대강당' }))
+  says(fourth.result.status === 200 && fourth.sent.length === 0, '하루 세 번을 넘으면 고치기만 되고 문자는 멈춤', '네 번째에도 나갔습니다')
+  const pastShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '지난 공연', startsAt: Date.now() + 86400000, venueName: '소극장' })).data.event.id
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: pastShow, stage: 'selling' })
+  await callEv(null, 'reserve', { eventId: pastShow, name: '다녀온사람', phone: '01043000004' })
+  const pastEdit = await during(() => callEv(tokenA, 'club-upsert-event', { clubId, eventId: pastShow, title: '지난 공연', startsAt: Date.now() - 86400000, venueName: '소극장' }))
+  says(pastEdit.sent.length === 0, '지난 날짜로 고치는 것에는 안 나감', '지난 공연인데 나갔습니다')
+
+  console.log('  ── 하루 전 ──')
+  await freshLimits()
+  const KST = 9 * 3600000
+  const kstNow = new Date(Date.now() + KST)
+  // 한국 날짜로 내일 0시
+  const tomorrow = Date.UTC(kstNow.getUTCFullYear(), kstNow.getUTCMonth(), kstNow.getUTCDate() + 1) - KST
+  const tenAm = tomorrow - 14 * 3600000 // 오늘 오전 10시
+  const lockOff = (ms) => resetRateLimit('booking-sms-remind', bookingSms.kstDay(ms))
+
+  const eveShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '내일 공연', startsAt: tomorrow + 19 * 3600000, venueName: '소극장', price: 5000 })).data.event.id
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: eveShow, stage: 'selling' })
+  await callEv(null, 'reserve', { eventId: eveShow, name: '내일하나', phone: '01044000001' })
+  const evePaid = (await callEv(null, 'reserve', { eventId: eveShow, name: '내일둘', phone: '01044000002' })).data.reservation.id
+  await callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: evePaid })
+  await callEv(null, 'reserve', { eventId: eveShow, name: '내일취소', phone: '01044000003' })
+  await callEv(null, 'cancel', { eventId: eveShow, name: '내일취소', phone: '01044000003' })
+  // 모레 공연 — 아직 보낼 때가 아닙니다
+  const laterShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '모레 공연', startsAt: tomorrow + 43 * 3600000, venueName: '소극장' })).data.event.id
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: laterShow, stage: 'selling' })
+  await callEv(null, 'reserve', { eventId: laterShow, name: '모레하나', phone: '01044000004' })
+
+  const night = await during(() => bookingSms.runReminders(smsDb, { now: tomorrow - 3600000 }))
+  says(night.result.skipped === 'quiet_hours' && night.sent.length === 0, '밤 11시에는 안 보냄', '밤에 나갔습니다: ' + JSON.stringify(night.result))
+  const run1 = await during(() => bookingSms.runReminders(smsDb, { now: tenAm }))
+  says(run1.sent.length === 2 && run1.sent.map((m) => m.to).sort().join() === '01044000001,01044000002', '내일 공연의 살아 있는 예매자 둘에게', '받는 사람이 다릅니다: ' + run1.sent.map((m) => m.to).join() + ' ' + JSON.stringify(run1.result))
+  says(run1.sent[0]?.text === '[밴디] 내일 내일 공연\n19:00 소극장\n입장 시 티켓 QR을 보여 주세요.', '문구', '문구가 다릅니다: ' + JSON.stringify(run1.sent[0]?.text))
+  const runLocked = await during(() => bookingSms.runReminders(smsDb, { now: tenAm }))
+  says(runLocked.result.skipped === 'already_running' && runLocked.sent.length === 0, '곧바로 또 돌면 겹쳐 돌지 않음', '겹쳐 돌았습니다: ' + JSON.stringify(runLocked.result))
+  await lockOff(tomorrow)
+  const run2 = await during(() => bookingSms.runReminders(smsDb, { now: tenAm + 3600000 }))
+  says(run2.result.ok === true && run2.sent.length === 0, '두 번 돌아도 한 번만 감', '두 번 나갔습니다: ' + run2.sent.length)
+
+  // 어제 못 받은 사람이 없게 — 늦게 들어온 예매는 다음에 돌 때 갑니다
+  await callEv(null, 'reserve', { eventId: eveShow, name: '내일막차', phone: '01044000005' })
+  await lockOff(tomorrow)
+  const run3 = await during(() => bookingSms.runReminders(smsDb, { now: tenAm + 7200000 }))
+  says(run3.sent.length === 1 && run3.sent[0].to === '01044000005', '그 사이 들어온 예매에만 한 통', '받는 사람이 다릅니다: ' + run3.sent.map((m) => m.to).join())
+
+  // 문자가 나간 뒤 공연이 하루 밀리면, 새 날짜 전날에 다시 갑니다
+  await callEv(tokenA, 'club-upsert-event', { clubId, eventId: eveShow, title: '내일 공연', startsAt: tomorrow + 43 * 3600000, venueName: '소극장', price: 5000 })
+  await freshLimits()
+  const run4 = await during(() => bookingSms.runReminders(smsDb, { now: tenAm + 86400000 }))
+  says(run4.sent.length === 4, '날짜가 밀린 공연은 새 날짜 전날에 다시 (모레 공연 하나까지 네 통)', '네 통이어야 하는데 ' + run4.sent.length + ' ' + JSON.stringify(run4.result))
+
+  console.log('  ── 크론 주소 ──')
+  const cron = async (method, token) => {
+    const out = {}
+    const res = { status(code) { out.status = code; return res }, json(data) { out.data = data; return res } }
+    await bookingSms.handleRemindCronRequest({ method, headers: { authorization: token ? `Bearer ${token}` : '' } }, res)
+    return out
+  }
+  process.env.CRON_SECRET = 'cron-test-secret'
+  check('쪽지 없이 두드리기', await cron('GET'), 401)
+  check('틀린 쪽지', await cron('GET', 'cron-test-secreu'), 401)
+  check('PUT 으로는 안 됨', await cron('PUT', 'cron-test-secret'), 405)
+  smsOff()
+  const cronOff = await during(() => cron('GET', 'cron-test-secret'))
+  check('설정이 없으면 돌기만 하고 끝', cronOff.result, 200)
+  says(cronOff.result.data?.skipped === 'sms_not_configured' && cronOff.sent.length === 0, '아무것도 안 나감', '설정이 없는데 나갔습니다')
+  delete process.env.CRON_SECRET
+
+  console.log('  ── 인증번호 문자는 그대로 ──')
+  const codeReq = { headers: { 'x-forwarded-for': '203.0.113.7' } }
+  const codeOff = await during(() => sendPhoneCode(smsDb, codeReq, '010-4500-0001'))
+  says(codeOff.result.status === 200 && codeOff.result.json.delivered === false && /^\d{6}$/.test(codeOff.result.json.devCode || '') && codeOff.sent.length === 0, '설정이 없으면 집에서는 코드를 돌려줌', '달라졌습니다: ' + JSON.stringify(codeOff.result))
+  smsOn()
+  const codeOn = await during(() => sendPhoneCode(smsDb, codeReq, '010-4500-0002'))
+  says(codeOn.result.status === 200 && codeOn.result.json.delivered === true && !('devCode' in codeOn.result.json), '설정이 있으면 문자로만', '달라졌습니다: ' + JSON.stringify(codeOn.result.json))
+  says(codeOn.sent.length === 1 && /^\[밴디\] 인증번호 \d{6}\n5분 안에 넣어 주세요\.$/.test(codeOn.sent[0].text) && codeOn.sent[0].to === '01045000002', '문구도 그대로', '문구가 다릅니다: ' + JSON.stringify(codeOn.sent[0]))
+  sms.setSmsTransport(async () => false)
+  const codeFail = await sendPhoneCode(smsDb, codeReq, '010-4500-0003')
+  says(codeFail.status === 502 && codeFail.json.error === 'send_failed', '못 보내면 502', '달라졌습니다: ' + JSON.stringify(codeFail))
+
+  // 뒤에 오는 시험이 문자를 보내려 들지 않게 원래대로 돌려놓습니다
+  smsOff()
+  sms.setSmsTransport()
+  await freshLimits()
+}
+
+
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)

@@ -9,6 +9,7 @@ import { checkRateLimit, recordRateLimitFailure, getClientIp } from './rateLimit
 import { geocodeAddress, readCoords } from './geocode.js'
 import { cleanRunPlan } from './runPlan.js'
 import { readUser, readLikes, changeLikes, LIKES_MAX } from './userRecord.js'
+import { notifyReceipt, notifyPaid, notifyCancelled, notifyChanged } from './bookingSms.js'
 import {
   CLUBS_COLLECTION,
   CLUB_EVENTS_COLLECTION,
@@ -392,7 +393,18 @@ async function handleReserve(db, body, req) {
       // 이미 찍어 둔 화면이 입구에서 안 먹습니다
       entryCode: existing?.entryCode || makeEntryCode(),
       ...(startsOver
-        ? { payState: 'waiting', paidAt: null, refundedAt: null, attendedAt: null, cancelledAt: null }
+        ? {
+            payState: 'waiting',
+            paidAt: null,
+            refundedAt: null,
+            attendedAt: null,
+            cancelledAt: null,
+            // 알림 문자를 보냈다는 표시도 처음부터입니다 — 새 예매의 입금
+            // 확인과 하루 전 문자는 다시 가야 합니다 (bookingSms.js)
+            paidSmsAt: null,
+            remindedAt: null,
+            remindedFor: null,
+          }
         : {}),
     }
 
@@ -403,12 +415,28 @@ async function handleReserve(db, body, req) {
       reservation: payload,
       seatsLeft: capacity > 0 ? Math.max(0, capacity - nextReserved) : null,
       updated: previousHeadcount > 0,
+      startsOver,
+      price: eventData.price,
     }
   })
 
   if (outcome.error) {
     const status = outcome.error === 'event_not_found' ? 404 : 409
     return { status, json: { ok: false, error: outcome.error, seatsLeft: outcome.seatsLeft ?? null } }
+  }
+
+  /**
+   * 예매 접수 문자 — **새 예매일 때만.**
+   *
+   * 처음 예매했거나 취소한 뒤 다시 예매한 경우입니다. 매수만 고친 것에는
+   * 보내지 않습니다. 고칠 때마다 문자가 가면 단추 하나로 남의 폰을 계속
+   * 울릴 수 있습니다.
+   *
+   * 응답 전에 기다립니다. Vercel 함수는 응답을 보낸 뒤에는 일을 이어 가지
+   * 못합니다. 문자가 안 나가도 예매는 된 것이라 결과는 보지 않습니다.
+   */
+  if (outcome.startsOver && !outcome.updated) {
+    await notifyReceipt(db, req, { reservation: outcome.reservation, price: outcome.price })
   }
 
   return {
@@ -480,7 +508,7 @@ async function handleMyReservations(db, body, req) {
   return { status: 200, json: { ok: true, reservations } }
 }
 
-async function handleCancel(db, body) {
+async function handleCancel(db, body, req) {
   const eventId = normalizeText(body.eventId, 120)
   const name = normalizeName(body.name)
   const phone = normalizePhone(body.phone)
@@ -523,10 +551,15 @@ async function handleCancel(db, body) {
       },
       { merge: true }
     )
-    return { cancelled: true }
+    return { cancelled: true, reservation: data }
   })
 
   if (outcome.error) return { status: 404, json: { ok: false, error: outcome.error } }
+
+  // 방금 취소된 것에만 보냅니다. 이미 취소된 예매를 또 눌렀을 때는 안 갑니다.
+  if (outcome.cancelled) {
+    await notifyCancelled(req, { reservation: outcome.reservation })
+  }
   return { status: 200, json: { ok: true, cancelled: true } }
 }
 
@@ -832,6 +865,12 @@ async function upsertEvent(db, body) {
 
   await ref.set(built.payload, { merge: true })
 
+  // 이미 있던 공연의 날짜 · 시각 · 공연장이 바뀌었으면 예매자에게 알립니다.
+  // 바뀐 것이 없거나 지난 공연이면 안에서 그냥 돌아옵니다.
+  if (existing.exists) {
+    await notifyChanged(db, { eventId: id, before: existing.data(), after: built.payload })
+  }
+
   // 동아리 카드의 행사 수 갱신
   if (clubId) {
     const countSnap = await db
@@ -1029,6 +1068,13 @@ async function handleClubConfirmPaid(db, body, uid) {
     },
     { merge: true }
   )
+
+  // 입금 확인 문자 — 확인되지 않았던 예매가 확인으로 바뀔 때만. 확인을
+  // 취소할 때나, 이미 확인된(입장까지 한) 예매를 다시 누를 때는 안 갑니다.
+  if (paid && now !== 'confirmed' && now !== 'entered') {
+    await notifyPaid(db, { ref, reservation: snap.data() })
+  }
+
   const saved = await ref.get()
   return {
     status: 200,
@@ -1613,7 +1659,7 @@ export async function handleClubEventsRequest(req, res) {
         result = await handleMyReservations(db, body, req)
         break
       case 'cancel':
-        result = await handleCancel(db, body)
+        result = await handleCancel(db, body, req)
         break
       case 'club-reservations':
         result = await handleClubReservations(db, body, uid)

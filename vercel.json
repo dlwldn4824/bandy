@@ -4,6 +4,12 @@
   ],
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "crons": [
+    {
+      "path": "/api/cron/remind",
+      "schedule": "0 1 * * *"
+    }
+  ],
   "redirects": [
     {
       "source": "/(.*)",

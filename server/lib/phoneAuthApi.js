@@ -1,14 +1,19 @@
 /*
   이 파일은 서버에서만 돕니다. eslint 설정은 브라우저 쪽을 보고 있어서
-  Node 전역을 모르는데, 그걸 그냥 두면 오류 수가 여덟 개 늘어납니다.
+  Node 전역을 모르는데, 그걸 그냥 두면 오류 수가 늘어납니다.
   설정을 건드리는 대신 이 파일에만 알려 줍니다 — 설정은 다른 세션도
   함께 쓰는 것이라 제가 손댈 자리가 아닙니다.
 */
-/* global process, Buffer */
+/* global Buffer */
 
 import crypto from 'node:crypto'
 import { getClientIp, checkRateLimit, recordRateLimitFailure } from './rateLimit.js'
 import { canRevealCode } from './schoolMail.js'
+import { smsConfigured, digitsOf, looksLikeMobile, sendSms } from './sms.js'
+
+// 번호를 다듬는 함수와 설정 확인은 문자 모듈로 옮겼습니다. 이 파일에서
+// 꺼내 쓰던 자리가 그대로 돌게 이름은 여기서도 내보냅니다.
+export { smsConfigured, digitsOf, looksLikeMobile }
 
 /**
  * 전화번호 확인 — 여섯 자리를 문자로 보내고 맞춰 봅니다.
@@ -41,29 +46,6 @@ const SEND_IP_SCOPE = 'phoneAuthSendIp'
 const SEND_IP_WINDOW_MS = 60 * 60 * 1000
 const SEND_IP_MAX = 10
 
-/** 솔라피 키가 둘 다 있고 보낼 번호도 적혀 있어야 보낼 수 있습니다 */
-export const smsConfigured = () =>
-  Boolean(
-    process.env.SOLAPI_API_KEY &&
-      process.env.SOLAPI_API_SECRET &&
-      process.env.SOLAPI_SENDER,
-  )
-
-/**
- * 숫자만 남깁니다 — 「010-1234-5678」 도 「01012345678」 도 같은 값이 됩니다.
- *
- * 같은 번호를 다르게 적어 보내면 1분 제한을 피해 갈 수 있으니, 저장하기
- * 전에 한 가지 모양으로 만들어 둡니다.
- */
-export function digitsOf(value) {
-  return String(value || '').replace(/\D/g, '')
-}
-
-/** 한국 휴대폰 번호인지 — 010 으로 시작하는 열한 자리 */
-export function looksLikeMobile(digits) {
-  return /^01[016789]\d{7,8}$/.test(digits)
-}
-
 function hashCode(phone, code) {
   // 번호를 같이 넣어, 다른 번호의 같은 코드로는 맞지 않게 합니다
   return crypto.createHash('sha256').update(`phone:${phone}:${code}`).digest('hex')
@@ -78,43 +60,12 @@ function newCode() {
 const docIdFor = (phone) => crypto.createHash('sha256').update(phone).digest('hex').slice(0, 40)
 
 /**
- * 솔라피에 보냅니다.
+ * 인증번호 문자.
  *
- * HMAC 서명을 헤더에 넣는 방식입니다. 날짜와 한 번만 쓰는 값(salt)을
- * 서명에 같이 넣어, 같은 서명을 주워다 다시 쓰지 못하게 합니다.
+ * 90바이트를 넘으면 SMS 가 아니라 LMS 로 넘어가 요금이 뜁니다. 짧게 둡니다.
+ * 서명과 전송은 `sms.js` 에 있습니다 — 예매 알림 문자와 같이 씁니다.
  */
-async function sendViaSolapi(phone, code) {
-  const date = new Date().toISOString()
-  const salt = crypto.randomBytes(32).toString('hex')
-  const signature = crypto
-    .createHmac('sha256', process.env.SOLAPI_API_SECRET)
-    .update(date + salt)
-    .digest('hex')
-
-  const res = await fetch('https://api.solapi.com/messages/v4/send', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `HMAC-SHA256 apiKey=${process.env.SOLAPI_API_KEY}, date=${date}, salt=${salt}, signature=${signature}`,
-    },
-    body: JSON.stringify({
-      message: {
-        to: phone,
-        from: digitsOf(process.env.SOLAPI_SENDER),
-        // 90바이트를 넘으면 SMS 가 아니라 LMS 로 넘어가 요금이 뜁니다.
-        // 짧게 둡니다.
-        text: `[밴디] 인증번호 ${code}\n5분 안에 넣어 주세요.`,
-      },
-    }),
-  })
-
-  if (!res.ok) {
-    // 솔라피가 돌려준 말은 그대로 흘리지 않습니다 — 잔액이나 계정 사정이
-    // 섞여 있어, 관객 화면에 띄울 말이 아닙니다.
-    return false
-  }
-  return true
-}
+const codeText = (code) => `[밴디] 인증번호 ${code}\n5분 안에 넣어 주세요.`
 
 /**
  * 코드를 보냅니다.
@@ -169,8 +120,9 @@ export async function sendPhoneCode(db, req, rawPhone) {
     return { status: 503, json: { ok: false, error: 'sms_not_configured' } }
   }
 
-  const sent = await sendViaSolapi(phone, code)
-  if (!sent) {
+  // 인증번호는 사람이 화면 앞에서 기다리는 문자라 조금 더 기다려 줍니다
+  const sent = await sendSms(phone, codeText(code), { timeoutMs: 8000 })
+  if (sent !== true) {
     return { status: 502, json: { ok: false, error: 'send_failed' } }
   }
 
