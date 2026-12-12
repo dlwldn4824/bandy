@@ -753,6 +753,15 @@ function buildEventPayload(body, club) {
       title,
       category: normalizeCategory(body.category || club?.category),
       description: normalizeText(body.description, 2000),
+      /*
+        셋리스트는 공연 소개와 따로 둡니다. 한 칸에 같이 적게 했더니 소개 글이
+        「1번 곡」 으로 세어지고, 셋리스트를 적으면 공연 화면의 소개가
+        곡 목록이 됐습니다.
+
+        보냈을 때만 적습니다. 이 칸을 모르는 화면이 공연을 고칠 때마다
+        셋리스트가 지워지면 안 됩니다.
+      */
+      ...(typeof body.setlist === 'string' ? { setlist: normalizeText(body.setlist, 3000) } : {}),
       startsAt: new Date(startsAtMs),
       doorsAt: normalizeText(body.doorsAt, 10),
       venueName: normalizeText(body.venueName, 80),

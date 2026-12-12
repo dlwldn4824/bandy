@@ -197,16 +197,29 @@ const S10bShowEdit = () => {
           </p>
 
           <div className="s10b__gap-22" />
-          <span className="s10b__label">공연 소개 · 셋리스트</span>
-          {/* 셋리스트는 한 줄에 한 곡입니다. 칸을 하나 더 만들지 않고
-              소개와 같은 자리에 둡니다 — 서버에 적히는 칸이 하나입니다 */}
+          <span className="s10b__label">공연 소개</span>
           <textarea
             className="lui-input s10b__area"
             value={draft.description}
             onChange={(e) => set({ description: e.target.value.slice(0, 2000) })}
-            placeholder={'예)\n입장료 무료\n\n1. 페퍼톤스 — 행운을 빌어요\n2. 나상현씨밴드 — 찬란'}
+            placeholder="공연 화면에 표시되는 소개 글입니다"
           />
-          <p className="s10b__hint">{draft.description.length} / 2000자 · 한 줄에 한 곡 · 「1부」 「2부」 「앵콜」 만 적은 줄은 구분 줄로 표시됩니다</p>
+          <p className="s10b__hint">{draft.description.length} / 2000자 · 공연 화면에 표시됩니다</p>
+
+          <div className="s10b__gap-22" />
+          {/* 소개와 한 칸이었습니다. 소개 글이 1번 곡으로 세어지고, 셋리스트를
+              적으면 공연 화면의 소개가 곡 목록이 됐습니다 */}
+          <span className="s10b__label">셋리스트</span>
+          <textarea
+            className="lui-input s10b__area"
+            value={draft.setlist}
+            onChange={(e) => set({ setlist: e.target.value.slice(0, 3000) })}
+            placeholder={'1부\n페퍼톤스 — 행운을 빌어요\n나상현씨밴드 — 찬란\n2부\n…'}
+          />
+          <p className="s10b__hint">
+            {draft.setlist.length} / 3000자 · 한 줄에 한 곡 · 「1부」 「2부」 「앵콜」 만 적은 줄은
+            구분 줄로 표시됩니다 · 예매한 사람의 티켓과 공연진에게 표시됩니다
+          </p>
 
           <div className="s10b__gap-26" />
         </div>

@@ -282,7 +282,7 @@ const S10ShowNew = () => {
               // 「열기 전에 갖춰야 할 것」 이 공연장을 빠진 것으로 셉니다
               venue: past || venue === 'own' ? place.trim() : '',
               venueAddress: past || venue === 'own' ? address.trim() : undefined,
-              description: setlist.trim(),
+              setlist: setlist.trim(),
               // 올린 순간 이미 끝난 공연입니다. 초안으로 두면 우리만
               // 보여서 동아리 페이지의 「지난 공연」 에 안 뜹니다.
               stage: past ? 'closed' : 'draft',

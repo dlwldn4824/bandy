@@ -80,7 +80,7 @@ const D4Ticket = () => {
    * 비어 있었습니다.
    */
   const publicShow = usePublicShow(showId)
-  const setlist = publicShow.state === 'found' ? setlistRows(publicShow.sale.description) : []
+  const setlist = publicShow.state === 'found' ? setlistRows(publicShow.sale.setlist) : []
   /**
    * 입금 전인 티켓에는 **보낼 곳을 바로 둡니다.**
    *
