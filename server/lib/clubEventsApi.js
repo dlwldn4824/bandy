@@ -13,6 +13,7 @@ import { readUser, readLikes, changeLikes, LIKES_MAX } from './userRecord.js'
 import { notifyReceipt, notifyPaid, notifyCancelled, notifyChanged } from './bookingSms.js'
 import { openInvoice, closeInvoice } from './autoDeposit.js'
 import { depositHookAction } from './depositNotes.js'
+import { pushToUsers } from './push.js'
 import {
   CLUBS_COLLECTION,
   CLUB_EVENTS_COLLECTION,
@@ -302,6 +303,22 @@ async function handleReserve(db, body, req) {
   const phone = normalizePhone(body.phone)
   const headcount = normalizeCount(body.headcount, { min: 1, max: 10, fallback: 1 })
   const sourceClubId = normalizeText(body.sourceClubId, 80)
+  // 로그인한 채 예매했는지. 안 했어도 예매는 됩니다
+  const bookerId = verifySessionToken(getBearerToken(req)) || ''
+  /*
+    예매한 사람이 어느 동아리 부원인지도 같이 적어 둡니다. 교류 동아리 줄의
+    「그 동아리 부원이 이 동아리 공연을 몇 번 봤는지」 가 이것을 셉니다. 나중에
+    예매 전체를 훑어 세는 것보다 예매할 때 한 번 적는 쪽이 쌉니다.
+  */
+  let bookerClubIds = []
+  if (bookerId) {
+    try {
+      const mine = await db.collection(CLUB_MEMBERS_COLLECTION).where('userId', '==', bookerId).limit(20).get()
+      bookerClubIds = [...new Set(mine.docs.map((d) => d.data()?.clubId).filter(Boolean))]
+    } catch {
+      bookerClubIds = []
+    }
+  }
 
   if (!eventId || !name || phone.length < 9) {
     return { status: 400, json: { ok: false, error: 'invalid_payload' } }
@@ -407,6 +424,9 @@ async function handleReserve(db, body, req) {
       // 한 번 낸 코드는 그대로 둡니다 — 매수만 고쳤는데 QR 이 바뀌면
       // 이미 찍어 둔 화면이 입구에서 안 먹습니다
       entryCode: existing?.entryCode || makeEntryCode(),
+      // 로그인한 채 예매했으면 누구인지 적어 둡니다. 공연이 바뀔 때 그 사람 기기로
+      // 알리는 데에만 쓰고, 밖으로는 내보내지 않습니다
+      ...(bookerId ? { userId: bookerId, bookerClubIds } : {}),
       ...(startsOver
         ? {
             payState: 'waiting',
@@ -870,6 +890,86 @@ async function venueCoords(body, payload, before) {
 /** 함께 여는 동아리는 여덟 곳까지 — 화면 한 줄에 읽히는 만큼입니다 */
 const CO_HOST_LIMIT = 8
 
+/* ───────────────────────── 공연 소식을 폰 알림으로 ───────────────────────── */
+
+const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토']
+
+/** 한국 시간으로 `12.26 (토) 18:30` */
+function whenText(ms) {
+  if (!ms) return ''
+  const d = new Date(ms + 9 * 60 * 60 * 1000)
+  const p = (n) => String(n).padStart(2, '0')
+  return `${p(d.getUTCMonth() + 1)}.${p(d.getUTCDate())} (${DAY_NAMES[d.getUTCDay()]}) ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`
+}
+
+/**
+ * 이 공연의 소식을 받을 사람 — 여는 동아리의 부원과, 로그인한 채 예매한 사람.
+ *
+ * 로그인 없이 예매한 사람은 누구 기기인지 알 길이 없어 문자로만 갑니다
+ * (`notifyChanged`). 바꾼 사람 자신에게는 보내지 않습니다.
+ */
+async function showAudience(db, { clubId, eventId, bookers, except }) {
+  const ids = new Set()
+  if (clubId) {
+    const members = await db.collection(CLUB_MEMBERS_COLLECTION).where('clubId', '==', clubId).get()
+    for (const d of members.docs) if (d.data()?.userId) ids.add(d.data().userId)
+  }
+  if (bookers && eventId) {
+    const booked = await db.collection(EVENT_RESERVATIONS_COLLECTION).where('eventId', '==', eventId).get()
+    for (const d of booked.docs) {
+      const data = d.data() || {}
+      const pay = normalizePayState(data.payState, data.status)
+      if (data.userId && pay !== 'cancelled' && pay !== 'refunded') ids.add(data.userId)
+    }
+  }
+  if (except) ids.delete(except)
+  return [...ids]
+}
+
+/**
+ * 일시나 공연장이 바뀌었으면 폰 알림으로 알립니다. 제목이나 소개만 고친 것은
+ * 알리지 않습니다 — 고칠 때마다 울리면 알림을 끕니다. 초안과 지난 공연도
+ * 알릴 것이 없습니다.
+ */
+async function pushShowChanged(db, { eventId, before, after, actor }) {
+  try {
+    const startsAt = toMillis(after?.startsAt)
+    const was = toMillis(before?.startsAt)
+    const timeMoved = Math.floor(was / 60000) !== Math.floor(startsAt / 60000)
+    const venueMoved = (after?.venueName || '') !== (before?.venueName || '')
+    if (!timeMoved && !venueMoved) return
+    if (!startsAt || startsAt <= Date.now()) return
+    if (normalizeStage(before?.stage) === 'draft') return
+
+    const to = await showAudience(db, { clubId: after.clubId, eventId, bookers: true, except: actor })
+    await pushToUsers(db, to, {
+      title: `${after.title} 공연 정보가 바뀌었습니다`,
+      body: [whenText(startsAt), after.venueName].filter(Boolean).join(' · '),
+      link: `/ui/show/${encodeURIComponent(eventId)}`,
+      tag: `show:${eventId}`,
+    })
+  } catch (error) {
+    console.warn('[push] 공연 변경 알림을 못 보냈습니다', error?.message || error)
+  }
+}
+
+/** 예매가 열리면 그 동아리 부원에게 알립니다 */
+async function pushShowOpened(db, { eventId, event, actor }) {
+  try {
+    const startsAt = toMillis(event?.startsAt)
+    if (!startsAt || startsAt <= Date.now()) return
+    const to = await showAudience(db, { clubId: event.clubId, eventId, bookers: false, except: actor })
+    await pushToUsers(db, to, {
+      title: `${event.title} 예매가 열렸습니다`,
+      body: [whenText(startsAt), event.venueName].filter(Boolean).join(' · '),
+      link: `/ui/show/${encodeURIComponent(eventId)}`,
+      tag: `show:${eventId}`,
+    })
+  } catch (error) {
+    console.warn('[push] 예매 열림 알림을 못 보냈습니다', error?.message || error)
+  }
+}
+
 /**
  * 함께 여는 동아리 (연합 공연).
  *
@@ -906,7 +1006,7 @@ async function coHostsFrom(db, list, hostId, hostName) {
   return out
 }
 
-async function upsertEvent(db, body) {
+async function upsertEvent(db, body, actor = '') {
   const clubId = normalizeText(body.clubId, 80)
   const clubSnap = clubId ? await db.collection(CLUBS_COLLECTION).doc(clubId).get() : null
   const club = clubSnap?.exists ? clubSnap.data() : null
@@ -945,10 +1045,21 @@ async function upsertEvent(db, body) {
 
   await ref.set(built.payload, { merge: true })
 
+  // 굿즈 줄을 빼거나 사진을 바꿨으면 안 쓰는 그림은 저장소에서도 지웁니다
+  if (existing.exists && Array.isArray(built.payload.shop)) {
+    const kept = new Set(built.payload.shop.map((item) => item.image).filter(Boolean))
+    await Promise.all(
+      shopOf(existing.data()?.shop)
+        .filter((item) => item.image && !kept.has(item.image))
+        .map((item) => removePoster(item.image, clubId).catch(() => {})),
+    )
+  }
+
   // 이미 있던 공연의 날짜 · 시각 · 공연장이 바뀌었으면 예매자에게 알립니다.
   // 바뀐 것이 없거나 지난 공연이면 안에서 그냥 돌아옵니다.
   if (existing.exists) {
     await notifyChanged(db, { eventId: id, before: existing.data(), after: built.payload })
+    await pushShowChanged(db, { eventId: id, before: existing.data(), after: built.payload, actor })
   }
 
   // 동아리 카드의 행사 수 갱신
@@ -989,7 +1100,7 @@ async function handleClubUpsertEvent(db, body, uid) {
       return { status: 403, json: { ok: false, error: 'forbidden' } }
     }
   }
-  return upsertEvent(db, body)
+  return upsertEvent(db, body, uid)
 }
 
 async function deleteEvent(db, body) {
@@ -1046,6 +1157,10 @@ async function handleClubSetStage(db, body, uid) {
 
   await ref.set({ stage, updatedAt: new Date() }, { merge: true })
   const saved = await ref.get()
+  // 예매가 막 열렸을 때만 알립니다. 이미 열려 있던 것을 또 누른 것은 소식이 아닙니다
+  if (stage === 'selling' && normalizeStage(snap.data()?.stage) !== 'selling') {
+    await pushShowOpened(db, { eventId: id, event: saved.data(), actor: uid })
+  }
   return { status: 200, json: { ok: true, event: serializeClubEvent(saved.id, saved.data()) } }
 }
 

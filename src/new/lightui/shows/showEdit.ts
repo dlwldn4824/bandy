@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { callEvents, JoinApiError } from '../auth/bandyApi.ts'
 import { noteServerEvent } from './myShows.ts'
+import { shopFrom, type ShopItem } from './extras.ts'
 
 /**
  * 올려 둔 공연을 고칩니다.
@@ -37,6 +38,8 @@ export interface ShowDraft {
   poster: string
   /** 함께 여는 동아리 (연합 공연) */
   coHosts: { clubId: string; clubName: string }[]
+  /** 굿즈 · 음료 — 「공연 만들기」 에서 적는 것과 같은 칸 */
+  shop: ShopItem[]
 }
 
 /** 폼에 칸이 없는 값 — 그대로 돌려보내야 지워지지 않습니다 */
@@ -71,6 +74,7 @@ interface ServerEvent {
   status?: string
   stage?: string
   coHosts?: { clubId: string; clubName: string }[]
+  shop?: unknown
 }
 
 /** `2026-12-13T19:00` 과 밀리초 사이. 서버는 숫자로, 칸은 글자로 다룹니다 */
@@ -122,6 +126,7 @@ export function useShowEdit(eventId: string): EditLoad {
             setlist: e.setlist || '',
             poster: e.poster || '',
             coHosts: Array.isArray(e.coHosts) ? e.coHosts : [],
+            shop: shopFrom(e.shop),
           },
           keep: {
             clubId: e.clubId || '',
@@ -163,6 +168,8 @@ export async function saveShow(eventId: string, draft: ShowDraft, keep: ShowKeep
     setlist: draft.setlist.slice(0, 3000),
     poster: draft.poster,
     coHosts: draft.coHosts,
+    // 이름 없는 줄은 서버도 버립니다. 보내지 않으면 적어 둔 것이 그대로 남습니다
+    shop: draft.shop.filter((item) => item.name.trim() !== ''),
   })
   if (!data.event) throw new Error('no_event')
   // 베껴 둔 것도 같이 고칩니다 — 안 고치면 공연 상태 화면에 옛 제목이 남습니다

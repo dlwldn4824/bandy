@@ -280,6 +280,8 @@ const S10ShowNew = () => {
                       ? P.club(membership.clubId)
                       : P.show(made.id)
                     : P.showStage(made.id),
+                  // 뒤로를 눌렀을 때 방금 낸 양식으로 돌아가지 않게 그 자리를 바꿉니다
+                  { replace: true },
                 ),
               )
               .catch(() => setFailed('공연을 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.'))

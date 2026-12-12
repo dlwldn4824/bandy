@@ -608,7 +608,23 @@ const S4Club = () => {
                     key={peer.id}
                     avatar={<Face initial={peer.initial} src={peer.logo} />}
                     title={peer.name}
-                    sub={peer.sub}
+                    sub={
+                      peer.shared ? (
+                        <>
+                          {peer.sub}
+                          <span className="s4__peer-note">
+                            {peer.shared.showCount > 0
+                              ? `함께 한 공연 ${peer.shared.showCount}번 · ${peer.shared.shows.slice(0, 2).join(', ')}`
+                              : '함께 한 공연은 아직 없습니다'}
+                          </span>
+                          <span className="s4__peer-note">
+                            공연 보러 온 예매 {peer.shared.visits}번 · 보러 간 예매 {peer.shared.visitsBack}번
+                          </span>
+                        </>
+                      ) : (
+                        peer.sub
+                      )
+                    }
                     chevron
                     onClick={() => navigate(P.club(peer.id))}
                   />

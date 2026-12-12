@@ -2503,5 +2503,103 @@ console.log('\n── 굿즈 · 음료 · 앵콜 곡 투표 ──')
   await callEv(tokenA, 'club-delete-event', { clubId, eventId: xId })
 }
 
+console.log('\n── 공연 소식을 폰 알림으로 ──')
+/**
+ * 예매가 열리면 부원에게, 일시나 공연장이 바뀌면 부원과 로그인한 채 예매한
+ * 사람에게 갑니다. 바꾼 사람 자신과 초안에는 안 갑니다.
+ */
+{
+  const says = (ok, good, bad) => { if (!ok) fails++; console.log(`${ok ? '✓' : '✗'} ${ok ? good : bad}`) }
+  // B 는 이 동아리를 만든 사람이고, 공연을 고치는 것은 A 입니다
+  const deviceB = 'device-token-of-member-B-0001'
+  const deviceD = 'device-token-of-booker-D-0001'
+  await call(tokenB, 'push-token', { token: deviceB })
+  await call(tokenD, 'push-token', { token: deviceD })
+  const sentTo = (from, device) => pushed.slice(from).filter((x) => x.tokens.includes(device)).map((x) => x.message)
+
+  const base = { clubId, title: '알림 시험', startsAt: Date.now() + 12 * 86400000, venueName: '소극장' }
+  const pId = (await callEv(tokenA, 'club-upsert-event', base)).data.event.id
+
+  let mark = pushed.length
+  await callEv(tokenA, 'club-upsert-event', { ...base, eventId: pId, venueName: '대극장' })
+  says(sentTo(mark, deviceB).length === 0, '초안을 고친 것은 안 알림', '초안인데 알림이 갔습니다')
+
+  mark = pushed.length
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: pId, stage: 'selling' })
+  const opened = sentTo(mark, deviceB)
+  says(opened.length === 1 && opened[0].title === '알림 시험 예매가 열렸습니다' && opened[0].body.includes('대극장'), '예매가 열리면 부원에게', '안 갔거나 글이 다릅니다: ' + JSON.stringify(opened))
+  says(sentTo(mark, deviceA).length === 0, '연 사람 자신에게는 안 감', '자기 자신에게 갔습니다')
+  says(sentTo(mark, deviceD).length === 0, '남의 동아리 사람에게는 안 감', '상관없는 사람에게 갔습니다')
+
+  mark = pushed.length
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: pId, stage: 'selling' })
+  says(sentTo(mark, deviceB).length === 0, '이미 열린 것을 또 눌러도 다시 안 감', '또 갔습니다')
+
+  // D 는 이 동아리 사람이 아닙니다. 로그인한 채 예매합니다
+  check('로그인한 채 예매', await callEv(tokenD, 'reserve', { eventId: pId, name: '예매한사람', phone: '01099990000' }), 200)
+  const mineRes = await callEv(null, 'my-reservations', { name: '예매한사람', phone: '01099990000' })
+  says(!('userId' in (mineRes.data.reservations?.[0] || {})), '누가 예매했는지는 밖으로 안 나감', 'userId 가 내려왔습니다')
+
+  mark = pushed.length
+  await callEv(tokenA, 'club-upsert-event', { ...base, eventId: pId, venueName: '대극장', title: '알림 시험 (제목만 고침)' })
+  says(pushed.length === mark, '제목만 고친 것은 안 알림', '제목만 고쳤는데 알림이 갔습니다')
+
+  mark = pushed.length
+  await callEv(tokenA, 'club-upsert-event', { ...base, eventId: pId, venueName: '야외무대', startsAt: base.startsAt + 3600000 })
+  const toC = sentTo(mark, deviceB)
+  const toD = sentTo(mark, deviceD)
+  says(toC.length === 1 && toC[0].title === '알림 시험 공연 정보가 바뀌었습니다' && toC[0].body.includes('야외무대') && toC[0].link.includes('/ui/show/'), '일시 · 공연장이 바뀌면 부원에게', '안 갔거나 글이 다릅니다: ' + JSON.stringify(toC))
+  says(toD.length === 1, '로그인한 채 예매한 사람에게도', '예매한 사람에게 안 갔습니다')
+
+  await callEv(null, 'cancel', { eventId: pId, name: '예매한사람', phone: '01099990000' })
+  mark = pushed.length
+  await callEv(tokenA, 'club-upsert-event', { ...base, eventId: pId, venueName: '소극장' })
+  says(sentTo(mark, deviceD).length === 0 && sentTo(mark, deviceB).length === 1, '취소한 사람에게는 안 감', '취소한 사람에게 갔습니다')
+
+  await callEv(tokenA, 'club-delete-event', { clubId, eventId: pId })
+  await call(tokenB, 'push-token', { token: deviceB, off: true })
+  await call(tokenD, 'push-token', { token: deviceD, off: true })
+}
+
+console.log('\n── 교류 동아리와 같이 한 일 ──')
+/**
+ * 교류 동아리 줄에 같이 연 공연과, 서로의 공연을 몇 번 예매했는지가 같이 내려옵니다.
+ * 여기까지 오면 clubId(A·B) 와 otherClub(D) 은 교류를 맺은 사이입니다.
+ */
+{
+  const says = (ok, good, bad) => { if (!ok) fails++; console.log(`${ok ? '✓' : '✗'} ${ok ? good : bad}`) }
+  const peerOf = async (of, peer) => (await callClubs(null, 'get', { clubId: of })).data.connectedClubs?.find((c) => c.id === peer)
+
+  const start = await peerOf(clubId, otherClub)
+  says(Boolean(start), '교류 동아리로 내려옴', '교류 동아리가 안 내려왔습니다')
+  const base0 = { together: start?.togetherCount ?? 0, visits: start?.visits ?? 0, back: start?.visitsBack ?? 0 }
+
+  // 우리가 열고 상대가 함께 여는 공연. 초안일 때는 세지 않습니다
+  const soon = Date.now() + 20 * 86400000
+  const tId = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '합동 시험', startsAt: soon, venueName: '소극장', coHosts: [{ clubId: otherClub }] })).data.event.id
+  says((await peerOf(clubId, otherClub)).togetherCount === base0.together, '초안은 같이 한 공연에 안 셈', '초안을 셌습니다')
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: tId, stage: 'selling' })
+  const mine = await peerOf(clubId, otherClub)
+  says(mine.togetherCount === base0.together + 1 && mine.together[0]?.title === '합동 시험', '같이 여는 공연이 올라옴', '안 올라왔습니다: ' + JSON.stringify(mine.together))
+  const theirs = await peerOf(otherClub, clubId)
+  says(theirs.togetherCount >= 1 && theirs.together.some((e) => e.id === tId), '상대 동아리 쪽에서도 보임', '상대 쪽에 없습니다: ' + JSON.stringify(theirs?.together))
+
+  // 상대 동아리 사람(D)이 로그인한 채 우리 공연을 예매
+  await callEv(tokenD, 'reserve', { eventId: tId, name: '교류관객', phone: '01088880000' })
+  const afterVisit = await peerOf(clubId, otherClub)
+  says(afterVisit.visits === base0.visits + 1, '상대 부원의 예매를 한 번으로 셈', `visits ${base0.visits} → ${afterVisit.visits}`)
+  says((await peerOf(otherClub, clubId)).visitsBack === afterVisit.visits, '상대 쪽에서는 「우리 부원이 간 횟수」 로 같은 수', '두 쪽 수가 다릅니다')
+
+  // 로그인 없이 한 예매는 누구인지 몰라 세지 않습니다
+  await callEv(null, 'reserve', { eventId: tId, name: '지나가던사람', phone: '01077770000' })
+  says((await peerOf(clubId, otherClub)).visits === afterVisit.visits, '로그인 없이 한 예매는 안 셈', '모르는 사람의 예매를 셌습니다')
+
+  await callEv(null, 'cancel', { eventId: tId, name: '교류관객', phone: '01088880000' })
+  says((await peerOf(clubId, otherClub)).visits === base0.visits, '취소하면 빠짐', '취소한 예매가 남았습니다')
+
+  await callEv(null, 'cancel', { eventId: tId, name: '지나가던사람', phone: '01077770000' })
+  await callEv(tokenA, 'club-delete-event', { clubId, eventId: tId })
+}
+
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)

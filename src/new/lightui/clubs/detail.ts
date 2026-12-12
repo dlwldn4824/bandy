@@ -13,6 +13,14 @@ export type ClubLoad =
   | { state: 'found'; club: ClubDetail }
   | { state: 'missing' }
 
+/** 교류 동아리 줄에 같이 내려오는 것 — 함께 연 공연과 서로의 공연 예매 수 */
+interface SharedHistory {
+  together?: { id: string; title: string; startsAt: number | null }[]
+  togetherCount?: number
+  visits?: number
+  visitsBack?: number
+}
+
 interface ServerClub {
   id: string
   name: string
@@ -47,7 +55,8 @@ const LABELS: Record<string, string> = {
 }
 
 /** 교류 동아리 한 줄 — 「한양대학교 · 밴드」 */
-function connectedRow(c: ServerClub) {
+function connectedRow(c: ServerClub & SharedHistory) {
+  const counted = typeof c.togetherCount === 'number' || typeof c.visits === 'number'
   return {
     id: c.id,
     name: c.name,
@@ -56,10 +65,20 @@ function connectedRow(c: ServerClub) {
     sub: [c.university || null, c.category ? LABELS[c.category] || null : null]
       .filter(Boolean)
       .join(' · '),
+    ...(counted
+      ? {
+          shared: {
+            shows: (c.together ?? []).map((e) => e.title).filter(Boolean),
+            showCount: c.togetherCount ?? 0,
+            visits: c.visits ?? 0,
+            visitsBack: c.visitsBack ?? 0,
+          },
+        }
+      : {}),
   }
 }
 
-function toDetail(c: ServerClub, connected: ServerClub[] = []): ClubDetail {
+function toDetail(c: ServerClub, connected: (ServerClub & SharedHistory)[] = []): ClubDetail {
   // 「광운대학교 · 밴드 · 2008년 창단」 — 모르는 토막은 빼고 잇습니다.
   // 창단을 「모르겠어요」 로 둔 동아리에 「null년 창단」 이 뜨던 자리입니다.
   const sub = [
@@ -261,7 +280,7 @@ export function useClubDetail(clubId: string): ClubLoad {
           ok?: boolean
           club?: ServerClub
           /** 수락된 교류 상대 — 서버가 같이 내줍니다 */
-          connectedClubs?: ServerClub[]
+          connectedClubs?: (ServerClub & SharedHistory)[]
         }
         if (!alive) return
         if (!data.ok || !data.club) {

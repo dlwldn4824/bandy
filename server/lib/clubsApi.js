@@ -4,6 +4,8 @@ import {
   CLUBS_COLLECTION,
   CLUB_EVENTS_COLLECTION,
   CLUB_CONNECTIONS_COLLECTION,
+  EVENT_RESERVATIONS_COLLECTION,
+  normalizePayState,
   CLUB_CATEGORIES,
   normalizeCategory,
   normalizeText,
@@ -216,12 +218,72 @@ async function handleGet(db, body) {
     const partnerDocs = await db.getAll(
       ...Array.from(partnerIds).map((pid) => db.collection(CLUBS_COLLECTION).doc(pid))
     )
-    connectedClubs = partnerDocs
-      .filter((d) => d.exists)
-      .map((d) => serializeClub(d.id, d.data()))
+    connectedClubs = await Promise.all(
+      partnerDocs
+        .filter((d) => d.exists)
+        .map(async (d) => ({
+          ...serializeClub(d.id, d.data()),
+          ...(await sharedHistory(db, id, d.id, eventsSnap.docs)),
+        }))
+    )
   }
 
   return { status: 200, json: { ok: true, club, events, connectedClubs } }
+}
+
+/**
+ * 두 동아리가 같이 한 일 — 교류 동아리 줄에 짧게 보여 줍니다.
+ *
+ * - `together`  함께 연 공연. 어느 쪽이 열었든, 다른 쪽이 「함께 여는 동아리」 에
+ *               올라가 있으면 셉니다. 초안은 빼고 최근 것부터
+ * - `visits`    그 동아리 부원이 이 동아리 공연을 예매한 횟수. 취소 · 환불은
+ *               빼고, 교류 링크로 들어온 예매(`sourceClubId`)도 같이 셉니다
+ * - `visitsBack` 거꾸로, 이 동아리 부원이 그 동아리 공연을 예매한 횟수
+ *
+ * 못 읽으면 빈 값입니다. 이것 때문에 동아리 페이지가 안 열리면 안 됩니다.
+ */
+async function sharedHistory(db, clubId, partnerId, myEventDocs) {
+  try {
+    const coHosted = (data, other) =>
+      Array.isArray(data?.coHosts) && data.coHosts.some((c) => c?.clubId === other)
+    const theirs = await db.collection(CLUB_EVENTS_COLLECTION).where('clubId', '==', partnerId).get()
+    const together = [
+      ...myEventDocs.filter((d) => coHosted(d.data(), partnerId)),
+      ...theirs.docs.filter((d) => coHosted(d.data(), clubId)),
+    ]
+      .map((d) => serializeClubEvent(d.id, d.data()))
+      .filter((e) => e.stage !== 'draft')
+      .sort((a, b) => (b.startsAt || 0) - (a.startsAt || 0))
+      .map((e) => ({ id: e.id, title: e.title, startsAt: e.startsAt }))
+
+    const booked = (field, op, value) =>
+      db.collection(EVENT_RESERVATIONS_COLLECTION).where(field, op, value).get()
+    const [theirMembers, theirLink, myMembers, myLink] = await Promise.all([
+      booked('bookerClubIds', 'array-contains', partnerId),
+      booked('sourceClubId', '==', partnerId),
+      booked('bookerClubIds', 'array-contains', clubId),
+      booked('sourceClubId', '==', clubId),
+    ])
+    // 한 예매가 두 길(부원 · 교류 링크)에 다 걸려도 한 번만 셉니다
+    const countAt = (snaps, hostId) => {
+      const seen = new Set()
+      for (const d of snaps.flatMap((x) => x.docs)) {
+        const data = d.data() || {}
+        const pay = normalizePayState(data.payState, data.status)
+        if (data.clubId === hostId && pay !== 'cancelled' && pay !== 'refunded') seen.add(d.id)
+      }
+      return seen.size
+    }
+    return {
+      together: together.slice(0, 5),
+      togetherCount: together.length,
+      visits: countAt([theirMembers, theirLink], clubId),
+      visitsBack: countAt([myMembers, myLink], partnerId),
+    }
+  } catch (error) {
+    console.warn('[clubs] 교류 기록을 못 읽었습니다', error?.message || error)
+    return { together: [], togetherCount: 0, visits: 0, visitsBack: 0 }
+  }
 }
 
 async function requireClubAccess(db, body) {

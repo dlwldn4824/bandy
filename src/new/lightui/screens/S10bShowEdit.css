@@ -35,3 +35,8 @@
   line-height: 1.5;
   word-break: keep-all;
 }
+
+/* 다른 화면에서 정하는 것 — 함께 공연하는 팀 · 앵콜 곡 투표 */
+.s10b__more { padding: 4px 16px; }
+.s10b__more .lui-row { padding: 12px 0; }
+.s10b__more .lui-row + .lui-row { border-top: 1px solid var(--lui-hairline); }

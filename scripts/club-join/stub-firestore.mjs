@@ -44,8 +44,8 @@ function docRef(col, id) {
 
 function query(col, filters, opts = {}) {
   return {
-    where(field, _op, value) {
-      return query(col, [...filters, [field, value]], opts)
+    where(field, op, value) {
+      return query(col, [...filters, [field, value, op]], opts)
     },
     limit(n) {
       return query(col, filters, { ...opts, limit: n })
@@ -57,7 +57,7 @@ function query(col, filters, opts = {}) {
       let docs = []
       for (const [key, data] of store) {
         if (!key.startsWith(`${col}/`)) continue
-        if (filters.every(([f, v]) => data[f] === v)) {
+        if (filters.every(([f, v, op]) => (op === 'array-contains' ? Array.isArray(data[f]) && data[f].includes(v) : data[f] === v))) {
           docs.push({ id: key.slice(col.length + 1), data: () => ({ ...data }) })
         }
       }

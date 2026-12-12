@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
 import TabBar from '../components/TabBar.tsx'
@@ -11,6 +11,8 @@ import { useShowEdit, saveShow, saveFailMessage, type ShowDraft } from '../shows
 import { STAGE, type Stage } from '../shows/stage.ts'
 import { showMissing } from '../../mocks/bandyLight.ts'
 import CoHosts from '../shows/CoHosts.tsx'
+import ShopEditor from '../shows/ShopEditor.tsx'
+import ListRow from '../components/ListRow.tsx'
 import './S10bShowEdit.css'
 
 /**
@@ -30,12 +32,14 @@ import './S10bShowEdit.css'
  */
 const S10bShowEdit = () => {
   const navigate = useNavigate()
+  const location = useLocation()
   const { showId = '' } = useParams()
   const load = useShowEdit(showId)
   const { memberships, switchMembership } = useMembership()
 
   const [draft, setDraft] = useState<ShowDraft | null>(null)
   const [posterBusy, setPosterBusy] = useState(false)
+  const [shopBusy, setShopBusy] = useState(false)
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState('')
 
@@ -91,6 +95,8 @@ const S10bShowEdit = () => {
   }
 
   const keep = load.keep
+  /** 공연 상세에서 들어왔는가 — 저장 뒤 그 자리로 돌아갑니다 */
+  const fromShow = (location.state as { from?: string } | null)?.from === 'show'
   const now = STAGE[load.stage as Stage]
   const set = (patch: Partial<ShowDraft>) => setDraft({ ...draft, ...patch })
   const ready = draft.title.trim() !== '' && draft.at !== ''
@@ -231,6 +237,33 @@ const S10bShowEdit = () => {
             구분 줄로 표시됩니다 · 예매한 사람의 티켓과 공연진에게 표시됩니다
           </p>
 
+          {/*
+            만들 때 적을 수 있는 것은 여기서도 다 고칠 수 있어야 합니다. 굿즈 ·
+            음료는 「공연 만들기」 에만 칸이 있어서, 만든 뒤에는 다른 화면을
+            찾아가야 했습니다.
+          */}
+          <div className="s10b__gap-22" />
+          <span className="s10b__label">굿즈 · 음료</span>
+          <ShopEditor items={draft.shop} onChange={(shop) => set({ shop })} onBusy={setShopBusy} />
+          <p className="s10b__hint">공연 화면에 사진 · 가격 · 수량이 표시됩니다.</p>
+
+          <div className="s10b__gap-22" />
+          <span className="s10b__label">더 정하기</span>
+          <div className="lui-card s10b__more">
+            <ListRow
+              title="함께 공연하는 팀"
+              sub="모집 글로 찾기"
+              chevron
+              onClick={() => navigate(P.recruitNew)}
+            />
+            <ListRow
+              title="앵콜 곡 투표"
+              sub="후보 곡을 적고 켜고 끕니다"
+              chevron
+              onClick={() => navigate(P.showExtras(showId))}
+            />
+          </div>
+
           <div className="s10b__gap-26" />
         </div>
       </div>
@@ -239,19 +272,30 @@ const S10bShowEdit = () => {
         {failed && <p className="s10b__failed">{failed}</p>}
         <Button
           block
-          disabled={!ready || posterBusy || saving}
+          disabled={!ready || posterBusy || shopBusy || saving}
           onClick={() => {
             setFailed('')
             setSaving(true)
             void saveShow(showId, draft, keep)
-              // 고친 것이 어떻게 보이는지 바로 봐야 합니다 — 상세로 보냅니다
-              .then(() => navigate(P.show(showId)))
+              /*
+                고친 것이 어떻게 보이는지 바로 봐야 합니다 — 상세로 보냅니다.
+
+                기록을 새로 쌓지 않습니다. 쌓으면 상세에서 뒤로를 눌렀을 때 방금
+                나온 수정 화면으로 되돌아갑니다. 상세에서 들어왔으면 그 자리로
+                돌아가고, 아니면 수정 화면이 있던 자리를 상세로 바꿉니다.
+              */
+              .then(() => {
+                if (fromShow && location.key !== 'default') navigate(-1)
+                else navigate(P.show(showId), { replace: true })
+              })
               .catch((e) => setFailed(saveFailMessage(e)))
               .finally(() => setSaving(false))
           }}
         >
           {posterBusy
             ? '포스터 올리는 중…'
+            : shopBusy
+              ? '사진 올리는 중…'
             : saving
               ? '저장하는 중…'
               : ready

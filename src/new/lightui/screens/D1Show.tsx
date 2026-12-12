@@ -307,7 +307,8 @@ const D1Show = () => {
                 className="lui-card d1-edit"
                 onClick={() => {
                   if (mine?.clubId) switchMembership(mine.clubId)
-                  navigate(P.showEdit(showId))
+                  // 저장하고 나면 이 화면으로 돌아옵니다 (수정 화면이 기록에 남지 않게)
+                  navigate(P.showEdit(showId), { state: { from: 'show' } })
                 }}
               >
                 <span className="d1-edit__main">

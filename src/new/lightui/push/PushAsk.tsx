@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useRemembered } from '../local/remember.ts'
 import { enablePush, readPushState, syncPushToken, onForegroundPush, type PushState } from './push.ts'
+import { hasAuthToken } from '../auth/bandyApi.ts'
 import '../auth/OtherClubJoins.css'
 
 /**
- * 홈의 「폰 알림 켜기」 — 운영진에게만.
+ * 홈의 「폰 알림 켜기」 — 로그인한 사람에게.
+ *
+ * 처음에는 운영진에게만 물었습니다(참여 신청). 이제 부원과 예매한 사람에게도
+ * 공연 소식이 가므로 로그인한 사람 모두에게 묻고, 글만 다르게 둡니다.
  *
  * 참여 신청이 와도 앱을 열어 봐야 알았습니다. 알림을 켤 수 있는 기기에서, 아직
  * 안 켠 운영진에게 한 줄로 묻습니다. 권한 창은 버튼을 누른 뒤에만 뜹니다 —
@@ -59,14 +63,21 @@ const PushAsk = ({ manager }: { manager: boolean }) => {
 
   // 「나중에」 를 누르면 사흘 동안 묻지 않습니다
   const snoozed = Date.now() - later < 3 * 24 * 60 * 60 * 1000
-  if (!manager || state !== 'off' || snoozed) return null
+  // 로그인한 사람에게만 묻습니다 — 누구 기기인지 모르면 보낼 곳이 없습니다
+  if (!hasAuthToken() || state !== 'off' || snoozed) return null
 
   return (
     <div className="ocj">
       <div className="ocj__row">
         <span className="ocj__main">
-          <span className="ocj__title">참여 신청을 폰 알림으로 받기</span>
-          <span className="ocj__sub">켜시면 신청이 올 때 이 기기로 알려 드립니다</span>
+          <span className="ocj__title">
+            {manager ? '참여 신청 · 공연 소식을 폰 알림으로 받기' : '공연 소식을 폰 알림으로 받기'}
+          </span>
+          <span className="ocj__sub">
+            {manager
+              ? '켜시면 새 부원과 신청, 공연 변경을 이 기기로 알려 드립니다'
+              : '켜시면 예매가 열리거나 일시 · 공연장이 바뀔 때 알려 드립니다'}
+          </span>
         </span>
         <button type="button" className="ocj__go" onClick={() => setLater(Date.now())}>
           나중에
