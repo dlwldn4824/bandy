@@ -4,31 +4,38 @@ import { callJoins, hasAuthToken, JoinApiError, NoServerError } from '../auth/ba
 import type { ClubRole } from '../auth/membership.ts'
 
 /**
- * 부원 부르기.
+ * 부원·운영진 부르기.
  *
- * 부원을 들이려면 참여 코드가 필요한데, 그 코드가 **마이 > 내 동아리 줄에만**
- * 있었습니다. 부원 화면은 「마이 > 내 동아리의 참여 코드를 단톡에 올려 주세요」
- * 라고 다른 화면으로 가라는 말만 했습니다. 부르려고 들어온 화면에서 부를 수
- * 없으면, 그 화면은 할 일을 안 하는 것입니다.
+ * 초대는 **보고 있는 자리에서** 끝나야 합니다 — 코드를 보여 주는 데서 멈추지
+ * 않고 복사·문자·공유까지. `InviteSheet.tsx` 가 그 시트입니다.
  *
- * 그래서 초대는 **보고 있는 자리에서** 끝나야 합니다 — 코드를 보여 주는 데서
- * 멈추지 않고 복사·문자·공유까지. `InviteSheet.tsx` 가 그 시트입니다.
+ * **코드가 둘입니다.**
  *
- * 역할은 **부르는 자리에서** 고릅니다. 코드를 둘로 나누지 않습니다 (까닭은
- * `server/lib/clubJoinsApi.js` 의 초대 칸에 적어 두었습니다). 운영진으로
- * 부르면 서버에 자리를 잡아 두고, 승인 화면이 그걸 읽어 기본값을 운영진으로
- * 둡니다.
+ *   부원 코드    동아리에 하나. 단톡에 올려 두고 계속 씁니다 (소속에 들어 있습니다)
+ *   운영진 코드  부를 때 만듭니다. 한 사람이 쓰면 사라지고, 이레 뒤에도 사라집니다
  *
- * 서버가 안 붙어 있으면 고른 값이 이 세션 동안만 남습니다. 기기에 적어 두지
- * 않습니다 — 「운영진으로 받겠다」 는 다른 운영진도 봐야 하는 값이라, 참은
- * 서버에만 둡니다.
+ * 전에는 코드를 하나로 두고 「다음에 오는 사람은 운영진으로 받겠다」 를
+ * 동아리에 걸어 뒀습니다. 그 표시가 켜진 동안에는 부원 코드를 보고 온
+ * 신입도 운영진이 골라진 채로 승인 화면에 떴습니다.
+ *
+ * 운영진 코드의 참은 서버에만 있습니다. 기기에 적어 두지 않습니다 —
+ * 다른 운영진이 없앴거나 누가 이미 썼을 수 있습니다.
  */
 
-/** 동아리별로 잡아 둔 자리. 서버가 참이고 이건 베껴 둔 것입니다 */
-let held: Record<string, ClubRole> = {}
+export interface ManagerInvite {
+  /** 살아 있는 운영진 코드. 없으면 빈 값 */
+  code: string
+  /** 언제까지 쓸 수 있는지 */
+  expiresAt: string | null
+}
+
+const NONE: ManagerInvite = { code: '', expiresAt: null }
+
+/** 동아리별로 받아 둔 운영진 코드. 서버가 참이고 이건 베껴 둔 것입니다 */
+let held: Record<string, ManagerInvite> = {}
 const listeners = new Set<() => void>()
 
-function publish(next: Record<string, ClubRole>) {
+function publish(next: Record<string, ManagerInvite>) {
   held = next
   listeners.forEach((fn) => fn())
 }
@@ -40,85 +47,82 @@ function subscribe(fn: () => void) {
   }
 }
 
-/** 같은 동아리를 화면마다 다시 묻지 않습니다 (S26·S27·S18 이 같이 씁니다) */
-const asked = new Set<string>()
+// interface 가 아니라 type 입니다 — callJoins 가 받는 모양(색인 서명)에 맞아야 합니다
+type InviteAnswer = {
+  code: string
+  managerCode?: string
+  managerCodeExpiresAt?: string | null
+}
 
-async function hydrate(clubId: string) {
-  if (!clubId || !hasAuthToken()) return
+function keep(clubId: string, data: InviteAnswer) {
+  publish({
+    ...held,
+    [clubId]: { code: data.managerCode ?? '', expiresAt: data.managerCodeExpiresAt ?? null },
+  })
+}
+
+export type InviteResult = 'ok' | 'manager_limit' | 'failed'
+
+async function ask(clubId: string, body: Record<string, unknown>): Promise<InviteResult> {
+  if (!clubId || !hasAuthToken()) return 'failed'
   try {
-    const data = await callJoins<{ role: ClubRole; code: string }>('invite', { clubId })
-    publish({ ...held, [clubId]: data.role === 'manager' ? 'manager' : 'member' })
+    keep(clubId, await callJoins<InviteAnswer>('invite', { clubId, ...body }))
+    return 'ok'
   } catch (e) {
-    if (e instanceof NoServerError) return
+    if (e instanceof NoServerError) return 'failed'
+    // 운영진 자리가 꽉 찼습니다 — 코드를 줘도 받을 수 없으니 그렇게 말합니다
+    if (e instanceof JoinApiError && e.code === 'manager_limit') return 'manager_limit'
     // 운영진이 아니면 403, 아직 등록 안 된 동아리면 404 입니다. 둘 다
     // 초대 시트가 열릴 자리가 아니라 콘솔에 적을 일도 아닙니다
-    if (e instanceof JoinApiError && (e.code === 'not_manager' || e.code === 'club_not_found')) return
-    console.warn('[invite] 서버 조회 실패', e)
+    if (e instanceof JoinApiError && (e.code === 'not_manager' || e.code === 'club_not_found')) {
+      return 'failed'
+    }
+    console.warn('[invite] 서버가 받지 않았습니다', e)
+    return 'failed'
   }
 }
 
 /**
- * 받고 나면 서버는 잡아 둔 자리를 비웁니다 (`decide`). 화면도 같이 비웁니다 —
- * 안 비우면 다음 사람을 받을 때도 「운영진으로」 가 눌린 채로 열립니다.
+ * 운영진 코드.
+ *
+ * @param watch 시트가 열려 있을 때만 서버에 묻습니다. 누가 코드를 썼는지는
+ *   열 때마다 다시 봐야 압니다 — 쓴 코드를 또 보내면 받은 사람이 헛걸음합니다.
  */
-export function inviteSeatUsed(clubId: string) {
-  if (!clubId) return
-  publish({ ...held, [clubId]: 'member' })
-}
-
-export type InviteSetResult = 'ok' | 'manager_limit' | 'failed'
-
-export function useInviteRole(clubId: string) {
-  const role = useSyncExternalStore(
+export function useManagerInvite(clubId: string, watch: boolean) {
+  const invite = useSyncExternalStore(
     subscribe,
-    () => held[clubId] ?? 'member',
-    () => 'member' as ClubRole,
+    () => held[clubId] ?? NONE,
+    () => NONE,
   )
 
   useEffect(() => {
-    if (!clubId || asked.has(clubId)) return
-    asked.add(clubId)
-    void hydrate(clubId)
-  }, [clubId])
+    if (!watch || !clubId) return
+    void ask(clubId, {})
+  }, [watch, clubId])
 
-  /**
-   * 누구로 부를지 고릅니다. 화면은 바로 바뀌고, 서버가 아니라고 하면
-   * 다시 읽어 틀린 상태로 남지 않게 합니다.
-   */
-  const setRole = useCallback(
-    async (next: ClubRole): Promise<InviteSetResult> => {
-      publish({ ...held, [clubId]: next })
-      if (!clubId || !hasAuthToken()) return 'ok'
-      try {
-        await callJoins('invite', { clubId, role: next })
-        return 'ok'
-      } catch (e) {
-        if (e instanceof NoServerError) return 'ok'
-        await hydrate(clubId)
-        // 운영진 자리가 꽉 찼습니다 — 잡아 둬도 받을 수 없으니 그렇게 말합니다
-        if (e instanceof JoinApiError && e.code === 'manager_limit') return 'manager_limit'
-        console.warn('[invite] 자리 잡기 실패', e)
-        return 'failed'
-      }
-    },
-    [clubId],
-  )
+  /** 살아 있는 코드가 없으면 하나 받습니다. 있으면 그것을 그대로 씁니다 */
+  const issue = useCallback(() => ask(clubId, { role: 'manager' }), [clubId])
+  /** 보낸 코드를 못 쓰게 하고 새로 받습니다 — 엉뚱한 곳에 보냈을 때 */
+  const renew = useCallback(() => ask(clubId, { renew: true }), [clubId])
 
-  return { role, setRole }
+  return { invite, issue, renew }
 }
 
 /**
- * 초대 링크 — **참여 코드를 넣는 자리**로 보냅니다.
+ * 초대 링크 — **코드를 넣는 자리**로 보내고, 코드도 미리 적어 둡니다.
  *
  * 동아리 페이지로 보내면 받은 사람은 구경만 하고 들어올 길을 못 찾습니다.
- * 로그인하지 않은 사람은 거기서 가입으로 넘어가고, 이름을 적고 돌아옵니다.
+ * 코드를 주소에 실어 두면 받은 사람이 받아 적다 틀릴 일이 없습니다.
  */
-export function inviteLink() {
-  return `${window.location.origin}${P.clubPick()}`
+export function inviteLink(code = '') {
+  const base = `${window.location.origin}${P.clubPick()}`
+  return code ? `${base}?code=${encodeURIComponent(code)}` : base
 }
 
 /** 문자·카카오톡에 들어갈 말. 링크는 보내는 쪽에서 따로 붙입니다 */
 export function inviteText(clubName: string, code: string, role: ClubRole) {
-  const seat = role === 'manager' ? '운영진' : '부원'
-  return `${clubName} ${seat}으로 함께해요. 밴디에서 참여 코드 ${code} 를 넣고 신청하면 ${seat}으로 받아 드릴게요.`
+  if (role === 'manager') {
+    return `${clubName} 운영진으로 함께해요. 밴디에서 운영진 코드 ${code} 를 넣고 신청해 주세요. 한 번만 쓸 수 있는 코드예요.`
+  }
+  return `${clubName} 부원으로 함께해요. 밴디에서 참여 코드 ${code} 를 넣고 신청해 주세요.`
 }

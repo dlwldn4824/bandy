@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Phone from '../components/Phone'
 import TopBar from '../components/TopBar'
@@ -10,6 +10,7 @@ import { findClubs, clubPlace, matchesCode, type KnownClub } from '../../mocks/a
 import { rememberClubJoin, claimClub, type ClaimResult } from '../auth/clubJoin'
 import { useClubDirectoryLoad } from '../clubs/directory.ts'
 import { getSession } from '../auth/kakao.ts'
+import { callJoins, hasAuthToken, JoinApiError } from '../auth/bandyApi.ts'
 import './S1cClubPick.css'
 
 /**
@@ -25,6 +26,9 @@ import './S1cClubPick.css'
  * 학교로 먼저 좁히는 이유는 같은 이름이 학교마다 있어서입니다. 「소리」 라는
  * 동아리는 어느 학교에나 하나씩 있습니다.
  */
+/** 초대 링크로 받은 코드를 가입을 거치는 동안 들고 있는 자리 */
+const CODE_KEY = 'bandy.lightui.inviteCode'
+
 const S1cClubPick = () => {
   const navigate = useNavigate()
   const [params] = useSearchParams()
@@ -35,12 +39,82 @@ const S1cClubPick = () => {
    * 옵니다. 거기서는 이름을 이미 알고 있는데, 받아 적게 하면 한 글자 차이로
    * 다른 동아리가 생깁니다.
    */
-  const [query, setQuery] = useState(params.get('name')?.trim() ?? '')
+  /*
+    초대 링크로 오면 코드가 실려 옵니다 — 받아 적다 틀릴 일이 없게 미리 적어 둡니다.
+
+    로그인 전에 링크를 누른 사람은 가입을 거쳐 돌아옵니다. 그 사이에 주소의
+    코드가 떨어져 나가므로 이 창이 열려 있는 동안만 따로 들고 있습니다.
+  */
+  const [query, setQuery] = useState(() => {
+    const fromLink = params.get('code')?.trim() ?? ''
+    try {
+      if (fromLink) sessionStorage.setItem(CODE_KEY, fromLink)
+      return fromLink || params.get('name')?.trim() || sessionStorage.getItem(CODE_KEY) || ''
+    } catch {
+      return fromLink || params.get('name')?.trim() || ''
+    }
+  })
   const nameInput = useRef<HTMLInputElement>(null)
   // 적어 둔 아홉 곳 + 서버에 올라간 동아리 (승인된 동아리가 여기로 들어옵니다)
   const { clubs: directory, loading } = useClubDirectoryLoad(school)
-  const matches = useMemo(() => findClubs(school, query, directory), [school, query, directory])
+  const byName = useMemo(() => findClubs(school, query, directory), [school, query, directory])
   const typed = query.trim()
+
+  /**
+   * 코드로 찾기 — 서버에 묻습니다.
+   *
+   * 동아리 목록에는 코드가 없습니다(누구에게나 나가는 목록입니다). 그래서
+   * 초대 글대로 코드를 넣어도 아무 동아리도 안 나왔습니다. 코드처럼 생긴
+   * 것을 적었고 이름으로는 안 나올 때만 묻습니다.
+   */
+  const codeLike = /^[A-Za-z0-9-]{5,16}$/.test(typed)
+  const [byCode, setByCode] = useState<
+    | { for: string; state: 'found'; club: KnownClub; role: 'manager' | 'member' }
+    | { for: string; state: 'none' | 'expired' | 'limited' }
+    | null
+  >(null)
+  useEffect(() => {
+    if (!codeLike || byName.length > 0 || !hasAuthToken()) return
+    let alive = true
+    // 적는 동안에는 묻지 않습니다 — 글자마다 물으면 횟수 제한에 먼저 걸립니다
+    const timer = window.setTimeout(async () => {
+      try {
+        const data = await callJoins<{
+          role: 'manager' | 'member'
+          club: { id: string; name: string; university: string; logoUrl?: string }
+        }>('find-code', { code: typed })
+        if (!alive) return
+        setByCode({
+          for: typed,
+          state: 'found',
+          role: data.role === 'manager' ? 'manager' : 'member',
+          club: {
+            id: data.club.id,
+            name: data.club.name,
+            school: data.club.university || null,
+            code: '',
+            ...(data.club.logoUrl ? { logo: data.club.logoUrl } : {}),
+          },
+        })
+      } catch (e) {
+        if (!alive) return
+        const why = e instanceof JoinApiError ? e.code : ''
+        setByCode({
+          for: typed,
+          state: why === 'code_expired' ? 'expired' : why === 'too_many_requests' ? 'limited' : 'none',
+        })
+      }
+    }, 500)
+    return () => {
+      alive = false
+      window.clearTimeout(timer)
+    }
+  }, [typed, codeLike, byName.length])
+
+  /** 지금 적힌 것에 대한 답만 씁니다 — 지우고 다시 적으면 옛 답이 남아 있습니다 */
+  const coded = byCode && byCode.for === typed && codeLike && byName.length === 0 ? byCode : null
+  const matches = coded?.state === 'found' ? [coded.club] : byName
+  const asManager = coded?.state === 'found' && coded.role === 'manager'
 
   // 적은 이름과 똑같은 동아리가 이미 있으면 「새로 만들기」 를 권하지 않습니다
   const exact = matches.some((c) => c.name.replace(/\s+/g, '') === typed.replace(/\s+/g, ''))
@@ -63,7 +137,14 @@ const S1cClubPick = () => {
       clubId: club.id,
       clubName: club.name,
       school: club.school ?? clubPlace(club),
+      // 코드로 찾아 들어왔으면 같이 보냅니다 — 운영진 코드는 서버가 여기서 한 번 쓰고 버립니다
+      ...(coded?.state === 'found' && coded.club.id === club.id ? { inviteCode: typed } : {}),
     })
+    try {
+      sessionStorage.removeItem(CODE_KEY)
+    } catch {
+      /* 못 지워도 창을 닫으면 사라집니다 */
+    }
     navigate(P.clubJoinSent)
   }
 
@@ -135,9 +216,11 @@ const S1cClubPick = () => {
                 {/* 코드로 맞춘 것이면 그렇다고 말해 줍니다 — 운영진에게 받은
                     코드가 맞는지 적은 사람이 확인할 수 있어야 합니다 */}
                 {typed
-                  ? matches.some((c) => matchesCode(c, typed))
-                    ? '코드로 찾았어요'
-                    : '찾은 동아리'
+                  ? asManager
+                    ? '운영진 코드로 찾았어요'
+                    : coded?.state === 'found' || matches.some((c) => matchesCode(c, typed))
+                      ? '코드로 찾았어요'
+                      : '찾은 동아리'
                   : school
                     ? '이 학교의 동아리'
                     : '등록된 동아리'}
@@ -165,7 +248,7 @@ const S1cClubPick = () => {
                           .join(' · ')}
                       </span>
                     </span>
-                    <span className="s1c-row__go">부원으로</span>
+                    <span className="s1c-row__go">{asManager ? '운영진으로' : '부원으로'}</span>
                     <Icon name="chevron-right" size={16} className="s1c-row__chev" />
                   </button>
                 ))}
@@ -212,13 +295,34 @@ const S1cClubPick = () => {
           {/* 코드처럼 생긴 것을 적었는데 아무것도 안 나오면, 그건 새 동아리를
               만들려는 게 아니라 코드를 잘못 적은 것입니다. 「ZZZZ99 새로
               만들기」 를 먼저 보여 주면 오타가 동아리 이름이 됩니다. */}
-          {typed && matches.length === 0 && /^[A-Za-z0-9-]{4,}$/.test(typed.trim()) && (
+          {typed && matches.length === 0 && codeLike && coded && (
             <p className="s1c__empty">
-              그 참여 코드를 가진 동아리가 없어요. 운영진에게 받은 코드를 다시 확인해 주세요.
+              {coded.state === 'expired'
+                ? '날짜가 지난 운영진 코드예요. 운영진에게 새 코드를 받아 주세요.'
+                : coded.state === 'limited'
+                  ? '코드를 너무 여러 번 넣었어요. 잠깐 뒤에 다시 적어 주세요.'
+                  : '그 코드를 가진 동아리가 없어요. 이미 쓴 운영진 코드일 수도 있어요. 운영진에게 다시 확인해 주세요.'}
+            </p>
+          )}
+          {asManager && (
+            <p className="s1c__empty">
+              신청하면 이 코드는 더 쓸 수 없어요. 운영진이 받아 주면 운영진이 돼요.
             </p>
           )}
 
-          {typed && !exact && (
+          {/* 코드는 로그인한 사람만 찾아 줍니다 — 운영진 코드를 찍어 보는 길이라서 */}
+          {typed && codeLike && matches.length === 0 && !hasAuthToken() && (
+            <div className="lui-card s1c-first">
+              <p className="s1c-first__title">코드로 찾으려면 먼저 로그인해 주세요</p>
+              <p className="s1c-first__body">로그인하고 돌아오면 적어 둔 코드로 동아리를 찾아 드려요.</p>
+              <Button variant="ghost" onClick={() => navigate(P.start('club'))}>
+                로그인하기
+              </Button>
+            </div>
+          )}
+
+          {/* 코드로 동아리를 찾았으면 그 코드를 이름 삼아 새로 만들라고 권하지 않습니다 */}
+          {typed && !exact && coded?.state !== 'found' && (
             <>
               <div className="s1c__gap" />
               <p className="s1c__label">찾는 동아리가 없나요</p>

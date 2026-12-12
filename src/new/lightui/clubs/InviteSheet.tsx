@@ -3,7 +3,7 @@ import Sheet from '../components/Sheet.tsx'
 import Icon from '../components/Icon.tsx'
 import { canShareHere, copyLink, shareBySms, shareHere } from '../share/share.ts'
 import type { ClubRole } from '../auth/membership.ts'
-import { inviteLink, inviteText, useInviteRole } from './invite.ts'
+import { inviteLink, inviteText, useManagerInvite } from './invite.ts'
 import './InviteSheet.css'
 
 /**
@@ -14,10 +14,10 @@ import './InviteSheet.css'
  * 거기서 끝냅니다. 운영진이 「부원을 부르자」 고 생각하는 자리 — 부원 화면,
  * 공연 관리, 들어온 신청, 동아리 공유 — 어디서나 이 시트가 열립니다.
  *
- * 맨 위에서 고르는 것은 **누구로 부를까**입니다. 그냥 글자가 바뀌는 게 아니라,
- * 운영진으로 부르면 서버에 받을 자리를 잡아 둡니다 (`invite`). 그래서 신청이
- * 오면 승인 화면이 운영진을 기본으로 골라 둡니다 — 받고 나서 부원 화면에서
- * 한 번 더 올리는 두 걸음이 없어집니다.
+ * 맨 위에서 고르는 것은 **누구로 부를까**이고, 고르면 **코드가 바뀝니다.**
+ * 부원 코드는 동아리에 하나라 단톡에 올려 두고 계속 씁니다. 운영진 코드는
+ * 그 자리에서 새로 받고, 한 사람이 쓰면 사라집니다 (`invite.ts`). 그 코드로
+ * 신청한 사람만 승인 화면에서 운영진이 골라진 채로 뜹니다.
  */
 const InviteSheet = ({
   clubId,
@@ -29,7 +29,7 @@ const InviteSheet = ({
 }: {
   clubId: string
   clubName: string
-  /** 참여 코드 — 동아리에 하나입니다 (소속에 들어 있습니다) */
+  /** 부원 코드 — 동아리에 하나입니다 (소속에 들어 있습니다) */
   code: string
   /**
    * 열면서 미리 골라 두는 역할.
@@ -41,30 +41,49 @@ const InviteSheet = ({
   open: boolean
   onClose: () => void
 }) => {
-  const { role, setRole } = useInviteRole(clubId)
+  const [role, setRole] = useState<ClubRole>(defaultRole ?? 'member')
+  const { invite, issue, renew } = useManagerInvite(clubId, open)
   const [toast, setToast] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!open || !defaultRole || defaultRole === role) return
-    void setRole(defaultRole)
-    // 열 때 한 번만 맞춥니다. role 을 보고 다시 돌면 사람이 고른 것을 되돌립니다
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, defaultRole])
+  /** 운영진 코드를 못 받은 까닭 — 코드 자리에 그대로 적습니다 */
+  const [stuck, setStuck] = useState('')
 
   const say = (text: string) => {
     setToast(text)
     window.setTimeout(() => setToast(null), 2200)
   }
 
-  const asManager = role === 'manager'
-  const link = inviteLink()
-  const text = inviteText(clubName, code, role)
+  const getManagerCode = async (fresh = false) => {
+    setStuck('')
+    const r = fresh ? await renew() : await issue()
+    if (r === 'manager_limit') setStuck('운영진 자리가 꽉 찼어요. 한 명을 부원으로 내린 뒤에 불러 주세요.')
+    else if (r === 'failed') setStuck('코드를 받지 못했어요. 잠시 뒤에 다시 눌러 주세요.')
+    else if (fresh) say('새 코드로 바꿨어요. 전에 보낸 코드는 못 써요')
+  }
 
-  const pick = async (next: 'manager' | 'member') => {
+  useEffect(() => {
+    if (!open) return
+    // 열 때마다 들어온 자리에 맞춥니다 — 「운영진 부르기」 로 열었으면 운영진부터
+    const first = defaultRole ?? 'member'
+    setRole(first)
+    setStuck('')
+    if (first === 'manager') void getManagerCode()
+    // 열 때 한 번만 맞춥니다. role 을 보고 다시 돌면 사람이 고른 것을 되돌립니다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, defaultRole])
+
+  const asManager = role === 'manager'
+  /** 지금 보여 줄 코드. 운영진 코드는 아직 못 받았으면 비어 있습니다 */
+  const shown = asManager ? invite.code : code
+  const link = inviteLink(shown)
+  const text = inviteText(clubName, shown, role)
+  const until = invite.expiresAt
+    ? new Date(invite.expiresAt).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })
+    : ''
+
+  const pick = (next: ClubRole) => {
     if (next === role) return
-    const r = await setRole(next)
-    if (r === 'manager_limit') return say('운영진 자리가 꽉 찼어요. 한 명을 부원으로 내린 뒤에 불러 주세요')
-    if (r === 'failed') return say('지금은 바꾸지 못했어요. 잠시 뒤에 다시 눌러 주세요')
+    setRole(next)
+    if (next === 'manager' && !invite.code) void getManagerCode()
   }
 
   return (
@@ -81,7 +100,7 @@ const InviteSheet = ({
           type="button"
           className={`inv-role${asManager ? '' : ' inv-role--on'}`}
           aria-pressed={!asManager}
-          onClick={() => void pick('member')}
+          onClick={() => pick('member')}
         >
           <b>부원으로</b>
           <span>공연과 부원 목록을 봅니다</span>
@@ -90,7 +109,7 @@ const InviteSheet = ({
           type="button"
           className={`inv-role${asManager ? ' inv-role--on' : ''}`}
           aria-pressed={asManager}
-          onClick={() => void pick('manager')}
+          onClick={() => pick('manager')}
         >
           <b>운영진으로</b>
           <span>공연을 올리고 정산까지 합니다</span>
@@ -99,28 +118,45 @@ const InviteSheet = ({
 
       <p className="lui-menu__note">
         {asManager
-          ? '신청이 오면 운영진으로 받아요. 「들어온 신청」 에서 받을 때 다시 고를 수 있어요.'
-          : '받아 주면 부원이 돼요. 나중에 부원 화면에서 운영진으로 올릴 수 있어요.'}
+          ? `한 사람만 쓸 수 있는 코드예요. 쓰면 사라지고${until ? `, ${until}까지 안 써도 사라져요` : ''}. 받는 것은 「들어온 신청」 에서 해요.`
+          : '계속 쓸 수 있는 코드예요. 단톡에 올려 두면 돼요. 받아 주면 부원이 돼요.'}
       </p>
 
       {/* 코드가 주인공입니다 — 눌러서 복사하고, 눈으로도 불러 줄 수 있게 */}
-      <button
-        type="button"
-        className="inv__code"
-        onClick={async () => {
-          const r = await copyLink(code)
-          say(r === 'copied' ? '참여 코드를 복사했어요' : '복사가 막혀 있어요. 코드를 길게 눌러 복사해 주세요')
-        }}
-      >
-        <span className="inv__code-value">{code}</span>
-        <span className="inv__code-copy">복사</span>
-      </button>
+      {shown ? (
+        <button
+          type="button"
+          className="inv__code"
+          onClick={async () => {
+            const r = await copyLink(shown)
+            say(
+              r === 'copied'
+                ? asManager
+                  ? '운영진 코드를 복사했어요'
+                  : '참여 코드를 복사했어요'
+                : '복사가 막혀 있어요. 코드를 길게 눌러 복사해 주세요',
+            )
+          }}
+        >
+          <span className="inv__code-value">{shown}</span>
+          <span className="inv__code-copy">복사</span>
+        </button>
+      ) : (
+        <p className="inv__code inv__code--wait">{stuck || '운영진 코드를 받는 중…'}</p>
+      )}
+
+      {/* 엉뚱한 곳에 보냈으면 그 코드를 죽일 수 있어야 합니다 */}
+      {asManager && (shown || stuck) && (
+        <button type="button" className="inv__renew" onClick={() => void getManagerCode(Boolean(shown))}>
+          {shown ? '새 코드로 바꾸기' : '다시 받기'}
+        </button>
+      )}
 
       {/* 떠 있는 말풍선은 아래 아이콘을 가립니다 — 자리를 차지하게 둡니다 */}
       {toast && <p className="inv__said">{toast}</p>}
 
       {/* 규칙 5 — 56px 원형 아이콘 버튼 + 아래 라벨 */}
-      <div className="lui-share inv__ways">
+      <div className={`lui-share inv__ways${shown ? '' : ' inv__ways--off'}`} aria-disabled={!shown}>
         {canShareHere() && (
           <button
             type="button"

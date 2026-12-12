@@ -152,10 +152,14 @@ export function rememberClubJoin(req: {
   clubId?: string
   clubName: string
   school: string
+  /** 받은 초대 코드. 운영진 코드면 서버가 이 신청에 그렇게 적고 코드를 버립니다 */
+  inviteCode?: string
 }) {
-  // 화면은 기다리지 않습니다 — 먼저 적어 두고 보여 줍니다
+  const { inviteCode, ...rest } = req
+  // 화면은 기다리지 않습니다 — 먼저 적어 두고 보여 줍니다.
+  // 초대 코드는 기기에 적어 두지 않습니다. 한 번 쓰고 버리는 값입니다
   current = {
-    ...req,
+    ...rest,
     id: `own-${Date.now().toString(36)}`,
     at: new Date().toISOString(),
     state: 'pending',
@@ -176,6 +180,7 @@ export function rememberClubJoin(req: {
         clubId: req.clubId ?? '',
         clubName: req.clubName,
         school: req.school,
+        ...(inviteCode ? { code: inviteCode } : {}),
         userName: getSession()?.nickname ?? '',
         userInitial: getSession()?.initial ?? '',
       })

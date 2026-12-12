@@ -11,7 +11,6 @@ import { approveJoin, rejectClubJoin } from '../auth/clubJoin.ts'
 import { useMembers } from '../auth/members.ts'
 import { useMembership } from '../auth/membership.ts'
 import InviteSheet from '../clubs/InviteSheet.tsx'
-import { inviteSeatUsed, useInviteRole } from '../clubs/invite.ts'
 import { joinInboxCopy as t, ourSchool, type JoinRequest } from '../../mocks/bandyLight.ts'
 import './S27JoinRequests.css'
 
@@ -26,17 +25,16 @@ import './S27JoinRequests.css'
  * 방법이 없어서, 학교가 우리와 같은지와 본인이 쓴 한마디를 같이 보여 주고
  * 다른 학교면 눈에 띄게 적습니다.
  *
- * 받을 때 고르는 역할의 기본값은 **부를 때 정해 둔 것**을 따릅니다. 운영진
- * 으로 부른 자리가 잡혀 있으면 운영진이 눌린 채로 열립니다 (`clubs/invite.ts`).
+ * 받을 때 고르는 역할의 기본값은 **그 사람이 넣은 코드**를 따릅니다. 운영진
+ * 코드로 신청한 사람만 운영진이 눌린 채로 열립니다 (`clubs/invite.ts`).
  * 집행부를 넘길 때 「받기 → 부원 화면에서 올리기」 두 걸음을 걷지 않게.
+ * 부원 코드를 보고 온 사람은 늘 부원으로 열립니다.
  */
 const S27JoinRequests = () => {
   const { pending, done, accept, reject, mineId } = useJoinInbox()
   const { add } = useMembers()
   const { membership } = useMembership()
   const club = membership?.role === 'manager' ? membership : null
-  /** 부를 때 잡아 둔 자리 — 운영진으로 불렀으면 'manager' 입니다 */
-  const { role: invitedAs } = useInviteRole(club?.clubId ?? '')
   const [ask, setAsk] = useState<{ r: JoinRequest; to: 'accept' | 'reject' } | null>(null)
   // 받을 때의 역할. 시트를 **열 때마다** 정합니다 — 한 번 운영진으로 받았다고
   // 다음 사람까지 운영진이 되면 안 됩니다
@@ -73,6 +71,8 @@ const S27JoinRequests = () => {
 
         {/* 규칙 7 — 다른 학교는 틀린 게 아니라 확인할 것이라, 빨강 대신 테두리 */}
         {real && <p className="s27-req__real">{t.realNote}</p>}
+        {/* 누가 운영진 코드로 왔는지는 받기 전에 보여야 합니다 */}
+        {r.invitedRole === 'manager' && <p className="s27-req__real">운영진 코드로 신청했어요</p>}
 
         {outside && (
           <p className="s27-req__flag">
@@ -89,8 +89,8 @@ const S27JoinRequests = () => {
           </Button>
           <Button
             onClick={() => {
-              // 부를 때 정해 둔 것을 기본값으로 — 사람이 여기서 다시 고를 수 있습니다
-              setAsManager(invitedAs === 'manager')
+              // 운영진 코드로 온 사람만 운영진으로 — 사람이 여기서 다시 고를 수 있습니다
+              setAsManager(r.invitedRole === 'manager')
               setAsk({ r, to: 'accept' })
             }}
           >
@@ -155,12 +155,12 @@ const S27JoinRequests = () => {
 
         {/* 운영진이 눌린 채로 열린 까닭을 적습니다 — 모르고 누르면 돈이 오가는
             권한이 그냥 넘어갑니다 */}
-        {ask?.to === 'accept' && invitedAs === 'manager' && (
-          <p className="s27__held">운영진으로 부른 자리가 잡혀 있어요. 아니면 「부원으로」 를 눌러 주세요.</p>
+        {ask?.to === 'accept' && ask.r.invitedRole === 'manager' && (
+          <p className="s27__held">운영진 코드로 신청한 사람이에요. 아니면 「부원으로」 를 눌러 주세요.</p>
         )}
 
         {/* 다음 집행부를 받는 것과 신입을 받는 것이 똑같이 생겼었습니다.
-            기본은 부원이고, 운영진으로 부른 자리가 잡혀 있을 때만 운영진입니다 */}
+            기본은 부원이고, 운영진 코드로 신청한 사람만 운영진입니다 */}
         {ask?.to === 'accept' && (
           <div className="s27__roles">
             <button
@@ -219,8 +219,6 @@ const S27JoinRequests = () => {
                   // 신청한 사람이 곧 나라서 부원 목록에 또 세우지 않습니다
                 } else {
                   accept(ask.r.id, asManager ? 'manager' : 'member')
-                  // 잡아 둔 자리를 썼습니다 — 서버도 비웁니다(`decide`)
-                  if (asManager && club) inviteSeatUsed(club.clubId)
                   // 받으면 바로 부원 목록에 섭니다 — 받았는데 어디에도 없으면 안 받은 것입니다
                   add({
                     id: ask.r.id,

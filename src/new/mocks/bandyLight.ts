@@ -1392,6 +1392,8 @@ export interface JoinRequest {
   state: 'pending' | 'approved' | 'rejected'
   /** 거절했으면 까닭. 조용히 사라지면 고장 난 줄 압니다 */
   why?: string
+  /** 운영진 코드로 신청했는가 — 받는 화면이 이 사람만 운영진으로 골라 둡니다 */
+  invitedRole?: 'manager' | 'member'
 }
 
 /**

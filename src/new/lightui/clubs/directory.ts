@@ -31,7 +31,7 @@ function toKnown(c: ServerClub): KnownClub {
     id: c.id,
     name: c.name,
     school: c.university || null,
-    // 서버 목록에는 참여 코드가 없습니다 — 코드로 찾는 길은 적어 둔 곳만
+    // 서버 목록에는 참여 코드가 없습니다 — 코드로는 서버에 따로 묻습니다 (`find-code`)
     code: '',
     // 모르는 값은 비워 둡니다. 0 을 넣으면 화면이 「부원 0명」 이라고 말합니다.
     ...(c.memberCount ? { members: c.memberCount } : {}),

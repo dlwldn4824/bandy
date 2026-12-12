@@ -103,6 +103,7 @@ interface ServerRequest {
   state: 'pending' | 'approved' | 'rejected'
   reason: string
   at: string
+  invitedRole?: 'manager' | 'member'
 }
 
 /** 서버에서 읽어 온 줄들. 어느 것이 서버 줄인지 id 로 가립니다. */
@@ -137,6 +138,7 @@ function fromServer(r: ServerRequest): JoinRequest {
     ago: agoOf(r.at),
     state: r.state,
     why: r.reason || undefined,
+    invitedRole: r.invitedRole === 'manager' ? 'manager' : 'member',
   }
 }
 

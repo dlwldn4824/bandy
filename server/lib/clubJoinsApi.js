@@ -119,8 +119,10 @@ const USER_ACTIONS = new Set([
   'decide',
   'members',
   'set-role',
-  // 부원·운영진 초대 — 받을 자리를 미리 잡아 둡니다
+  // 부원·운영진 초대 — 부원 코드는 여러 번, 운영진 코드는 한 번
   'invite',
+  // 받은 코드가 어느 동아리 것인지 찾습니다
+  'find-code',
   'hand-over-and-leave',
   'leave',
   'follow',
@@ -145,6 +147,8 @@ const COSTLY_ACTIONS = new Set([
   'claim',
   'create',
   'profile-save',
+  // 코드를 맞혀 보는 길입니다. 세어 두지 않으면 운영진 코드를 끝없이 찍어 봅니다
+  'find-code',
   // 돈을 받을 곳을 바꾸는 길입니다. 세어 두지 않으면 쪽지 하나로
   // 계좌를 끝없이 갈아 볼 수 있습니다.
   'bank-save',
@@ -162,6 +166,8 @@ const RATE_LIMITS = {
   // 코드를 맞혀 보는 길 — 동아리마다 다섯 번 틀리면 코드가 버려지지만,
   // 동아리를 갈아 가며 맞히는 것은 여기서 막습니다
   'verify-school-check': { maxFailures: 20, windowMs: 60 * 60 * 1000 },
+  // 코드 찾기 — 적다가 틀리는 것까지는 받아 주고, 찍어 보는 것은 막습니다
+  'find-code': { maxFailures: 30, windowMs: 15 * 60 * 1000 },
   // 동아리·신청을 끝없이 찍어 내지 못하게
   default: { maxFailures: 40, windowMs: 15 * 60 * 1000 },
 }
@@ -206,6 +212,37 @@ function joinCodeFor(clubId, clubName) {
   return `${head}${tail}`
 }
 
+/** 적어 넣은 코드를 견줄 수 있게 — 대문자, 글자와 숫자만 */
+function normalizeCode(value) {
+  return String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16)
+}
+
+/**
+ * 운영진 초대 코드 — **한 사람이 한 번만** 씁니다.
+ *
+ * 부원 코드(`joinCodeFor`)는 동아리 id 에서 뽑은 고정 값이라 단톡에 올려
+ * 두고 계속 씁니다. 운영진 자리는 그럴 수 없습니다. 그래서 따로 난수로
+ * 만들고, 누가 쓰면 그 자리에서 버리고, 안 써도 이레 뒤에는 못 쓰게 합니다.
+ *
+ * 열 글자입니다. 서른한 글자 중에서 고르니 맞혀 볼 수 있는 길이가 아니고,
+ * 찾는 길(`find-code`)에는 횟수 제한이 따로 걸려 있습니다.
+ */
+const MANAGER_CODE_TTL_MS = 7 * 24 * 60 * 60 * 1000
+function makeManagerCode() {
+  const chars = '23456789ACDEFGHJKLMNPQRSTUVWXYZ'
+  let out = ''
+  for (let i = 0; i < 10; i++) out += chars[crypto.randomInt(chars.length)]
+  return out
+}
+
+/** 동아리 문서에 살아 있는 운영진 코드가 있으면 돌려줍니다 */
+function liveManagerInvite(club = {}) {
+  const code = normalizeCode(club.managerInviteCode)
+  const expiresAt = Number(club.managerInviteExpiresAt) || 0
+  if (!code || expiresAt <= Date.now()) return null
+  return { code, expiresAt }
+}
+
 function toIso(value) {
   if (!value) return null
   if (typeof value === 'number') return new Date(value).toISOString()
@@ -227,6 +264,8 @@ function serializeJoin(id, data = {}) {
     state: data.state || 'pending',
     reason: data.reason || '',
     code: data.code || '',
+    // 운영진 코드로 들어온 신청인가 — 받는 화면이 이 사람만 운영진으로 골라 둡니다
+    invitedRole: data.invitedRole === 'manager' ? 'manager' : 'member',
     at: toIso(data.createdAt) || new Date(0).toISOString(),
     decidedAt: toIso(data.decidedAt),
   }
@@ -360,6 +399,8 @@ async function handleClaim(db, body, uid) {
     verified: false,
     verifiedBy: '',
     verifiedDomain: '',
+    // 부원 코드 — 받은 사람이 코드로 이 동아리를 찾습니다 (`find-code`)
+    joinCode: joinCodeFor(clubId, clubName),
     claimedBy: uid,
     createdAt: now,
     updatedAt: now,
@@ -412,6 +453,34 @@ async function handleCreate(db, body, uid) {
   }
 
   const id = joinDocId(clubId, uid)
+
+  /*
+    코드를 같이 보냈으면 어느 코드인지 봅니다.
+
+    운영진 코드면 이 신청에 「운영진으로 불렀다」 를 적고 **코드를 그 자리에서
+    버립니다.** 한 번 쓴 코드로 다음 사람이 또 운영진 자리를 얻으면 안 됩니다.
+    그래도 자동으로 운영진이 되지는 않습니다 — 받는 것은 여전히 운영진이
+    「들어온 신청」 에서 합니다. 코드가 새어 나가도 그 한 걸음이 남습니다.
+
+    신청 문서에는 코드를 적지 않습니다. 이미 버린 값이고, 남겨 봐야 쓸 데가
+    없습니다.
+  */
+  const entered = normalizeCode(body.code)
+  const clubRef = db.collection(CLUBS_COLLECTION).doc(clubId)
+  const clubSnap = entered ? await clubRef.get() : null
+  const club = clubSnap?.exists ? clubSnap.data() || {} : {}
+  const live = liveManagerInvite(club)
+  let invitedRole = ''
+  if (entered && live && entered === live.code) {
+    invitedRole = 'manager'
+    await clubRef.update({ managerInviteCode: '', managerInviteExpiresAt: 0, managerInviteUsedAt: Date.now() })
+  } else {
+    // 코드 없이 다시 보내도, 운영진 코드로 보낸 신청이 아직 기다리는 중이면 그대로 둡니다
+    const before = await db.collection(CLUB_JOINS_COLLECTION).doc(id).get()
+    const prev = before.exists ? before.data() || {} : {}
+    if (prev.state === 'pending' && prev.invitedRole === 'manager') invitedRole = 'manager'
+  }
+
   const doc = {
     kind: 'join',
     clubId,
@@ -422,7 +491,9 @@ async function handleCreate(db, body, uid) {
     userInitial: normalizeText(body.userInitial, 4),
     state: 'pending',
     reason: '',
-    code: '',
+    // 부원 코드로 찾아 들어왔으면 그렇다고 남깁니다 — 운영진이 「우리가 부른 사람」 인지 봅니다
+    code: entered && entered === normalizeCode(joinCodeFor(clubId, club.name || clubName)) ? entered : '',
+    invitedRole,
     createdAt: Date.now(),
     decidedAt: null,
     decidedBy: '',
@@ -659,14 +730,6 @@ async function handleDecide(db, body, uid) {
       joinedAt: Date.now(),
     })
 
-    // 잡아 둔 운영진 자리를 썼으면 비웁니다 — 다음 신입까지 운영진이 되면 안 됩니다
-    if (role === 'manager') {
-      try {
-        await db.collection(CLUBS_COLLECTION).doc(req.clubId).update({ inviteRole: '' })
-      } catch {
-        // 동아리 문서가 없는 자리도 있습니다. 받는 것은 이미 끝났으니 막지 않습니다
-      }
-    }
   }
 
   return { status: 200, json: { ok: true, request: serializeJoin(id, { ...req, state, reason, decidedAt }) } }
@@ -1509,27 +1572,31 @@ async function handleAdminVerifications(db) {
 /* ─────────────────────────── 초대 ─────────────────────────── */
 
 /**
- * 부원·운영진 초대 — **받을 자리를 미리 잡아 둡니다.**
+ * 부원·운영진 초대 — **코드가 둘입니다.**
  *
- * 부르는 사람이 고를 것은 하나입니다 — **이 사람을 부원으로 받을지 운영진으로
- * 받을지.** 그런데 코드를 나눠 만들지는 않습니다. 코드가 둘이 되면 어느 것을
- * 단톡에 올렸는지 아무도 기억하지 못하고, 운영진 코드가 한 번 단톡에 올라가면
- * 그 방에 있는 사람 전부가 운영진으로 들어올 수 있습니다.
+ *   부원 코드    동아리에 하나, 바뀌지 않습니다. 단톡에 올려 두고 계속 씁니다.
+ *   운영진 코드  부를 때마다 새로 만듭니다. 한 사람이 쓰면 버려지고,
+ *                안 써도 이레 뒤에는 못 씁니다.
  *
- * 그래서 코드는 동아리에 하나로 두고, **부르는 쪽**이 「다음에 들어오는 사람은
- * 운영진으로 받겠다」 를 동아리 문서에 적어 둡니다(`inviteRole`). 승인 화면
- * (S27)이 그걸 읽어 기본값을 운영진으로 두고, 그렇게 한 명을 받으면 비웁니다 —
- * 다음 신입까지 운영진이 되면 안 됩니다. 받는 자리에서 사람이 다시 고르는 것은
- * 그대로입니다. 자동으로 운영진이 되는 길은 어디에도 없습니다.
+ * 전에는 코드를 하나로 두고, 운영진으로 부를 때는 동아리 문서에 「다음에
+ * 들어오는 사람은 운영진으로 받겠다」 를 적어 뒀습니다(`inviteRole`). 그러면
+ * 그 표시가 켜진 동안 **누가 신청하든** 받는 화면이 운영진을 골라 둔 채로
+ * 열렸습니다 — 단톡에 올라간 부원 코드를 보고 온 신입까지. 운영진으로 부른
+ * 것은 한 사람인데 표시는 동아리 전체에 걸려 있었습니다.
  *
- * 새 모음을 만들지 않고 동아리 문서에 한 칸으로 둡니다. 슈퍼베이스 어댑터는
- * 적어 둔 표 이름만 받아서(`supabaseDb.js`), 모음을 더하면 그 표를 만들기
- * 전까지 「모르는 모음」 으로 던집니다 — 승인까지 같이 죽습니다. 이 칸은
- * `serializeClub` 이 내보내지 않으니 밖으로 나가지도 않습니다.
+ * 그래서 「운영진으로」 를 코드에 묶습니다. 그 코드를 넣고 신청한 사람의
+ * 신청에만 적히고(`invitedRole`), 쓴 코드는 그 자리에서 사라집니다.
+ * 받는 것은 여전히 운영진이 합니다. 자동으로 운영진이 되는 길은 없습니다.
  *
- * 역할을 안 보내면 읽기입니다. 읽기도 쓰기도 **그 동아리 운영진만** 합니다.
- * 남의 동아리에 운영진 자리를 잡아 둘 수 있으면, 거기에 신청 한 번으로 남의
- * 동아리 운영진이 되는 길이 열립니다.
+ * 새 모음을 만들지 않고 동아리 문서에 칸으로 둡니다. 이 칸들은
+ * `serializeClub` 이 내보내지 않으니 밖으로 나가지 않습니다.
+ *
+ * 읽기도 쓰기도 **그 동아리 운영진만** 합니다.
+ *
+ *   { clubId }                  지금 상태를 읽습니다
+ *   { clubId, role: 'manager' } 살아 있는 운영진 코드가 없으면 하나 만듭니다
+ *   { clubId, renew: true }     있던 것을 버리고 새로 만듭니다
+ *   { clubId, revoke: true }    버립니다
  */
 async function handleInvite(db, body, uid) {
   const clubId = normalizeText(body.clubId, 80)
@@ -1542,34 +1609,109 @@ async function handleInvite(db, body, uid) {
 
   const clubRef = db.collection(CLUBS_COLLECTION).doc(clubId)
   const snap = await clubRef.get()
-  // 공연장 자리에는 동아리 문서가 없습니다. 없는 문서에 set 으로 적으면
-  // 이름도 없는 동아리가 목록에 생깁니다 — 없다고 말하는 쪽이 맞습니다
+  // 없는 문서에 적으면 이름도 없는 동아리가 목록에 생깁니다 — 없다고 말하는 쪽이 맞습니다
   if (!snap.exists) return { status: 404, json: { ok: false, error: 'club_not_found' } }
   const club = snap.data() || {}
 
   // 코드는 소속이 들고 있는 값과 같아야 합니다 — 화면이 보여 주는 코드가 그것입니다
   const code = joinCodeFor(clubId, mine.clubName || club.name || clubId)
-  const held = club.inviteRole === 'manager' ? 'manager' : 'member'
+  // 코드가 생기기 전에 만든 동아리에는 이 칸이 없습니다. 초대 시트를 여는 김에 채웁니다
+  if (club.joinCode !== code) await clubRef.update({ joinCode: code })
 
-  // 역할이 없으면 읽기 — 초대 시트를 열 때 지금 무엇이 잡혀 있는지를 봅니다
-  if (body.role === undefined || body.role === null || body.role === '') {
-    return { status: 200, json: { ok: true, code, role: held } }
+  let live = liveManagerInvite(club)
+  const answer = () => ({
+    status: 200,
+    json: {
+      ok: true,
+      code,
+      managerCode: live?.code ?? '',
+      managerCodeExpiresAt: live ? new Date(live.expiresAt).toISOString() : null,
+    },
+  })
+
+  if (body.revoke === true) {
+    if (live) await clubRef.update({ managerInviteCode: '', managerInviteExpiresAt: 0 })
+    live = null
+    return answer()
   }
 
-  const role = body.role === 'manager' ? 'manager' : 'member'
+  const wantsManager = body.role === 'manager' || body.renew === true
+  if (!wantsManager) return answer()
+  if (live && body.renew !== true) return answer()
 
-  // 자리가 이미 찼으면 잡아 둬도 받지 못합니다. 받을 때 말하는 대신 지금 말합니다
-  if (role === 'manager' && held !== 'manager') {
-    const managers = (await listMembers(db, clubId)).filter((r) => r.role === 'manager')
-    if (managers.length >= MANAGER_LIMIT) {
-      return { status: 409, json: { ok: false, error: 'manager_limit', limit: MANAGER_LIMIT } }
-    }
+  // 자리가 이미 찼으면 코드를 줘도 받지 못합니다. 받을 때 말하는 대신 지금 말합니다
+  const managers = (await listMembers(db, clubId)).filter((r) => r.role === 'manager')
+  if (managers.length >= MANAGER_LIMIT) {
+    return { status: 409, json: { ok: false, error: 'manager_limit', limit: MANAGER_LIMIT } }
   }
 
-  // 부원으로 부르는 것이 원래 길입니다 — 잡아 둔 자리를 비웁니다.
-  // updatedAt 은 건드리지 않습니다. 동아리를 고친 게 아니라 부를 사람을 정한 것입니다
-  await clubRef.update({ inviteRole: role === 'manager' ? 'manager' : '' })
-  return { status: 200, json: { ok: true, code, role } }
+  live = { code: makeManagerCode(), expiresAt: Date.now() + MANAGER_CODE_TTL_MS }
+  // updatedAt 은 건드리지 않습니다. 동아리를 고친 게 아니라 부를 사람을 정한 것입니다.
+  // 옛 표시(`inviteRole`)는 여기서 지웁니다 — 이제 아무도 읽지 않습니다
+  await clubRef.update({
+    managerInviteCode: live.code,
+    managerInviteExpiresAt: live.expiresAt,
+    managerInviteBy: uid,
+    inviteRole: '',
+  })
+  return answer()
+}
+
+/**
+ * 받은 코드가 어느 동아리 것인지.
+ *
+ * 초대 글은 「참여 코드를 넣고 신청해 주세요」 라고 하는데, 넣어도 아무
+ * 동아리도 안 나왔습니다. 동아리 목록에는 코드가 없고(없어야 합니다 —
+ * 목록은 누구에게나 나갑니다), 코드로 찾는 길이 서버에 없었습니다.
+ *
+ * 운영진 코드를 먼저 봅니다. 맞으면 그렇다고 알려 줍니다 — 받은 사람이
+ * 「운영진으로 부른 게 맞구나」 를 확인하고 신청합니다. 코드는 여기서
+ * 버리지 않습니다. 버리는 것은 신청할 때입니다(`create`).
+ *
+ * 로그인한 사람만 부르고, 횟수를 셉니다. 운영진 코드를 찍어 보는 길입니다.
+ */
+async function handleFindCode(db, body) {
+  const code = normalizeCode(body.code)
+  if (code.length < 5) return { status: 400, json: { ok: false, error: 'invalid_code' } }
+
+  const clubs = db.collection(CLUBS_COLLECTION)
+  const out = (id, data, role) => ({
+    status: 200,
+    json: {
+      ok: true,
+      role,
+      club: { id, name: data.name || id, university: data.university || '', logoUrl: data.logoUrl || '' },
+    },
+  })
+
+  const asManager = await clubs.where('managerInviteCode', '==', code).limit(1).get()
+  if (!asManager.empty) {
+    const doc = asManager.docs[0]
+    const data = doc.data() || {}
+    // 날짜가 지난 코드는 「없는 코드」 가 아니라 「지난 코드」 라고 말해 줍니다
+    if (!liveManagerInvite(data)) return { status: 410, json: { ok: false, error: 'code_expired' } }
+    return out(doc.id, data, 'manager')
+  }
+
+  const asMember = await clubs.where('joinCode', '==', code).limit(1).get()
+  if (!asMember.empty) return out(asMember.docs[0].id, asMember.docs[0].data() || {}, 'member')
+
+  /*
+    부원 코드 칸이 생기기 전에 만든 동아리는 위에서 안 잡힙니다. 한 번 훑어
+    맞는 곳을 찾고, 훑는 김에 빈 칸을 채웁니다 — 다음부터는 위에서 잡힙니다.
+    동아리가 수백 곳을 넘으면 이 훑기는 걷어 내야 합니다. 그때는 칸이 다
+    채워져 있을 것입니다.
+  */
+  const all = await clubs.limit(500).get()
+  let found = null
+  for (const doc of all.docs) {
+    const data = doc.data() || {}
+    if (data.joinCode) continue
+    const mineCode = joinCodeFor(doc.id, data.name || doc.id)
+    await clubs.doc(doc.id).update({ joinCode: mineCode })
+    if (!found && mineCode === code) found = out(doc.id, data, 'member')
+  }
+  return found ?? { status: 404, json: { ok: false, error: 'code_not_found' } }
 }
 
 /* ─────────────────────────── 입구 ─────────────────────────── */
@@ -1693,6 +1835,9 @@ export async function handleClubJoinsRequest(req, res) {
         break
       case 'members':
         result = await handleMembers(db, body, uid)
+        break
+      case 'find-code':
+        result = await handleFindCode(db, body)
         break
       case 'invite':
         result = await handleInvite(db, body, uid)
