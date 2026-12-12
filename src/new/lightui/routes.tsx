@@ -39,6 +39,7 @@ import S35Guests from './screens/S35Guests.tsx'
 import S36Crew from './screens/S36Crew.tsx'
 import S37CrewShow from './screens/S37CrewShow.tsx'
 import S8Notifications from './screens/S8Notifications.tsx'
+import S8bNotifySettings from './screens/S8bNotifySettings.tsx'
 import S14Me from './screens/S14Me.tsx'
 import S24Likes from './screens/S24Likes.tsx'
 import S20Legal from './screens/S20Legal.tsx'
@@ -185,6 +186,7 @@ export const lightUiRoutes = [
   <Route key="ui-tickets" path="/ui/tickets" element={<S7Tickets />} />,
   <Route key="ui-likes" path="/ui/likes" element={<S24Likes />} />,
   <Route key="ui-notis" path="/ui/notifications" element={<S8Notifications />} />,
+  <Route key="ui-noti-settings" path="/ui/me/notifications" element={<S8bNotifySettings />} />,
   <Route key="ui-me" path="/ui/me" element={<S14Me />} />,
   <Route key="ui-invite" path="/ui/invite" element={<S15Invite />} />,
   <Route key="ui-invite-sms" path="/ui/invite/sms" element={<S16InviteSms />} />,

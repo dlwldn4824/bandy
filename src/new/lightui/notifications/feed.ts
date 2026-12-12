@@ -1,0 +1,138 @@
+import { useMyReservations, type Reservation } from '../tickets/reservations.ts'
+import { useRemembered } from '../local/remember.ts'
+import { useRole } from '../auth/role.ts'
+import { getSession } from '../auth/kakao.ts'
+import { notifications as n } from '../../mocks/bandyLight.ts'
+import { DEMO } from '../demo.ts'
+import { P } from '../paths.ts'
+
+/**
+ * 알림 목록 — 알림 화면과 홈의 종 아이콘이 같이 씁니다.
+ *
+ * 알림을 서버에서 받아 오는 길은 아직 없습니다. 그래서 실제로 쓰는 사람의
+ * 알림 화면은 늘 비어 있었습니다. 지금은 **내 예매에서 알 수 있는 것**만
+ * 알림으로 만듭니다 — 예매가 확정됐는지, 공연이 내일인지, 오늘인지.
+ * 지어낸 소식은 없습니다.
+ *
+ * 읽었는지는 기기에 남습니다. 알림 화면을 열었다 나가면 읽은 것으로 칩니다.
+ */
+
+export interface Notice {
+  key: string
+  initial: string
+  title: string
+  sub: string
+  /** 누르면 가는 곳. 갈 곳이 없는 알림도 있습니다 */
+  to?: string
+  unread: boolean
+}
+
+const DAY = 24 * 60 * 60 * 1000
+
+function dayStart(ms: number): number {
+  const d = new Date(ms)
+  d.setHours(0, 0, 0, 0)
+  return d.getTime()
+}
+
+function clock(ms: number): string {
+  const d = new Date(ms)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+/** 내 예매에서 알림을 만듭니다. 취소한 예매와 아직 못 올린 사본은 뺍니다 */
+export function noticesFrom(items: Reservation[], now: number): Omit<Notice, 'unread'>[] {
+  const today: Omit<Notice, 'unread'>[] = []
+  const tomorrow: Omit<Notice, 'unread'>[] = []
+  const confirmed: Omit<Notice, 'unread'>[] = []
+
+  for (const r of items) {
+    if (r.pending || r.payState === 'cancelled') continue
+    const initial = (r.clubName || r.eventTitle || '·').slice(0, 1)
+    const to = P.ticket(r.eventId)
+    const days = r.startsAt ? Math.round((dayStart(r.startsAt) - dayStart(now)) / DAY) : null
+
+    if (days === 0 && r.payState !== 'entered') {
+      today.push({
+        key: `d0:${r.eventId}`,
+        initial,
+        title: '오늘 공연이에요',
+        sub: `${r.eventTitle} · ${clock(r.startsAt)} 시작`,
+        to,
+      })
+    }
+    if (days === 1) {
+      tomorrow.push({
+        key: `d1:${r.eventId}`,
+        initial,
+        title: '공연이 내일이에요',
+        sub: `${r.eventTitle} · ${clock(r.startsAt)} 시작`,
+        to,
+      })
+    }
+    // 지난 공연의 확정 소식은 다시 꺼내지 않습니다
+    if (r.payState === 'confirmed' && (days === null || days >= 0)) {
+      confirmed.push({
+        key: `ok:${r.eventId}`,
+        initial,
+        title: '예매가 확정됐어요',
+        sub: `${r.eventTitle} · 티켓에서 QR 을 확인하실 수 있습니다`,
+        to,
+      })
+    }
+  }
+  return [...today, ...tomorrow, ...confirmed]
+}
+
+const DEMO_TO: Record<string, string> = {
+  joins: P.joinRequests,
+  proposal: P.proposal('1'),
+  ticket: P.ticket('glow'),
+  show: P.show('glow'),
+}
+
+const NONE: string[] = []
+
+export function useNoticeFeed() {
+  const { isManager } = useRole()
+  const { items } = useMyReservations()
+  const [read, setRead] = useRemembered<string[]>('notiRead', NONE)
+
+  /*
+    적어 둔 알림은 데모에서만 섭니다. 「입금이 확인됐어요」 「공연이
+    내일이에요」 는 멜로딕 것이라, 실제로 쓰는 사람에게 보여 주면 있지도 않은
+    예매를 확인하러 갑니다. 알림마다 누구에게 갈 수 있는지(`who`)로 거릅니다.
+  */
+  const signedUp = getSession() !== null
+  const canSee = (who: 'all' | 'manager' | 'ticket') => {
+    if (!signedUp) return true
+    if (who === 'manager') return isManager
+    if (who === 'ticket') return false
+    return true
+  }
+  const demo = (rows: { initial: string; title: string; sub: string; to?: string; who: 'all' | 'manager' | 'ticket' }[]) =>
+    rows
+      .filter((i) => canSee(i.who))
+      .map((i) => ({ key: i.title, initial: i.initial, title: i.title, sub: i.sub, to: i.to ? DEMO_TO[i.to] : undefined }))
+
+  const mark = (rows: Omit<Notice, 'unread'>[], fresh: boolean): Notice[] =>
+    rows.map((i) => ({ ...i, unread: fresh && !read.includes(i.key) }))
+
+  const today = mark(DEMO ? demo(n.today) : noticesFrom(items, Date.now()), true)
+  // 「이번 주」 는 데모에만 있습니다 — 지난 소식을 서버에서 받아 오는 길이 아직 없습니다
+  const week = mark(DEMO ? demo(n.thisWeek) : [], false)
+  const unread = today.filter((i) => i.unread).map((i) => i.key)
+
+  return {
+    today,
+    week,
+    /** 안 읽은 알림 수 — 홈의 종 아이콘에 붙습니다 */
+    unreadCount: unread.length,
+    unreadKeys: unread,
+    /** 읽은 것으로 적습니다. 오래된 것부터 버려 200개까지만 둡니다 */
+    markRead: (keys: string[]) => {
+      if (keys.length === 0) return
+      setRead([...new Set([...read, ...keys])].slice(-200))
+    },
+  }
+}

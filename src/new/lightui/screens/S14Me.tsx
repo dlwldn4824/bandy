@@ -53,7 +53,7 @@ const MODES: ThemeMode[] = ['system', 'light', 'dark']
 /**
  * 설정 줄이 어디로 가는지.
  *
- * 전에는 「알림 설정」 만 목적지가 있고 나머지는 눌러도 아무 일이
+ * 전에는 한 줄만 목적지가 있고 나머지는 눌러도 아무 일이
  * 없었습니다.
  *
  * 「공연장으로 등록하기」 도 여기 있었습니다. 공연장이라는 **사람 종류**를
@@ -64,7 +64,6 @@ const MODES: ThemeMode[] = ['system', 'light', 'dark']
  * 없으면 고장으로 읽힙니다.
  */
 const SETTING_TO: Record<string, string> = {
-  '알림 설정': P.notifications,
   /**
    * 한 줄이 두 사람 것이었습니다.
    *
@@ -198,7 +197,7 @@ const S14Me = () => {
             <MoreMenu
               items={[
                 { label: '프로필 수정', to: P.onboarding() },
-                { label: '알림 설정', to: P.notifications },
+                { label: '알림 수신 설정', to: P.notifySettings },
               ]}
             />
           </div>
@@ -475,6 +474,8 @@ const S14Me = () => {
           <div className="s14__gap-26" />
           <SectionHeader title="약관과 정책" />
           <div className="lui-card s14__menu">
+            {/* 알림 화면 아래에 「무엇을 받을지」 로 있던 토글입니다 */}
+            <MenuRow title="알림 수신 설정" onClick={() => navigate(P.notifySettings)} />
             <MenuRow title="이용약관" onClick={() => navigate(P.legal('terms'))} />
             <MenuRow title="개인정보 처리방침" onClick={() => navigate(P.legal('privacy'))} />
             <MenuRow title="취소 · 환불 규정" onClick={() => navigate(P.legal('refund'))} />

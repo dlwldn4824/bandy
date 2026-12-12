@@ -1557,9 +1557,9 @@ export const notifications = {
     allBody: '공연을 예매하거나 동아리를 팔로우하시면 소식이 전달됩니다.',
   },
   settings: [
-    { id: 'before', title: '공연 하루 전 알림', sub: '예매한 공연만', on: true, who: 'all' as const },
-    { id: 'proposal', title: '교류 제안 알림', sub: '운영진만 받아요', on: true, who: 'manager' as const },
-    { id: 'nearby', title: '주변 공연 소식', sub: '반경 3km', on: false, who: 'all' as const },
+    { id: 'before', title: '예매 공연 알림 수신', sub: '예매한 공연 하루 전', on: true, who: 'all' as const },
+    { id: 'proposal', title: '교류 제안 알림 수신', sub: '운영진에게만 전달됩니다', on: true, who: 'manager' as const },
+    { id: 'nearby', title: '주변 공연 소식 수신', sub: '반경 3km', on: false, who: 'all' as const },
   ],
 }
 
@@ -1582,10 +1582,9 @@ export const me = {
   */
   /* `value` 는 줄에 따라 있기도 없기도 합니다 — 칸을 열어 둡니다 */
   settings: [
-    { title: '알림 설정' },
     { title: '계좌 · 환불 정보' },
     // 로그아웃과 계정 삭제는 「계정」 묶음으로 옮겼습니다 — 되돌릴 수 없는 동작을
-    // 알림 설정 옆에 두면 잘못 누릅니다
+    // 다른 설정 옆에 두면 잘못 누릅니다
   ] as { title: string; value?: string }[],
   version: 'BANDY v0.9.2',
 }

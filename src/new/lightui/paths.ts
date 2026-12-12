@@ -52,6 +52,7 @@ export const P = {
    */
   likes: '/ui/likes',                                   // S24
   notifications: '/ui/notifications',                   // S8
+  notifySettings: '/ui/me/notifications',               // S8b 알림 수신 설정
   me: '/ui/me',                                         // S14
   // 가입할 때 쓰는 온보딩과 다른 화면입니다 — 적어 둔 값이 채워진 채로 뜹니다
   profile: '/ui/me/profile',                            // S14b

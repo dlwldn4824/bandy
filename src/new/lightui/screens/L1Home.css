@@ -9,6 +9,15 @@
   border-radius: var(--lui-r-pill);
   display: flex; align-items: center; justify-content: center;
   color: var(--lui-ink);
+  position: relative;
+}
+/* 안 읽은 알림 수 */
+.l1__bell-n {
+  position: absolute; top: 1px; right: 0;
+  min-width: 16px; height: 16px; padding: 0 4px;
+  border-radius: 8px;
+  background: var(--lui-accent); color: #fff;
+  font-size: 10px; font-weight: 700; line-height: 16px; text-align: center;
 }
 
 .l1__heading {

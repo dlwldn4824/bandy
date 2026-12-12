@@ -1,4 +1,5 @@
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNoticeFeed } from '../notifications/feed.ts'
 import Phone from '../components/Phone.tsx'
 import TabBar from '../components/TabBar.tsx'
 import SectionHeader from '../components/SectionHeader.tsx'
@@ -86,6 +87,7 @@ const L1Home = () => {
   */
   const counted = DEMO || feed.state !== 'loading'
   const { isLiked, toggleLike } = useLikes()
+  const { unreadCount } = useNoticeFeed()
   const [params, setParams] = useSearchParams()
 
   const asked = params.get('view') as View | null
@@ -123,9 +125,15 @@ const L1Home = () => {
         type="button"
         className="l1__bell"
         onClick={() => navigate(P.notifications)}
-        aria-label="알림"
+        aria-label={unreadCount > 0 ? `알림 ${unreadCount}개` : '알림'}
       >
         <Icon name="bell" size={18} />
+        {/* 알림 탭을 내리면서 여기가 알림으로 가는 하나뿐인 길이 됐습니다 */}
+        {unreadCount > 0 && (
+          <span className="l1__bell-n" aria-hidden="true">
+            {unreadCount > 9 ? '9+' : unreadCount}
+          </span>
+        )}
       </button>
     </div>
   )
