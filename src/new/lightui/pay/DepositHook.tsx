@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Button from '../components/Button.tsx'
 import SectionHeader from '../components/SectionHeader.tsx'
 import { callEvents, JoinApiError, NoServerError } from '../auth/bandyApi.ts'
+import { copyText } from '../share/share.ts'
 import './DepositHook.css'
 
 interface Hook {
@@ -84,13 +85,8 @@ const DepositHook = ({ clubId }: { clubId: string }) => {
   }
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url)
-      setCopied('yes')
-    } catch {
-      // 앱 안 브라우저에서 막히는 때가 있습니다. 글자를 길게 눌러 복사할 수 있습니다
-      setCopied('blocked')
-    }
+    // 끝내 안 되면 글자를 길게 눌러 복사할 수 있습니다
+    setCopied((await copyText(url)) ? 'yes' : 'blocked')
   }
 
   if (!hook) return null

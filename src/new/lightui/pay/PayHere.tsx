@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Button from '../components/Button.tsx'
 import type { BankAccount } from './bankAccount.ts'
+import { copyText } from '../share/share.ts'
 import './PayHere.css'
 
 /**
@@ -34,13 +35,8 @@ const PayHere = ({
   const [copied, setCopied] = useState<Copied>(null)
 
   const copy = async (what: 'account' | 'amount', text: string) => {
-    try {
-      await navigator.clipboard.writeText(text)
-      setCopied(what)
-    } catch {
-      // 앱 안 브라우저에서 막히는 때가 있습니다. 글자를 길게 눌러 복사할 수 있습니다
-      setCopied('blocked')
-    }
+    // 끝내 안 되면 글자를 길게 눌러 복사할 수 있습니다
+    setCopied((await copyText(text)) ? what : 'blocked')
     window.setTimeout(() => setCopied(null), 1800)
   }
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Sheet from '../components/Sheet.tsx'
 import Button from '../components/Button.tsx'
 import Icon from '../components/Icon.tsx'
+import { copyText } from '../share/share.ts'
 import './AddToHome.css'
 
 /**
@@ -152,12 +153,7 @@ const AddToHome = () => {
             block
             variant="ghost"
             onClick={async () => {
-              try {
-                await navigator.clipboard.writeText('https://www.hibandy.com/ui')
-                setCopied(true)
-              } catch {
-                setCopied(false)
-              }
+              setCopied(await copyText('https://www.hibandy.com/ui'))
             }}
           >
             {copied ? '주소를 복사했습니다' : '주소 복사 · hibandy.com/ui'}

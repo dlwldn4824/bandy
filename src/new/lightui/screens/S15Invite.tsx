@@ -135,6 +135,7 @@ const S15Invite = () => {
     if (id === 'story') {
       say('스토리 이미지를 만들고 있어요…')
       const r = await downloadStoryImage(ticket)
+      if (r === 'done') return say('인스타 스토리에 올려 주세요')
       return say(r === 'downloaded' ? '이미지를 저장했어요. 인스타에 올려 주세요' : '이미지를 만들지 못했어요')
     }
   }

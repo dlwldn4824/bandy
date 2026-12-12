@@ -130,7 +130,7 @@ const C1Connections = () => {
           },
     )
     setSaving(false)
-    setSaved(result === 'downloaded' ? 'done' : 'failed')
+    setSaved(result === 'downloaded' || result === 'done' ? 'done' : 'failed')
   }
 
   /**

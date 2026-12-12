@@ -23,6 +23,7 @@ import { usePublicShow } from '../shows/publicShow.ts'
 import NotSelling from '../shows/NotSelling.tsx'
 import glossSoft from '../assets/gloss-soft-accent.svg'
 import glossSpec from '../assets/gloss-spec-accent.svg'
+import { copyText } from '../share/share.ts'
 import './D3Deposit.css'
 
 /**
@@ -204,13 +205,9 @@ const D3Deposit = () => {
   }, [])
 
   const copy = async (what: 'account' | 'name', text: string) => {
-    try {
-      await navigator.clipboard.writeText(text)
-      setCopied(what)
-      window.setTimeout(() => setCopied(null), 1500)
-    } catch {
-      /* 클립보드를 못 쓰는 환경에서는 조용히 넘어갑니다 */
-    }
+    if (!(await copyText(text))) return
+    setCopied(what)
+    window.setTimeout(() => setCopied(null), 1500)
   }
 
   // 파는 중이 아니면 돈 받는 화면을 열지 않습니다 (D2Book 과 같은 까닭)

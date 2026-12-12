@@ -23,14 +23,55 @@ export function shareBySms(text: string, link: string): ShareResult {
   }
 }
 
-/** 링크 복사 — 클립보드가 막히면 실패를 돌려주고 화면에서 직접 고르게 합니다 */
-export async function copyLink(link: string): Promise<ShareResult> {
+/**
+ * 글자를 클립보드에 넣습니다. 됐으면 true.
+ *
+ * `navigator.clipboard` 는 없는 자리가 많습니다 — 카카오톡 · 인스타그램 안에서
+ * 열린 브라우저, 다른 앱에 끼워 넣은 화면, https 가 아닌 주소. 초대 링크는
+ * 단톡에서 눌러 들어오니 그런 자리에서 열리는 일이 제일 많습니다. 그래서
+ * 안 되면 예전 방식(글자를 골라 놓고 복사 명령)으로 한 번 더 해 봅니다.
+ */
+export async function copyText(text: string): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(link)
-    return 'copied'
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
   } catch {
-    return 'failed'
+    /* 아래 예전 방식으로 넘어갑니다 */
   }
+  return copyTheOldWay(text)
+}
+
+function copyTheOldWay(text: string): boolean {
+  const area = document.createElement('textarea')
+  area.value = text
+  // 화면이 움직이거나 자판이 올라오지 않게 — 안 보이는 자리에, 읽기 전용으로
+  area.setAttribute('readonly', '')
+  area.style.position = 'fixed'
+  area.style.top = '0'
+  area.style.left = '0'
+  area.style.opacity = '0'
+  area.style.fontSize = '16px'
+  document.body.appendChild(area)
+  const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  let ok = false
+  try {
+    area.focus({ preventScroll: true })
+    area.select()
+    area.setSelectionRange(0, text.length)
+    ok = document.execCommand('copy')
+  } catch {
+    ok = false
+  }
+  area.remove()
+  before?.focus({ preventScroll: true })
+  return ok
+}
+
+/** 링크 복사 — 끝내 안 되면 실패를 돌려주고 화면에서 직접 고르게 합니다 */
+export async function copyLink(link: string): Promise<ShareResult> {
+  return (await copyText(link)) ? 'copied' : 'failed'
 }
 
 /**
@@ -88,7 +129,32 @@ function download(blob: Blob, filename: string) {
   document.body.appendChild(a)
   a.click()
   a.remove()
-  URL.revokeObjectURL(url)
+  // 바로 거두면 사파리는 받기를 시작하기도 전에 주소가 죽습니다
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
+/**
+ * 만든 그림을 내보냅니다.
+ *
+ * 휴대폰에서는 기기의 공유 창으로 보냅니다 — 거기에 「이미지 저장」 과
+ * 인스타그램이 같이 있습니다. 내려받기 링크는 홈 화면에 추가한 아이폰 앱과
+ * 앱 안 브라우저에서 눌러도 아무 일이 없는 때가 많습니다. 공유 창이 없거나
+ * 그림을 못 받는 기기(데스크톱)에서는 지금처럼 내려받습니다.
+ */
+async function sendImage(blob: Blob, filename: string): Promise<ShareResult> {
+  const file = new File([blob], filename, { type: blob.type || 'image/png' })
+  const touch = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0
+  if (touch && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] })
+      return 'done'
+    } catch (e) {
+      // 사용자가 창을 닫은 것은 실패가 아닙니다. 그 밖에는 내려받기로 넘어갑니다
+      if (e instanceof DOMException && e.name === 'AbortError') return 'done'
+    }
+  }
+  download(blob, filename)
+  return 'downloaded'
 }
 
 /**
@@ -99,8 +165,7 @@ function download(blob: Blob, filename: string) {
 export async function downloadStoryImage(input: TicketImageInput): Promise<ShareResult> {
   try {
     const blob = await renderTicketImage(input, 'story')
-    download(blob, 'bandy-story.png')
-    return 'downloaded'
+    return await sendImage(blob, 'bandy-story.png')
   } catch {
     return 'failed'
   }
@@ -121,8 +186,7 @@ export async function downloadConnectionImage(
 ): Promise<ShareResult> {
   try {
     const blob = await renderConnectionImage(input)
-    download(blob, `bandy-${input.year}-connections.png`)
-    return 'downloaded'
+    return await sendImage(blob, `bandy-${input.year}-connections.png`)
   } catch {
     return 'failed'
   }
