@@ -81,7 +81,14 @@ const FOLLOW_LIMIT = 300
  * 누가 무엇을 했는지 아무도 모릅니다. 집행부 크기(회장·부회장·총무·기획·
  * 회계)보다 넉넉하게 두되, 무제한은 아닙니다.
  */
-import { readUser, saveUser, verifyMyEmail, USERS_COLLECTION } from './userRecord.js'
+import {
+  readUser,
+  saveUser,
+  verifyMyEmail,
+  verifyMyPhone,
+  sendMyPhoneCode,
+  USERS_COLLECTION,
+} from './userRecord.js'
 
 export const MANAGER_LIMIT = 10
 
@@ -90,6 +97,10 @@ const USER_ACTIONS = new Set([
   'me',
   'me-save',
   'me-verify-email',
+  // 번호 확인 — 보내기도 로그인한 사람만 부릅니다. 문자는 건당 돈이
+  // 나가서, 로그인 전에 열려 있는 입구를 하나 더 만들지 않았습니다
+  'me-send-phone-code',
+  'me-verify-phone',
   'claim',
   'create',
   'profile',
@@ -128,6 +139,8 @@ const COSTLY_ACTIONS = new Set([
   // 틀린 코드를 무제한으로 넣어 보지 못하게. 안쪽에도 다섯 번 제한이
   // 있지만, 주소를 바꿔 가며 부르는 길은 그것만으로 안 막힙니다
   'me-verify-email',
+  'me-send-phone-code',
+  'me-verify-phone',
   'follow',
   'claim',
   'create',
@@ -1625,6 +1638,12 @@ export async function handleClubJoinsRequest(req, res) {
         break
       case 'me-verify-email':
         result = await verifyMyEmail(db, uid, body)
+        break
+      case 'me-send-phone-code':
+        result = await sendMyPhoneCode(db, req, body)
+        break
+      case 'me-verify-phone':
+        result = await verifyMyPhone(db, uid, body)
         break
       case 'verify-school-send':
         result = await handleVerifySchoolSend(db, body, uid)

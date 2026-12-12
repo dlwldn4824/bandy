@@ -358,6 +358,7 @@ export async function completeKakaoSignIn(code: string, state?: string | null): 
     onboarded: s.onboarded ?? saved?.onboarded ?? false,
     email: s.email ?? saved?.email ?? '',
     emailVerifiedAt: s.emailVerifiedAt ?? saved?.emailVerifiedAt ?? null,
+    phoneVerifiedAt: s.phoneVerifiedAt ?? saved?.phoneVerifiedAt ?? null,
     phone: s.phone ?? saved?.phone ?? '',
     initial: (s.nickname || '').slice(0, 1),
     // 서버는 처음부터 사진 주소를 돌려주고 있었는데 여기서 버리고 있었습니다.
@@ -392,6 +393,7 @@ interface ServerUser {
   department?: string
   email?: string
   emailVerifiedAt?: string | null
+  phoneVerifiedAt?: string | null
   phone?: string
   profileImage?: string
   onboarded?: boolean
@@ -428,6 +430,7 @@ export async function pullProfile(): Promise<BandyUser | null> {
     onboarded: saved.onboarded ?? here.onboarded,
     email: saved.email || here.email,
     emailVerifiedAt: saved.emailVerifiedAt ?? null,
+    phoneVerifiedAt: saved.phoneVerifiedAt ?? null,
     phone: saved.phone || here.phone,
     // 사람이 올린 사진이 있으면 그것 — 없을 때만 카카오가 준 것으로 둡니다
     profileImage: saved.profileImage || here.profileImage,

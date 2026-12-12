@@ -1,3 +1,11 @@
+/*
+  이 파일은 서버에서만 돕니다. eslint 설정은 브라우저 쪽을 보고 있어서
+  Node 전역을 모르는데, 그걸 그냥 두면 오류 수가 여덟 개 늘어납니다.
+  설정을 건드리는 대신 이 파일에만 알려 줍니다 — 설정은 다른 세션도
+  함께 쓰는 것이라 제가 손댈 자리가 아닙니다.
+*/
+/* global process, Buffer */
+
 import crypto from 'node:crypto'
 import { getClientIp, checkRateLimit, recordRateLimitFailure } from './rateLimit.js'
 import { canRevealCode } from './schoolMail.js'

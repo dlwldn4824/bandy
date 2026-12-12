@@ -71,15 +71,20 @@ const VerifyPhone = ({ open, onClose }: { open: boolean; onClose: () => void }) 
       */
       const kind = e && typeof e === 'object' && 'code' in e ? String(e.code) : ''
       setErr(
-        kind === 'sms_not_configured'
-          ? '지금은 번호 확인을 할 수 없어요. 번호는 그대로 저장되고, 예매도 그대로 됩니다.'
-          : kind === 'cooldown'
-            ? '방금 보냈어요. 1분 뒤에 다시 받아 주세요.'
-            : kind === 'too_many_requests'
-              ? '너무 여러 번 받았어요. 한 시간 뒤에 다시 해 주세요.'
-              : kind === 'invalid_phone'
-                ? '휴대폰 번호를 다시 봐 주세요.'
-                : '문자를 보내지 못했어요.',
+        kind === 'unauthorized'
+          ? // 로그인이 풀렸는데 이 기기에는 아직 로그인한 것으로 남아 있는
+            // 경우입니다. 「문자를 못 보냈다」 고 하면 번호를 다시 적어
+            // 보게 되는데, 몇 번 해도 안 됩니다
+            '로그인이 풀렸어요. 다시 로그인하고 해 주세요.'
+          : kind === 'sms_not_configured'
+            ? '지금은 번호 확인을 할 수 없어요. 번호는 그대로 저장되고, 예매도 그대로 됩니다.'
+            : kind === 'cooldown'
+              ? '방금 보냈어요. 1분 뒤에 다시 받아 주세요.'
+              : kind === 'too_many_requests'
+                ? '너무 여러 번 받았어요. 한 시간 뒤에 다시 해 주세요.'
+                : kind === 'invalid_phone'
+                  ? '휴대폰 번호를 다시 봐 주세요.'
+                  : '문자를 보내지 못했어요.',
       )
     } finally {
       setBusy(false)
@@ -97,11 +102,13 @@ const VerifyPhone = ({ open, onClose }: { open: boolean; onClose: () => void }) 
     } catch (e) {
       const kind = e && typeof e === 'object' && 'code' in e ? String(e.code) : ''
       setErr(
-        kind === 'expired'
-          ? '코드가 만료됐어요. 다시 받아 주세요.'
-          : kind === 'too_many_attempts'
-            ? '여러 번 틀렸어요. 코드를 다시 받아 주세요.'
-            : '코드가 맞지 않아요.',
+        kind === 'unauthorized'
+          ? '로그인이 풀렸어요. 다시 로그인하고 해 주세요.'
+          : kind === 'expired'
+            ? '코드가 만료됐어요. 다시 받아 주세요.'
+            : kind === 'too_many_attempts'
+              ? '여러 번 틀렸어요. 코드를 다시 받아 주세요.'
+              : '코드가 맞지 않아요.',
       )
     } finally {
       setBusy(false)

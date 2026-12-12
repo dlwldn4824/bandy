@@ -14,6 +14,9 @@ export interface BandyUser {
   email?: string
   /** 메일 주소를 확인한 때. 적어 두기만 하고 확인 안 한 주소와 구분합니다 */
   emailVerifiedAt?: string | null
+  /** 번호를 확인한 때. 적어 두기만 한 번호와 구분합니다 — 공연이 미뤄질 때
+      알림이 가는 번호라, 확인 안 된 채로 두면 「연락 못 받았다」 가 됩니다 */
+  phoneVerifiedAt?: string | null
   /** 온보딩 전에는 비어 있습니다 */
   school: string
   department: string

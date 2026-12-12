@@ -13,6 +13,7 @@ import { P } from '../paths.ts'
 import { getSession, signOut } from '../auth/kakao.ts'
 import DeleteAccount from '../auth/DeleteAccount.tsx'
 import VerifyEmail from '../auth/VerifyEmail.tsx'
+import VerifyPhone from '../auth/VerifyPhone.tsx'
 import { useBlocked } from '../safety/report.ts'
 import { useRole } from '../auth/role.ts'
 import { useMembership } from '../auth/membership.ts'
@@ -179,6 +180,7 @@ const S14Me = () => {
 
   const session = getSession()
   const [verifying, setVerifying] = useState(false)
+  const [verifyingPhone, setVerifyingPhone] = useState(false)
   const profileSub =
     [session?.school, session?.department].filter(Boolean).join(' · ') ||
     session?.email ||
@@ -412,6 +414,24 @@ const S14Me = () => {
                 onClick={() => setVerifying(true)}
               />
             )}
+            {/*
+              번호도 메일과 같게 갈라 보여 줍니다 — 적어 두기만 한 번호와
+              확인한 번호는 다릅니다. 공연이 미뤄질 때 알림이 가는 번호라,
+              확인 안 된 채로 두면 「연락 못 받았다」 가 됩니다.
+            */}
+            {session && (
+              <MenuRow
+                title="전화번호"
+                value={
+                  session.phoneVerifiedAt
+                    ? session.phone || '확인함'
+                    : session.phone
+                      ? '확인 필요'
+                      : '없음'
+                }
+                onClick={() => setVerifyingPhone(true)}
+              />
+            )}
             {me.settings.map((raw) => {
               const row =
                 raw.title === '계좌 · 환불 정보'
@@ -595,6 +615,7 @@ const S14Me = () => {
         />
       )}
       <VerifyEmail open={verifying} onClose={() => setVerifying(false)} />
+      <VerifyPhone open={verifyingPhone} onClose={() => setVerifyingPhone(false)} />
       <DeleteAccount open={delOpen} onClose={() => setDelOpen(false)} />
       <TabBar active="my" />
     </Phone>
