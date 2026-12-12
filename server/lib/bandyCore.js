@@ -246,6 +246,9 @@ export function serializeClubEvent(id, data = {}) {
     doorsAt: data.doorsAt || '',
     venueName: data.venueName || '',
     venueAddress: data.venueAddress || '',
+    /** 공연장 좌표. 모르면 `null` 이고, 지도는 그 공연에 핀을 안 꽂습니다 */
+    venueLat: coordOrNull(data.venueLat),
+    venueLng: coordOrNull(data.venueLng),
     price: normalizeCount(data.price, { fallback: 0 }),
     capacity,
     reservedCount,
@@ -281,6 +284,11 @@ export function serializeCrew(id, data = {}) {
   }
 }
 
+function coordOrNull(v) {
+  const n = typeof v === 'number' ? v : Number.NaN
+  return Number.isFinite(n) && n !== 0 ? n : null
+}
+
 /**
  * 공연진이 보는 공연 — **보는 것만** 담습니다.
  *
@@ -298,6 +306,9 @@ export function serializeCrewShow(id, data = {}) {
     doorsAt: data.doorsAt || '',
     venueName: data.venueName || '',
     venueAddress: data.venueAddress || '',
+    /** 공연장 좌표. 모르면 `null` 이고, 지도는 그 공연에 핀을 안 꽂습니다 */
+    venueLat: coordOrNull(data.venueLat),
+    venueLng: coordOrNull(data.venueLng),
     /** 공연 소개 · 셋리스트 — 한 줄에 한 곡 */
     description: data.description || '',
     poster: data.poster || '',

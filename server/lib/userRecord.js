@@ -236,3 +236,108 @@ export async function sendMyPhoneCode(db, req, body) {
   const { sendPhoneCode } = await import('./phoneAuthApi.js')
   return sendPhoneCode(db, req, body.phone)
 }
+
+/* ─────────────────────── 찜한 공연 ─────────────────────── */
+
+/**
+ * 찜한 공연을 사람 줄에 같이 둡니다.
+ *
+ * 찜은 브라우저 안에만 있었습니다. 폰에서 찜해 두고 노트북으로 들어오면
+ * 하나도 안 보였고, 브라우저 기록을 지우면 통째로 사라졌습니다.
+ *
+ * 모음을 따로 만들지 않고 `users` 줄의 `likedShows` 칸에 적습니다. 이 줄은
+ * 쪽지에 적힌 uid 로만 열리고 다른 사람에게 내주는 길이 없어서, 남의 찜을
+ * 읽거나 고칠 자리가 처음부터 생기지 않습니다. 탈퇴하면 줄과 함께
+ * 지워집니다.
+ *
+ * 순서는 찜한 순서입니다. 새로 찜한 것이 뒤에 붙습니다.
+ */
+
+/** 한 사람이 찜할 수 있는 공연 수. 넘는 것은 받지 않습니다 */
+export const LIKES_MAX = 300
+
+/**
+ * 공연 id 로 볼 수 있는 글자.
+ *
+ * 공연 id 는 제목을 다듬은 글자에 번호를 붙여 짓습니다(`slugify` ·
+ * `randomId`). 그 밖의 글자가 섞인 값은 공연 id 일 수 없으니 저장하지
+ * 않습니다. 길이는 공연 쪽이 id 를 자르는 길이(120)와 같습니다.
+ */
+const SHOW_ID = /^[A-Za-z0-9가-힣._-]{1,120}$/
+
+/** 받은 목록에서 공연 id 로 볼 수 있는 것만, 겹치지 않게 */
+function cleanShowIds(list) {
+  const seen = new Set()
+  for (const value of list) {
+    if (typeof value === 'string' && SHOW_ID.test(value)) seen.add(value)
+  }
+  return [...seen]
+}
+
+/** 저장된 줄에서 찜 목록을 꺼냅니다. 칸이 없거나 모양이 틀려도 빈 목록입니다 */
+function likesOf(data) {
+  const saved = data && Array.isArray(data.likedShows) ? data.likedShows : []
+  return cleanShowIds(saved).slice(0, LIKES_MAX)
+}
+
+/** 내가 찜한 공연 id 들 */
+export async function readLikes(db, uid) {
+  const snap = await db.collection(USERS_COLLECTION).doc(uid).get()
+  return likesOf(snap.exists ? snap.data() : null)
+}
+
+/**
+ * 찜을 더하고 뺍니다. 돌려주는 것은 고친 뒤의 전체 목록입니다.
+ *
+ * 「뒤집기」 로 받지 않고 더할 것과 뺄 것을 따로 받습니다. 연결이 끊겨
+ * 같은 요청이 두 번 가도 결과가 같아야 하는데, 뒤집기는 두 번 가면
+ * 원래대로 돌아옵니다.
+ *
+ * 한 번에 여러 개를 받는 까닭은 둘입니다. 로그인하기 전에 기기에 찜해 둔
+ * 것을 처음 한 번 올릴 때, 그리고 끊긴 동안 누른 것을 모아서 보낼 때.
+ *
+ * 상한을 넘는 것은 에러 없이 안 받습니다. 부른 쪽은 돌려받은 목록을
+ * 그대로 믿으면 되고, 거기 없는 것은 찜이 안 된 것입니다. `skipped` 는
+ * 그렇게 빠진 수입니다 (글자가 틀렸거나 두 번 적힌 id 도 여기 셉니다).
+ *
+ * 읽고 고쳐 쓰는 사이에 다른 기기의 요청이 끼면 한쪽이 지워지므로
+ * 트랜잭션으로 묶습니다.
+ */
+export async function changeLikes(db, uid, { add, remove }) {
+  const adding = cleanShowIds(add)
+  const keeping = new Set(adding)
+  const removing = new Set(cleanShowIds(remove))
+  const ref = db.collection(USERS_COLLECTION).doc(uid)
+
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref)
+    const before = likesOf(snap.exists ? snap.data() : null)
+
+    // 같은 id 가 양쪽에 다 있으면 더하는 쪽을 따릅니다
+    const next = before.filter((id) => !removing.has(id) || keeping.has(id))
+    const had = new Set(next)
+    let skipped = add.length - adding.length
+    for (const id of adding) {
+      if (had.has(id)) continue
+      if (next.length >= LIKES_MAX) {
+        skipped += 1
+        continue
+      }
+      next.push(id)
+    }
+
+    const same = next.length === before.length && next.every((id, i) => id === before[i])
+    if (!same) {
+      const now = new Date()
+      const patch = { likedShows: next, likedShowsAt: now }
+      /*
+        메일로 들어온 사람은 프로필을 저장하기 전까지 줄이 없습니다.
+        그때는 메일·번호 확인이 줄을 처음 만들 때와 같은 모양으로 만듭니다.
+      */
+      await tx.set(ref, snap.exists ? patch : { id: uid, nickname: '', createdAt: now, ...patch }, {
+        merge: true,
+      })
+    }
+    return { likes: next, skipped }
+  })
+}

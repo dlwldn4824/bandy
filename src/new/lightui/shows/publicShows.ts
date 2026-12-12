@@ -20,6 +20,9 @@ export interface PublicShow {
   /** 밀리초 */
   startsAt: number
   venueName: string
+  /** 공연장 좌표. 모르면 0 이고, 지도는 0 인 공연에 핀을 안 꽂습니다 */
+  lat: number
+  lng: number
   poster: string
   price: number
   seatsLeft: number | null
@@ -33,6 +36,8 @@ interface ServerEvent {
   title?: string
   startsAt?: number
   venueName?: string
+  venueLat?: number | null
+  venueLng?: number | null
   poster?: string
   price?: number
   seatsLeft?: number | null
@@ -52,6 +57,8 @@ function toShow(e: ServerEvent): PublicShow {
     title: e.title || '',
     startsAt: Number(e.startsAt || 0),
     venueName: e.venueName || '',
+    lat: typeof e.venueLat === 'number' ? e.venueLat : 0,
+    lng: typeof e.venueLng === 'number' ? e.venueLng : 0,
     poster: e.poster || '',
     price: Number(e.price ?? 0),
     seatsLeft: e.seatsLeft === null || e.seatsLeft === undefined ? null : Number(e.seatsLeft),
@@ -112,11 +119,11 @@ export function shortDate(ms: number): string {
 /**
  * 서버 공연을 지도·달력이 쓰는 모양으로 옮깁니다.
  *
- * 좌표(`lat`·`lng`)는 **0 으로 둡니다.** 서버는 공연장 이름과 주소만 들고
- * 있고 좌표는 없습니다. 아무 값이나 넣으면 엉뚱한 곳에 핀이 꽂혀서,
- * 그걸 보고 찾아간 사람은 공연장이 아닌 데에 서 있게 됩니다. 핀을 못
- * 꽂는 것보다 틀린 데 꽂는 쪽이 나쁩니다 — 지도는 좌표가 0 인 것을
- * 걸러 내고, 달력은 좌표를 안 쓰니 그대로 섭니다.
+ * 좌표(`lat`·`lng`)는 서버가 주소로 찾아 둔 값입니다. 못 찾은 공연은
+ * **0 으로 둡니다.** 아무 값이나 넣으면 엉뚱한 곳에 핀이 꽂혀서, 그걸
+ * 보고 찾아간 사람은 공연장이 아닌 데에 서 있게 됩니다. 핀을 못 꽂는
+ * 것보다 틀린 데 꽂는 쪽이 나쁩니다. 지도는 좌표가 0 인 것을 걸러 내고,
+ * 달력은 좌표를 안 쓰니 그대로 섭니다.
  */
 export interface BrowseShow {
   id: string
@@ -157,8 +164,8 @@ export function toBrowseShow(s: PublicShow, now = Date.now()): BrowseShow {
     venue: s.venueName,
     region: '',
     date: `${d.getMonth() + 1}.${d.getDate()} (${WEEKDAY[d.getDay()]}) ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
-    lat: 0,
-    lng: 0,
+    lat: s.lat,
+    lng: s.lng,
     poster: s.poster || undefined,
     at: localAt(s.startsAt),
     when: sameDay ? 'today' : s.startsAt <= now + 7 * day ? 'week' : 'later',

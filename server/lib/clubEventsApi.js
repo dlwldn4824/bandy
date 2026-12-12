@@ -6,7 +6,8 @@ import { bytesFromDataUrl, sniff, putPoster, removePoster, storageUrlFor, MAX_BY
 import { CLUB_MEMBERS_COLLECTION, memberDocId } from './clubJoinsApi.js'
 import { normalizeName, normalizePhone } from './guestNormalize.js'
 import { checkRateLimit, recordRateLimitFailure, getClientIp } from './rateLimit.js'
-import { readUser } from './userRecord.js'
+import { geocodeAddress, readCoords } from './geocode.js'
+import { readUser, readLikes, changeLikes, LIKES_MAX } from './userRecord.js'
 import {
   CLUBS_COLLECTION,
   CLUB_EVENTS_COLLECTION,
@@ -74,6 +75,12 @@ const USER_ACTIONS = new Set([
    */
   'event-crew',
   'my-crew-shows',
+  /**
+   * 찜한 공연. 쪽지에 적힌 사람의 것만 읽고 고칩니다. 누구 것인지를
+   * 몸통으로 받지 않으니 남의 찜에 닿을 길이 없습니다.
+   */
+  'my-likes',
+  'my-likes-update',
 ])
 
 const CLUB_ACTIONS = new Set([
@@ -742,6 +749,30 @@ function buildEventPayload(body, club) {
   }
 }
 
+/**
+ * 공연장 좌표를 정합니다. 돌려주는 것은 공연 문서에 덮어 적을 칸입니다.
+ *
+ * - 좌표를 같이 보냈으면 그것을 씁니다 (운영진이 지도에서 찍은 자리)
+ * - 주소가 비었으면 좌표도 비웁니다. 주소를 지웠는데 핀이 남으면 안 됩니다
+ * - 주소가 그대로고 좌표가 이미 있으면 그대로 둡니다. 제목만 고칠 때마다
+ *   다시 물어볼 까닭이 없습니다
+ * - 주소가 새로 생겼거나 바뀌었으면 찾아보고, 못 찾으면 비웁니다.
+ *   옛 주소의 핀이 새 주소에 남는 쪽이 더 나쁩니다
+ */
+async function venueCoords(body, payload, before) {
+  const given = readCoords(body.venueLat, body.venueLng)
+  if (given) return { venueLat: given.lat, venueLng: given.lng }
+
+  const address = payload.venueAddress
+  if (!address) return { venueLat: null, venueLng: null }
+
+  const had = before ? readCoords(before.venueLat, before.venueLng) : null
+  if (had && (before.venueAddress || '') === address) return {}
+
+  const found = await geocodeAddress(address)
+  return { venueLat: found ? found.lat : null, venueLng: found ? found.lng : null }
+}
+
 async function upsertEvent(db, body) {
   const clubId = normalizeText(body.clubId, 80)
   const clubSnap = clubId ? await db.collection(CLUBS_COLLECTION).doc(clubId).get() : null
@@ -767,6 +798,8 @@ async function upsertEvent(db, body) {
   }
   // 고칠 때는 단계를 건드리지 않습니다 — 제목만 고쳤는데 마감이 풀리면
   // 안 됩니다. 단계는 club-set-stage 로만 옮깁니다.
+
+  Object.assign(built.payload, await venueCoords(body, built.payload, existing.exists ? existing.data() : null))
 
   await ref.set(built.payload, { merge: true })
 
@@ -1363,6 +1396,43 @@ async function handleMyCrewShows(db, uid) {
   return { status: 200, json: { ok: true, shows } }
 }
 
+/**
+ * 내가 찜한 공연 id 들. 로그인하면 어느 기기에서나 같은 목록을 봅니다.
+ *
+ * `uid` 를 같이 돌려줍니다. 기기에 남은 쪽지와 기기가 알고 있는 로그인이
+ * 서로 다른 사람일 수 있어서(쪽지를 못 받은 채 다른 계정으로 들어온
+ * 기기), 앱이 「이 목록이 내가 아는 그 사람 것이 맞는지」 를 견줘 본 뒤에
+ * 기기의 찜을 올립니다.
+ */
+async function handleMyLikes(db, uid) {
+  if (!uid) return { status: 401, json: { ok: false, error: 'unauthorized' } }
+  return { status: 200, json: { ok: true, uid, likes: await readLikes(db, uid) } }
+}
+
+/**
+ * 찜을 더하고 뺍니다. `add` 와 `remove` 에 공연 id 를 적어 보냅니다.
+ *
+ * 공연이 실제로 있는지는 여기서 안 봅니다. 찜해 둔 공연이 나중에
+ * 지워지는 일은 어차피 생기고, 찜 화면이 못 찾은 공연을 따로 세어 보여
+ * 줍니다. 대신 글자와 개수를 막습니다 (`userRecord.js`).
+ */
+async function handleMyLikesUpdate(db, body, uid) {
+  if (!uid) return { status: 401, json: { ok: false, error: 'unauthorized' } }
+
+  const add = body.add === undefined ? [] : body.add
+  const remove = body.remove === undefined ? [] : body.remove
+  // 목록이 아니거나 상한보다 길면 우리 앱이 보낸 것이 아닙니다
+  if (!Array.isArray(add) || !Array.isArray(remove)) {
+    return { status: 400, json: { ok: false, error: 'invalid_payload' } }
+  }
+  if (add.length > LIKES_MAX || remove.length > LIKES_MAX) {
+    return { status: 400, json: { ok: false, error: 'invalid_payload' } }
+  }
+
+  const out = await changeLikes(db, uid, { add, remove })
+  return { status: 200, json: { ok: true, uid, likes: out.likes, skipped: out.skipped } }
+}
+
 async function handleAllReservations(db) {
   const snap = await db.collection(EVENT_RESERVATIONS_COLLECTION).get()
   const reservations = snap.docs
@@ -1498,6 +1568,12 @@ export async function handleClubEventsRequest(req, res) {
         break
       case 'my-crew-shows':
         result = await handleMyCrewShows(db, uid)
+        break
+      case 'my-likes':
+        result = await handleMyLikes(db, uid)
+        break
+      case 'my-likes-update':
+        result = await handleMyLikesUpdate(db, body, uid)
         break
       case 'mark-attended':
         result = await handleMarkAttended(db, body, uid)

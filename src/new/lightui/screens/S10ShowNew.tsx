@@ -172,6 +172,20 @@ const S10ShowNew = () => {
                     placeholder="예) 몽향 · 노원구 공릉동"
                     maxLength={40}
                   />
+                  {/* 주소가 있어야 지도에 찍힙니다. 이름만으로는 같은 이름의
+                      다른 가게에 꽂힐 수 있어 찾지 않습니다 */}
+                  <div className="s10__gap-14" />
+                  <span className="s10__label">공연장 주소</span>
+                  <input
+                    className="lui-input"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder="예) 서울 노원구 동일로 239길 53"
+                    maxLength={160}
+                  />
+                  <p className="s10__hint">
+                    도로명 주소를 적어 두면 지도 탭에 공연장이 찍혀요. 나중에 적어도 됩니다.
+                  </p>
                 </>
               )}
 
@@ -267,7 +281,7 @@ const S10ShowNew = () => {
               // 밴디 연결은 아직 자리가 없는 상태입니다 — 비워 둬야
               // 「열기 전에 갖춰야 할 것」 이 공연장을 빠진 것으로 셉니다
               venue: past || venue === 'own' ? place.trim() : '',
-              venueAddress: past ? address.trim() : undefined,
+              venueAddress: past || venue === 'own' ? address.trim() : undefined,
               description: setlist.trim(),
               // 올린 순간 이미 끝난 공연입니다. 초안으로 두면 우리만
               // 보여서 동아리 페이지의 「지난 공연」 에 안 뜹니다.

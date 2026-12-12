@@ -389,6 +389,35 @@ const sneaky = await callEv(tokenD, 'club-upsert-event', { clubId: otherClub, ti
 if (sneaky.data.event?.poster) { console.log('  ✗ 남의 칸 포스터 주소가 들어갔습니다:', sneaky.data.event.poster); fails++ }
 else console.log('  남의 칸 포스터 주소는 버려짐')
 
+console.log('\n── 12.5 공연장 좌표 ──')
+{
+  const base = { clubId, title: '지도에 찍을 공연', startsAt: Date.now() + 40 * 86400000, venueName: '어느 공연장' }
+  const says = (ok, good, bad) => { if (ok) console.log('  ' + good); else { console.log('  ✗ ' + bad); fails++ } }
+
+  const pinned = check('좌표를 같이 보내면 남음', await callEv(tokenA, 'club-upsert-event', { ...base, venueAddress: '서울 어느구 어느로 1', venueLat: 37.5525, venueLng: 126.919 }), 200)
+  const pinId = pinned.data.event.id
+  says(pinned.data.event.venueLat === 37.5525 && pinned.data.event.venueLng === 126.919, '좌표가 그대로 내려옴', '좌표가 다릅니다: ' + pinned.data.event.venueLat + ',' + pinned.data.event.venueLng)
+
+  // 제목만 고칠 때는 좌표를 안 보냅니다. 주소가 그대로면 핀도 그대로여야 합니다
+  const renamed = await callEv(tokenA, 'club-upsert-event', { ...base, eventId: pinId, title: '이름 고친 공연', venueAddress: '서울 어느구 어느로 1' })
+  says(renamed.data.event?.venueLat === 37.5525, '주소가 그대로면 좌표도 그대로', '제목만 고쳤는데 좌표가 사라졌습니다')
+
+  // 주소가 바뀌면 옛 핀은 틀린 핀입니다. 시험에는 주소 검색 키가 없어 새 좌표를 못 찾습니다
+  const moved = await callEv(tokenA, 'club-upsert-event', { ...base, eventId: pinId, venueAddress: '부산 다른구 다른로 9' })
+  says(moved.data.event?.venueLat === null && moved.data.event?.venueLng === null, '주소가 바뀌고 못 찾으면 옛 좌표를 버림', '옛 주소의 좌표가 새 주소에 남았습니다')
+
+  const abroad = await callEv(tokenA, 'club-upsert-event', { ...base, eventId: pinId, venueAddress: '부산 다른구 다른로 9', venueLat: 0, venueLng: 0 })
+  says(abroad.data.event?.venueLat === null, '0,0 은 좌표로 안 받음', '0,0 이 좌표로 들어갔습니다')
+  const swapped = await callEv(tokenA, 'club-upsert-event', { ...base, eventId: pinId, venueAddress: '부산 다른구 다른로 9', venueLat: 126.919, venueLng: 37.5525 })
+  says(swapped.data.event?.venueLat === null, '위도·경도를 바꿔 적은 값은 안 받음', '나라 밖 좌표가 들어갔습니다')
+
+  await callEv(tokenA, 'club-upsert-event', { ...base, eventId: pinId, venueAddress: '서울 어느구 어느로 1', venueLat: 37.5525, venueLng: 126.919 })
+  const cleared = await callEv(tokenA, 'club-upsert-event', { ...base, eventId: pinId, venueAddress: '' })
+  says(cleared.data.event?.venueLat === null, '주소를 지우면 좌표도 지워짐', '주소를 지웠는데 핀이 남았습니다')
+
+  await callEv(tokenA, 'club-delete-event', { clubId, eventId: pinId })
+}
+
 console.log('\n── 13. 단계와 입금 ──')
 /**
  * 전에는 둘 다 폰 안에 있었습니다. 그래서 「마감」 을 눌러도 예매가

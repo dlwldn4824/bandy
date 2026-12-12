@@ -71,8 +71,9 @@ const P1ShowLive = () => {
         venue: {
           name: fresh.venue,
           address: sale?.venueAddress ?? '',
-          lat: mock?.venue.lat ?? 37.5665,
-          lng: mock?.venue.lng ?? 126.978,
+          // 모르면 0. 길찾기는 0 이면 주소로 찾습니다
+          lat: sale?.venueLat ?? 0,
+          lng: sale?.venueLng ?? 0,
         },
         notice: about ? '' : '순서와 셋리스트는 주최 동아리가 올리면 여기에 뜹니다.',
       }

@@ -1099,3 +1099,7 @@ textarea.lui-input {
   text-decoration: none;
   font-weight: 700;
 }
+
+/* ── 공연장 한 곳을 찍은 작은 지도 (공연 화면) ───────── */
+.lui-venuemap { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.lui-venuemap__map { height: 150px; pointer-events: none; }

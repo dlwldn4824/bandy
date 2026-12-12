@@ -165,7 +165,9 @@ const S10bShowEdit = () => {
             placeholder="예) 서울 노원구 동일로 239길 53"
             maxLength={160}
           />
-          <p className="s10b__hint">적어 두면 공연 상세에서 길찾기가 열립니다.</p>
+          <p className="s10b__hint">
+            도로명 주소를 적어 두면 공연 화면과 지도 탭에 공연장이 찍히고 길찾기가 열립니다.
+          </p>
 
           <div className="s10b__gap-14" />
           <span className="s10b__label">티켓 가격</span>

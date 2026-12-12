@@ -21,24 +21,38 @@ interface App {
   href: (v: VenuePlace) => string
 }
 
+/**
+ * 좌표를 아는 공연장인가. 모르면 0 으로 옵니다.
+ *
+ * 전에는 모르는 자리에 서울시청 좌표가 들어와서, 카카오맵과 구글 지도가
+ * 어느 공연이든 시청 앞으로 길을 냈습니다. 모르면 주소로 찾게 넘깁니다.
+ */
+const located = (v: VenuePlace) => v.lat !== 0 && v.lng !== 0
+
 const APPS: App[] = [
   {
     key: 'kakao',
     label: '카카오맵',
     sub: '길찾기 열기',
-    href: (v) => `https://map.kakao.com/link/to/${encodeURIComponent(v.name)},${v.lat},${v.lng}`,
+    href: (v) =>
+      located(v)
+        ? `https://map.kakao.com/link/to/${encodeURIComponent(v.name)},${v.lat},${v.lng}`
+        : `https://map.kakao.com/link/search/${encodeURIComponent(v.address || v.name)}`,
   },
   {
     key: 'naver',
     label: '네이버 지도',
     sub: '주소로 찾기',
-    href: (v) => `https://map.naver.com/p/search/${encodeURIComponent(v.address)}`,
+    href: (v) => `https://map.naver.com/p/search/${encodeURIComponent(v.address || v.name)}`,
   },
   {
     key: 'google',
     label: '구글 지도',
     sub: '길찾기 열기',
-    href: (v) => `https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}`,
+    href: (v) =>
+      located(v)
+        ? `https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}`
+        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.address || v.name)}`,
   },
 ]
 

@@ -8,6 +8,7 @@ import ListRow from '../components/ListRow.tsx'
 import Button from '../components/Button.tsx'
 import Icon from '../components/Icon.tsx'
 import DirectionsSheet from '../components/DirectionsSheet.tsx'
+import VenueMap from '../components/VenueMap.tsx'
 import { P } from '../paths.ts'
 import { useLikes } from '../likes.ts'
 import { useMembership } from '../auth/membership.ts'
@@ -91,7 +92,13 @@ const D1Show = () => {
         ],
         lineup: [],
         about: sale?.description ? sale.description.split('\n') : [],
-        venue: { name: mine.venue, address: sale?.venueAddress ?? '', lat: 37.5665, lng: 126.978 },
+        // 좌표를 모르면 0 입니다. 서울시청을 넣어 두면 길찾기가 시청으로 갑니다
+        venue: {
+          name: mine.venue,
+          address: sale?.venueAddress ?? '',
+          lat: sale?.venueLat ?? 0,
+          lng: sale?.venueLng ?? 0,
+        },
         notice: sale?.description ? '' : '아직 자세한 내용을 올리지 않았습니다.',
         price: !sale ? '가격 미정' : sale.price > 0 ? `${sale.price.toLocaleString()}원` : '무료',
         priceValue: sale?.price ?? 0,
@@ -305,9 +312,22 @@ const D1Show = () => {
           <div className="d1__gap-26" />
           <SectionHeader title="공연장" aside="길찾기" onAside={() => setDirs(true)} />
           <div className="lui-card d1__venue">
-            <div className="d1__venue-map">
-              <img src={mapVenue} alt="" />
-            </div>
+            {s.venue.lat !== 0 && s.venue.lng !== 0 ? (
+              <VenueMap
+                lat={s.venue.lat}
+                lng={s.venue.lng}
+                label={s.venue.name}
+                onOpen={() => setDirs(true)}
+              />
+            ) : (
+              // 그린 지도는 데모에서만. 실제 공연에 깔면 아무 데도 안
+              // 가리키는 지도가 됩니다
+              DEMO && !mine && (
+                <div className="d1__venue-map">
+                  <img src={mapVenue} alt="" />
+                </div>
+              )
+            )}
             <ListRow
               title={s.venue.name}
               sub={s.venue.address}

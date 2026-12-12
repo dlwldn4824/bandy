@@ -25,6 +25,8 @@ interface ServerEvent {
   poster?: string
   description?: string
   venueAddress?: string
+  venueLat?: number | null
+  venueLng?: number | null
   doorsAt?: string
   price?: number
   capacity?: number
@@ -60,6 +62,9 @@ export interface ShowSale {
   /** 공연 설명 — 셋리스트가 여기 들어옵니다 */
   description: string
   venueAddress: string
+  /** 공연장 좌표. 서버가 모르면 `null` 이고, 그러면 지도를 안 그립니다 */
+  venueLat: number | null
+  venueLng: number | null
   doorsAt: string
 }
 
@@ -110,6 +115,8 @@ export function usePublicShow(showId: string): ShowLoad {
                   stage: String(data.event.stage ?? ''),
                   description: data.event.description || '',
                   venueAddress: data.event.venueAddress || '',
+                  venueLat: typeof data.event.venueLat === 'number' ? data.event.venueLat : null,
+                  venueLng: typeof data.event.venueLng === 'number' ? data.event.venueLng : null,
                   doorsAt: data.event.doorsAt || '',
                 },
                 /** 돈을 보낼 곳 — 없으면 `null`. 지어내지 않습니다 */
