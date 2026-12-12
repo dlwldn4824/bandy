@@ -5,7 +5,6 @@ import TopBar from '../components/TopBar.tsx'
 import TabBar from '../components/TabBar.tsx'
 import SectionHeader from '../components/SectionHeader.tsx'
 import ListRow from '../components/ListRow.tsx'
-import Button from '../components/Button.tsx'
 import Icon from '../components/Icon.tsx'
 import MoreMenu from '../components/MoreMenu.tsx'
 import { P } from '../paths.ts'
@@ -445,12 +444,7 @@ const S18Console = () => {
         />
       )}
 
-      {/* 규칙 1 — 이 화면의 기본 버튼은 「공연 만들기」 하나 */}
-      <div className="lui-bottombar">
-        <Button block onClick={() => navigate(P.showNew)}>
-          공연 만들기
-        </Button>
-      </div>
+      {/* 「공연 만들기」 는 「다가오는 공연」 머리글 오른쪽에 있습니다 — 맨 아래 큰 버튼은 뺐습니다 */}
       <VerifyEmail open={verifyingMail} onClose={() => setVerifyingMail(false)} />
       <TabBar active="ops" />
     </Phone>

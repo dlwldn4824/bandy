@@ -88,3 +88,6 @@
 /* 동아리 로고 — 올려 둔 것이 있으면 첫 글자 대신 */
 .c1-row__avatar { overflow: hidden; }
 .c1-row__avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+/* 모아보기 시트 — 목록 먼저, 저장은 그 아래 */
+.c1__sheet-list { margin-bottom: 14px; border: 1px solid var(--lui-line); border-radius: 16px; padding: 2px 14px; }

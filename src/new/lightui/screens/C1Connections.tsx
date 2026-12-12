@@ -20,6 +20,7 @@ import { useClubDirectory } from '../clubs/directory.ts'
 import { useMyShows } from '../shows/myShows.ts'
 import { subjectParticle } from '../korean.ts'
 import Face from '../components/Face.tsx'
+import { clubMatches } from '../clubs/match.ts'
 import './C1Connections.css'
 
 /**
@@ -73,11 +74,10 @@ const C1Connections = () => {
   const logoOf = (clubId: string) => directory.find((club) => club.id === clubId)?.logo
   const [asking, setAsking] = useState<{ id: string; name: string } | null>(null)
   const myShows = useMyShows()
-  const key = (v: string) => v.replace(/\s+/g, '').toLowerCase()
   const found = q.trim()
     ? directory
         .filter((club) => club.id !== seat?.clubId)
-        .filter((club) => key(`${club.name}${club.school ?? ''}`).includes(key(q)))
+        .filter((club) => clubMatches(club, q))
         .slice(0, 6)
     : []
   /** 그 동아리와 지금 어떤 사이인가 — 이미 맺었거나 답을 기다리는 곳에는 다시 못 보냅니다 */
@@ -528,6 +528,33 @@ const C1Connections = () => {
         title={DEMO ? `올해 만난 밴드 ${bands.length}팀` : `교류 동아리 ${bands.length}곳`}
         onClose={() => setArchiveOpen(false)}
       >
+        {/*
+          「모아보기」 를 눌렀는데 저장 버튼만 있었습니다. 사진으로 내려받아야 교류
+          동아리가 보이는 꼴이라, 목록을 먼저 보여 주고 저장은 그 아래에 둡니다.
+        */}
+        {partners.length > 0 && (
+          <div className="c1__sheet-list">
+            {partners.map((peer) => (
+              <ListRow
+                key={peer.connectionId}
+                avatar={<Face initial={peer.clubName.slice(0, 1)} src={logoOf(peer.clubId)} />}
+                title={peer.clubName}
+                sub={
+                  peer.sharedShow
+                    ? `같이 한 공연 · ${sharedShowLine(peer.sharedShow)}`
+                    : peer.since
+                      ? `${exchangeDate(peer.since)}부터 교류`
+                      : '교류 중'
+                }
+                chevron
+                onClick={() => {
+                  setArchiveOpen(false)
+                  navigate(P.club(peer.clubId))
+                }}
+              />
+            ))}
+          </div>
+        )}
         <p className="lui-menu__note">
           연결 지도를 인스타 세로 크기(1080×1350)로 그려 사진으로 내려받습니다. 스토리나 피드에
           그대로 올리면 됩니다.

@@ -216,6 +216,8 @@ export interface KnownClub {
   events?: number
   /** 갈래 (band · dance …). 서버 값 그대로 */
   category?: string
+  /** 소개 한 줄 · 태그 — 찾을 때만 봅니다 */
+  words?: string
 }
 
 /**
@@ -267,7 +269,8 @@ export function findClubs(
   const q = normalize(query)
   return list.filter((c) => {
     // 이름으로도 코드로도 찾습니다 — 운영진이 단톡에 올리는 건 코드입니다
-    if (q && !normalize(c.name).includes(q) && !normalize(c.code).includes(q)) return false
+    // 한글 발음 · 학교 줄임말 · 갈래로도 찾습니다 (`clubs/match.ts`)
+    if (q && !clubMatches(c, query)) return false
     if (!s) return true
     // 이름으로 찾는 중이면 학교 밖 동아리도 보여 줍니다
     if (c.school === null) return Boolean(q)
@@ -289,6 +292,7 @@ export function findClubs(
  * 나옵니다.
  */
 import type { ClubFacts, MyFacts } from '../lightui/recommend.ts'
+import { clubMatches } from '../lightui/clubs/match.ts'
 
 export const myFacts: MyFacts = { school: '광운대학교', genre: '밴드' }
 

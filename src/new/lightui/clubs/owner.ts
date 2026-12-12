@@ -27,7 +27,7 @@ export function useIsDemoClub() {
 /** 갓 만든 동아리가 보게 되는 말 */
 export const freshClub = {
   shows: '아직 올린 공연이 없어요.',
-  showsBody: '아래 「공연 만들기」 로 첫 공연을 올려 보세요.',
+  showsBody: '오른쪽 위 「+ 공연 만들기」 를 누르시면 첫 공연이 여기에 표시됩니다.',
   past: '끝난 공연이 아직 없어요.',
   deposits: '아직 입금 받을 예매가 없어요.',
   depositsBody: '예매가 들어오면 통장을 보고 한 사람씩 확인합니다.',

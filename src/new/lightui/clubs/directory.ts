@@ -23,6 +23,8 @@ interface ServerClub {
   /** 올린 로고. 없으면 빈 값입니다 */
   logoUrl?: string
   category?: string
+  tagline?: string
+  tags?: string[]
   eventCount?: number
   /** 학교 메일로 인증했는가 */
   verified?: boolean
@@ -41,6 +43,8 @@ function toKnown(c: ServerClub): KnownClub {
     // 서버가 주고 있었는데 여기서 버리고 있었습니다 — 화면은 첫 글자만 그렸습니다
     ...(c.logoUrl ? { logo: c.logoUrl } : {}),
     ...(c.category ? { category: c.category } : {}),
+    // 소개 한 줄과 태그 — 「재즈」 「록」 처럼 동아리가 적어 둔 말로도 찾게
+    ...(c.tagline || c.tags?.length ? { words: [c.tagline ?? '', ...(c.tags ?? [])].join(' ') } : {}),
     ...(c.eventCount ? { events: c.eventCount } : {}),
     ...(c.verified ? { verified: true } : {}),
   }
