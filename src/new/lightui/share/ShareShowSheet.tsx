@@ -6,6 +6,7 @@ import Icon from '../components/Icon.tsx'
 import { P } from '../paths.ts'
 import { useStage } from '../shows/stage.ts'
 import { shareForShow } from './showShare.ts'
+import type { MyShow } from '../shows/myShows.ts'
 import {
   canShareHere,
   copyLink,
@@ -30,15 +31,18 @@ import './ShareShowSheet.css'
  */
 const ShareShowSheet = ({
   showId,
+  show,
   open,
   onClose,
 }: {
   showId: string
+  /** 화면이 서버에서 읽어 둔 공연 — 이 기기에서 만든 공연이 아니어도 알릴 수 있게 */
+  show?: MyShow | null
   open: boolean
   onClose: () => void
 }) => {
   const navigate = useNavigate()
-  const s = shareForShow(showId)
+  const s = shareForShow(showId, show)
   const { stage } = useStage(showId)
   const [toast, setToast] = useState<string | null>(null)
 
@@ -68,12 +72,14 @@ const ShareShowSheet = ({
         </>
       ) : (
         <>
-          <p className="shr__what">
-            {s.title}
-            <span className="shr__when">
-              {s.when} · {s.venue}
-            </span>
-          </p>
+          {/* 받는 사람 대화창에 뜨는 모습 그대로 — 포스터 · 제목 · 일시 */}
+          <div className="shr__card">
+            {s.poster && <img className="shr__poster" src={s.poster} alt={`${s.title} 포스터`} />}
+            <p className="shr__what">
+              {s.title}
+              <span className="shr__when">{[s.when, s.venue].filter(Boolean).join(' · ')}</span>
+            </p>
+          </div>
 
           {/* 링크가 주인공입니다 — 눌러서 복사하고, 눈으로도 맞춰 볼 수 있게 */}
           <button

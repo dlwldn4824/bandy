@@ -1,4 +1,4 @@
-import { getMyShow } from '../shows/myShows.ts'
+import { getMyShow, type MyShow } from '../shows/myShows.ts'
 import { showDetailFor } from '../../mocks/bandyLight.ts'
 import { showWhen } from '../calendar.ts'
 import { mapShows } from '../../mocks/bandyLight.ts'
@@ -31,8 +31,15 @@ export interface ShowShare {
   text: string
 }
 
-export function shareForShow(id: string): ShowShare | null {
-  const mine = getMyShow(id)
+/**
+ * `known` 은 화면이 서버에서 이미 읽어 둔 공연입니다.
+ *
+ * 전에는 **이 기기에서 만든 공연**과 적어 둔 데모 공연에서만 찾았습니다.
+ * 다른 기기에서 올린 공연이나 남의 동아리 공연은 찾지 못해 공유 창이 아예
+ * 뜨지 않았습니다 — 버튼을 눌러도 아무 일이 없었습니다.
+ */
+export function shareForShow(id: string, known?: MyShow | null): ShowShare | null {
+  const mine = known ?? getMyShow(id)
   if (mine) {
     return {
       id,

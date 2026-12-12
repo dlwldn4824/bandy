@@ -306,7 +306,7 @@ const D4Ticket = () => {
         right={
           <MoreMenu
             items={[
-              { label: '친구 초대하기', sub: '링크 · 문자 · 초대 카드', to: P.invite },
+              { label: '친구 초대하기', sub: '이 공연 링크 보내기', to: P.invite },
               {
                 label: '취소 · 환불',
                 danger: true,

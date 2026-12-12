@@ -25,6 +25,17 @@
   ],
   "rewrites": [
     {
+      "source": "/ui/show/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(kakaotalk-scrap|facebookexternalhit|Facebot|Twitterbot|Slackbot|Discordbot|TelegramBot|LinkedInBot|Yeti|Googlebot|bingbot|Daumoa|SkypeUriPreview|Iframely).*"
+        }
+      ],
+      "destination": "/api?path=show-preview/:id"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api?path=$1"
     },

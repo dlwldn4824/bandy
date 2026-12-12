@@ -351,7 +351,7 @@ const S14Me = () => {
               <SectionHeader title="교류" />
               <div className="lui-card s14__menu">
                 <MenuRow title="내 명함" value="공연에서 주고받기" onClick={() => navigate(P.card)} />
-                <MenuRow title="친구 초대" value="링크 · 문자" onClick={() => navigate(P.invite)} />
+                <MenuRow title="친구 초대" value="예매한 공연 링크 보내기" onClick={() => navigate(P.invite)} />
               </div>
             </>
           )}

@@ -21,7 +21,7 @@ import { handleSafetyRequest } from '../server/lib/safetyApi.js'
 import { handleProfileCardsRequest } from '../server/lib/profileCardsApi.js'
 import { handleVenueDaysRequest } from '../server/lib/venueDaysApi.js'
 import { handleShowNoticesRequest } from '../server/lib/showNoticesApi.js'
-import { handleOgTicketRequest } from '../server/lib/ogTicketApi.js'
+import { handleOgTicketRequest, handleShowPreviewRequest } from '../server/lib/ogTicketApi.js'
 import { handleKakaoAuthRequest } from '../server/lib/kakaoAuthApi.js'
 import { handleEmailAuthRequest } from '../server/lib/emailAuthApi.js'
 import { handleRemindCronRequest } from '../server/lib/bookingSms.js'
@@ -52,9 +52,14 @@ export default async function handler(req, res) {
     return res.status(404).json({ ok: false })
   }
 
-  // 공연별 OG 티켓 이미지 — /api/og/:eventId (아직 placeholder)
+  // 공연 링크 미리보기 그림 — /api/og/:eventId
   if (segments[0] === 'og') {
     return handleOgTicketRequest(req, res, segments[1])
+  }
+
+  // 메신저가 공연 링크를 읽어 갈 때 내주는 문서 — vercel.json 이 /ui/show/:id 에서 돌려보냅니다
+  if (segments[0] === 'show-preview') {
+    return handleShowPreviewRequest(req, res, segments[1])
   }
 
   // 이메일 로그인 — auth/email/send · auth/email/verify

@@ -282,7 +282,7 @@ const P1ShowLive = () => {
       </div>
 
       <DirectionsSheet venue={s.venue} open={dirs} onClose={() => setDirs(false)} />
-      <ShareShowSheet showId={showId} open={share} onClose={() => setShare(false)} />
+      <ShareShowSheet showId={showId} show={fresh} open={share} onClose={() => setShare(false)} />
 
       <div className="lui-bottombar">
         <Button block onClick={() => navigate(P.ticket(showId))}>

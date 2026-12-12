@@ -411,7 +411,7 @@ const D1Show = () => {
       )}
 
       <DirectionsSheet venue={s.venue} open={dirs} onClose={() => setDirs(false)} />
-      <ShareShowSheet showId={showId} open={share} onClose={() => setShare(false)} />
+      <ShareShowSheet showId={showId} show={mine} open={share} onClose={() => setShare(false)} />
 
       {booked && stage === 'selling' && (
         <p className="d1__booked">

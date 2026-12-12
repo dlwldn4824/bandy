@@ -1,3 +1,23 @@
+/* 받는 사람에게 보이는 모습 — 메신저 미리보기와 같은 비율 */
+.shr__card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--lui-line);
+  border-radius: 16px;
+  background: var(--lui-card);
+  margin-bottom: 12px;
+}
+.shr__poster {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1200 / 630;
+  object-fit: cover;
+  border-radius: 10px;
+  background: var(--lui-soft);
+}
+
 /* 이 공연 알리기 — 링크가 가운데 */
 .shr__what {
   display: flex;

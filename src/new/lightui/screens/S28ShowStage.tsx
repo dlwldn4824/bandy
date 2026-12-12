@@ -376,7 +376,12 @@ const S28ShowStage = () => {
         </div>
       )}
 
-      <ShareShowSheet showId={show.id} open={share} onClose={() => setShare(false)} />
+      <ShareShowSheet
+        showId={show.id}
+        show={remote.state === 'found' ? remote.show : mine}
+        open={share}
+        onClose={() => setShare(false)}
+      />
 
       <Sheet
         open={ask !== null}
