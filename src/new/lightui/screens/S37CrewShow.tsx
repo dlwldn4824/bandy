@@ -8,7 +8,8 @@ import { P } from '../paths.ts'
 import { whenText } from '../shows/myTickets.ts'
 import { getSession } from '../auth/kakao.ts'
 import { useEventCrew } from '../shows/crew.ts'
-import Setlist, { setlistRows, songCount } from '../shows/Setlist.tsx'
+import Setlist from '../shows/Setlist.tsx'
+import { setlistRows, songCount } from '../shows/setlistRows.ts'
 import '../shows/crew.css'
 
 /**
@@ -32,7 +33,7 @@ const S37CrewShow = () => {
   // 서버는 명단을 그대로 줍니다. 그 중 내 줄을 찾는 것은 여기서 합니다.
   const myPart =
     load.state === 'ready' ? (load.crew.find((c) => c.userId === myId)?.part ?? '') : ''
-  const songs = show ? setlistRows(show.description) : []
+  const songs = show ? setlistRows(show.setlist || show.description) : []
 
   return (
     <Phone>

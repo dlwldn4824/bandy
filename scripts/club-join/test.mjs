@@ -484,6 +484,47 @@ console.log('\n── 12.6 공연 당일 타임라인의 재료 ──')
   await callEv(tokenA, 'club-delete-event', { clubId, eventId: runId })
 }
 
+console.log('\n── 12.65 셋리스트는 공연 소개와 다른 칸 ──')
+/**
+ * 한 칸에 같이 적게 했더니 소개 글이 1번 곡으로 세어졌습니다. 따로 두고,
+ * 이 칸을 모르는 화면이 공연을 고쳐도 셋리스트가 지워지지 않아야 합니다.
+ */
+{
+  const says = (ok, good, bad) => { if (!ok) fails++; console.log(`${ok ? '✓' : '✗'} ${ok ? good : bad}`) }
+  const base = { clubId, title: '셋리스트 시험', startsAt: Date.now() + 7 * 86400000, venueName: '소극장', description: '연말 공연에 초대합니다.' }
+  const made = await callEv(tokenA, 'club-upsert-event', { ...base, setlist: '1부\n첫 곡\n둘째 곡' })
+  const setId = made.data.event.id
+  says(made.data.event.setlist === '1부\n첫 곡\n둘째 곡' && made.data.event.description === '연말 공연에 초대합니다.', '소개와 셋리스트가 따로 남음', '칸이 섞였습니다: ' + JSON.stringify([made.data.event.description, made.data.event.setlist]))
+  const edited = await callEv(tokenA, 'club-upsert-event', { ...base, eventId: setId, title: '셋리스트 시험 (고침)' })
+  says(edited.data.event.setlist === '1부\n첫 곡\n둘째 곡', '셋리스트를 안 보내고 고쳐도 셋리스트가 남음', '셋리스트가 지워졌습니다: ' + JSON.stringify(edited.data.event.setlist))
+  const cleared = await callEv(tokenA, 'club-upsert-event', { ...base, eventId: setId, setlist: '' })
+  says(cleared.data.event.setlist === '', '빈 글자를 보내면 지워짐', '안 지워졌습니다')
+  await callEv(tokenA, 'club-delete-event', { clubId, eventId: setId })
+}
+
+console.log('\n── 12.7 어느 동아리에서 온 관객인지 ──')
+/**
+ * 예매할 때 그 사람이 든 동아리를 적어 두는데 운영진 화면에는 안 나왔습니다.
+ * 명단에 동아리 이름을 붙여 줍니다. 우리 부원은 「온 동아리」 가 아닙니다.
+ */
+{
+  const says = (ok, good, bad) => { if (!ok) fails++; console.log(`${ok ? '✓' : '✗'} ${ok ? good : bad}`) }
+  const made = await callEv(tokenA, 'club-upsert-event', { clubId, title: '온 동아리 시험', startsAt: Date.now() + 8 * 86400000, venueName: '소극장' })
+  const fromId = made.data.event.id
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: fromId, stage: 'selling' })
+  check('다른 동아리 부원이 예매', await callEv(null, 'reserve', { eventId: fromId, name: '옆동아리', phone: '01077770001', headcount: 2, sourceClubId: otherClub }), 200)
+  check('우리 부원이 예매', await callEv(null, 'reserve', { eventId: fromId, name: '우리부원', phone: '01077770002', headcount: 1, sourceClubId: clubId }), 200)
+  check('동아리 없는 사람이 예매', await callEv(null, 'reserve', { eventId: fromId, name: '그냥관객', phone: '01077770003', headcount: 1 }), 200)
+  const list = await callEv(tokenA, 'club-reservations', { clubId })
+  const rows = (list.data.reservations ?? []).filter((r) => r.eventId === fromId)
+  const named = rows.filter((r) => r.sourceClubName)
+  says(named.length === 1 && named[0].name === '옆동아리' && named[0].sourceClubName.length > 0, '다른 동아리 부원에게만 동아리 이름이 붙음: ' + (named[0]?.sourceClubName ?? ''), '온 동아리 이름이 틀렸습니다: ' + JSON.stringify(rows.map((r) => [r.name, r.sourceClubName])))
+  for (const [name, phone] of [['옆동아리', '01077770001'], ['우리부원', '01077770002'], ['그냥관객', '01077770003']]) {
+    await callEv(null, 'cancel', { eventId: fromId, name, phone })
+  }
+  await callEv(tokenA, 'club-delete-event', { clubId, eventId: fromId })
+}
+
 console.log('\n── 13. 단계와 입금 ──')
 /**
  * 전에는 둘 다 폰 안에 있었습니다. 그래서 「마감」 을 눌러도 예매가

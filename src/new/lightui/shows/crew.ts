@@ -39,8 +39,10 @@ export interface CrewShow {
   doorsAt: string
   venueName: string
   venueAddress: string
-  /** 공연 소개 · 셋리스트 — 한 줄에 한 곡 (`S10bShowEdit` 에서 적습니다) */
+  /** 공연 소개 */
   description: string
+  /** 셋리스트 — 한 줄에 한 곡 (`S10bShowEdit` 에서 적습니다). 옛 공연에는 없습니다 */
+  setlist?: string
   poster: string
   stage: string
   /** 내가 무엇으로 서는지 — `my-crew-shows` 에만 들어옵니다 */

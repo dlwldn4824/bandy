@@ -29,6 +29,7 @@ interface ServerEvent {
   venueLat?: number | null
   venueLng?: number | null
   doorsAt?: string
+  setlist?: string
   price?: number
   capacity?: number
   seatsLeft?: number | null
@@ -61,8 +62,15 @@ export interface ShowSale {
   capacity: number
   seatsLeft: number | null
   stage: string
-  /** 공연 설명 — 셋리스트가 여기 들어옵니다 */
+  /** 공연 소개 */
   description: string
+  /**
+   * 셋리스트 — 한 줄에 한 곡.
+   *
+   * 전에는 소개와 한 칸이었습니다. 따로 적은 것이 없는 옛 공연은 소개 칸을
+   * 그대로 돌려줍니다 — 거기 적어 둔 셋리스트가 사라지면 안 됩니다.
+   */
+  setlist: string
   venueAddress: string
   /** 공연장 좌표. 서버가 모르면 `null` 이고, 그러면 지도를 안 그립니다 */
   venueLat: number | null
@@ -118,6 +126,7 @@ export function usePublicShow(showId: string): ShowLoad {
                       : Number(data.event.seatsLeft),
                   stage: String(data.event.stage ?? ''),
                   description: data.event.description || '',
+                  setlist: data.event.setlist || data.event.description || '',
                   venueAddress: data.event.venueAddress || '',
                   venueLat: typeof data.event.venueLat === 'number' ? data.event.venueLat : null,
                   venueLng: typeof data.event.venueLng === 'number' ? data.event.venueLng : null,

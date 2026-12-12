@@ -21,6 +21,9 @@ export interface ClubReservation {
   headcount: number
   payState: 'waiting' | 'reported' | 'confirmed' | 'entered' | 'cancelled'
   viaConnection: boolean
+  /** 예매할 때 그 사람이 든 동아리. 우리 동아리 부원이거나 동아리가 없으면 이름이 빈 글자 */
+  sourceClubId?: string
+  sourceClubName?: string
   startsAt: number
   createdAt: number
 }

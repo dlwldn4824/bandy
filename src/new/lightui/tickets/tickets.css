@@ -42,3 +42,9 @@
 .s35-row__sub { font-size: 12px; color: var(--lui-sub); }
 .s35__empty { font-size: 12.5px; line-height: 1.6; color: var(--lui-sub); }
 .s35__bad { font-size: 12.5px; line-height: 1.6; color: var(--lui-accent); }
+
+/* 예매자 명단 — 다른 동아리에서 온 관객 */
+.s35__from { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.s35__from li { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; font-weight: 600; color: var(--lui-ink); }
+.s35__from-n { color: var(--lui-sub); font-weight: 600; }
+.s35__from-none { margin: 0; font-size: 12px; line-height: 1.6; color: var(--lui-sub); }
