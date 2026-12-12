@@ -221,7 +221,7 @@ const S4Club = () => {
                 onClick={() => navigate(P.showNew)}
               >
                 <span className="s4-door__main">
-                  <span className="s4-door__title">같이 선 공연을 우리 기록에 남기기</span>
+                  <span className="s4-door__title">같이 한 공연을 우리 기록에 남기기</span>
                   <span className="s4-door__sub">
                     포스터와 날짜를 올리면 우리 동아리 페이지에 남습니다.
                   </span>

@@ -186,10 +186,10 @@ const S30OpenDays = () => {
 
                     {showDemo ? (
                       <p className="s30-day__gear">
-                        적어 둔 날입니다. 공연장이 날을 올리면 그 날이 이 자리에 섭니다.
+                        적어 둔 날입니다. 공연장이 날을 올리면 그 날이 이 자리에 뜹니다.
                       </p>
                     ) : sent?.status === 'accepted' ? (
-                      <p className="s30-day__gear">수락됐어요 · 이 날 섭니다</p>
+                      <p className="s30-day__gear">수락됐어요 · 이 날 공연합니다</p>
                     ) : (
                       <>
                         {/* 「지원함」 이 눌리지 않는 회색 글자였습니다. 그 자리가

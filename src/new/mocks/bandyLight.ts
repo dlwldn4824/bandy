@@ -105,7 +105,7 @@ export const showDetail: ShowDetail = {
     { id: 'sonareum', initial: '손', name: '손아름', sub: '서울과기대 · 3곡' },
   ],
   about: [
-    '겨울의 끝에서 들려주고 싶은 열한 곡을 모았습니다. 네 팀이 각자의 무대를 꾸미고, 마지막 한 곡은 모두 함께 섭니다.',
+    '겨울의 끝에서 들려주고 싶은 열한 곡을 모았습니다. 네 팀이 각자의 무대를 꾸미고, 마지막 한 곡은 모두 함께 합니다.',
     '',
     '공연 시작 30분 전부터 입장할 수 있고, 음료는 현장에서 교환합니다.',
   ],
@@ -254,7 +254,7 @@ export const showDetails: Record<string, ShowDetail> = {
       { id: 'melodic', initial: '멜', name: '멜로딕', sub: '광운대 · 4곡' },
     ],
     about: [
-      '두 학교가 한 무대에 섭니다. 각자 네 곡씩 하고 마지막 한 곡은 같이 합니다.',
+      '두 학교가 한 무대에서 공연합니다. 각자 네 곡씩 하고 마지막 한 곡은 같이 합니다.',
       '',
       '공연 시작 30분 전부터 입장할 수 있습니다.',
     ],
@@ -641,7 +641,7 @@ export const clubsById: Record<string, ClubDetail> = {
       { k: '올해 공연', v: '2' },
       { k: '교류 동아리', v: '2' },
     ],
-    about: '반주 없이 목소리만으로 합니다. 밴드 공연의 게스트로 서는 일이 많습니다.',
+    about: '반주 없이 목소리만으로 합니다. 밴드 공연의 게스트로 나오는 일이 많습니다.',
     upcoming: {
       thumb: posters.draft,
       title: '아카펠라 겨울 정기',
@@ -1249,7 +1249,7 @@ export const openDaysCopy = {
   // 「며칠 뒤에 다시 봐 주세요」 라고 적혀 있었습니다. 공연장이 아직 밴디에
   // 들어올 수 없어서(a33cbb9) 며칠 뒤에도 비어 있습니다 — 지킬 수 없는 말입니다.
   emptyBody: '아직 날을 올린 공연장이 없어요. 올라오면 여기에 떠요.',
-  been: '선 적 있음',
+  been: '공연한 적 있음',
   apply: '지원하기',
   applied: '지원함',
   applyAsk: (venue: string) => `${venue}에 지원할까요?`,
@@ -1716,7 +1716,7 @@ export const relation = {
     { strong: false, title: '합주실 교류 모임', sub: '양쪽 운영진 확인', at: '2025.11.02' },
   ],
   next: {
-    title: '3월 연합 공연에 함께 서기',
+    title: '3월 연합 공연 함께 하기',
     sub: '렉사가 올린 모집 글 · 4팀 중 3팀',
   },
   notice: '응원 방문은 같은 공연이면 밴드 간 1회로 셉니다. 방문 인원은 따로 표시해요.',
@@ -1752,7 +1752,7 @@ export const relationsByClub: Record<string, Relation> = {
       { strong: false, title: '멜로딕 봄 정기에 하모닉 방문', sub: '부원 3명 현장 체크인', at: '04.19' },
       { strong: false, title: '합주실 교류 모임', sub: '양쪽 운영진 확인', at: '2025.11.02' },
     ],
-    next: { title: '3월 연합 공연에 함께 서기', sub: '같은 모집 글에 지원 중 · 4팀 중 3팀' },
+    next: { title: '3월 연합 공연 함께 하기', sub: '같은 모집 글에 지원 중 · 4팀 중 3팀' },
     notice: NOTICE,
   },
   acappella: {
@@ -1761,7 +1761,7 @@ export const relationsByClub: Record<string, Relation> = {
       left: { initial: '멜', name: '멜로딕', school: '광운대' },
       right: { initial: '아', name: '아카펠라', school: '서울여대' },
     },
-    caption: '한 번 같이 섰어요',
+    caption: '한 번 같이 공연했어요',
     stats: [
       { v: '1회', k: '합동 공연', accent: true },
       { v: '0회', k: '공연 응원' },
@@ -1779,7 +1779,7 @@ export const relationsByClub: Record<string, Relation> = {
       left: { initial: '멜', name: '멜로딕', school: '광운대' },
       right: { initial: '손', name: '손아름', school: '서울과기대' },
     },
-    caption: '아직 같이 선 적은 없어요',
+    caption: '아직 같이 공연한 적은 없어요',
     stats: [
       { v: '0회', k: '합동 공연' },
       { v: '2회', k: '공연 응원', accent: true },
@@ -2217,5 +2217,5 @@ export const clubFeed = {
 
   /** 추천 — 팔로우한 동아리와 함께 공연한 적 있는 곳부터 */
   suggestTitle: '이런 동아리는 어때요',
-  suggestNote: '팔로우한 동아리와 함께 섰던 곳입니다',
+  suggestNote: '팔로우한 동아리와 함께 공연한 곳입니다',
 }

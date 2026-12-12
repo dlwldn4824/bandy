@@ -259,7 +259,7 @@ const S7Tickets = () => {
           {crewShows.length > 0 && (
             <>
               <div className="s7__gap-26" />
-              <SectionHeader title="내가 서는 공연" aside={`${crewShows.length}개`} />
+              <SectionHeader title="내가 출연하는 공연" aside={`${crewShows.length}개`} />
               <div className="s7__list">
                 {crewShows.map((show) => (
                   <div key={show.id} className="lui-card s7-item">

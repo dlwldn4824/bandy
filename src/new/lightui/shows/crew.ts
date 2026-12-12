@@ -59,7 +59,7 @@ export type MyCrewLoad =
   | { state: 'error'; message: string }
 
 /** 로그인하지 않았으면 서버에 물어볼 신원이 없습니다 */
-const NEED_SIGN_IN = '로그인하면 내가 서는 공연을 볼 수 있어요.'
+const NEED_SIGN_IN = '로그인하면 내가 출연하는 공연을 볼 수 있어요.'
 
 function code(error: unknown): string {
   return error instanceof JoinApiError ? error.code : ''
@@ -70,7 +70,7 @@ function crewFailMessage(error: unknown): string {
     return '서버에 연결하지 못했어요. 인터넷을 확인하고 다시 불러오세요.'
   }
   const c = code(error)
-  if (c === 'not_crew') return '이 공연에 서는 사람과 동아리 운영진만 볼 수 있어요.'
+  if (c === 'not_crew') return '이 공연의 공연진과 동아리 운영진만 볼 수 있어요.'
   if (c === 'event_not_found') return '그 공연을 찾지 못했어요.'
   if (c === 'invalid_event_id') return '어느 공연인지 알 수 없어요.'
   return '공연 정보를 불러오지 못했어요. 잠시 뒤 다시 불러오세요.'

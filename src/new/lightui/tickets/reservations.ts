@@ -392,7 +392,7 @@ export function reserveFailMessage(error: unknown): string {
   const code = error instanceof JoinApiError ? error.code : ''
   if (code === 'sold_out') return '자리가 다 찼어요. 매수를 줄이거나 다른 공연을 골라 주세요.'
   if (code === 'not_selling_draft') return '아직 예매를 열지 않은 공연이에요.'
-  if (code === 'not_selling_gathering') return '아직 설 팀을 모으는 중이라 예매를 받지 않아요.'
+  if (code === 'not_selling_gathering') return '아직 공연팀을 모으는 중이라 예매를 받지 않아요.'
   if (code === 'not_selling_closed' || code === 'event_closed') return '예매가 마감된 공연이에요.'
   if (code === 'not_selling_today' || code === 'not_selling_done') {
     return '예매가 끝난 공연이에요. 현장 입장은 공연장에서 확인해 주세요.'

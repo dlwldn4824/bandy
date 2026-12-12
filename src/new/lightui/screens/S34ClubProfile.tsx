@@ -234,7 +234,7 @@ const S34ClubProfile = () => {
         <div className="s34">
           <h1 className="s34__title">{membership.clubName}</h1>
           <p className="s34__lead">
-            찾기 화면과 동아리 페이지에 이대로 섭니다. 비워 두면 안 보입니다.
+            찾기 화면과 동아리 페이지에 이대로 보입니다. 비워 두면 안 보입니다.
           </p>
 
           {/* 학교 인증은 공연이 아니라 동아리에 붙는 것이라 여기 둡니다.

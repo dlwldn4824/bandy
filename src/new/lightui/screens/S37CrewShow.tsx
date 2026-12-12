@@ -35,7 +35,7 @@ const S37CrewShow = () => {
 
   return (
     <Phone>
-      <TopBar back={P.tickets} title="내가 서는 공연" />
+      <TopBar back={P.tickets} title="내가 출연하는 공연" />
       <div className="lui-body">
         <div className="cw">
           <div className="cw__gap-14" />
@@ -64,7 +64,7 @@ const S37CrewShow = () => {
             <>
               <p className="cw__title">{show.title || '이 공연'}</p>
               <p className="cw__when">
-                {load.youAreCrew ? '내가 서는 공연' : '우리 동아리 공연'}
+                {load.youAreCrew ? '내가 출연하는 공연' : '우리 동아리 공연'}
                 {show.clubName ? ` · ${show.clubName}` : ''}
               </p>
 
@@ -120,7 +120,7 @@ const S37CrewShow = () => {
 
               <div className="cw__gap-26" />
               <SectionHeader
-                title="이 공연에 서는 사람"
+                title="이 공연의 공연진"
                 aside={load.crew.length > 0 ? `${load.crew.length}명` : undefined}
               />
               <div className="cw__list">

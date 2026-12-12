@@ -256,13 +256,13 @@ const S19Run = () => {
             <div className="lui-card s19__plan">
               <p className="s19__empty">
                 {isHost
-                  ? '서는 팀과 팀마다 곡 수를 적으면 리허설부터 종료까지 시각을 계산합니다.'
+                  ? '공연팀과 팀마다 곡 수를 적으면 리허설부터 종료까지 시각을 계산합니다.'
                   : '주최 동아리가 아직 타임라인을 짜지 않았어요.'}
               </p>
               {isHost && (
                 <>
                   <Button block variant="ghost" onClick={() => setTune(true)}>
-                    서는 팀 적기
+                    공연팀 적기
                   </Button>
                   <div className="s19__gap-14" />
                 </>
@@ -359,7 +359,7 @@ const S19Run = () => {
       </div>
 
       {/* 조건 바꾸기 — 주최만 */}
-      <Sheet open={tune} title={DEMO ? '타임라인 조건' : '서는 팀과 조건'} onClose={closeTune}>
+      <Sheet open={tune} title={DEMO ? '타임라인 조건' : '공연팀과 조건'} onClose={closeTune}>
         {!DEMO && (
           <div className="s19-teams">
             {teams.map((team, i) => (

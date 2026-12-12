@@ -206,7 +206,7 @@ const D4Ticket = () => {
               <>
                 <div className="d4__gap-14" />
                 <Button variant="ghost" block onClick={() => navigate(P.crewShow(showId))}>
-                  내가 서는 공연 · 시간과 공연장 보기
+                  내가 출연하는 공연 · 시간과 공연장 보기
                 </Button>
               </>
             )}
