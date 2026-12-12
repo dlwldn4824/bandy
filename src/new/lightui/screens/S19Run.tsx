@@ -267,7 +267,7 @@ const S19Run = () => {
 
   return (
     <Phone>
-      <TopBar title="공연 당일" back={P.console} />
+      <TopBar title="공연 당일" fallback={P.console} />
       <div className="lui-body">
         <div className="s19">
           {!DEMO && load.state === 'loading' && <p className="s19__empty">공연을 불러오고 있어요.</p>}

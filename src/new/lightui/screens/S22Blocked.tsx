@@ -18,7 +18,7 @@ const S22Blocked = () => {
 
   return (
     <Phone>
-      <TopBar back={P.me} title="차단한 사람" />
+      <TopBar fallback={P.me} title="차단한 사람" />
       <div className="lui-body">
         <div className="s22">
           {blocked.length === 0 ? (

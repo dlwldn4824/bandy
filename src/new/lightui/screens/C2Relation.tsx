@@ -41,7 +41,7 @@ const DemoRelation = () => {
   return (
     <Phone>
       <TopBar
-        back={P.connections} title={r.title}
+        fallback={P.connections} title={r.title}
         right={
           <MoreMenu
             items={[
@@ -170,7 +170,7 @@ const RealRelation = () => {
 
     return (
       <Phone>
-        <TopBar back={P.connections} title={`${mine} × ${theirs}`} />
+        <TopBar fallback={P.connections} title={`${mine} × ${theirs}`} />
         <div className="lui-body">
           <div className="c2">
             <div className="c2__gap-14" />
@@ -234,7 +234,7 @@ const RealRelation = () => {
 
   return (
     <Phone>
-      <TopBar back={P.connections} title="우리 사이" />
+      <TopBar fallback={P.connections} title="우리 사이" />
       <div className="lui-body">
         <div className="c2">
           <div className="c2__gap-14" />

@@ -173,7 +173,7 @@ const S14bProfile = () => {
   if (!session) {
     return (
       <Phone>
-        <TopBar title="내 정보" back={P.me} />
+        <TopBar title="내 정보" fallback={P.me} />
         <div className="lui-body">
           <p className="pf__none">로그인하면 프로필을 고칠 수 있어요.</p>
           <Button block onClick={() => navigate(P.join)}>
@@ -186,7 +186,7 @@ const S14bProfile = () => {
 
   return (
     <Phone>
-      <TopBar title="내 정보" back={P.me} right={<span className="lui-topbar__side" />} />
+      <TopBar title="내 정보" fallback={P.me} right={<span className="lui-topbar__side" />} />
       <div className="lui-body">
         <div className="ob">
           <div className="ob__gap-14" />

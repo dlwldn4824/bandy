@@ -36,7 +36,7 @@ const REAL_STAGES = [
  */
 const C3Stages = () => (
   <Phone>
-    <TopBar back={P.connections} title="연결이 만들어지는 과정" right={<span className="lui-topbar__side" />} />
+    <TopBar fallback={P.connections} title="연결이 만들어지는 과정" right={<span className="lui-topbar__side" />} />
     <div className="lui-body">
       {DEMO ? (
         <div className="c3">

@@ -29,7 +29,7 @@ const C4Connected = () => {
     return (
       <Phone>
         {/* 주소로 바로 들어오면 아래 두 버튼 말고는 나갈 길이 없어서 뒤로가기를 둡니다 */}
-        <TopBar title="" back={P.clubs} />
+        <TopBar title="" fallback={P.clubs} />
         <ConnectedResult
           onSeeRecord={() => navigate(P.connection('lexa'))}
           secondaryLabel="3월 연합 공연 같이 지원"
@@ -58,7 +58,7 @@ const RealConnected = () => {
     const theirs = latest.clubName
     return (
       <Phone>
-        <TopBar title="" back={P.connections} />
+        <TopBar title="" fallback={P.connections} />
         <ConnectedResult
           badge={latest.since ? `${exchangeDate(latest.since)}에 맺은 교류` : '교류 중'}
           headline={[
@@ -92,7 +92,7 @@ const RealConnected = () => {
 
   return (
     <Phone>
-      <TopBar title="최근 연결된 동아리" back={P.connections} />
+      <TopBar title="최근 연결된 동아리" fallback={P.connections} />
       <div className="lui-body">
         <div className="c4-none">
           {waiting ? (

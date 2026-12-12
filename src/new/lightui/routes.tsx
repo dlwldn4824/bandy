@@ -29,7 +29,6 @@ import S10bShowEdit from './screens/S10bShowEdit.tsx'
 import S11Deposits from './screens/S11Deposits.tsx'
 import S13Settlement from './screens/S13Settlement.tsx'
 import S12Entry from './screens/S12Entry.tsx'
-import S0Join from './screens/S0Join.tsx'
 import S1Start from './screens/S1Start.tsx'
 import S1bOnboarding from './screens/S1bOnboarding.tsx'
 import S14bProfile from './screens/S14bProfile.tsx'
@@ -194,7 +193,8 @@ export const lightUiRoutes = [
         <S12Entry />
       </ManagerOnly>
     } />,
-  <Route key="ui-join" path="/ui/join" element={<S0Join />} />,
+  // 「동아리 운영진 / 일반 사용자」 를 고르던 화면이 있던 자리. 이제 묻지 않고 로그인부터 합니다
+  <Route key="ui-join" path="/ui/join" element={<Navigate to="/ui/start" replace />} />,
   <Route key="ui-start" path="/ui/start" element={<S1Start />} />,
   <Route key="ui-onboarding" path="/ui/start/profile" element={<S1bOnboarding />} />,
   <Route key="ui-profile" path="/ui/me/profile" element={<S14bProfile />} />,

@@ -39,7 +39,7 @@ const S13Settlement = () => {
   if (!demo) {
     return (
       <Phone>
-        <TopBar back={P.console} title="정산" />
+        <TopBar fallback={P.console} title="정산" />
         <div className="lui-body">
           <div className="s13">
             <div className="s13__gap-26" />

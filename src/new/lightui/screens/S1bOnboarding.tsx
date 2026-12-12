@@ -7,9 +7,9 @@ import PickerField from '../components/PickerField.tsx'
 import { P } from '../paths.ts'
 import { getSession, saveProfile, pushProfile } from '../auth/kakao.ts'
 import { onboardingOptions } from '../../mocks/auth.ts'
-import { forgetSide, parseSide, recallSide } from '../auth/side.ts'
+import { forgetSide, parseSide } from '../auth/side.ts'
 import { takeReturn } from '../auth/returnTo.ts'
-import type { JoinSide } from '../../mocks/auth.ts'
+import { takePick } from '../auth/pendingPick.ts'
 import './S1bOnboarding.css'
 
 /**
@@ -93,29 +93,15 @@ function clearDraft() {
   }
 }
 
-const SIDE_FORM: Record<
-  JoinSide,
-  {
-    title: string
-    lead: string
-    /** 학교·학과를 받을지 */
-    school: boolean
-    /** 끝나고 갈 곳 */
-    to: string
-  }
-> = {
-  audience: {
-    title: '어디서 오셨어요?',
-    lead: '가까운 공연을 찾고 동아리를 추천할 때만 씁니다.',
-    school: true,
-    to: P.home,
-  },
-  club: {
-    title: '어디서 오셨어요?',
-    lead: '다음 화면에서 우리 동아리를 찾아요. 없으면 새로 만들 수 있어요.',
-    school: true,
-    to: P.clubPick(),
-  },
+/**
+ * 가입하는 사람에게 묻는 것은 하나입니다. 전에는 「동아리 / 관객」 으로 갈라
+ * 따로 두었는데, 묻는 것은 같았고 끝난 뒤 가는 곳만 달랐습니다.
+ */
+const form = {
+  title: '어디서 오셨어요?',
+  lead: '가까운 공연을 찾고 동아리를 추천할 때 씁니다. 다음 화면에서 우리 동아리를 찾으실 수 있습니다.',
+  /** 학교·학과를 받을지 */
+  school: true,
 }
 
 const S1bOnboarding = () => {
@@ -142,9 +128,6 @@ const S1bOnboarding = () => {
     if (editing) forgetSide()
   }, [editing])
 
-  // 고치러 온 사람에게는 가입 깔때기가 아니라 제 칸만 보여 줍니다
-  const side = editing ? 'audience' : (asked ?? recallSide() ?? 'audience')
-  const form = SIDE_FORM[side]
   // 약관을 보러 나갔다 돌아왔을 때 적던 것을 되살립니다
   const draft = readDraft()
   const [nickname, setNickname] = useState(draft.nickname ?? session?.nickname ?? '')
@@ -215,12 +198,16 @@ const S1bOnboarding = () => {
     clearDraft()
     // 고치러 온 사람은 왔던 자리로 돌려보냅니다
     if (editing) return navigate(P.me)
-    // 동아리는 여기서 끝나지 않습니다 — 방금 고른 학교를 들고 「우리 동아리
-    // 찾기」 로 넘어갑니다. SIDE_FORM 의 to 는 학교를 모르는 채로 만들어 둔
-    // 주소라, 그것만 쓰면 다음 화면이 학교를 못 받습니다.
-    if (side === 'club') return navigate(P.clubPick(needsSchool ? school : undefined))
-    // 공연을 열려다 가입한 사람은 그 공연으로 돌려보냅니다
-    navigate(takeReturn() ?? form.to)
+    // 초대 링크로 온 사람은 코드가 적힌 동아리 찾기로 갑니다
+    const pick = takePick()
+    // 뒤로 눌렀을 때 방금 적은 양식이 다시 나오지 않게 덮어씁니다
+    if (pick) return navigate(pick, { replace: true })
+    // 공연이나 동아리 페이지를 열려다 가입한 사람은 그 화면으로 돌려보냅니다
+    const back = asked === 'club' ? null : takeReturn()
+    if (back) return navigate(back, { replace: true })
+    // 그 밖에는 방금 고른 학교를 들고 「우리 동아리 찾기」 로 넘어갑니다. 동아리가
+    // 없는 사람은 거기서 건너뜁니다.
+    navigate(P.clubPick(needsSchool ? school : undefined), { replace: true })
   }
 
   return (
@@ -228,7 +215,7 @@ const S1bOnboarding = () => {
       {/* Figma 는 뒤로가기를 그리지 않았지만, URL 로 바로 들어오면 빠져나갈 길이 없습니다 */}
       <TopBar
         title={editing ? '내 정보' : '처음이시네요'}
-        back={editing ? P.me : P.join}
+        back={editing ? P.me : P.start()}
         right={<span className="lui-topbar__side" />}
       />
       <div className="lui-body">
@@ -361,7 +348,7 @@ const S1bOnboarding = () => {
 
       <div className="lui-bottombar lui-bottombar--stack">
         <Button block disabled={!ready} onClick={submit}>
-          {editing ? '저장' : side === 'club' ? '다음: 우리 동아리 찾기' : '시작하기'}
+          {editing ? '저장' : '다음'}
         </Button>
         {/* 가입 중에만. 고치러 온 사람에게 「나중에」 는 할 말이 아닙니다 */}
         {!editing && (

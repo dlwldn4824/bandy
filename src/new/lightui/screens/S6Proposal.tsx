@@ -66,7 +66,7 @@ const DemoProposal = () => {
   return (
     <Phone>
       <TopBar
-        back={P.clubOps} title="받은 제안"
+        fallback={P.clubOps} title="받은 제안"
         right={
           <MoreMenu
             items={[

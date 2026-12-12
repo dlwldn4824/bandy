@@ -107,7 +107,7 @@ const P5Tap = () => {
   return (
     <Phone>
       <TopBar
-        back={P.live(showId)} title={withName ? `${withName}${withParticle(withName)} 연결` : '연결하기'}
+        fallback={P.live(showId)} title={withName ? `${withName}${withParticle(withName)} 연결` : '연결하기'}
         right={<span className="lui-topbar__side" />}
       />
       <div className="lui-body">

@@ -1,13 +1,12 @@
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
 import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
 import { EmailSignInError, isEmail, sendEmailCode, verifyEmailCode } from '../auth/email.ts'
-import { needsOnboarding, saveSession } from '../auth/kakao.ts'
-import { readSide } from '../auth/side.ts'
-import { takeReturn } from '../auth/returnTo.ts'
+import { saveSession } from '../auth/kakao.ts'
+import { afterSignIn } from '../auth/afterSignIn.ts'
 import './S21Email.css'
 
 /**
@@ -22,8 +21,6 @@ import './S21Email.css'
  */
 const S21Email = () => {
   const navigate = useNavigate()
-  const [params] = useSearchParams()
-  const side = readSide(params.get('as'))
 
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
@@ -54,7 +51,7 @@ const S21Email = () => {
     try {
       const user = await verifyEmailCode(sentTo, code)
       saveSession(user)
-      navigate(needsOnboarding(user) ? P.onboarding(side) : (takeReturn() ?? P.home))
+      navigate(afterSignIn(user))
     } catch (e) {
       setError(e instanceof EmailSignInError ? e.message : '확인하지 못했어요.')
     } finally {

@@ -50,7 +50,7 @@ const P4People = () => {
   return (
     <Phone>
       <TopBar
-        back={P.live(showId)} title="오늘 여기 온 사람"
+        fallback={P.live(showId)} title="오늘 여기 온 사람"
         right={
           <MoreMenu
             items={[

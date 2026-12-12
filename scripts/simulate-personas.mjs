@@ -182,7 +182,9 @@ function checkSource() {
   // 로그인 안 된 창에서 공연을 열면 로그인이 먼저이고, 마치면 그 공연으로 돌아오는가
   check('FIX_SHOW_NEEDS_LOGIN',
     /<SignedInOnly>\s*<D1Show/.test(routes) && /<SignedInOnly>\s*<D2Book/.test(routes) &&
-      /takeReturn\(\)/.test(read('src/new/lightui/screens/S1cKakaoReturn.tsx')) &&
+      // 로그인 뒤 갈 곳은 한데 모았습니다 (2026-12-12, `auth/afterSignIn.ts`)
+      /afterSignIn\(user\)/.test(read('src/new/lightui/screens/S1cKakaoReturn.tsx')) &&
+      /takeReturn\(\)/.test(read('src/new/lightui/auth/afterSignIn.ts')) &&
       /takeReturn\(\)/.test(read('src/new/lightui/screens/S1bOnboarding.tsx')),
     '공유받은 공연을 로그인 없이 예매하면 티켓이 계정에 안 붙고, 로그인 뒤 홈으로 가면 공연을 다시 찾아야 합니다')
 
@@ -378,6 +380,10 @@ function weighted(r, pairs) {
 const DIMENSIONS = {
   /*
     가입 입구 2개 + 「그냥 둘러볼게요」 (S0Join.tsx, S1Start.tsx).
+    **2026-12-12 에 고르는 화면(S0Join)을 없앴습니다.** 이제 누구나 로그인부터 하고,
+    처음 온 사람은 내 정보 → 「우리 동아리 찾기」 로 갑니다(초대 링크 · 열려던 공연이
+    있으면 그쪽). 아래 `side` 는 그 사람이 동아리를 찾으러 왔는가로 읽습니다 —
+    걷는 길(온보딩 → 동아리 찾기)은 그대로라 차원은 남겨 둡니다.
     전에는 공연장이 입구 하나였습니다(223명). a33cbb9 로 그 갈래가
     없어져서 모델에서도 뺐습니다 — 걸을 수 없는 길을 걸으면 수가 거짓이
     됩니다. 그래서 아래 수는 세 번째 훑기와 바로 견줄 수 없습니다.

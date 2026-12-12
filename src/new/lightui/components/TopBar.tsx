@@ -9,13 +9,26 @@ import { useGoBack } from '../useGoBack.ts'
 const TopBar = ({
   title,
   back = true,
+  fallback,
   right,
 }: {
   title: string
+  /**
+   * 주소를 주면 **언제나 그곳으로** 갑니다. 예매를 마친 뒤의 입금 안내처럼,
+   * 바로 앞 화면(적던 양식)으로 돌아가면 안 되는 자리에서만 씁니다.
+   */
   back?: boolean | string
+  /**
+   * 들어온 화면으로 돌아가되, 주소로 바로 열어 돌아갈 데가 없을 때 갈 곳.
+   *
+   * 전에는 대부분의 화면이 `back` 에 주소를 줬습니다. 그래서 홈에서 「입금
+   * 관리」 로 들어가도 뒤로를 누르면 운영 화면이 나왔습니다 — 온 길이 아니라
+   * 정해 둔 곳으로 튀었습니다.
+   */
+  fallback?: string
   right?: ReactNode
 }) => {
-  const goBack = useGoBack()
+  const goBack = useGoBack(fallback)
   return (
     <div className="lui-topbar">
       {/* back={false} 일 때 버튼을 두면 아이콘만 없는 투명한 버튼이 남습니다 */}

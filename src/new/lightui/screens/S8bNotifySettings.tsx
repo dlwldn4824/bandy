@@ -30,7 +30,7 @@ const S8bNotifySettings = () => {
 
   return (
     <Phone>
-      <TopBar title="알림 수신 설정" back={P.me} />
+      <TopBar title="알림 수신 설정" fallback={P.me} />
       <div className="lui-body">
         <div className="s8">
           {/* 「받을 수 있는지」 와 「무엇을 받을지」 는 다른 이야기라 카드를

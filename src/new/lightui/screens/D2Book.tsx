@@ -163,16 +163,11 @@ const D2Book = () => {
             </div>
           </div>
 
-          <div className="d2__gap" />
-          {/* 여기서 안 고르고 넘어가도 공연 당일에 P2 에서 담을 수 있습니다 */}
-          <SectionHeader
-            title="사전 구매"
-            aside="나중에 추가하기"
-            onAside={() => navigate(P.liveStore(showId))}
-          />
-          {offered.length === 0 ? (
-            <p className="lui-note d2__none">{booking.addonsNone}</p>
-          ) : (
+          {/* 동아리가 넣은 것이 없으면 칸 자체를 안 그립니다 */}
+          {offered.length > 0 && (
+            <>
+            <div className="d2__gap" />
+            <SectionHeader title="사전 구매" />
             <div className="lui-card d2__option d2__option--multi">
               {offered.map((a, i) => (
                 <div key={a.id} style={{ display: 'contents' }}>
@@ -194,6 +189,7 @@ const D2Book = () => {
                 </div>
               ))}
             </div>
+            </>
           )}
 
           <div className="d2__gap" />

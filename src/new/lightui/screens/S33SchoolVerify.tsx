@@ -54,7 +54,7 @@ const S33SchoolVerify = () => {
   if (!membership || !isManager) {
     return (
       <Phone>
-        <TopBar title="학교 인증" back={P.clubProfile} />
+        <TopBar title="학교 인증" fallback={P.clubProfile} />
         <div className="lui-body">
           <p className="s33__none">동아리 운영진만 인증할 수 있어요.</p>
         </div>
@@ -65,7 +65,7 @@ const S33SchoolVerify = () => {
   if (membership.verified) {
     return (
       <Phone>
-        <TopBar title="학교 인증" back={P.clubProfile} />
+        <TopBar title="학교 인증" fallback={P.clubProfile} />
         <div className="lui-body">
           <div className="s33">
             <span className="s33__badge">인증됨</span>
@@ -146,7 +146,7 @@ const S33SchoolVerify = () => {
 
   return (
     <Phone>
-      <TopBar title="학교 인증" back={P.clubProfile} />
+      <TopBar title="학교 인증" fallback={P.clubProfile} />
       <div className="lui-body">
         <div className="s33">
           <h1 className="s33__title">

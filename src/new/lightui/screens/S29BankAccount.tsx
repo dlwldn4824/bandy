@@ -104,7 +104,7 @@ const S29BankAccount = () => {
 
   return (
     <Phone>
-      <TopBar back={P.console} title="입금 계좌" />
+      <TopBar fallback={P.console} title="입금 계좌" />
       <div className="lui-body">
         <div className="s29">
           <div className="s29__gap-14" />

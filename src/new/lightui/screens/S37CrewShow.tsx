@@ -37,7 +37,7 @@ const S37CrewShow = () => {
 
   return (
     <Phone>
-      <TopBar back={P.tickets} title="내가 출연하는 공연" />
+      <TopBar fallback={P.tickets} title="내가 출연하는 공연" />
       <div className="lui-body">
         <div className="cw">
           <div className="cw__gap-14" />

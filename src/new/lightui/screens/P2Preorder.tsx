@@ -61,10 +61,39 @@ const P2Preorder = () => {
   // 「한정」 은 수량이 정해진 것만 — 「굿즈」 와 같은 결과를 내면 누른 뜻이 없습니다
   const goodsList = filter === '한정' ? pre.goods.filter((g) => g.limited) : pre.goods
 
+  /*
+    견본 메뉴(생맥주 · 티셔츠 …)는 데모에서만 그립니다. 실제 공연에서는 동아리가
+    넣은 것이 없으니 「받지 않는다」 만 말합니다 — 전에는 안내 아래에 견본이
+    그대로 나와서 살 수 있는 것처럼 보였습니다.
+  */
+  if (!DEMO) {
+    return (
+      <Phone>
+        <TopBar fallback={P.live(showId)} title="사전 구매" />
+        <div className="lui-body">
+          <div className="p2">
+            <div className="p2__gap-14" />
+            <div className="lui-card p2-closed">
+              <p className="p2-closed__title">이 공연은 사전 구매를 받지 않습니다</p>
+              <p className="p2-closed__body">
+                음료와 굿즈는 공연 당일 현장에서 사실 수 있습니다.
+              </p>
+            </div>
+          </div>
+        </div>
+        <div className="lui-bottombar">
+          <Button block variant="ghost" onClick={() => navigate(P.live(showId))}>
+            공연 화면으로
+          </Button>
+        </div>
+      </Phone>
+    )
+  }
+
   return (
     <Phone>
       <TopBar
-        back={P.live(showId)} title="사전 구매"
+        fallback={P.live(showId)} title="사전 구매"
         right={
           <MoreMenu
             items={[

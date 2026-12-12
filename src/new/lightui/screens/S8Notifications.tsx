@@ -57,7 +57,7 @@ const S8Notifications = () => {
     <Phone>
       <TopBar
         title="알림"
-        back={P.home}
+        fallback={P.home}
         right={
           <MoreMenu
             items={[

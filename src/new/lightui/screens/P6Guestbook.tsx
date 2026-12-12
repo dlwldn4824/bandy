@@ -63,7 +63,7 @@ const P6Guestbook = () => {
   return (
     <Phone>
       <TopBar
-        back={P.live(showId)} title="방명록"
+        fallback={P.live(showId)} title="방명록"
         right={
           <MoreMenu
             items={[

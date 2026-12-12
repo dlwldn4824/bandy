@@ -4,9 +4,8 @@ import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
 import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
-import { KakaoSignInError, completeKakaoSignIn, needsOnboarding } from '../auth/kakao.ts'
-import { recallSide } from '../auth/side.ts'
-import { takeReturn } from '../auth/returnTo.ts'
+import { KakaoSignInError, completeKakaoSignIn } from '../auth/kakao.ts'
+import { afterSignIn } from '../auth/afterSignIn.ts'
 import './S1cKakaoReturn.css'
 
 /**
@@ -22,8 +21,6 @@ const S1cKakaoReturn = () => {
   const [error, setError] = useState<string | null>(null)
   // React 18 개발 모드는 effect 를 두 번 돌립니다. 인가 코드는 한 번만 쓸 수 있습니다.
   const used = useRef(false)
-  // 카카오는 ?as= 를 돌려주지 않아서, 고를 때 적어 둔 것을 읽습니다
-  const side = recallSide()
 
   useEffect(() => {
     if (used.current) return
@@ -47,8 +44,8 @@ const S1cKakaoReturn = () => {
 
     completeKakaoSignIn(code, params.get('state'))
       .then((user) => {
-        // 공연을 열려다 로그인한 사람은 홈이 아니라 그 공연으로 돌려보냅니다
-        navigate(needsOnboarding(user) ? P.onboarding(side) : (takeReturn() ?? P.home), { replace: true })
+        // 처음이면 내 정보부터, 초대 링크로 왔으면 동아리 찾기로, 공연을 열려던 사람은 그 공연으로
+        navigate(afterSignIn(user), { replace: true })
       })
       .catch((e) => {
         setError(e instanceof KakaoSignInError ? e.message : '카카오 로그인에 실패했어요.')

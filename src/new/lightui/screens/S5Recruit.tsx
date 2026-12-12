@@ -130,7 +130,7 @@ const S5Recruit = () => {
 
   return (
     <Phone>
-      <TopBar back={P.clubOps} title={editing ? '모집 글 고치기' : '모집 글 쓰기'} />
+      <TopBar fallback={P.clubOps} title={editing ? '모집 글 고치기' : '모집 글 쓰기'} />
       <div className="lui-body">
         <div className="s5">
           <div className="s5__gap-14" />

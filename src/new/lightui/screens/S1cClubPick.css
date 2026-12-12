@@ -52,3 +52,8 @@
 .s1c-first__title { font-size: 14.5px; line-height: 1.6; color: var(--lui-ink); }
 .s1c-first__title b { font-weight: 800; }
 .s1c-first__body { font-size: 12px; line-height: 1.85; color: var(--lui-sub); }
+
+/* 찾는 동아리가 없을 때의 두 번째 갈래 — 운영진이 만들 때까지 기다리기 */
+.s1c-wait { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 10px; padding: 16px; }
+.s1c-wait__title { font-size: 14px; font-weight: 700; color: var(--lui-ink); }
+.s1c-wait__body { font-size: 12px; line-height: 1.8; color: var(--lui-sub); word-break: keep-all; }

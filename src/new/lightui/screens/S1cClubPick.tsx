@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import Phone from '../components/Phone'
 import TopBar from '../components/TopBar'
 import Button from '../components/Button'
@@ -11,6 +11,7 @@ import { rememberClubJoin, claimClub, type ClaimResult } from '../auth/clubJoin'
 import { useClubDirectoryLoad } from '../clubs/directory.ts'
 import { getSession } from '../auth/kakao.ts'
 import { callJoins, hasAuthToken, JoinApiError } from '../auth/bandyApi.ts'
+import { forgetPick, rememberPick } from '../auth/pendingPick.ts'
 import './S1cClubPick.css'
 
 /**
@@ -29,7 +30,24 @@ import './S1cClubPick.css'
 /** 초대 링크로 받은 코드를 가입을 거치는 동안 들고 있는 자리 */
 const CODE_KEY = 'bandy.lightui.inviteCode'
 
+/**
+ * 로그인 안 된 사람은 먼저 로그인합니다.
+ *
+ * 초대 링크가 이 화면으로 옵니다. 로그인 없이 열어 주면 코드를 찾아 줄 수도,
+ * 신청을 서버에 보낼 수도 없어서 「기다리는 중」 만 보이고 운영진에게는 아무것도
+ * 안 갔습니다. 주소에 실린 것(코드 · 이름 · 학교)을 적어 두고 로그인으로 보냅니다.
+ * 로그인을 마치면 그 주소 그대로 여기로 돌아옵니다 (`afterSignIn`).
+ */
 const S1cClubPick = () => {
+  const { search } = useLocation()
+  if (!getSession()) {
+    if (search) rememberPick(search)
+    return <Navigate to={P.start()} replace />
+  }
+  return <ClubPick />
+}
+
+const ClubPick = () => {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const school = params.get('school') ?? ''
@@ -116,6 +134,11 @@ const S1cClubPick = () => {
   const matches = coded?.state === 'found' ? [coded.club] : byName
   const asManager = coded?.state === 'found' && coded.role === 'manager'
 
+  /** 초대 코드로 동아리를 찾은 상태 — 누르기만 하면 됩니다 */
+  const invited = coded?.state === 'found'
+  /** 코드처럼 생긴 것을 적었고 서버의 답을 아직 못 받았습니다 */
+  const asking = codeLike && byName.length === 0 && hasAuthToken() && coded === null
+
   // 적은 이름과 똑같은 동아리가 이미 있으면 「새로 만들기」 를 권하지 않습니다
   const exact = matches.some((c) => c.name.replace(/\s+/g, '') === typed.replace(/\s+/g, ''))
 
@@ -145,6 +168,7 @@ const S1cClubPick = () => {
     } catch {
       /* 못 지워도 창을 닫으면 사라집니다 */
     }
+    forgetPick()
     navigate(P.clubJoinSent)
   }
 
@@ -173,7 +197,7 @@ const S1cClubPick = () => {
 
   return (
     <Phone>
-      <TopBar title="우리 동아리" back={P.onboarding('club')} />
+      <TopBar title="우리 동아리 찾기" fallback={P.home} />
       <div className="lui-body">
         <div className="s1c">
           <p className="s1c__lead">
@@ -182,8 +206,10 @@ const S1cClubPick = () => {
                 {/* 조사 앞에 공백이 끼지 않게 붙여 씁니다 */}
                 <b>{school}</b>의 동아리를 찾습니다.
               </>
+            ) : invited ? (
+              '초대받은 동아리를 찾았습니다. 아래 동아리를 누르시면 참여 신청이 전달됩니다.'
             ) : (
-              '동아리 이름을 적어 주세요.'
+              '동아리 이름이나 받은 참여 코드를 적어 주세요.'
             )}
           </p>
 
@@ -248,7 +274,7 @@ const S1cClubPick = () => {
                           .join(' · ')}
                       </span>
                     </span>
-                    <span className="s1c-row__go">{asManager ? '운영진으로' : '부원으로'}</span>
+                    <span className="s1c-row__go">{asManager ? '운영진으로 신청' : '부원으로 신청'}</span>
                     <Icon name="chevron-right" size={16} className="s1c-row__chev" />
                   </button>
                 ))}
@@ -310,30 +336,42 @@ const S1cClubPick = () => {
             </p>
           )}
 
-          {/* 코드는 로그인한 사람만 찾아 줍니다 — 운영진 코드를 찍어 보는 길이라서 */}
-          {typed && codeLike && matches.length === 0 && !hasAuthToken() && (
-            <div className="lui-card s1c-first">
-              <p className="s1c-first__title">코드로 찾으려면 먼저 로그인해 주세요</p>
-              <p className="s1c-first__body">로그인하고 돌아오면 적어 둔 코드로 동아리를 찾아 드려요.</p>
-              <Button variant="ghost" onClick={() => navigate(P.start('club'))}>
-                로그인하기
-              </Button>
-            </div>
-          )}
+          {asking && <p className="s1c__empty">코드로 동아리를 찾고 있습니다…</p>}
 
-          {/* 코드로 동아리를 찾았으면 그 코드를 이름 삼아 새로 만들라고 권하지 않습니다 */}
-          {typed && !exact && coded?.state !== 'found' && (
+          {/* 코드로 동아리를 찾았으면 그 코드를 이름 삼아 새로 만들라고 권하지 않습니다.
+              코드를 찾는 중에도 안 보여 줍니다 — 「M3L0D1 새로 만들기」 를 누르면
+              초대 코드가 동아리 이름이 됩니다. */}
+          {typed && !exact && coded?.state !== 'found' && !asking && (
             <>
               <div className="s1c__gap" />
               <p className="s1c__label">찾는 동아리가 없나요</p>
+              {/* 갈래는 둘입니다 — 내가 만들어 운영진이 되거나, 운영진이 만들 때까지 기다리거나 */}
               <button type="button" className="lui-card s1c-new" onClick={createNew} disabled={busy}>
                 <span className="s1c-new__title">
                   <b>{typed}</b> 새로 만들기
                 </span>
                 <span className="s1c-new__sub">
-                  {busy ? '만드는 중…' : `${school ? `${school} · ` : ''}바로 내 동아리가 됩니다`}
+                  {busy
+                    ? '만드는 중…'
+                    : `${school ? `${school} · ` : ''}만드신 분이 운영진이 됩니다`}
                 </span>
               </button>
+              <div className="lui-card s1c-wait">
+                <p className="s1c-wait__title">운영진이 아니시면 기다려 주세요</p>
+                <p className="s1c-wait__body">
+                  동아리 운영진에게 밴디에 동아리를 등록해 달라고 전해 주세요. 운영진이
+                  등록한 뒤 초대 링크를 보내 주면, 그 링크로 바로 참여하실 수 있습니다.
+                </p>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    forgetPick()
+                    navigate(P.home)
+                  }}
+                >
+                  동아리 없이 둘러보기
+                </Button>
+              </div>
             </>
           )}
 
@@ -374,14 +412,22 @@ const S1cClubPick = () => {
 
           <div className="s1c__gap" />
           <p className="s1c__note">
-            동아리는 나중에 바꿀 수 있어요. 지금 모르겠으면 건너뛰고 둘러봐도 돼요.
+            동아리에 들어 있지 않으시면 아래 「동아리 없이 둘러보기」 를 누르세요. 나중에 동아리
+            탭에서 찾아 참여하실 수 있습니다.
           </p>
         </div>
       </div>
 
       <div className="lui-bottombar">
-        <Button variant="ghost" block onClick={() => navigate(P.home)}>
-          나중에 할게요
+        <Button
+          variant="ghost"
+          block
+          onClick={() => {
+            forgetPick()
+            navigate(P.home)
+          }}
+        >
+          동아리 없이 둘러보기
         </Button>
       </div>
     </Phone>

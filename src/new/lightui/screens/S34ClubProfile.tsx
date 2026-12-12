@@ -163,7 +163,7 @@ const S34ClubProfile = () => {
   if (!membership || !isManager) {
     return (
       <Phone>
-        <TopBar title="동아리 소개" back={P.console} />
+        <TopBar title="동아리 소개" fallback={P.console} />
         <div className="lui-body">
           <p className="s34__none">동아리 운영진만 고칠 수 있어요.</p>
         </div>
@@ -216,7 +216,7 @@ const S34ClubProfile = () => {
       // 보낸 값이 이제 서버의 값입니다
       setSaved(now)
       // 공연을 고쳤을 때처럼, 저장하면 고친 것이 보이는 자리로 나갑니다
-      navigate(P.club(clubId))
+      navigate(P.club(clubId), { replace: true })
       return
     } catch (e) {
       if (e instanceof NoServerError) setErr('서버에 연결하지 못했어요.')
@@ -228,7 +228,7 @@ const S34ClubProfile = () => {
 
   return (
     <Phone>
-      <TopBar title="동아리 소개" back={P.console} />
+      <TopBar title="동아리 소개" fallback={P.console} />
       <div className="lui-body">
         <div className="s34">
           <h1 className="s34__title">{membership.clubName}</h1>

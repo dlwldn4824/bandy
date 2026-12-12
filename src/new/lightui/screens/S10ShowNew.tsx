@@ -76,7 +76,7 @@ const S10ShowNew = () => {
 
   return (
     <Phone>
-      <TopBar back={P.console} title={past ? '지난 공연 올리기' : '공연 만들기'} />
+      <TopBar fallback={P.console} title={past ? '지난 공연 올리기' : '공연 만들기'} />
       <div className="lui-body">
         <div className="s10">
           {past ? (

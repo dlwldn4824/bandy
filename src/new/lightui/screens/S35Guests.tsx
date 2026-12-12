@@ -65,7 +65,7 @@ const S35Guests = () => {
 
   return (
     <Phone>
-      <TopBar back={P.showStage(showId)} title="예매자" />
+      <TopBar fallback={P.showStage(showId)} title="예매자" />
       <div className="lui-body">
         <div className="s35">
           <div className="s35__gap-14" />

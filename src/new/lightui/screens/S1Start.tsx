@@ -1,22 +1,25 @@
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import Button from '../components/Button.tsx'
 import Logo from '../components/Logo.tsx'
 import { P } from '../paths.ts'
-import { KakaoSignInError, needsOnboarding, signInWithKakao } from '../auth/kakao.ts'
-import { readSide } from '../auth/side.ts'
-import { peekReturn, takeReturn } from '../auth/returnTo.ts'
-import { joinSides } from '../../mocks/auth.ts'
+import { KakaoSignInError, signInWithKakao } from '../auth/kakao.ts'
+import { peekReturn } from '../auth/returnTo.ts'
+import { afterSignIn } from '../auth/afterSignIn.ts'
+import { pickHasCode } from '../auth/pendingPick.ts'
 import './S1Start.css'
 
 /** S1 시작 · 로그인 — Figma 204:2 */
 const S1Start = () => {
   const navigate = useNavigate()
-  const [params] = useSearchParams()
-  // S0 에서 고른 쪽 — 로그인 뒤 온보딩이 이걸 보고 갈라집니다
-  const side = readSide(params.get('as'))
-  const picked = joinSides.find((s) => s.key === side)
+  /*
+    전에는 이 앞에서 「동아리 운영진 / 일반 사용자」 를 먼저 고르게 했습니다.
+    부원은 어느 쪽인지 몰랐고, 초대 링크를 받은 사람도 같은 것을 물어 왔습니다.
+    이제 묻지 않고 로그인부터 합니다. 동아리는 로그인한 뒤에 찾습니다.
+  */
+  // 초대 링크를 누르고 온 사람 — 로그인하면 코드가 적힌 동아리 찾기로 이어집니다
+  const invited = pickHasCode()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // 공연을 열려다 여기로 온 사람 — 왜 로그인 화면이 떴는지 말해 줍니다
@@ -28,7 +31,7 @@ const S1Start = () => {
     setBusy(true)
     try {
       const user = await signInWithKakao()
-      navigate(needsOnboarding(user) ? P.onboarding(side) : (takeReturn() ?? P.home))
+      navigate(afterSignIn(user))
     } catch (e) {
       setError(e instanceof KakaoSignInError ? e.message : '로그인 중 문제가 생겼어요.')
     } finally {
@@ -49,22 +52,19 @@ const S1Start = () => {
               <br />
               교류한 동아리가 서로의 관객이 됩니다.
             </p>
-            {/* 어느 쪽으로 들어왔는지 — 고르고 왔는데 아무 표시가 없으면 불안합니다 */}
-            {picked && (
-              <p className="s1__side">
-                {picked.title}
-                <button type="button" className="s1__side-change" onClick={() => navigate(P.join)}>
-                  바꾸기
-                </button>
-              </p>
-            )}
+            {/* 초대 링크로 왔는데 로그인 화면만 뜨면 잘못 온 줄 압니다 */}
+            {invited && <p className="s1__side">동아리 초대를 받으셨습니다</p>}
           </div>
 
           <div className="s1__space" />
 
           <div className="s1__actions">
-            {cameForShow && (
-              <p className="s1__why">로그인하시면 공연 정보와 예매 화면이 열립니다.</p>
+            {invited ? (
+              <p className="s1__why">로그인하시면 초대받은 동아리의 참여 신청으로 이어집니다.</p>
+            ) : (
+              cameForShow && (
+                <p className="s1__why">로그인하시면 공연 정보와 예매 화면이 열립니다.</p>
+              )
             )}
             {/* 규칙 1 — 기본 버튼 하나, 보조는 외곽선. Figma 가 평평하게 그려 두어 flat 입니다 */}
             {/*
@@ -78,7 +78,7 @@ const S1Start = () => {
             <Button flat onClick={kakao} disabled={busy}>
               {busy ? '카카오 연결 중…' : '카카오로 시작하기'}
             </Button>
-            <Button variant="ghost" onClick={() => navigate(P.email(side))}>
+            <Button variant="ghost" onClick={() => navigate(P.email())}>
               이메일로 시작하기
             </Button>
             {error && (

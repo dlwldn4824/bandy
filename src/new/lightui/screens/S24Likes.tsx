@@ -26,7 +26,7 @@ const S24Likes = () => {
 
   return (
     <Phone>
-      <TopBar back={P.me} title="찜한 공연" />
+      <TopBar fallback={P.me} title="찜한 공연" />
       <div className="lui-body">
         <div className="s24">
           {likes.length === 0 ? (

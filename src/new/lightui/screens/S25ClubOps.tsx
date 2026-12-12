@@ -72,7 +72,7 @@ const S25ClubOps = () => {
 
   return (
     <Phone>
-      <TopBar title="함께 공연할 팀" back={P.console} />
+      <TopBar title="함께 공연할 팀" fallback={P.console} />
       <div className="lui-body">
         <div className="l2">
           <div className="l2__gap-14" />

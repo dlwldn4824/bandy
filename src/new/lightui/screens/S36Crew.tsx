@@ -101,7 +101,7 @@ const S36Crew = () => {
 
   return (
     <Phone>
-      <TopBar back={P.showStage(showId)} title="공연진" />
+      <TopBar fallback={P.showStage(showId)} title="공연진" />
       <div className="lui-body">
         <div className="cw">
           <div className="cw__gap-14" />
