@@ -11,6 +11,7 @@ import { cleanRunPlan } from './runPlan.js'
 import { readUser, readLikes, changeLikes, LIKES_MAX } from './userRecord.js'
 import { notifyReceipt, notifyPaid, notifyCancelled, notifyChanged } from './bookingSms.js'
 import { openInvoice, closeInvoice } from './autoDeposit.js'
+import { depositHookAction } from './depositNotes.js'
 import {
   CLUBS_COLLECTION,
   CLUB_EVENTS_COLLECTION,
@@ -96,6 +97,7 @@ const CLUB_ACTIONS = new Set([
   'club-set-stage',
   'club-set-run-plan',
   'club-confirm-paid',
+  'club-deposit-hook',
   'club-mark-refunded',
 ])
 const ADMIN_ACTIONS = new Set(['upsert', 'delete', 'all-reservations', 'stats'])
@@ -1054,6 +1056,17 @@ async function handleReportPaid(db, body) {
   }
 }
 
+/**
+ * 은행 입금 알림을 넘겨받는 주소 — 보기 · 만들기 · 끄기. 운영진만.
+ * 무엇을 받고 어떻게 맞추는지는 `depositNotes.js` 에 있습니다.
+ */
+async function handleClubDepositHook(db, body, uid) {
+  const access = await requireClubAccess(db, body, uid)
+  if (access.error) return access.error
+  const op = body.op === 'create' || body.op === 'revoke' ? body.op : 'status'
+  return depositHookAction(db, access.clubId, op)
+}
+
 /** 운영진이 통장을 보고 확인합니다 */
 async function handleClubConfirmPaid(db, body, uid) {
   const access = await requireClubAccess(db, body, uid)
@@ -1718,6 +1731,9 @@ export async function handleClubEventsRequest(req, res) {
         break
       case 'club-confirm-paid':
         result = await handleClubConfirmPaid(db, body, uid)
+        break
+      case 'club-deposit-hook':
+        result = await handleClubDepositHook(db, body, uid)
         break
       case 'club-mark-refunded':
         result = await handleClubMarkRefunded(db, body, uid)

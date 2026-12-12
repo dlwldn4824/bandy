@@ -8,6 +8,7 @@ import { P } from '../paths.ts'
 import { useMembership } from '../auth/membership.ts'
 import { JoinApiError, NoServerError } from '../auth/bandyApi.ts'
 import { bankProblem, useBankAccount, type BankAccount } from '../pay/bankAccount.ts'
+import DepositHook from '../pay/DepositHook.tsx'
 import './S29BankAccount.css'
 
 /**
@@ -239,6 +240,14 @@ const S29BankAccount = () => {
                   <button type="button" className="s29__clear" disabled={busy} onClick={clear}>
                     등록한 계좌 지우기
                   </button>
+                </>
+              )}
+
+              {/* 통장이 있어야 넘겨받을 알림도 있습니다 */}
+              {ready && clubId && (
+                <>
+                  <div className="s29__gap-26" />
+                  <DepositHook clubId={clubId} />
                 </>
               )}
             </>

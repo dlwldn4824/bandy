@@ -2053,5 +2053,134 @@ console.log('\n── 25. 입금 자동 확인 ──')
 }
 
 
+console.log('\n── 26. 은행 글로 입금 맞추기 ──')
+/**
+ * 유료 서비스 없이 입금을 맞추는 두 길 (depositText.js · depositNotes.js).
+ *
+ *   붙여 넣기   은행 앱의 입금 내역을 붙이면 이름 · 금액이 맞는 예매를 찾는다
+ *   알림 전달   운영진 폰이 넘겨준 입금 알림 한 통으로 예매를 확인한다
+ *
+ * 보는 것: 옆 사람의 입금이 내 것으로 맞춰지지 않는다 · 잔액과 나간 돈은
+ * 금액으로 치지 않는다 · 이름과 금액이 같은 예매가 둘이면 확인하지 않는다 ·
+ * 열쇠가 틀리면 아무 일도 없다 · 같은 알림은 한 번만 센다 · 알림 글은 남기지
+ * 않는다.
+ */
+{
+  const text = await import(`${BASE}depositText.js`)
+  const notes = await import(`${BASE}depositNotes.js`)
+  const sms = await import(`${BASE}sms.js`)
+  const { getAdminDb } = await import(`${BASE}firebaseAdmin.js`)
+  const { resetRateLimit } = await import(`${BASE}rateLimit.js`)
+  const adb = getAdminDb()
+  const says = (ok, good, bad) => { if (ok) console.log('  ' + good); else { console.log('  ✗ ' + bad); fails++ } }
+  const resDoc = async (id) => (await adb.collection('eventReservations').doc(id).get()).data() || {}
+  const ids = (list) => list.map((x) => x.id).sort().join(',')
+
+  console.log('  ── 붙여 넣기 ──')
+  const wants = [
+    { id: 'a', name: '홍길동', amount: 5000 },
+    { id: 'b', name: '김민', amount: 10000 },
+    { id: 'c', name: '이 영희', amount: 5000 },
+    { id: 'd', name: '박철수', amount: 5000 },
+    { id: 'e', name: '박철수', amount: 5000 },
+    { id: 'f', name: '최지우', amount: 5000 },
+    { id: 'g', name: '한소리', amount: 7000 },
+    { id: 'h', name: '우', amount: 5000 },
+    { id: 'i', name: '무료손님', amount: 0 },
+  ]
+  const paste = [
+    '12.12 21:03', '홍길동', '+5,000원', '잔액 105,000원', '',
+    '12.12 20:11', '김민수', '+10,000원', '잔액 100,000원', '',
+    '12.11 이영희 5000 잔액 90,000',
+    '12.11 박철수 5,000원',
+    '12.10 최지우님 5,500원 잔액 5,000원',
+    '12.10 홍길동 출금 5,000원', '',
+    '+7,000원', '한소리', '잔액 7,000원', '',
+    '무료손님 0원', '우 5,000원',
+  ].join('\n')
+  const got = text.matchPaste(paste, wants)
+  says(ids(got.matches) === 'a,c,g', '이름과 금액이 같이 나온 예매를 찾음 (여러 줄 · 한 줄 · 금액이 먼저인 모양)', `찾은 것이 다릅니다: ${ids(got.matches)}`)
+  says(!got.matches.some((m) => m.id === 'b'), '「김민」 이 「김민수」 의 입금에 걸리지 않음', '이름의 앞머리만 같은 입금이 맞춰졌습니다')
+  says(ids(got.unclear) === 'd,e', '이름과 금액이 같은 예매가 둘이면 가리지 않고 따로 보여 줌', `둘 중 하나가 확인 쪽으로 갔습니다: ${ids(got.unclear)} / ${ids(got.matches)}`)
+  says(got.differs.length === 1 && got.differs[0].id === 'f' && got.differs[0].seen === 5500, '금액이 다르면 본 금액과 함께 따로 보여 줌 (옆줄의 5,000원 · 잔액 5,000원에 안 걸림)', `금액이 다른 입금: ${JSON.stringify(got.differs)}`)
+  says(!got.matches.some((m) => m.id === 'h' || m.id === 'i'), '한 글자 이름과 0원 예매는 맞추지 않음', '맞추면 안 되는 예매가 맞춰졌습니다')
+  says(text.matchPaste('홍길동 출금 5,000원\n-5,000원 홍길동', wants).matches.length === 0, '나간 돈은 입금으로 치지 않음', '출금이 입금으로 맞춰졌습니다')
+  says(text.matchPaste('302-1234-5000-11 홍길동 12/12 21:03 잔액 5,000', wants).matches.length === 0, '계좌번호 토막과 잔액은 금액으로 치지 않음', '계좌번호나 잔액이 금액으로 맞춰졌습니다')
+  says(text.matchPaste('', wants).matches.length === 0 && text.matchPaste('아무 글', []).matches.length === 0, '빈 글 · 기다리는 예매가 없을 때는 아무것도 없음', '빈 입력에서 무언가 나왔습니다')
+
+  console.log('  ── 알림 한 통 ──')
+  const note = (t) => text.matchNote(t, wants)
+  says(note('[Web발신] 농협 입금5,000원 12/12 21:03 302-****-5000-11 홍길동 잔액105,000원').id === 'a', '입금 알림에서 예매 하나를 찾음', '찾지 못했습니다')
+  says(note('농협 출금5,000원 홍길동 잔액1,000원').kind === 'not_deposit' && note('(광고) 홍길동님 5,000원 쿠폰').kind === 'not_deposit', '출금 알림과 광고는 보지 않음', '입금이 아닌 글을 봤습니다')
+  says(note('입금 5,000원 박철수').kind === 'ambiguous', '이름과 금액이 같은 예매가 둘이면 고르지 않음', '둘 중 하나를 골랐습니다')
+  says(note('최지우님이 5,500원을 보냈어요').kind === 'amount_differs' && note('최지우님이 5,500원을 보냈어요').seen === 5500, '금액이 다르면 다르다고 함', '금액이 다른데 넘어갔습니다')
+  says(note('입금 10,000원 김민수 잔액 10,000원').kind === 'no_match' && note('입금 7,000원 모르는사람 잔액 5,000원').kind === 'no_match', '모르는 사람의 입금은 맞추지 않음 (잔액이 예매 금액과 같아도)', '모르는 입금이 맞춰졌습니다')
+
+  console.log('  ── 알림 전달 주소 ──')
+  sms.setSmsTransport(async () => true)
+  const freshLimit = () => resetRateLimit('club-event-reserve', 'unknown')
+  const show = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '알림 전달 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장', price: 6000, capacity: 50 })).data.event.id
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: show, stage: 'selling' })
+  await freshLimit()
+  const book = async (name, phone, headcount = 1) => { await freshLimit(); return (await callEv(null, 'reserve', { eventId: show, name, phone, headcount })).data.reservation.id }
+  const r1 = await book('전달하나', '01048000001')
+  const r2 = await book('전달둘', '01048000002', 2)
+  const r3 = await book('쌍둥이', '01048000003')
+  const r4 = await book('쌍둥이', '01048000004')
+  const r5 = await book('덜낸이', '01048000005')
+
+  /** 전달 앱이 보내는 것처럼 */
+  const send = async (key, body, method = 'POST') => {
+    let out = {}
+    const res = { status(c) { out.status = c; return res }, json(d) { out.data = d; return res } }
+    await notes.handleDepositNoteRequest({ method, query: key === null ? {} : { k: key }, headers: {}, body }, res)
+    return out
+  }
+
+  check('부원은 주소를 못 만듦', await callEv(tokenB, 'club-deposit-hook', { clubId, op: 'create' }), 403)
+  const none = await callEv(tokenA, 'club-deposit-hook', { clubId })
+  says(none.status === 200 && none.data.hook.active === false, '만들기 전에는 꺼져 있음', `처음 상태: ${JSON.stringify(none.data)}`)
+  const made = await callEv(tokenA, 'club-deposit-hook', { clubId, op: 'create' })
+  const key = made.data.key
+  says(made.status === 200 && typeof key === 'string' && key.length >= 30 && made.data.hook.active === true, '운영진이 주소를 만들면 열쇠가 한 번 나옴', `만들기: ${made.status}`)
+  const clubDoc = async () => (await adb.collection('clubs').doc(clubId).get()).data() || {}
+  says(!JSON.stringify(await clubDoc()).includes(key) && (await callEv(tokenA, 'club-deposit-hook', { clubId })).data.key === undefined, '열쇠는 서버에 그대로 남지 않고, 다시 물어도 안 나옴', '열쇠가 남거나 다시 나왔습니다')
+
+  says((await send(null, { text: '입금 6,000원 전달하나' })).status === 404 && (await send('x'.repeat(32), { text: '입금 6,000원 전달하나' })).status === 404 && (await resDoc(r1)).payState !== 'confirmed', '열쇠가 없거나 틀리면 아무 일도 없음', '틀린 열쇠로 확인됐습니다')
+  says((await send(key, null, 'GET')).data.ready === true, '주소가 살아 있는지 열어 볼 수 있음', '살아 있는 주소가 답하지 않습니다')
+  says((await send(key, {})).status === 400, '글이 없으면 받지 않음', '빈 몸통을 받았습니다')
+
+  const ok1 = await send(key, { title: 'NH농협', text: '입금6,000원 12/12 21:03 302-****-1234-56 전달하나 잔액106,000원' })
+  says(ok1.data.result === 'confirmed' && (await resDoc(r1)).payState === 'confirmed' && (await resDoc(r1)).paidBy === 'auto', '입금 알림으로 예매가 확인됨 (JSON 몸통)', `확인되지 않았습니다: ${JSON.stringify(ok1.data)}`)
+  const list = (await callEv(tokenA, 'club-reservations', { clubId })).data.reservations.find((r) => r.id === r1)
+  says(list.payState === 'confirmed' && list.paidBy === 'auto', '운영진 명단에 「자동 확인」 으로 나옴', '명단에 반영되지 않았습니다')
+  const ok2 = await send(key, '[Web발신] 입금 12,000원 전달둘 잔액 118,000원')
+  says(ok2.data.result === 'confirmed' && (await resDoc(r2)).payState === 'confirmed', '두 장 값도 맞춤 (글자 몸통)', `두 장 예매: ${JSON.stringify(ok2.data)}`)
+  says((await send(key, { text: '출금 6,000원 덜낸이' })).data.result === 'not_deposit' && (await resDoc(r5)).payState !== 'confirmed', '출금 알림으로는 확인되지 않음', '출금 알림으로 확인됐습니다')
+  const twin = await send(key, { text: '입금 6,000원 쌍둥이 잔액 124,000원' })
+  says(twin.data.result === 'ambiguous' && (await resDoc(r3)).payState !== 'confirmed' && (await resDoc(r4)).payState !== 'confirmed' && (await resDoc(r3)).autoPayState === 'conflict', '이름과 금액이 같은 예매가 둘이면 확인하지 않고 까닭을 적음', `쌍둥이 예매: ${JSON.stringify(twin.data)}`)
+  const less = await send(key, { text: '입금 5,000원 덜낸이 잔액 129,000원' })
+  says(less.data.result === 'amount_differs' && (await resDoc(r5)).payState !== 'confirmed' && (await resDoc(r5)).autoPayState === 'amount_mismatch', '금액이 다르면 확인하지 않고 까닭을 적음', `덜 낸 예매: ${JSON.stringify(less.data)}`)
+
+  // 같은 알림이 다시 옵니다 — 그 사이에 이름과 금액이 같은 다음 예매가 생겼어도
+  check('확인을 취소해 두고', await callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: r1, paid: false }), 200)
+  const again = await send(key, { title: 'NH농협', text: '입금6,000원 12/12 21:03 302-****-1234-56 전달하나 잔액106,000원' })
+  says(again.data.result === 'duplicate' && (await resDoc(r1)).payState !== 'confirmed', '같은 알림은 한 번만 셈', `다시 온 알림: ${JSON.stringify(again.data)}`)
+
+  const after = (await callEv(tokenA, 'club-deposit-hook', { clubId })).data.hook
+  says(after.lastResult === 'duplicate' && typeof after.lastAt === 'number', '마지막으로 받은 알림이 언제 · 어떻게 됐는지 남음', `남은 것: ${JSON.stringify(after)}`)
+  const dump = JSON.stringify(await clubDoc()) + JSON.stringify(await resDoc(r1)) + JSON.stringify(await resDoc(r5))
+  says(!dump.includes('잔액') && !dump.includes('302-'), '알림 글은 어디에도 남지 않음', '알림 글이 저장됐습니다')
+
+  const remade = await callEv(tokenA, 'club-deposit-hook', { clubId, op: 'create' })
+  says((await send(key, { text: '입금 6,000원 덜낸이' })).status === 404 && remade.data.key !== key, '주소를 다시 만들면 옛 열쇠는 죽음', '옛 열쇠가 살아 있습니다')
+  check('끄면', await callEv(tokenA, 'club-deposit-hook', { clubId, op: 'revoke' }), 200)
+  says((await send(remade.data.key, { text: '입금 6,000원 덜낸이' })).status === 404 && (await callEv(tokenA, 'club-deposit-hook', { clubId })).data.hook.active === false, '끄면 아무 열쇠도 듣지 않음', '끈 뒤에도 받았습니다')
+
+  sms.setSmsTransport()
+  await freshLimit()
+}
+
+
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)

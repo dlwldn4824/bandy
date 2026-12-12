@@ -16,6 +16,7 @@ import {
   type DeskShow,
 } from '../pay/clubDesk.ts'
 import { forget } from '../local/outbox.ts'
+import PasteMatch from '../pay/PasteMatch.tsx'
 import { freshClub, useIsDemoClub } from '../clubs/owner.ts'
 import './S11Deposits.css'
 
@@ -288,6 +289,13 @@ const S11Deposits = () => {
 
           {filter === 'need' && (
             <>
+              {/* 확인할 예매가 여럿일 때 통장과 명단을 번갈아 보지 않게 */}
+              {!mock && server.need.length > 0 && (
+                <>
+                  <PasteMatch rows={server.need} shows={shows} onConfirm={(id) => confirmPaid(id, true)} />
+                  <div className="s11__gap-24" />
+                </>
+              )}
               <div className="s11__sec">
                 <span className="s11__sec-title">확인 필요한 예매</span>
                 <span className="s11__sec-aside">신고한 사람 먼저</span>

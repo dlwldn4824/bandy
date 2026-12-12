@@ -1,0 +1,11 @@
+/* 입금 알림 전달 주소 — 입금 계좌 화면 아래 */
+.dh { display: flex; flex-direction: column; gap: 12px; }
+.dh__lead { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--lui-sub); word-break: keep-all; }
+.dh__url { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 16px; }
+.dh__url-text { margin: 0; font-size: 12px; line-height: 1.5; color: var(--lui-ink); word-break: break-all; user-select: all; }
+.dh__note { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--lui-sub-2); word-break: keep-all; }
+.dh__state { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--lui-ink); }
+.dh__error { margin: 0; font-size: 12.5px; color: var(--lui-accent); }
+.dh__actions { display: flex; align-items: center; gap: 14px; }
+.dh__off { padding: 6px; font-size: 12px; font-weight: 600; color: var(--lui-sub); }
+.dh__off:disabled { opacity: 0.5; }
