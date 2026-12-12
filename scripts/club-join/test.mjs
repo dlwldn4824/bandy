@@ -484,6 +484,29 @@ console.log('\n── 12.6 공연 당일 타임라인의 재료 ──')
   await callEv(tokenA, 'club-delete-event', { clubId, eventId: runId })
 }
 
+console.log('\n── 12.7 어느 동아리에서 온 관객인지 ──')
+/**
+ * 예매할 때 그 사람이 든 동아리를 적어 두는데 운영진 화면에는 안 나왔습니다.
+ * 명단에 동아리 이름을 붙여 줍니다. 우리 부원은 「온 동아리」 가 아닙니다.
+ */
+{
+  const says = (ok, good, bad) => { if (!ok) fails++; console.log(`${ok ? '✓' : '✗'} ${ok ? good : bad}`) }
+  const made = await callEv(tokenA, 'club-upsert-event', { clubId, title: '온 동아리 시험', startsAt: Date.now() + 8 * 86400000, venueName: '소극장' })
+  const fromId = made.data.event.id
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: fromId, stage: 'selling' })
+  check('다른 동아리 부원이 예매', await callEv(null, 'reserve', { eventId: fromId, name: '옆동아리', phone: '01077770001', headcount: 2, sourceClubId: otherClub }), 200)
+  check('우리 부원이 예매', await callEv(null, 'reserve', { eventId: fromId, name: '우리부원', phone: '01077770002', headcount: 1, sourceClubId: clubId }), 200)
+  check('동아리 없는 사람이 예매', await callEv(null, 'reserve', { eventId: fromId, name: '그냥관객', phone: '01077770003', headcount: 1 }), 200)
+  const list = await callEv(tokenA, 'club-reservations', { clubId })
+  const rows = (list.data.reservations ?? []).filter((r) => r.eventId === fromId)
+  const named = rows.filter((r) => r.sourceClubName)
+  says(named.length === 1 && named[0].name === '옆동아리' && named[0].sourceClubName.length > 0, '다른 동아리 부원에게만 동아리 이름이 붙음: ' + (named[0]?.sourceClubName ?? ''), '온 동아리 이름이 틀렸습니다: ' + JSON.stringify(rows.map((r) => [r.name, r.sourceClubName])))
+  for (const [name, phone] of [['옆동아리', '01077770001'], ['우리부원', '01077770002'], ['그냥관객', '01077770003']]) {
+    await callEv(null, 'cancel', { eventId: fromId, name, phone })
+  }
+  await callEv(tokenA, 'club-delete-event', { clubId, eventId: fromId })
+}
+
 console.log('\n── 13. 단계와 입금 ──')
 /**
  * 전에는 둘 다 폰 안에 있었습니다. 그래서 「마감」 을 눌러도 예매가

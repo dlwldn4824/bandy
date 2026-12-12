@@ -8,7 +8,8 @@ import { P } from '../paths.ts'
 import { whenText } from '../shows/myTickets.ts'
 import { getSession } from '../auth/kakao.ts'
 import { useEventCrew } from '../shows/crew.ts'
-import Setlist, { setlistRows, songCount } from '../shows/Setlist.tsx'
+import Setlist from '../shows/Setlist.tsx'
+import { setlistRows, songCount } from '../shows/setlistRows.ts'
 import '../shows/crew.css'
 
 /**

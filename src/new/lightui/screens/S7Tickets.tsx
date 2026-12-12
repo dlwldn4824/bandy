@@ -206,24 +206,24 @@ const S7Tickets = () => {
             {items.length === 0 && <p className="s7__empty">{t.empty[tab]}</p>}
             {items.map((item) => (
               <div key={item.id} className="lui-card s7-item">
-                <div className="s7-item__row">
+                {/* 줄 전체가 눌립니다. 전에는 제목 쪽만 눌려서, 오른쪽의 상태 배지와
+                    화살표를 누르면 아무 일도 없었습니다 */}
+                <div
+                  className="s7-item__row s7-item__row--tap"
+                  onClick={() =>
+                    /* 공연 당일에는 티켓보다 「오늘 뭘 할 수 있는지」 가 먼저입니다.
+                       당일 화면은 적어 둔 공연에만 있어서, 서버 예매는 티켓으로 */
+                    navigate(item.today && !item.fromServer ? P.live(item.id) : P.ticket(item.id))
+                  }
+                >
                   {/* 포스터가 없는 예매도 있습니다 — 빈 네모라도 자리는 같게 둡니다 */}
                   {item.thumb ? (
                     <img className="s7-item__thumb" src={item.thumb} alt="" />
                   ) : (
                     <span className="s7-item__thumb s7-item__thumb--none" aria-hidden />
                   )}
-                  <button
-                    type="button"
-                    className="s7-item__main"
-                    onClick={() =>
-                      /* 공연 당일에는 티켓보다 「오늘 뭘 할 수 있는지」 가 먼저입니다.
-                         당일 화면은 적어 둔 공연에만 있어서, 서버 예매는 티켓으로 */
-                      navigate(
-                        item.today && !item.fromServer ? P.live(item.id) : P.ticket(item.id),
-                      )
-                    }
-                  >
+                  {/* 누르는 일은 바깥 줄이 받습니다 — 키보드로는 이 버튼이 받습니다 */}
+                  <button type="button" className="s7-item__main">
                     <span className="s7-item__title">{item.title}</span>
                     <span className="s7-item__sub">{item.when}</span>
                     <span className="s7-item__sub">{item.what}</span>

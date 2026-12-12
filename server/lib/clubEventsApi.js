@@ -586,6 +586,24 @@ async function handleClubReservations(db, body, uid) {
   )
   reservations.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
 
+  /**
+   * 어느 동아리에서 온 관객인지 — 이름을 붙여 줍니다.
+   *
+   * 예매할 때 그 사람이 든 동아리(`sourceClubId`)는 처음부터 적고 있었는데
+   * 어느 화면에도 안 나왔습니다. 운영진이 「우리 공연에 어느 동아리가
+   * 왔나」 를 볼 길이 없었습니다. 우리 동아리 부원은 「온 동아리」 가
+   * 아니니 이름을 붙이지 않습니다.
+   */
+  const fromIds = Array.from(
+    new Set(reservations.map((r) => r.sourceClubId).filter((id) => id && id !== access.clubId))
+  ).slice(0, 60)
+  const fromNames = new Map()
+  if (fromIds.length > 0) {
+    const docs = await db.getAll(...fromIds.map((id) => db.collection(CLUBS_COLLECTION).doc(id)))
+    for (const doc of docs) if (doc.exists) fromNames.set(doc.id, doc.data()?.name || '')
+  }
+  for (const r of reservations) r.sourceClubName = fromNames.get(r.sourceClubId) || ''
+
   const active = reservations.filter((r) => r.status !== 'cancelled')
   const summary = {
     total: active.length,
