@@ -170,8 +170,11 @@ const ClubPick = () => {
       // 코드로 찾아 들어왔으면 같이 보냅니다 — 운영진 코드는 서버가 여기서 한 번 쓰고 버립니다
       ...(withCode ? { inviteCode: typed } : {}),
     })
-    // 부원 코드면 서버의 답을 기다립니다. 먼저 넘어가면 「기다리는 중」 이 잠깐 비칩니다
-    if (withCode && asInvitedMember) {
+    /*
+      로그인했으면 서버의 답을 기다립니다. 먼저 넘어가면 「기다리는 중」 이
+      비쳤다가, 이미 부원이었다는 답이 오면 화면이 바뀌어 버립니다.
+    */
+    if (hasAuthToken()) {
       setJoining(true)
       await sending
     }
@@ -300,7 +303,9 @@ const ClubPick = () => {
                           ? joining
                             ? '들어가는 중…'
                             : '부원으로 들어가기'
-                          : '부원으로 신청'}
+                          : joining
+                            ? '보내는 중…'
+                            : '부원으로 신청'}
                     </span>
                     <Icon name="chevron-right" size={16} className="s1c-row__chev" />
                   </button>

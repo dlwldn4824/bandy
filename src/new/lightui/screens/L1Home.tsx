@@ -3,6 +3,7 @@ import { useNoticeFeed } from '../notifications/feed.ts'
 import OtherClubJoins from '../auth/OtherClubJoins.tsx'
 import AddToHome from '../install/AddToHome.tsx'
 import PushAsk from '../push/PushAsk.tsx'
+import RealNameAsk from '../auth/RealNameAsk.tsx'
 import Phone from '../components/Phone.tsx'
 import TabBar from '../components/TabBar.tsx'
 import SectionHeader from '../components/SectionHeader.tsx'
@@ -186,6 +187,9 @@ const L1Home = () => {
               </button>
             </div>
           )}
+
+          {/* 실명을 받기 전에 가입한 사람에게 — 적을 때까지 보입니다 */}
+          <RealNameAsk />
 
           {/* 아직 홈 화면에 추가하지 않은 휴대폰에만 — 추가하는 방법을 알려 줍니다 */}
           <AddToHome banner />

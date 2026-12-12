@@ -1,33 +1,36 @@
 import { Routes, Route, Navigate, useParams } from 'react-router-dom'
-import { useEffect } from 'react'
-import { AuthProvider } from './old/contexts/AuthContext.tsx'
-import { DataProvider } from './old/contexts/DataContext.tsx'
-import { AnalyticsProvider } from './old/analytics/index.ts'
-import Layout from './old/components/Layout.tsx'
-import BandyLayout from './old/components/BandyLayout.tsx'
-import ProtectedRoute from './old/components/ProtectedRoute.tsx'
-import AdminProtectedRoute from './old/components/AdminProtectedRoute.tsx'
-import ManageProtectedRoute from './old/components/ManageProtectedRoute.tsx'
+import { Suspense, lazy, useEffect } from 'react'
 import ErrorBoundary from './old/components/ErrorBoundary.tsx'
-import Login from './old/pages/Login.tsx'
-import AdminLogin from './old/pages/AdminLogin.tsx'
-import Admin from './old/pages/Admin.tsx'
-import Dashboard from './old/pages/Dashboard.tsx'
-import Performances from './old/pages/Performances.tsx'
-import Events from './old/pages/Events.tsx'
-import Chat from './old/pages/Chat.tsx'
-import Guestbook from './old/pages/Guestbook.tsx'
-import Products from './old/pages/Products.tsx'
-import Onsite from './old/pages/Onsite.tsx'
-import Landing from './old/pages/Landing.tsx'
-import Explore from './old/pages/Explore.tsx'
-import ClubProfile from './old/pages/ClubProfile.tsx'
-import EventDetail from './old/pages/EventDetail.tsx'
-import MyBandy from './old/pages/MyBandy.tsx'
-import ClubConsole from './old/pages/ClubConsole.tsx'
-import NfcCard from './old/pages/NfcCard.tsx'
 import BrandLanding from './new/brand/BrandLanding.tsx'
 import { lightUiRoutes } from './new/lightui/routes.tsx'
+
+/*
+  옛 앱은 /old 주소를 열 때만 받아 옵니다. 새 앱을 여는 사람은 옛 앱 코드도,
+  옛 앱이 열던 Firestore 연결도 받지 않습니다 (old/OldShell.tsx).
+*/
+const OldShell = lazy(() => import('./old/OldShell.tsx'))
+const Layout = lazy(() => import('./old/components/Layout.tsx'))
+const BandyLayout = lazy(() => import('./old/components/BandyLayout.tsx'))
+const ProtectedRoute = lazy(() => import('./old/components/ProtectedRoute.tsx'))
+const AdminProtectedRoute = lazy(() => import('./old/components/AdminProtectedRoute.tsx'))
+const ManageProtectedRoute = lazy(() => import('./old/components/ManageProtectedRoute.tsx'))
+const Login = lazy(() => import('./old/pages/Login.tsx'))
+const AdminLogin = lazy(() => import('./old/pages/AdminLogin.tsx'))
+const Admin = lazy(() => import('./old/pages/Admin.tsx'))
+const Dashboard = lazy(() => import('./old/pages/Dashboard.tsx'))
+const Performances = lazy(() => import('./old/pages/Performances.tsx'))
+const Events = lazy(() => import('./old/pages/Events.tsx'))
+const Chat = lazy(() => import('./old/pages/Chat.tsx'))
+const Guestbook = lazy(() => import('./old/pages/Guestbook.tsx'))
+const Products = lazy(() => import('./old/pages/Products.tsx'))
+const Onsite = lazy(() => import('./old/pages/Onsite.tsx'))
+const Landing = lazy(() => import('./old/pages/Landing.tsx'))
+const Explore = lazy(() => import('./old/pages/Explore.tsx'))
+const ClubProfile = lazy(() => import('./old/pages/ClubProfile.tsx'))
+const EventDetail = lazy(() => import('./old/pages/EventDetail.tsx'))
+const MyBandy = lazy(() => import('./old/pages/MyBandy.tsx'))
+const ClubConsole = lazy(() => import('./old/pages/ClubConsole.tsx'))
+const NfcCard = lazy(() => import('./old/pages/NfcCard.tsx'))
 
 function useAppHeight() {
   useEffect(() => {
@@ -128,6 +131,7 @@ function AppRoutes() {
           {/* 종이에 찍어 둔 QR·링크가 아직 /t/... 를 가리킵니다 */}
           <Route path="/t/:token" element={<LegacyTicketRedirect />} />
 
+          <Route element={<OldShell />}>
           <Route path="/old/t/:token" element={
             <Layout>
               <Dashboard />
@@ -155,6 +159,7 @@ function AppRoutes() {
           <Route path="/old/club-console" element={<BandyLayout><ClubConsole /></BandyLayout>} />
           {/* NFC 태그 · QR · 링크 공유가 모두 이 경로로 들어옵니다 */}
           <Route path="/old/card/:shareCode" element={<BandyLayout><NfcCard /></BandyLayout>} />
+          </Route>
 
           {/* ── 라이트 UI (Figma `앱 · 라이트 UI` 페이지) ──────────────
               기존 2025 공연 화면과 섞이지 않도록 전부 /ui 아래에 둡니다. */}
@@ -165,6 +170,7 @@ function AppRoutes() {
           <Route path="/brand" element={<BrandLanding />} />
 
           {/* 예전 앱의 첫 화면 — /old 아래로 내렸습니다 */}
+          <Route element={<OldShell />}>
           <Route path="/old" element={<Landing />} />
           <Route path="/old/intro" element={<Landing />} />
           <Route
@@ -275,6 +281,7 @@ function AppRoutes() {
             path="/old/onsite"
             element={<Onsite />}
           />
+          </Route>
           <Route path="*" element={<Navigate to="/brand" replace />} />
         </Routes>
   )
@@ -284,13 +291,10 @@ function App() {
   useAppHeight()
   return (
     <ErrorBoundary>
-      <AuthProvider>
-        <DataProvider>
-          <AnalyticsProvider>
-            <AppRoutes />
-          </AnalyticsProvider>
-        </DataProvider>
-      </AuthProvider>
+      {/* 옛 앱을 받아 오는 동안 — 새 앱 화면은 이걸 거치지 않습니다 */}
+      <Suspense fallback={null}>
+        <AppRoutes />
+      </Suspense>
     </ErrorBoundary>
   )
 }

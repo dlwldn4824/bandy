@@ -45,14 +45,20 @@ const S1dClubSent = () => {
           <div className="s1d">
             <span className={`s1d__badge${ok ? '' : ' s1d__badge--off'}`}>
               {/* 초대 링크로 온 사람은 누가 받아 준 것이 아닙니다 */}
-              {ok ? (req.code ? '초대로 들어왔어요' : '받아 줬어요') : '거절됐어요'}
+              {ok
+                ? req.already
+                  ? '이미 부원입니다'
+                  : req.code
+                    ? '초대로 들어왔어요'
+                    : '받아 줬어요'
+                : '거절됐어요'}
             </span>
             <h1 className="s1d__title">
               <b>{req.clubName}</b>
               {ok ? (
                 <>
                   <br />
-                  부원이 되었습니다
+                  {req.already ? '부원입니다' : '부원이 되었습니다'}
                 </>
               ) : (
                 <>
@@ -65,7 +71,9 @@ const S1dClubSent = () => {
             </h1>
             <p className="s1d__lead">
               {ok
-                ? '동아리 탭에 우리 동아리가 표시되고, 공연 소식이 알림으로 전달됩니다.'
+                ? req.already
+                  ? '이미 들어 있는 동아리라 새로 신청하지 않았습니다. 동아리 탭에서 바로 볼 수 있습니다.'
+                  : '동아리 탭에 우리 동아리가 표시되고, 공연 소식이 알림으로 전달됩니다.'
                 : req.reason ||
                   '까닭은 안 적혀 있어요. 동아리 운영진에게 물어보거나 다시 신청해 주세요.'}
             </p>

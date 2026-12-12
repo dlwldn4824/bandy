@@ -1,0 +1,3 @@
+/* 실명 묻기 — 홈 맨 위 한 줄 카드 안에 입력 칸 */
+.rna { align-items: flex-end; }
+.rna__input { margin-top: 8px; height: 42px; font-size: 14px; background: var(--lui-bg); }

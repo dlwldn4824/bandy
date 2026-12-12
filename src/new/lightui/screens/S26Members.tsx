@@ -93,7 +93,7 @@ const S26Members = () => {
           <>
             {m.name}
             {/* 닉네임만으로는 누가 누군지 헷갈립니다 */}
-            {m.realName && m.realName !== m.name && <span className="s26__real">{m.realName}</span>}
+            {m.realName && <span className="s26__real">{m.realName}</span>}
             {m.me && <span className="s26__me">나</span>}
           </>
         }

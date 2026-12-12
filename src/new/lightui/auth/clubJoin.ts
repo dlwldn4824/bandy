@@ -52,6 +52,8 @@ export interface ClubJoinRequest {
   reason?: string
   /** 서버에 쌓인 신청인지 — 아니면 이 기기에만 있는 것입니다 */
   server?: boolean
+  /** 신청하려고 보니 이미 부원이었습니다 — 새로 든 것이 아닙니다 */
+  already?: boolean
 }
 
 const listeners = new Set<() => void>()
@@ -149,7 +151,7 @@ export async function hydrateClubJoin() {
 /* ─────────────────────── 신청 보내기 ─────────────────────── */
 
 /** 보낸 결과 — 부원 코드가 맞으면 그 자리에서 부원(`joined`), 아니면 신청(`sent`) */
-export type JoinSent = 'joined' | 'sent'
+export type JoinSent = 'joined' | 'sent' | 'already'
 
 export function rememberClubJoin(req: {
   kind: JoinKind
@@ -192,11 +194,15 @@ export function rememberClubJoin(req: {
       })
 
       // 이미 부원이면 신청이 아니라 소속입니다 — 두 번 들어갈 일은 없습니다
+      /*
+        전에는 여기서 신청을 지우기만 해서, 이미 부원인 사람이 초대 링크를 열면
+        다음 화면이 「신청한 내역이 없습니다」 였습니다. 부원이라고 알려 줍니다.
+      */
       if (data.alreadyMember && data.membership) {
-        current = null
+        current = { ...current!, state: 'approved', already: true }
         save()
         setMembership(data.membership)
-        return 'joined'
+        return 'already'
       }
       // 서버가 정한 id·코드를 따릅니다 — 받는 쪽은 이 id 로 맞춰 봅니다
       if (data.request) {
