@@ -87,3 +87,11 @@
   display: block; margin: 10px auto 0;
   font-size: 11.5px; font-weight: 600; color: var(--lui-sub); padding: 4px;
 }
+
+/* 공지를 못 올렸을 때 — 왜 안 됐는지 */
+.s19__err {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--lui-point);
+}

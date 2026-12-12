@@ -123,3 +123,7 @@
   display: flex; flex-direction: column; gap: 12px;
   width: 100%; padding: 16px; text-align: left;
 }
+
+/* 보여 줄 사람 목록이 없을 때 — 왜 없는지 말하고 할 일을 둡니다 */
+.p4__nolist { padding: 18px 16px; display: flex; flex-direction: column; gap: 12px; }
+.p4__none { font-size: 12.5px; line-height: 1.75; color: var(--lui-sub); word-break: keep-all; }

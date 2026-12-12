@@ -1,0 +1,40 @@
+.vphone { padding: 0 0 8px; }
+.vphone__why {
+  margin: 0 0 18px;
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: var(--lui-ink-3, #8a8f98);
+}
+.vphone__gap { height: 12px; }
+.vphone__note {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--lui-ink-3, #8a8f98);
+}
+.vphone__err {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--lui-red, #e4483d);
+}
+.vphone__again {
+  display: block;
+  width: 100%;
+  margin: 14px 0 0;
+  padding: 10px;
+  border: 0;
+  background: none;
+  font-size: 13.5px;
+  color: var(--lui-ink-3, #8a8f98);
+  cursor: pointer;
+}
+
+/* 왜 이름을 안 묻는지 — 버튼 아래, 작게 */
+.vphone__small {
+  margin: 14px 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--lui-ink-40, #9b9b9b);
+  text-align: center;
+}

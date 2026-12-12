@@ -126,6 +126,15 @@ export const P = {
   liveTap: (id: string) => `/ui/live/${id}/tap`,               // P5
   liveGuestbook: (id: string) => `/ui/live/${id}/guestbook`,   // P6
 
+  /**
+   * 사람끼리 주고받는 명함 — 공연장에서 처음 만난 사람과.
+   *
+   * 코드 하나로 돕니다. QR 로 찍든 휴대폰을 맞대든 링크를 받든 받는 쪽은
+   * 같은 자리로 옵니다 (`people/cards.ts`).
+   */
+  card: '/ui/card',                                     // P7 내 명함
+  cardOf: (code: string) => `/ui/card/${code}`,        // P8 받은 명함
+
   // 연결
   connections: '/ui/connections',                       // C1
   connection: (id: string) => `/ui/connections/${id}`, // C2

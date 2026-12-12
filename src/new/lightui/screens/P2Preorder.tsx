@@ -10,11 +10,27 @@ import SummaryBox from '../components/SummaryBox.tsx'
 import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
 import { preorder as pre } from '../../mocks/bandyLight.ts'
+import { DEMO } from '../demo.ts'
 import './P2Preorder.css'
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
 
-/** P2 사전 구매 (굿즈·음료) — Figma 294:2 */
+/**
+ * P2 사전 구매 (굿즈·음료) — Figma 294:2
+ *
+ * **아무것도 사지지 않았습니다.** 음료와 굿즈를 담고 「12,000원 추가하기」 를
+ * 누르면 공연 화면으로 돌아갈 뿐, 주문은 어디에도 가지 않았습니다. 동아리
+ * 쪽에도 안 닿고 돈도 안 걸립니다.
+ *
+ * 서버에 음료 주문이 있기는 합니다(`drinkOrdersApi.js`). 그런데 그건 2025년
+ * 그 공연 전용입니다 — 맥주와 모히또 두 가지가 칸 이름으로 박혀 있고, 값도
+ * 3,500원이 코드에 적혀 있습니다. 공연마다 무엇을 파는지 **동아리가 적는
+ * 길이 먼저 있어야** 하는데 그 화면이 없습니다. 없는 것을 있는 척하는 대신
+ * 아직 안 연다고 말합니다.
+ *
+ * 적어 둔 메뉴는 데모에서만 섭니다 — 무엇을 만들려는 화면인지는 보여야
+ * 하니까요. 데모에서도 「담기」 까지이고 결제로는 가지 않습니다.
+ */
 const P2Preorder = () => {
   const navigate = useNavigate()
   /*
@@ -64,6 +80,18 @@ const P2Preorder = () => {
       <div className="lui-body">
         <div className="p2">
           <div className="p2__gap-14" />
+          {!DEMO && (
+            <>
+              <div className="lui-card p2-closed">
+                <p className="p2-closed__title">선주문은 아직 받지 않아요</p>
+                <p className="p2-closed__body">
+                  무엇을 파는지는 동아리가 공연마다 적어야 하는데, 그 자리가 아직 없습니다. 음료와
+                  굿즈는 공연 당일 현장에서 살 수 있어요.
+                </p>
+              </div>
+              <div className="p2__gap-14" />
+            </>
+          )}
           <p className="p2__lead">{pre.lead}</p>
 
           <div className="p2__gap-14" />
@@ -156,8 +184,15 @@ const P2Preorder = () => {
       </div>
 
       <div className="lui-bottombar">
-        <Button block disabled={total === 0} onClick={() => navigate(P.live(showId))}>
-          {total > 0 ? `${won(total)} 추가하기` : '담은 것이 없어요'}
+        {/* 「추가하기」 가 아무 데도 더하지 않았습니다. 담은 것이 어디로
+            가는지 말하고, 갈 데가 없으면 없다고 합니다. */}
+        <p className="p2__truth">
+          {total > 0
+            ? `${won(total)} — 담은 것은 이 화면에만 있습니다. 공연 당일 현장에서 주문해 주세요.`
+            : '선주문은 아직 받지 않습니다. 공연 당일 현장에서 주문해 주세요.'}
+        </p>
+        <Button block variant="ghost" onClick={() => navigate(P.live(showId))}>
+          공연 화면으로
         </Button>
       </div>
     </Phone>

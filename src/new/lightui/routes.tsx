@@ -57,6 +57,8 @@ import P3Entered from './screens/P3Entered.tsx'
 import P4People from './screens/P4People.tsx'
 import P5Tap from './screens/P5Tap.tsx'
 import P6Guestbook from './screens/P6Guestbook.tsx'
+import P7Card from './screens/P7Card.tsx'
+import P8Met from './screens/P8Met.tsx'
 
 /**
  * 라이트 UI 라우트 — 기존 2025 공연 앱과 섞이지 않게 전부 /ui 아래에 둡니다.
@@ -198,5 +200,8 @@ export const lightUiRoutes = [
   <Route key="ui-live-people" path="/ui/live/:showId/people" element={<P4People />} />,
   <Route key="ui-live-tap" path="/ui/live/:showId/tap" element={<P5Tap />} />,
   <Route key="ui-live-guestbook" path="/ui/live/:showId/guestbook" element={<P6Guestbook />} />,
+  // 명함 — 공연 밖에서도 엽니다. `?show=` 가 붙으면 어느 공연에서 만났는지 같이 남습니다
+  <Route key="ui-card" path="/ui/card" element={<P7Card />} />,
+  <Route key="ui-card-of" path="/ui/card/:code" element={<P8Met />} />,
   <Route key="ui-connection" path="/ui/connections/:relationId" element={<C2Relation />} />,
 ]
