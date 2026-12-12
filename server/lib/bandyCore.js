@@ -6,6 +6,7 @@
  */
 
 import crypto from 'crypto'
+import { runPlanOrNull } from './runPlan.js'
 
 export const CLUBS_COLLECTION = 'clubs'
 /**
@@ -260,6 +261,8 @@ export function serializeClubEvent(id, data = {}) {
     hubPath: data.hubPath || '',
     status: data.status === 'closed' ? 'closed' : 'upcoming',
     stage: normalizeStage(data.stage),
+    /** 공연 당일 타임라인의 재료 — 서는 팀과 조건. 안 짰으면 `null` */
+    runPlan: runPlanOrNull(data.runPlan),
     createdAt: toMillis(data.createdAt),
     updatedAt: toMillis(data.updatedAt),
   }

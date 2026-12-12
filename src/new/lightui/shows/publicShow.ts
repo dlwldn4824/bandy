@@ -1,3 +1,4 @@
+import type { RunPlan } from './runPlan.ts'
 import { useEffect, useState } from 'react'
 import { callEvents } from '../auth/bandyApi.ts'
 import { putBankAccount, type BankAccount } from '../pay/bankAccount.ts'
@@ -32,6 +33,7 @@ interface ServerEvent {
   capacity?: number
   seatsLeft?: number | null
   stage?: string
+  runPlan?: RunPlan | null
 }
 
 /**
@@ -66,6 +68,8 @@ export interface ShowSale {
   venueLat: number | null
   venueLng: number | null
   doorsAt: string
+  /** 공연 당일 타임라인의 재료. 운영진이 아직 안 짰으면 `null` */
+  runPlan: RunPlan | null
 }
 
 function toLocalInput(ms: number): string {
@@ -118,6 +122,7 @@ export function usePublicShow(showId: string): ShowLoad {
                   venueLat: typeof data.event.venueLat === 'number' ? data.event.venueLat : null,
                   venueLng: typeof data.event.venueLng === 'number' ? data.event.venueLng : null,
                   doorsAt: data.event.doorsAt || '',
+                  runPlan: data.event.runPlan ?? null,
                 },
                 /** 돈을 보낼 곳 — 없으면 `null`. 지어내지 않습니다 */
                 bank: data.club?.bank ?? null,

@@ -438,6 +438,42 @@ console.log('\n── 12.5 공연장 좌표 ──')
   await callEv(tokenA, 'club-delete-event', { clubId, eventId: pinId })
 }
 
+console.log('\n── 12.6 공연 당일 타임라인의 재료 ──')
+/**
+ * 공연 당일 화면은 적어 둔 견본 라인업으로 계산하고 있었습니다. 어느
+ * 공연을 열어도 같은 네 팀이 섰습니다. 서는 팀과 조건을 공연에 남깁니다.
+ */
+{
+  const says = (ok, good, bad) => { if (!ok) fails++; console.log(`${ok ? '✓' : '✗'} ${ok ? good : bad}`) }
+  const base = { clubId, title: '타임라인 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장' }
+  const runId = (await callEv(tokenA, 'club-upsert-event', base)).data.event.id
+  const options = { startAt: '18:30', minutesPerSong: 5, talkMinutes: 5, changeMinutes: 10, rehearsalMinutes: 20, doorsBefore: 30, breakEvery: 2, breakMinutes: 10, bufferPerTeam: 3 }
+  const plan = { teams: [{ name: '테스트동아리', songs: 4, ours: true }, { name: '  ', songs: 3 }, { name: '옆 동아리', songs: 3 }], options }
+
+  const fresh = await callEv(tokenA, 'get', { eventId: runId })
+  says(fresh.data.event?.runPlan === null, '안 짠 공연은 runPlan 이 null', '안 짠 공연에 타임라인이 있습니다: ' + JSON.stringify(fresh.data.event?.runPlan))
+
+  const kept = check('운영진이 타임라인 재료를 남김', await callEv(tokenA, 'club-set-run-plan', { clubId, eventId: runId, plan }), 200)
+  says(kept.data.event?.runPlan?.teams?.length === 2, '이름이 빈 팀은 버림', '빈 팀이 남았습니다: ' + JSON.stringify(kept.data.event?.runPlan?.teams))
+  says(kept.data.event?.runPlan?.teams?.[0]?.ours === true && kept.data.event?.runPlan?.teams?.[1]?.ours === false, '우리 팀 표시가 남음', '우리 팀 표시가 틀렸습니다')
+  says(kept.data.event?.runPlan?.options?.startAt === '18:30', '시작 시각이 남음', '시작 시각이 틀렸습니다')
+
+  check('부원은 못 고침', await callEv(tokenC, 'club-set-run-plan', { clubId, eventId: runId, plan }), 403)
+  check('다른 동아리 운영진은 못 고침', await callEv(tokenD, 'club-set-run-plan', { clubId: otherClub, eventId: runId, plan }), 403)
+  // 쪽지가 없으면 운영진인지 볼 사람이 없습니다 — 다른 운영진 동작과 같이 403 입니다
+  check('쪽지 없이는 못 고침', await callEv(null, 'club-set-run-plan', { clubId, eventId: runId, plan }), 403)
+  check('팀이 13팀이면 거부', await callEv(tokenA, 'club-set-run-plan', { clubId, eventId: runId, plan: { teams: Array.from({ length: 13 }, (_, i) => ({ name: `팀${i}`, songs: 3 })), options } }), 400)
+  check('시작 시각이 글자가 아니면 거부', await callEv(tokenA, 'club-set-run-plan', { clubId, eventId: runId, plan: { teams: plan.teams, options: { ...options, startAt: '25:00' } } }), 400)
+  check('곡 수가 숫자가 아니면 거부', await callEv(tokenA, 'club-set-run-plan', { clubId, eventId: runId, plan: { teams: [{ name: '팀', songs: '많이' }], options } }), 400)
+
+  // 공연 정보를 고쳐도 타임라인은 남아야 합니다 — 고치는 화면은 이 값을 모릅니다
+  await callEv(tokenA, 'club-upsert-event', { ...base, eventId: runId, title: '타임라인 시험 (고침)' })
+  const after = await callEv(tokenA, 'get', { eventId: runId })
+  says(after.data.event?.title === '타임라인 시험 (고침)' && after.data.event?.runPlan?.teams?.length === 2, '공연을 고쳐도 타임라인이 남음', '공연을 고치니 타임라인이 사라졌습니다: ' + JSON.stringify(after.data.event?.runPlan))
+
+  await callEv(tokenA, 'club-delete-event', { clubId, eventId: runId })
+}
+
 console.log('\n── 13. 단계와 입금 ──')
 /**
  * 전에는 둘 다 폰 안에 있었습니다. 그래서 「마감」 을 눌러도 예매가

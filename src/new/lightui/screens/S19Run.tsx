@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
@@ -12,6 +12,9 @@ import { buildTimeline, DEFAULT_OPTIONS, type TimelineOptions } from '../timelin
 import { useShowNotices, sinceText } from '../shows/notices.ts'
 import { getMembership } from '../auth/membership.ts'
 import { DEMO } from '../demo.ts'
+import { usePublicShow } from '../shows/publicShow.ts'
+import { RUN_TEAMS_MAX, runPlanFailMessage, saveRunPlan, type RunTeam } from '../shows/runPlan.ts'
+import { showWhen } from '../calendar.ts'
 import './S19Run.css'
 
 /**
@@ -24,6 +27,12 @@ import './S19Run.css'
  * 타임라인은 손으로 칸을 채우는 대신 조건을 넣으면 계산합니다. 리허설 순서,
  * 셋 체인지, 쿨링타임, 지연 허용까지 한 번에 맞물려서 손으로 짜면 꼭 하나를
  * 빠뜨립니다. 계산 근거는 아래에 그대로 적어 둡니다 (timeline.ts).
+ *
+ * **어느 공연을 열어도 견본이 떴습니다.** 제목 · 날짜 · 라인업을 전부 적어
+ * 둔 값(멜로딕 단독 공연, 네 팀)에서 읽어서, 다른 동아리의 다른 공연을
+ * 열어도 그 공연이 그려졌습니다. 조건을 바꿔도 화면을 나가면 사라졌습니다.
+ * 데모 밖에서는 주소의 공연을 서버에서 읽고, 서는 팀과 조건은 그 공연에
+ * 저장합니다 (`shows/runPlan.ts`).
  */
 
 const NUM: { key: keyof TimelineOptions; label: string; unit: string; hint?: string }[] = [
@@ -65,15 +74,106 @@ const S19Run = () => {
     real: boolean
   } | null>(null)
 
+  /*
+    데모에서는 적어 둔 공연을, 그 밖에서는 주소의 공연을 봅니다.
+    데모일 때는 서버에 묻지 않게 빈 id 를 넘깁니다.
+  */
+  const load = usePublicShow(DEMO ? '' : showId)
+  const found = load.state === 'found' ? load : null
+  const me = getMembership()
+
+  /** 서버에 남아 있는 것 — 고치다 닫으면 여기로 되돌립니다 */
+  const [saved, setSaved] = useState<{ teams: RunTeam[]; opt: TimelineOptions } | null>(null)
+  const [teams, setTeams] = useState<RunTeam[]>([])
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
+
+  const foundShow = found?.show
+  const foundPlan = found?.sale.runPlan
+  useEffect(() => {
+    if (!foundShow) return
+    /*
+      아직 안 짠 공연은 우리 팀 하나에서 시작합니다. 곡 수는 비워 둡니다 —
+      아는 사람이 적어야 하는 값이라 대신 채우지 않습니다. 시작 시각은
+      공연에 적힌 시각을 씁니다.
+    */
+    // 팀을 다 지우고 저장한 것은 안 짠 것과 같이 봅니다
+    const planned = foundPlan && foundPlan.teams.length > 0 ? foundPlan : null
+    const first = {
+      teams: planned?.teams ?? [{ name: foundShow.clubName, songs: 0, ours: true }],
+      opt: planned?.options ?? {
+        ...DEFAULT_OPTIONS,
+        startAt: foundShow.at.slice(11, 16) || DEFAULT_OPTIONS.startAt,
+      },
+    }
+    setSaved(first)
+    setTeams(first.teams)
+    setOpt(first.opt)
+  }, [foundShow, foundPlan])
+
   // 주최인지 참여인지는 라인업이 정합니다.
-  // MOCK: 참여 쪽 화면을 보려면 ?as=guest — 계정이 붙으면 지웁니다.
-  const asGuest = params.get('as') === 'guest'
-  const isHost = !asGuest && r.lineup.some((team) => team.id === r.myClubId && team.host)
+  // MOCK: 참여 쪽 화면을 보려면 ?as=guest — 데모에서만 봅니다.
+  const asGuest = DEMO && params.get('as') === 'guest'
+  const isHost = DEMO
+    ? !asGuest && r.lineup.some((team) => team.id === r.myClubId && team.host)
+    : !!foundShow && me?.role === 'manager' && me.clubId === foundShow.clubId
+  const lineup = useMemo(
+    () =>
+      DEMO
+        ? r.lineup
+        : teams
+            .filter((t) => t.name.trim())
+            .map((t, i) => ({ id: `t${i}`, name: t.name.trim(), songs: t.songs, host: t.ours })),
+    [teams],
+  )
   // 참여 쪽 화면을 볼 때는 우리 팀도 참여 팀으로 바꿔 봐야 제대로 읽힙니다
-  const myClubId = asGuest
-    ? (r.lineup.find((team) => !team.host)?.id ?? r.myClubId)
-    : r.myClubId
-  const result = useMemo(() => buildTimeline(r.lineup, opt), [opt])
+  const myClubId = DEMO
+    ? asGuest
+      ? (r.lineup.find((team) => !team.host)?.id ?? r.myClubId)
+      : r.myClubId
+    : (lineup.find((t) => t.host)?.id ?? '')
+  /** 곡 수가 다 적혀야 계산합니다 — 0곡인 팀을 세우면 지어낸 시각이 나옵니다 */
+  const ready = lineup.length > 0 && lineup.every((t) => t.songs > 0)
+  const result = useMemo(() => buildTimeline(lineup, opt), [lineup, opt])
+  const title = DEMO ? r.title : (foundShow?.title ?? '')
+  const when = DEMO
+    ? r.when
+    : foundShow
+      ? [showWhen(foundShow.at), foundShow.venue].filter(Boolean).join(' · ')
+      : ''
+
+  const setTeam = (i: number, patch: Partial<RunTeam>) =>
+    setTeams((list) => list.map((t, at) => (at === i ? { ...t, ...patch } : t)))
+
+  /** 닫기 — 저장하지 않은 것은 버리고 서버에 있는 것으로 돌아갑니다 */
+  const closeTune = () => {
+    if (!DEMO && saved) {
+      setTeams(saved.teams)
+      setOpt(saved.opt)
+    }
+    setSaveError('')
+    setTune(false)
+  }
+
+  const savePlan = async () => {
+    if (!foundShow || saving) return
+    setSaving(true)
+    setSaveError('')
+    try {
+      const kept = await saveRunPlan(foundShow.clubId, foundShow.id, {
+        teams: teams.filter((t) => t.name.trim()).map((t) => ({ ...t, name: t.name.trim() })),
+        options: opt,
+      })
+      setSaved({ teams: kept.teams, opt: kept.options })
+      setTeams(kept.teams)
+      setOpt(kept.options)
+      setTune(false)
+    } catch (error) {
+      setSaveError(runPlanFailMessage(error))
+    } finally {
+      setSaving(false)
+    }
+  }
 
   /*
     적어 둔 공지는 데모에서만 — 남의 공연 공지를 내 공연 당일에 띄우면
@@ -105,7 +205,7 @@ const S19Run = () => {
     「공지 쓰기」 를 라인업(적어 둔 값)으로 가리면 진짜 주최도 못 씁니다.
     운영진이면 보이게 하고, 그 공연의 주최인지는 서버가 봅니다.
   */
-  const canPost = isHost || getMembership()?.role === 'manager'
+  const canPost = isHost || (DEMO && me?.role === 'manager')
 
   const set = (key: keyof TimelineOptions, raw: string) => {
     const v = parseInt(raw, 10)
@@ -122,12 +222,22 @@ const S19Run = () => {
 
   return (
     <Phone>
-      <TopBar title="공연 당일" />
+      <TopBar title="공연 당일" back={P.console} />
       <div className="lui-body">
         <div className="s19">
-          <p className="s19__show">{r.title}</p>
+          {!DEMO && load.state === 'loading' && <p className="s19__empty">공연을 불러오고 있어요.</p>}
+          {!DEMO && load.state === 'missing' && (
+            <>
+              <p className="s19__show">그 공연을 찾지 못했어요</p>
+              <div className="s19__gap-6" />
+              <p className="s19__when">지워졌거나 주소가 바뀐 공연입니다.</p>
+            </>
+          )}
+          {(DEMO || found) && (
+            <>
+          <p className="s19__show">{title}</p>
           <div className="s19__gap-6" />
-          <p className="s19__when">{r.when}</p>
+          <p className="s19__when">{when}</p>
 
           <div className="s19__gap-14" />
           {/* 내가 어느 쪽인지 — 할 수 있는 일이 다릅니다 */}
@@ -139,9 +249,28 @@ const S19Run = () => {
           <div className="s19__gap-26" />
           <SectionHeader
             title="타임라인"
-            aside={isHost ? '조건 바꾸기' : `${result.callTime} 집합`}
+            aside={isHost ? (DEMO ? '조건 바꾸기' : '팀 · 조건 바꾸기') : ready ? `${result.callTime} 집합` : undefined}
             onAside={isHost ? () => setTune(true) : undefined}
           />
+          {!ready && (
+            <div className="lui-card s19__plan">
+              <p className="s19__empty">
+                {isHost
+                  ? '서는 팀과 팀마다 곡 수를 적으면 리허설부터 종료까지 시각을 계산합니다.'
+                  : '주최 동아리가 아직 타임라인을 짜지 않았어요.'}
+              </p>
+              {isHost && (
+                <>
+                  <Button block variant="ghost" onClick={() => setTune(true)}>
+                    서는 팀 적기
+                  </Button>
+                  <div className="s19__gap-14" />
+                </>
+              )}
+            </div>
+          )}
+          {ready && (
+            <>
           <div className="lui-card s19__plan">
             <div className="s19-sum">
               <span className="s19-sum__item">
@@ -187,6 +316,8 @@ const S19Run = () => {
               </p>
             ))}
           </div>
+            </>
+          )}
 
           <div className="s19__gap-26" />
           <SectionHeader
@@ -222,13 +353,64 @@ const S19Run = () => {
           </div>
 
           <div className="s19__gap-26" />
+            </>
+          )}
         </div>
       </div>
 
       {/* 조건 바꾸기 — 주최만 */}
-      <Sheet open={tune} title="타임라인 조건" onClose={() => setTune(false)}>
+      <Sheet open={tune} title={DEMO ? '타임라인 조건' : '서는 팀과 조건'} onClose={closeTune}>
+        {!DEMO && (
+          <div className="s19-teams">
+            {teams.map((team, i) => (
+              <div key={i} className="s19-teams__row">
+                <input
+                  className="lui-input s19-teams__name"
+                  placeholder="팀 이름"
+                  value={team.name}
+                  maxLength={40}
+                  onChange={(e) => setTeam(i, { name: e.target.value })}
+                />
+                <span className="s19-tune__field">
+                  <input
+                    className="lui-input s19-teams__songs"
+                    type="number"
+                    min={0}
+                    max={40}
+                    aria-label={`${team.name || '팀'} 곡 수`}
+                    value={team.songs === 0 ? '' : String(team.songs)}
+                    placeholder="0"
+                    onChange={(e) => {
+                      const v = parseInt(e.target.value, 10)
+                      setTeam(i, { songs: Number.isFinite(v) && v > 0 ? Math.min(v, 40) : 0 })
+                    }}
+                  />
+                  <span className="s19-teams__unit">곡</span>
+                </span>
+                <button
+                  type="button"
+                  className="s19-teams__del"
+                  aria-label={`${team.name || '팀'} 빼기`}
+                  onClick={() => setTeams((list) => list.filter((_, at) => at !== i))}
+                >
+                  빼기
+                </button>
+              </div>
+            ))}
+            {teams.length < RUN_TEAMS_MAX && (
+              <button
+                type="button"
+                className="s19-teams__add"
+                onClick={() => setTeams((list) => [...list, { name: '', songs: 0, ours: false }])}
+              >
+                팀 추가
+              </button>
+            )}
+            <p className="s19-teams__note">적은 순서가 공연 순서입니다.</p>
+          </div>
+        )}
         <p className="lui-menu__note">
-          라인업 {r.lineup.length}팀 기준으로 다시 계산합니다. 리허설은 공연 순서의 역순으로
+          라인업 {lineup.length}팀 기준으로 다시 계산합니다. 리허설은 공연 순서의 역순으로
           잡히고, 지연 허용은 교체 시간에 얹힙니다.
         </p>
         <div className="s19-tune">
@@ -260,10 +442,21 @@ const S19Run = () => {
             </label>
           ))}
         </div>
-        <Button block onClick={() => setTune(false)}>
-          이대로 쓰기
-        </Button>
-        <button type="button" className="s19-tune__reset" onClick={() => setOpt(DEFAULT_OPTIONS)}>
+        {saveError && <p className="s19__err">{saveError}</p>}
+        {DEMO ? (
+          <Button block onClick={() => setTune(false)}>
+            이대로 쓰기
+          </Button>
+        ) : (
+          <Button block disabled={saving} onClick={savePlan}>
+            {saving ? '저장하는 중…' : '저장하기'}
+          </Button>
+        )}
+        <button
+          type="button"
+          className="s19-tune__reset"
+          onClick={() => setOpt((o) => ({ ...DEFAULT_OPTIONS, startAt: DEMO ? DEFAULT_OPTIONS.startAt : o.startAt }))}
+        >
           기본값으로 되돌리기
         </button>
       </Sheet>
@@ -328,8 +521,8 @@ const S19Run = () => {
           관객에게 보이는 화면
         </Button>
       </div>
-      {/* 운영 화면의 집은 마이 > 운영입니다 — 들어온 길과 켜진 탭이 같아야 합니다 */}
-      <TabBar active="my" />
+      {/* 운영 화면의 집은 운영 탭입니다 — 들어온 길과 켜진 탭이 같아야 합니다 */}
+      <TabBar active="ops" />
     </Phone>
   )
 }

@@ -7,6 +7,7 @@ import { CLUB_MEMBERS_COLLECTION, memberDocId } from './clubJoinsApi.js'
 import { normalizeName, normalizePhone } from './guestNormalize.js'
 import { checkRateLimit, recordRateLimitFailure, getClientIp } from './rateLimit.js'
 import { geocodeAddress, readCoords } from './geocode.js'
+import { cleanRunPlan } from './runPlan.js'
 import { readUser, readLikes, changeLikes, LIKES_MAX } from './userRecord.js'
 import {
   CLUBS_COLLECTION,
@@ -91,6 +92,7 @@ const CLUB_ACTIONS = new Set([
   'club-delete-event',
   'club-poster-upload',
   'club-set-stage',
+  'club-set-run-plan',
   'club-confirm-paid',
   'club-mark-refunded',
 ])
@@ -902,6 +904,35 @@ async function handleClubSetStage(db, body, uid) {
 }
 
 /**
+ * 공연 당일 타임라인의 재료를 남깁니다 — 운영진만.
+ *
+ * 서는 팀과 계산 조건입니다. 공연을 고칠 때 쓰는 길(`club-upsert-event`)과
+ * 따로 둡니다. 그 길은 보낸 칸을 통째로 덮어쓰는데, 타임라인은 공연 정보를
+ * 고치는 화면이 모르는 값이라 같이 실려 다니지 않습니다.
+ */
+async function handleClubSetRunPlan(db, body, uid) {
+  const access = await requireClubAccess(db, body, uid)
+  if (access.error) return access.error
+
+  const id = normalizeText(body.eventId || body.id, 120)
+  if (!id) return { status: 400, json: { ok: false, error: 'invalid_event_id' } }
+
+  const plan = cleanRunPlan(body.plan)
+  if (!plan) return { status: 400, json: { ok: false, error: 'invalid_run_plan' } }
+
+  const ref = db.collection(CLUB_EVENTS_COLLECTION).doc(id)
+  const snap = await ref.get()
+  if (!snap.exists) return { status: 404, json: { ok: false, error: 'event_not_found' } }
+  if (snap.data()?.clubId !== access.clubId) {
+    return { status: 403, json: { ok: false, error: 'forbidden' } }
+  }
+
+  await ref.set({ runPlan: plan, updatedAt: new Date() }, { merge: true })
+  const saved = await ref.get()
+  return { status: 200, json: { ok: true, event: serializeClubEvent(saved.id, saved.data()) } }
+}
+
+/**
  * 관객이 「입금했어요」 라고 알립니다.
  *
  * 이게 확인은 아닙니다. 둘을 같은 것으로 치면, 돈이 안 들어온 자리를
@@ -1583,6 +1614,9 @@ export async function handleClubEventsRequest(req, res) {
         break
       case 'club-set-stage':
         result = await handleClubSetStage(db, body, uid)
+        break
+      case 'club-set-run-plan':
+        result = await handleClubSetRunPlan(db, body, uid)
         break
       case 'club-confirm-paid':
         result = await handleClubConfirmPaid(db, body, uid)
