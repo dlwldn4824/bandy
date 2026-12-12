@@ -61,9 +61,14 @@ export async function checkRateLimit(scope, clientIp, options = {}) {
   })
 }
 
+/**
+ * `options.count` — 한 번에 여러 건을 셉니다. 문자 여러 통을 한 번에 보낼 때
+ * 통마다 트랜잭션을 돌리지 않으려고 둡니다. 안 적으면 지금까지처럼 한 건.
+ */
 export async function recordRateLimitFailure(scope, clientIp, options = {}) {
   const maxFailures = options.maxFailures ?? 5
   const windowMs = options.windowMs ?? 15 * 60 * 1000
+  const count = Number.isInteger(options.count) && options.count > 0 ? options.count : 1
   const docId = `${scope}_${hashKey(clientIp)}`
 
   let db
@@ -89,7 +94,7 @@ export async function recordRateLimitFailure(scope, clientIp, options = {}) {
     tx.set(
       ref,
       {
-        failures: failures + 1,
+        failures: failures + count,
         windowStart: now - windowStart > windowMs ? now : windowStart,
         updatedAt: new Date(),
       },

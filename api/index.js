@@ -24,6 +24,7 @@ import { handleShowNoticesRequest } from '../server/lib/showNoticesApi.js'
 import { handleOgTicketRequest } from '../server/lib/ogTicketApi.js'
 import { handleKakaoAuthRequest } from '../server/lib/kakaoAuthApi.js'
 import { handleEmailAuthRequest } from '../server/lib/emailAuthApi.js'
+import { handleRemindCronRequest } from '../server/lib/bookingSms.js'
 
 /**
  * Hobby 플랜 함수 개수 제한 대응 — /api/* → 이 단일 함수로 rewrite
@@ -108,6 +109,9 @@ export default async function handler(req, res) {
       return handleVenueDaysRequest(req, res)
     case 'show-notices':
       return handleShowNoticesRequest(req, res)
+    // 하루 전 문자 — Vercel 크론이 하루 한 번 GET 으로 부릅니다 (vercel.json)
+    case 'cron/remind':
+      return handleRemindCronRequest(req, res)
     default:
       return res.status(404).json({ ok: false, error: 'not_found', route: segments.join('/') })
   }
