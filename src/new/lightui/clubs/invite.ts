@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { P } from '../paths.ts'
 import { callJoins, hasAuthToken, JoinApiError, NoServerError } from '../auth/bandyApi.ts'
-import type { ClubRole } from '../auth/membership.ts'
+import { refreshMembership, type ClubRole } from '../auth/membership.ts'
 
 /**
  * 부원·운영진 부르기.
@@ -27,9 +27,14 @@ export interface ManagerInvite {
   code: string
   /** 언제까지 쓸 수 있는지 */
   expiresAt: string | null
+  /**
+   * 부원 코드 — 서버의 동아리 문서에 적힌 값. 운영진에게만 옵니다.
+   * 비어 있으면 운영진이 아니거나 아직 못 읽은 것이라, 소속에 든 코드를 씁니다
+   */
+  memberCode: string
 }
 
-const NONE: ManagerInvite = { code: '', expiresAt: null }
+const NONE: ManagerInvite = { code: '', expiresAt: null, memberCode: '' }
 
 /** 동아리별로 받아 둔 운영진 코드. 서버가 참이고 이건 베껴 둔 것입니다 */
 let held: Record<string, ManagerInvite> = {}
@@ -57,7 +62,11 @@ type InviteAnswer = {
 function keep(clubId: string, data: InviteAnswer) {
   publish({
     ...held,
-    [clubId]: { code: data.managerCode ?? '', expiresAt: data.managerCodeExpiresAt ?? null },
+    [clubId]: {
+      code: data.managerCode ?? '',
+      expiresAt: data.managerCodeExpiresAt ?? null,
+      memberCode: data.code ?? '',
+    },
   })
 }
 
@@ -105,7 +114,15 @@ export function useManagerInvite(clubId: string, watch: boolean) {
   /** 보낸 코드를 못 쓰게 하고 새로 받습니다 — 엉뚱한 곳에 보냈을 때 */
   const renew = useCallback(() => ask(clubId, { renew: true }), [clubId])
 
-  return { invite, issue, renew }
+  /** 부원 코드를 새로 받습니다 — 전에 보낸 링크는 그때부터 못 씁니다 */
+  const renewMember = useCallback(async () => {
+    const r = await ask(clubId, { renewMember: true })
+    // 소속이 들고 있는 코드도 맞춥니다 — 다른 화면도 새 코드를 보여야 합니다
+    if (r === 'ok') void refreshMembership()
+    return r
+  }, [clubId])
+
+  return { invite, issue, renew, renewMember }
 }
 
 /**
@@ -124,5 +141,5 @@ export function inviteText(clubName: string, code: string, role: ClubRole) {
   if (role === 'manager') {
     return `${clubName} 운영진으로 함께해요. 밴디에서 운영진 코드 ${code} 를 넣고 신청해 주세요. 한 번만 쓸 수 있는 코드예요.`
   }
-  return `${clubName} 부원으로 함께해요. 밴디에서 참여 코드 ${code} 를 넣고 신청해 주세요.`
+  return `${clubName} 부원으로 함께해요. 아래 링크로 들어오시면 바로 부원이 됩니다. (참여 코드 ${code})`
 }

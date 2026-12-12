@@ -42,7 +42,9 @@ const InviteSheet = ({
   onClose: () => void
 }) => {
   const [role, setRole] = useState<ClubRole>(defaultRole ?? 'member')
-  const { invite, issue, renew } = useManagerInvite(clubId, open)
+  const { invite, issue, renew, renewMember } = useManagerInvite(clubId, open)
+  /** 부원 코드를 새로 받을지 묻는 중 */
+  const [asking, setAsking] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   /** 운영진 코드를 못 받은 까닭 — 코드 자리에 그대로 적습니다 */
   const [stuck, setStuck] = useState('')
@@ -66,6 +68,7 @@ const InviteSheet = ({
     const first = defaultRole ?? 'member'
     setRole(first)
     setStuck('')
+    setAsking(false)
     if (first === 'manager') void getManagerCode()
     // 열 때 한 번만 맞춥니다. role 을 보고 다시 돌면 사람이 고른 것을 되돌립니다
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -73,7 +76,8 @@ const InviteSheet = ({
 
   const asManager = role === 'manager'
   /** 지금 보여 줄 코드. 운영진 코드는 아직 못 받았으면 비어 있습니다 */
-  const shown = asManager ? invite.code : code
+  // 부원 코드는 서버가 준 값이 먼저입니다 — 새로 받았으면 소속에 든 값은 옛것입니다
+  const shown = asManager ? invite.code : invite.memberCode || code
   const link = inviteLink(shown)
   const text = inviteText(clubName, shown, role)
   const until = invite.expiresAt
@@ -83,6 +87,7 @@ const InviteSheet = ({
   const pick = (next: ClubRole) => {
     if (next === role) return
     setRole(next)
+    setAsking(false)
     if (next === 'manager' && !invite.code) void getManagerCode()
   }
 
@@ -90,7 +95,11 @@ const InviteSheet = ({
     <Sheet open={open} title="부원 부르기" onClose={onClose}>
       <p className="inv__who">
         {clubName}
-        <span className="inv__when">코드를 받은 사람이 신청하면 「들어온 신청」 에 표시됩니다</span>
+        <span className="inv__when">
+          {asManager
+            ? '코드를 받은 사람이 신청하면 「들어온 신청」 에 표시됩니다'
+            : '링크로 들어온 사람은 바로 부원이 됩니다'}
+        </span>
       </p>
 
       {/* 받고 나서 올리는 것과, 부를 때 정해 두는 것은 다릅니다.
@@ -119,7 +128,7 @@ const InviteSheet = ({
       <p className="lui-menu__note">
         {asManager
           ? `한 사람만 쓸 수 있는 코드예요. 쓰면 사라지고${until ? `, ${until}까지 안 써도 사라져요` : ''}. 받는 것은 「들어온 신청」 에서 해요.`
-          : '계속 사용할 수 있는 코드입니다. 단톡에 올려 주세요. 신청을 수락하시면 부원이 됩니다.'}
+          : '계속 사용할 수 있는 코드입니다. 단톡에 올려 주세요. 이 링크나 코드로 들어오면 승인 없이 바로 부원이 됩니다.'}
       </p>
 
       {/* 코드가 주인공입니다 — 눌러서 복사하고, 눈으로도 불러 줄 수 있게 */}
@@ -152,6 +161,41 @@ const InviteSheet = ({
         </button>
       )}
 
+      {/* 부원 코드는 승인 없이 들여보냅니다. 엉뚱한 곳에 퍼졌으면 바꿀 수 있어야 합니다.
+          운영진에게만 보입니다 — 서버가 코드를 준 사람이 운영진입니다 */}
+      {!asManager && invite.memberCode && !asking && (
+        <button type="button" className="inv__renew" onClick={() => setAsking(true)}>
+          새 코드로 바꾸기
+        </button>
+      )}
+      {!asManager && asking && (
+        <div className="inv__ask">
+          <p>
+            새 코드로 바꾸시면 전에 올린 링크와 코드로는 들어올 수 없습니다. 단톡에 새 링크를
+            다시 올려 주세요.
+          </p>
+          <div className="inv__ask-row">
+            <button type="button" onClick={() => setAsking(false)}>
+              그대로 두기
+            </button>
+            <button
+              type="button"
+              className="inv__ask-go"
+              onClick={async () => {
+                setAsking(false)
+                const r = await renewMember()
+                say(
+                  r === 'ok'
+                    ? '새 코드로 바꿨어요. 전에 보낸 링크는 못 써요'
+                    : '코드를 바꾸지 못했어요. 잠시 뒤에 다시 눌러 주세요',
+                )
+              }}
+            >
+              바꾸기
+            </button>
+          </div>
+        </div>
+      )}
       {/* 떠 있는 말풍선은 아래 아이콘을 가립니다 — 자리를 차지하게 둡니다 */}
       {toast && <p className="inv__said">{toast}</p>}
 

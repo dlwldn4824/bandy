@@ -11,6 +11,7 @@ import { getSession } from './kakao.ts'
  * 증명됩니다. 그래서 첫 한 명만 사람이 확인하고 나머지는 그 사람이 올립니다.
  *
  *   있는 동아리  → 참여 신청 → 그 동아리 운영진이 받아 주면 부원
+ *                  (초대 링크의 부원 코드가 맞으면 받아 주기를 기다리지 않고 바로 부원)
  *   없는 동아리  → 등록하면 그 자리에서 내 동아리고 내가 운영자
  *
  * 등록에 기다리는 단계가 있었습니다. 밴디가 확인해 주기를 기다리는 건데,
@@ -147,6 +148,9 @@ export async function hydrateClubJoin() {
 
 /* ─────────────────────── 신청 보내기 ─────────────────────── */
 
+/** 보낸 결과 — 부원 코드가 맞으면 그 자리에서 부원(`joined`), 아니면 신청(`sent`) */
+export type JoinSent = 'joined' | 'sent'
+
 export function rememberClubJoin(req: {
   kind: JoinKind
   clubId?: string
@@ -167,13 +171,15 @@ export function rememberClubJoin(req: {
   }
   save()
 
-  if (!hasAuthToken()) return
+  if (!hasAuthToken()) return Promise.resolve<JoinSent>('sent')
 
-  const send = async () => {
+  const send = async (): Promise<JoinSent> => {
     try {
       const data = await callJoins<{
         request?: ServerRequest
         alreadyMember?: boolean
+        /** 부원 코드가 맞아서 승인 없이 그 자리에서 부원이 됐습니다 */
+        joined?: boolean
         membership?: Membership
       }>('create', {
         kind: req.kind,
@@ -190,19 +196,28 @@ export function rememberClubJoin(req: {
         current = null
         save()
         setMembership(data.membership)
-        return
+        return 'joined'
       }
       // 서버가 정한 id·코드를 따릅니다 — 받는 쪽은 이 id 로 맞춰 봅니다
       if (data.request) {
         current = fromServer(data.request)
         save()
       }
+      // 초대 링크로 왔으면 기다릴 것이 없습니다 — 소속이 같이 돌아옵니다
+      if (data.joined && data.membership) {
+        setMembership(data.membership)
+        // 들어 있는 동아리 목록도 다시 읽습니다 — 방금 든 곳이 거기에 있어야 합니다
+        void refreshMembership()
+        return 'joined'
+      }
+      return 'sent'
     } catch (e) {
-      if (e instanceof NoServerError) return
+      if (e instanceof NoServerError) return 'sent'
       console.warn('[clubJoin] 신청을 서버에 보내지 못했습니다', e)
+      return 'sent'
     }
   }
-  void send()
+  return send()
 }
 
 /**

@@ -273,6 +273,33 @@ export function useMembers() {
     },
 
     /**
+     * 부원을 내보냅니다 — 운영진은 여기서 못 뺍니다 (먼저 운영진에서 뺍니다).
+     *
+     * 초대 링크로 오면 승인 없이 부원이 되므로, 모르는 사람이 들어왔을 때
+     * 뺄 길이 있어야 합니다. 내보낸 사람은 같은 링크로 와도 신청으로 남습니다.
+     */
+    remove(id: string) {
+      const target = members.find((m) => m.id === id)
+      if (!target || target.role === 'manager') return false
+      if (onServer) {
+        publishServer(members.filter((m) => m.id !== id))
+        const send = async () => {
+          try {
+            await callJoins('remove-member', { clubId, userId: id })
+          } catch (e) {
+            if (!(e instanceof NoServerError)) console.warn('[members] 내보내기 실패', e)
+          }
+          await hydrateMembers(clubId)
+        }
+        void send()
+        return true
+      }
+      current = current.filter((m) => m.id !== id)
+      publish()
+      return true
+    },
+
+    /**
      * 받아 준 신청자를 부원 목록에 넣습니다 (S27 에서 부릅니다).
      * 역할은 언제나 부원입니다 — 운영진은 사람이 따로 올립니다.
      *

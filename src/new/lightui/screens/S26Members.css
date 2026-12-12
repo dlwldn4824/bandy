@@ -135,3 +135,16 @@
   background: var(--lui-field); font-size: 12.5px; font-weight: 600; color: var(--lui-sub);
 }
 .s26-title--on { border-color: var(--lui-accent); color: var(--lui-accent); background: var(--lui-box); }
+
+/* 직책 시트 맨 아래의 내보내기 — 버튼 둘과 같은 무게로 두면 잘못 누릅니다 */
+.s26__remove {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px 0;
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--lui-sub);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

@@ -121,6 +121,8 @@ const USER_ACTIONS = new Set([
   'decide',
   'members',
   'set-role',
+  // 부원 내보내기 — 운영진만, 부원만
+  'remove-member',
   // 직책(회장 · 총무 …) 적기 — 권한은 안 바뀝니다
   'set-title',
   // 폰 알림을 받을 기기 — 켜면 적고 끄면 지웁니다
@@ -227,6 +229,32 @@ function normalizeCode(value) {
 }
 
 /**
+ * 새 부원 코드 — 동아리 이름 앞 글자에 난수 여섯 글자.
+ *
+ * `joinCodeFor` 는 동아리 id 에서 뽑아서, 계산법을 아는 사람은 남의 동아리
+ * 코드를 맞힐 수 있습니다. 코드만 맞으면 승인 없이 부원이 되므로 새로 만드는
+ * 코드는 맞힐 수 없는 값이어야 합니다. 동아리 문서(`joinCode`)에 적어 두고
+ * 운영진이 언제든 새로 받습니다.
+ */
+function makeMemberCode(clubId, clubName) {
+  const head = String(clubName || clubId).replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 4) || 'BAND'
+  const chars = '23456789ACDEFGHJKLMNPQRSTUVWXYZ'
+  let tail = ''
+  for (let i = 0; i < 6; i++) tail += chars[crypto.randomInt(chars.length)]
+  return `${head}${tail}`
+}
+
+/**
+ * 이 동아리의 부원 코드 — 동아리 문서에 적힌 값이 먼저입니다.
+ *
+ * 칸이 생기기 전에 만든 동아리는 비어 있어서 예전 계산값으로 읽습니다.
+ * 단톡에 이미 올라간 링크가 그 값이라 그대로 통해야 합니다.
+ */
+function memberCodeOf(clubId, club, clubName) {
+  return normalizeCode(club?.joinCode) || normalizeCode(joinCodeFor(clubId, club?.name || clubName || clubId))
+}
+
+/**
  * 운영진 초대 코드 — **한 사람이 한 번만** 씁니다.
  *
  * 부원 코드(`joinCodeFor`)는 동아리 id 에서 뽑은 고정 값이라 단톡에 올려
@@ -311,12 +339,12 @@ function clubIdFor(school, clubName) {
   return slugify(school ? `${school}-${clubName}` : clubName, 'club')
 }
 
-function membershipOf(clubId, clubName, row) {
+function membershipOf(clubId, clubName, row, code) {
   return {
     clubId,
     clubName,
     role: row.role === 'manager' ? 'manager' : 'member',
-    code: joinCodeFor(clubId, clubName),
+    code: code || joinCodeFor(clubId, clubName),
   }
 }
 
@@ -368,7 +396,7 @@ async function handleClaim(db, body, uid) {
     if (mine) {
       return {
         status: 200,
-        json: { ok: true, alreadyMember: true, membership: membershipOf(clubId, data.name || clubName, mine) },
+        json: { ok: true, alreadyMember: true, membership: membershipOf(clubId, data.name || clubName, mine, memberCodeOf(clubId, data, clubName)) },
       }
     }
     return {
@@ -389,6 +417,7 @@ async function handleClaim(db, body, uid) {
   }
 
   const now = new Date()
+  const memberCode = makeMemberCode(clubId, clubName)
   await clubRef.set({
     name: clubName,
     university: school,
@@ -411,7 +440,7 @@ async function handleClaim(db, body, uid) {
     verifiedBy: '',
     verifiedDomain: '',
     // 부원 코드 — 받은 사람이 코드로 이 동아리를 찾습니다 (`find-code`)
-    joinCode: joinCodeFor(clubId, clubName),
+    joinCode: memberCode,
     claimedBy: uid,
     createdAt: now,
     updatedAt: now,
@@ -437,7 +466,7 @@ async function handleClaim(db, body, uid) {
     status: 200,
     json: {
       ok: true,
-      membership: { kind: 'club', clubId, clubName, role: 'manager', code: joinCodeFor(clubId, clubName) },
+      membership: { kind: 'club', clubId, clubName, role: 'manager', code: memberCode },
     },
   }
 }
@@ -455,15 +484,27 @@ async function handleCreate(db, body, uid) {
 
   const clubId = normalizeText(body.clubId, 80) || slugify(clubName, 'club')
 
+  const clubRef = db.collection(CLUBS_COLLECTION).doc(clubId)
+  const clubSnap = await clubRef.get()
+  const club = clubSnap.exists ? clubSnap.data() || {} : {}
+
   const already = await readMember(db, clubId, uid)
   if (already) {
+    const name = already.clubName || clubName
     return {
       status: 200,
-      json: { ok: true, alreadyMember: true, membership: membershipOf(clubId, already.clubName || clubName, already) },
+      json: {
+        ok: true,
+        alreadyMember: true,
+        membership: membershipOf(clubId, name, already, memberCodeOf(clubId, club, name)),
+      },
     }
   }
 
   const id = joinDocId(clubId, uid)
+  const joinRef = db.collection(CLUB_JOINS_COLLECTION).doc(id)
+  const before = await joinRef.get()
+  const prev = before.exists ? before.data() || {} : {}
 
   /*
     코드를 같이 보냈으면 어느 코드인지 봅니다.
@@ -477,19 +518,82 @@ async function handleCreate(db, body, uid) {
     없습니다.
   */
   const entered = normalizeCode(body.code)
-  const clubRef = db.collection(CLUBS_COLLECTION).doc(clubId)
-  const clubSnap = entered ? await clubRef.get() : null
-  const club = clubSnap?.exists ? clubSnap.data() || {} : {}
   const live = liveManagerInvite(club)
   let invitedRole = ''
   if (entered && live && entered === live.code) {
     invitedRole = 'manager'
     await clubRef.update({ managerInviteCode: '', managerInviteExpiresAt: 0, managerInviteUsedAt: Date.now() })
-  } else {
+  } else if (prev.state === 'pending' && prev.invitedRole === 'manager') {
     // 코드 없이 다시 보내도, 운영진 코드로 보낸 신청이 아직 기다리는 중이면 그대로 둡니다
-    const before = await db.collection(CLUB_JOINS_COLLECTION).doc(id).get()
-    const prev = before.exists ? before.data() || {} : {}
-    if (prev.state === 'pending' && prev.invitedRole === 'manager') invitedRole = 'manager'
+    invitedRole = 'manager'
+  }
+
+  /*
+    부원 코드가 맞으면 **그 자리에서 부원입니다.**
+
+    초대 링크는 운영진이 단톡에 직접 올린 것입니다. 그 링크로 온 사람을 한 명씩
+    다시 받아 주는 일은 운영진에게 같은 확인을 두 번 시킵니다. 명단 수십 명이
+    한꺼번에 들어오는 날에는 그 일이 운영진 한 사람에게 몰립니다.
+
+    전에 거절했거나 내보낸 사람은 코드가 있어도 신청으로 남깁니다. 그러지 않으면
+    내보낸 사람이 같은 링크로 곧바로 돌아옵니다.
+  */
+  const byMemberCode =
+    clubSnap.exists && Boolean(entered) && !invitedRole && entered === memberCodeOf(clubId, club, clubName)
+  const turnedAway = prev.noCode === true || prev.state === 'rejected' || prev.state === 'removed'
+  if (byMemberCode && !turnedAway) {
+    const now = Date.now()
+    const name = club.name || clubName
+    const joined = {
+      kind: 'join',
+      clubId,
+      clubName: name,
+      school: normalizeText(body.school, 60),
+      userId: uid,
+      userName: normalizeText(body.userName, 40),
+      userInitial: normalizeText(body.userInitial, 4),
+      state: 'approved',
+      reason: '',
+      code: entered,
+      invitedRole: '',
+      createdAt: now,
+      decidedAt: now,
+      // 사람이 받은 것이 아니라 코드로 들어왔다는 표시입니다
+      decidedBy: 'code',
+    }
+    const row = {
+      clubId,
+      clubName: name,
+      userId: uid,
+      name: joined.userName,
+      initial: joined.userInitial,
+      school: joined.school,
+      kind: 'club',
+      role: 'member',
+      joinedAt: now,
+    }
+    await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, uid)).set(row)
+    // 신청 문서도 남깁니다 — 운영진 화면의 「새로 들어온 부원」 이 이 문서를 읽습니다
+    await joinRef.set(joined)
+
+    const managers = (await listMembers(db, clubId).catch(() => []))
+      .filter((r) => r.role === 'manager')
+      .map((r) => r.userId)
+    await pushToUsers(db, managers, {
+      title: `${name} 새 부원`,
+      body: `${joined.userName || '새 부원'}님이 초대 링크로 들어왔습니다.`,
+      link: '/ui/console/members',
+      tag: `joined:${clubId}`,
+    })
+    return {
+      status: 200,
+      json: {
+        ok: true,
+        joined: true,
+        request: serializeJoin(id, joined),
+        membership: membershipOf(clubId, name, row, memberCodeOf(clubId, club, name)),
+      },
+    }
   }
 
   const doc = {
@@ -503,14 +607,16 @@ async function handleCreate(db, body, uid) {
     state: 'pending',
     reason: '',
     // 부원 코드로 찾아 들어왔으면 그렇다고 남깁니다 — 운영진이 「우리가 부른 사람」 인지 봅니다
-    code: entered && entered === normalizeCode(joinCodeFor(clubId, club.name || clubName)) ? entered : '',
+    code: byMemberCode ? entered : '',
+    // 거절했거나 내보낸 사람이라는 표시 — 다시 신청해도 따라갑니다
+    noCode: turnedAway,
     invitedRole,
     createdAt: Date.now(),
     decidedAt: null,
     decidedBy: '',
   }
   // 같은 동아리로 다시 신청하면 덮어씁니다 — 거절당한 뒤 다시 보내는 길입니다
-  await db.collection(CLUB_JOINS_COLLECTION).doc(id).set(doc)
+  await joinRef.set(doc)
 
   /*
     운영진의 폰으로 알립니다. 신청한 사람은 「기다리는 중」 인데 받는 사람은 앱을
@@ -533,8 +639,10 @@ async function handleMine(db, body, uid) {
     .collection(CLUB_JOINS_COLLECTION)
     .where('userId', '==', uid)
     .get()
+  // 내보내진 줄은 신청이 아닙니다 — 다시 들어올 때 코드만으로 못 들어오게 남겨 둔 표시입니다
   const rows = snap.docs
     .map((d) => serializeJoin(d.id, d.data()))
+    .filter((r) => r.state !== 'removed')
     .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
 
   const top = rows[0] || null
@@ -629,6 +737,14 @@ async function handleCancel(db, body, uid) {
   if (!snap.exists) return { status: 200, json: { ok: true } }
   // 내 신청만 거둘 수 있습니다
   if (snap.data()?.userId !== uid) return { status: 403, json: { ok: false, error: 'not_yours' } }
+  // 거절·내보내기 표시는 본인이 지울 수 없습니다. 지우면 같은 코드로 바로 돌아옵니다.
+  // 신청만 거두고 표시는 남깁니다 (`removed` 는 신청함에도 내 신청에도 안 나갑니다)
+  const mineDoc = snap.data() || {}
+  if (mineDoc.state === 'removed') return { status: 200, json: { ok: true } }
+  if (mineDoc.noCode === true || mineDoc.state === 'rejected') {
+    await ref.update({ state: 'removed', noCode: true })
+    return { status: 200, json: { ok: true } }
+  }
   await ref.delete()
   return { status: 200, json: { ok: true } }
 }
@@ -674,7 +790,7 @@ async function handleMembership(db, _body, uid) {
       clubId: row.clubId,
       clubName: row.clubName || row.clubId,
       role: row.role === 'manager' ? 'manager' : 'member',
-      code: joinCodeFor(row.clubId, row.clubName || row.clubId),
+      code: memberCodeOf(row.clubId, club, row.clubName || row.clubId),
       verified: club.verified === true,
       verifiedDomain: club.verifiedDomain || '',
     }
@@ -699,6 +815,7 @@ async function handleInbox(db, body, uid) {
     .get()
   const requests = snap.docs
     .map((d) => serializeJoin(d.id, d.data()))
+    .filter((r) => r.state !== 'removed')
     .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
   return { status: 200, json: { ok: true, requests } }
 }
@@ -731,7 +848,8 @@ async function handleDecide(db, body, uid) {
   if (denied) return denied
 
   const decidedAt = Date.now()
-  await ref.update({ state, reason, decidedAt, decidedBy: uid })
+  // 받아 주면 표시를 풉니다. 거절하면 코드로 바로 들어오지 못하게 남깁니다
+  await ref.update({ state, reason, decidedAt, decidedBy: uid, noCode: state === 'rejected' })
 
   if (state === 'approved') {
     /*
@@ -809,6 +927,55 @@ async function handleSetRole(db, body, uid) {
   }
 
   await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, userId)).update({ role })
+  return { status: 200, json: { ok: true } }
+}
+
+/**
+ * 부원 내보내기.
+ *
+ * 코드가 맞으면 승인 없이 부원이 됩니다. 그러면 모르는 사람이 들어왔을 때
+ * 뺄 길이 있어야 합니다. 전에는 본인이 나가는 길뿐이었습니다.
+ *
+ * 운영진은 여기서 못 뺍니다. 먼저 운영진에서 빼야 하고(`set-role`), 그 길이
+ * 마지막 한 명을 지킵니다. 자기 자신은 「나가기」 로 나갑니다.
+ *
+ * 신청 문서에 `removed` 를 적어 둡니다. 다음에 같은 코드로 와도 바로 부원이
+ * 되지 않고 신청으로 남습니다.
+ */
+async function handleRemoveMember(db, body, uid) {
+  const clubId = normalizeText(body.clubId, 80)
+  const userId = normalizeText(body.userId, 120)
+  if (!clubId || !userId) return { status: 400, json: { ok: false, error: 'invalid_input' } }
+
+  const denied = await requireManager(db, clubId, uid)
+  if (denied) return denied
+  if (userId === uid) return { status: 409, json: { ok: false, error: 'use_leave' } }
+
+  const target = await readMember(db, clubId, userId)
+  if (!target) return { status: 404, json: { ok: false, error: 'member_not_found' } }
+  if (target.role === 'manager') return { status: 409, json: { ok: false, error: 'is_manager' } }
+
+  await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, userId)).delete()
+  await db
+    .collection(CLUB_JOINS_COLLECTION)
+    .doc(joinDocId(clubId, userId))
+    .set({
+      kind: 'join',
+      clubId,
+      clubName: target.clubName || '',
+      school: target.school || '',
+      userId,
+      userName: target.name || '',
+      userInitial: target.initial || '',
+      state: 'removed',
+      reason: '',
+      code: '',
+      noCode: true,
+      invitedRole: '',
+      createdAt: Date.now(),
+      decidedAt: Date.now(),
+      decidedBy: uid,
+    })
   return { status: 200, json: { ok: true } }
 }
 
@@ -1700,6 +1867,7 @@ async function handleAdminVerifications(db) {
  *   { clubId, role: 'manager' } 살아 있는 운영진 코드가 없으면 하나 만듭니다
  *   { clubId, renew: true }     있던 것을 버리고 새로 만듭니다
  *   { clubId, revoke: true }    버립니다
+ *   { clubId, renewMember: true } 부원 코드를 새로 만듭니다 (전에 보낸 링크는 못 씁니다)
  */
 async function handleInvite(db, body, uid) {
   const clubId = normalizeText(body.clubId, 80)
@@ -1716,10 +1884,21 @@ async function handleInvite(db, body, uid) {
   if (!snap.exists) return { status: 404, json: { ok: false, error: 'club_not_found' } }
   const club = snap.data() || {}
 
-  // 코드는 소속이 들고 있는 값과 같아야 합니다 — 화면이 보여 주는 코드가 그것입니다
-  const code = joinCodeFor(clubId, mine.clubName || club.name || clubId)
-  // 코드가 생기기 전에 만든 동아리에는 이 칸이 없습니다. 초대 시트를 여는 김에 채웁니다
-  if (club.joinCode !== code) await clubRef.update({ joinCode: code })
+  /*
+    부원 코드는 동아리 문서에 적힌 값입니다. 칸이 생기기 전에 만든 동아리에는
+    비어 있어서, 초대 시트를 여는 김에 예전 계산값으로 채웁니다.
+
+    `renewMember` 를 보내면 새 코드로 바꿉니다. 코드가 맞으면 승인 없이 부원이
+    되므로, 엉뚱한 곳에 퍼진 코드는 죽일 수 있어야 합니다. 전에 보낸 링크는
+    그때부터 통하지 않습니다.
+  */
+  let code = memberCodeOf(clubId, club, mine.clubName || clubId)
+  if (body.renewMember === true) {
+    code = makeMemberCode(clubId, club.name || mine.clubName || clubId)
+    await clubRef.update({ joinCode: code, joinCodeRenewedAt: Date.now(), joinCodeRenewedBy: uid })
+  } else if (normalizeCode(club.joinCode) !== code) {
+    await clubRef.update({ joinCode: code })
+  }
 
   let live = liveManagerInvite(club)
   const answer = () => ({
@@ -1947,6 +2126,9 @@ export async function handleClubJoinsRequest(req, res) {
         break
       case 'set-role':
         result = await handleSetRole(db, body, uid)
+        break
+      case 'remove-member':
+        result = await handleRemoveMember(db, body, uid)
         break
       case 'push-token':
         result = await handlePushToken(db, body, uid)

@@ -34,7 +34,9 @@ import './S26Members.css'
  */
 const S26Members = () => {
   const navigate = useNavigate()
-  const { members, managers, alone, promote, demote, handOverSeat, setTitle } = useMembers()
+  const { members, managers, alone, promote, demote, remove, handOverSeat, setTitle } = useMembers()
+  /** 내보낼지 묻는 중인 부원 */
+  const [removing, setRemoving] = useState<ClubMember | null>(null)
   /** 직책을 적는 시트 — 누구 것인지와 적고 있는 글 */
   const [titling, setTitling] = useState<{ m: ClubMember; text: string } | null>(null)
   const { pending } = useJoinInbox()
@@ -295,6 +297,44 @@ const S26Members = () => {
             }}
           >
             저장
+          </Button>
+        </div>
+        {/* 부원만 내보낼 수 있습니다. 운영진은 먼저 운영진에서 빼야 합니다 */}
+        {titling && !titling.m.me && titling.m.role !== 'manager' && (
+          <button
+            type="button"
+            className="s26__remove"
+            onClick={() => {
+              setRemoving(titling.m)
+              setTitling(null)
+            }}
+          >
+            동아리에서 내보내기
+          </button>
+        )}
+      </Sheet>
+      {/* 내보내기 — 되돌리려면 다시 받아야 하니 한 번 묻습니다 */}
+      <Sheet
+        open={removing !== null}
+        title={removing ? `${removing.name} 님을 내보낼까요?` : ''}
+        onClose={() => setRemoving(null)}
+      >
+        <p className="lui-menu__note">
+          부원 명단에서 빠집니다. 이분이 초대 링크로 다시 오시면 바로 부원이 되지 않고
+          「들어온 신청」 에 표시됩니다.
+        </p>
+        <div className="s26__ask">
+          <Button variant="ghost" onClick={() => setRemoving(null)}>
+            그대로 두기
+          </Button>
+          <Button
+            variant="danger"
+            onClick={() => {
+              if (removing) remove(removing.id)
+              setRemoving(null)
+            }}
+          >
+            내보내기
           </Button>
         </div>
       </Sheet>

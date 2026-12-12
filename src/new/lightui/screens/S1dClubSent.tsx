@@ -44,7 +44,8 @@ const S1dClubSent = () => {
         <div className="lui-body">
           <div className="s1d">
             <span className={`s1d__badge${ok ? '' : ' s1d__badge--off'}`}>
-              {ok ? '받아 줬어요' : '거절됐어요'}
+              {/* 초대 링크로 온 사람은 누가 받아 준 것이 아닙니다 */}
+              {ok ? (req.code ? '초대로 들어왔어요' : '받아 줬어요') : '거절됐어요'}
             </span>
             <h1 className="s1d__title">
               <b>{req.clubName}</b>

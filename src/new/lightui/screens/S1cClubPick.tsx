@@ -154,16 +154,27 @@ const ClubPick = () => {
    */
   const needsName = !getSession()?.nickname?.trim()
 
-  const joinExisting = (club: KnownClub) => {
+  /** 부원 코드로 찾았습니다 — 누르면 승인 없이 바로 부원이 됩니다 */
+  const asInvitedMember = coded?.state === 'found' && coded.role === 'member'
+  const [joining, setJoining] = useState(false)
+
+  const joinExisting = async (club: KnownClub) => {
     if (needsName) return navigate(P.onboarding('club'))
-    rememberClubJoin({
+    if (joining) return
+    const withCode = coded?.state === 'found' && coded.club.id === club.id
+    const sending = rememberClubJoin({
       kind: 'join',
       clubId: club.id,
       clubName: club.name,
       school: club.school ?? clubPlace(club),
       // 코드로 찾아 들어왔으면 같이 보냅니다 — 운영진 코드는 서버가 여기서 한 번 쓰고 버립니다
-      ...(coded?.state === 'found' && coded.club.id === club.id ? { inviteCode: typed } : {}),
+      ...(withCode ? { inviteCode: typed } : {}),
     })
+    // 부원 코드면 서버의 답을 기다립니다. 먼저 넘어가면 「기다리는 중」 이 잠깐 비칩니다
+    if (withCode && asInvitedMember) {
+      setJoining(true)
+      await sending
+    }
     try {
       sessionStorage.removeItem(CODE_KEY)
     } catch {
@@ -208,7 +219,11 @@ const ClubPick = () => {
                 <b>{school}</b>의 동아리를 찾습니다.
               </>
             ) : invited ? (
-              '초대받은 동아리를 찾았습니다. 아래 동아리를 누르시면 참여 신청이 전달됩니다.'
+              asInvitedMember ? (
+                '초대받은 동아리를 찾았습니다. 아래 동아리를 누르시면 바로 부원이 됩니다.'
+              ) : (
+                '초대받은 동아리를 찾았습니다. 아래 동아리를 누르시면 참여 신청이 전달됩니다.'
+              )
             ) : (
               '동아리 이름이나 받은 참여 코드를 적어 주세요.'
             )}
@@ -258,7 +273,8 @@ const ClubPick = () => {
                     key={club.id}
                     type="button"
                     className="s1c-row"
-                    onClick={() => joinExisting(club)}
+                    disabled={joining}
+                    onClick={() => void joinExisting(club)}
                   >
                     <span className="s1c-row__avatar">
                       <Face initial={club.name.slice(0, 1)} src={club.logo} />
@@ -277,7 +293,15 @@ const ClubPick = () => {
                           .join(' · ')}
                       </span>
                     </span>
-                    <span className="s1c-row__go">{asManager ? '운영진으로 신청' : '부원으로 신청'}</span>
+                    <span className="s1c-row__go">
+                      {asManager
+                        ? '운영진으로 신청'
+                        : asInvitedMember
+                          ? joining
+                            ? '들어가는 중…'
+                            : '부원으로 들어가기'
+                          : '부원으로 신청'}
+                    </span>
                     <Icon name="chevron-right" size={16} className="s1c-row__chev" />
                   </button>
                 ))}

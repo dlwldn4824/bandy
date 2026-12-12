@@ -965,12 +965,26 @@ else console.log('  두 번째 사람은 그냥 신청')
 const plain = 'kakao_invite_plain'
 const tokenPlain = issueSessionToken(plain)
 const third = 'kakao_invite_third'
+const leadDevice = 'device-token-of-invite-lead-0001'
+await call(tokenLead, 'push-token', { token: leadDevice })
 for (const [who, name] of [[plain, '그냥부원'], [third, '세번째']]) {
-  await joinAs(issueSessionToken(who), name, memberCode)
-  const req = await pendingOf(who)
-  if (req?.invitedRole !== 'member' || req?.code !== memberCode) { console.log('  ✗ 부원 코드로 왔는데:', JSON.stringify({ invitedRole: req?.invitedRole, code: req?.code })); fails++ }
+  const r = await joinAs(issueSessionToken(who), name, memberCode)
+  // 코드가 맞으면 받아 주기를 기다리지 않습니다 — 답에 소속이 같이 옵니다
+  if (r.data.joined !== true || r.data.membership?.role !== 'member' || r.data.request?.state !== 'approved') { console.log('  ✗ 부원 코드로 왔는데 바로 안 들어갔습니다:', JSON.stringify(r.data)); fails++ }
+  if ((await readMemberRole(inviteClub, who)) !== 'member') { console.log('  ✗ 부원 문서가 없습니다:', who); fails++ }
+  if (await pendingOf(who)) { console.log('  ✗ 들어왔는데 신청함에 기다리는 줄이 남았습니다:', who); fails++ }
 }
-console.log('  부원 코드는 두 사람이 써도 그대로, 둘 다 부원으로')
+console.log('  부원 코드는 두 사람이 써도 그대로, 둘 다 승인 없이 부원으로')
+{
+  // 운영진 화면의 「새로 들어온 부원」 은 받은 신청 줄을 읽습니다 — 코드로 온 사람도 거기에 있어야 합니다
+  const seen = (await call(tokenLead, 'inbox', { clubId: inviteClub })).data.requests.find((r) => r.userId === plain)
+  if (seen?.state !== 'approved' || !seen?.decidedAt || seen?.code !== memberCode) { console.log('  ✗ 코드로 온 사람이 받은 줄로 안 남았습니다:', JSON.stringify(seen)); fails++ }
+  else console.log('  코드로 온 사람도 받은 줄로 남음')
+  // 운영진 기기로 알립니다
+  const told = pushed.filter((x) => x.tokens.includes(leadDevice) && x.message.body.includes('초대 링크로 들어왔습니다'))
+  if (told.length !== 2 || told[0].message.link !== '/ui/console/members') { console.log('  ✗ 운영진 기기로 간 알림이 다릅니다:', JSON.stringify(told)); fails++ }
+  else console.log('  들어올 때마다 운영진 기기로 알림')
+}
 
 // 코드 없이 다시 보내도 기다리는 운영진 신청은 그대로
 await joinAs(tokenCalled, '불려온사람')
@@ -980,7 +994,6 @@ else console.log('  다시 보내도 표시는 그대로')
 check('운영진으로 받기', await call(tokenLead, 'decide', { requestId: (await pendingOf(called)).id, state: 'approved', role: 'manager' }), 200)
 if ((await call(tokenCalled, 'membership')).data.membership?.role !== 'manager') { console.log('  ✗ 운영진으로 안 들어갔습니다'); fails++ }
 else console.log('  called 는 운영진으로 들어감')
-await call(tokenLead, 'decide', { requestId: (await pendingOf(plain)).id, state: 'approved' })
 await call(tokenLead, 'decide', { requestId: (await pendingOf(secondIn)).id, state: 'approved' })
 if ((await readMemberRole(inviteClub, secondIn)) !== 'member') { console.log('  ✗ 두 번째 사람이 운영진이 됐습니다'); fails++ }
 else console.log('  두 번째 사람은 부원')
@@ -1008,13 +1021,86 @@ if ((await pendingOf(late))?.invitedRole !== 'member') { console.log('  ✗ 지�
 else console.log('  지난 코드로 신청하면 그냥 신청')
 if ((await call(tokenLead, 'invite', { clubId: inviteClub })).data.managerCode !== '') { console.log('  ✗ 지난 코드가 살아 있는 것으로 읽힙니다'); fails++ }
 
+console.log('  ── 코드로 바로 부원 · 내보내기 · 부원 코드 바꾸기 ──')
+{
+  const says = (ok, good, bad) => { if (ok) console.log('  ' + good); else { console.log('  ✗ ' + bad); fails++ } }
+  // 틀린 코드는 그냥 신청입니다
+  const wrong = 'kakao_invite_wrong'
+  const w = await joinAs(issueSessionToken(wrong), '틀린코드', 'ZZZZ9999')
+  says(w.data.joined !== true && (await readMemberRole(inviteClub, wrong)) === null && Boolean(await pendingOf(wrong)), '틀린 코드로는 신청만 남음', '틀린 코드로 들어왔습니다')
+  // 남의 동아리 코드로는 못 들어옵니다
+  const otherCode = (await call(tokenA, 'invite', { clubId })).data.code
+  const cross = 'kakao_invite_cross'
+  const c = await joinAs(issueSessionToken(cross), '남의코드', otherCode)
+  says(c.data.joined !== true && (await readMemberRole(inviteClub, cross)) === null, '다른 동아리 코드로는 못 들어옴', '다른 동아리 코드로 들어왔습니다')
+
+  // 거절한 사람은 코드가 있어도 다시 신청으로 남습니다
+  check('틀린 코드로 온 사람을 거절', await call(tokenLead, 'decide', { requestId: (await pendingOf(wrong)).id, state: 'rejected', reason: '모르는 분입니다' }), 200)
+  const back = await joinAs(issueSessionToken(wrong), '틀린코드', memberCode)
+  says(back.data.joined !== true && (await readMemberRole(inviteClub, wrong)) === null && Boolean(await pendingOf(wrong)), '거절한 사람은 맞는 코드로 와도 신청으로 남음', '거절한 사람이 코드로 들어왔습니다')
+  // 신청을 거두고 다시 와도 마찬가지입니다
+  await call(issueSessionToken(wrong), 'cancel', { requestId: (await pendingOf(wrong)).id })
+  says(!(await pendingOf(wrong)), '거둔 신청은 신청함에서 사라짐', '거둔 신청이 남아 있습니다')
+  says((await call(issueSessionToken(wrong), 'mine')).data.request === null, '거둔 사람의 화면에도 안 남음', '거둔 신청이 본인에게 보입니다')
+  const again = await joinAs(issueSessionToken(wrong), '틀린코드', memberCode)
+  says(again.data.joined !== true && (await readMemberRole(inviteClub, wrong)) === null, '거두고 다시 와도 바로는 못 들어옴', '신청을 거둔 뒤 코드로 들어왔습니다')
+  // 운영진이 받아 주면 그때 들어옵니다
+  check('다시 온 사람을 받기', await call(tokenLead, 'decide', { requestId: (await pendingOf(wrong)).id, state: 'approved' }), 200)
+  says((await readMemberRole(inviteClub, wrong)) === 'member', '받아 주면 부원', '받았는데 부원이 아닙니다')
+
+  // 내보내기
+  check('쪽지 없이 내보내기', await call(null, 'remove-member', { clubId: inviteClub, userId: third }), 401)
+  check('부원이 부원을 내보내기', await call(tokenPlain, 'remove-member', { clubId: inviteClub, userId: third }), 403)
+  check('남의 동아리 운영진이 내보내기', await call(tokenA, 'remove-member', { clubId: inviteClub, userId: third }), 403)
+  check('운영진은 못 내보냄', await call(tokenLead, 'remove-member', { clubId: inviteClub, userId: called }), 409)
+  check('자기 자신은 못 내보냄', await call(tokenLead, 'remove-member', { clubId: inviteClub, userId: lead }), 409)
+  check('없는 사람 내보내기', await call(tokenLead, 'remove-member', { clubId: inviteClub, userId: 'kakao_nobody' }), 404)
+  check('운영진이 부원을 내보내기', await call(tokenLead, 'remove-member', { clubId: inviteClub, userId: third }), 200)
+  says((await readMemberRole(inviteClub, third)) === null, '내보낸 사람은 명단에서 빠짐', '내보냈는데 명단에 있습니다')
+  says((await call(issueSessionToken(third), 'membership')).data.memberships.every((m) => m.clubId !== inviteClub), '내보낸 사람의 소속에서도 빠짐', '소속에 남아 있습니다')
+  says(!(await call(tokenLead, 'inbox', { clubId: inviteClub })).data.requests.some((r) => r.userId === third), '내보낸 표시는 신청함에 안 나감', '내보낸 줄이 신청함에 보입니다')
+  says((await call(issueSessionToken(third), 'mine')).data.request === null, '내보낸 사람 화면에 신청으로 안 보임', '내보낸 줄이 본인에게 보입니다')
+  const ret = await joinAs(issueSessionToken(third), '세번째', memberCode)
+  says(ret.data.joined !== true && (await readMemberRole(inviteClub, third)) === null && Boolean(await pendingOf(third)), '내보낸 사람은 같은 코드로 와도 신청으로 남음', '내보낸 사람이 코드로 돌아왔습니다')
+
+  // 부원 코드 바꾸기
+  check('부원은 부원 코드를 못 바꿈', await call(tokenPlain, 'invite', { clubId: inviteClub, renewMember: true }), 403)
+  const renewed = check('운영진이 부원 코드 바꾸기', await call(tokenLead, 'invite', { clubId: inviteClub, renewMember: true }), 200).data.code
+  says(Boolean(renewed) && renewed !== memberCode && /^[A-Z]{0,4}[2-9A-Z]{6}$/.test(renewed), '새 코드는 옛 코드와 다름', `코드가 이상합니다: ${renewed}`)
+  says((await call(tokenLead, 'invite', { clubId: inviteClub })).data.code === renewed, '다시 열어도 새 코드 그대로', '다시 열었더니 코드가 바뀌었습니다')
+  says((await call(tokenPlain, 'membership')).data.memberships.find((m) => m.clubId === inviteClub)?.code === renewed, '부원의 소속에도 새 코드', '소속의 코드가 옛것입니다')
+  check('옛 코드로는 못 찾음', await call(tokenA, 'find-code', { code: memberCode }), 404)
+  check('새 코드로 찾기', await call(tokenA, 'find-code', { code: renewed }), 200)
+  const oldLink = 'kakao_invite_oldlink'
+  const o = await joinAs(issueSessionToken(oldLink), '옛링크', memberCode)
+  says(o.data.joined !== true && (await readMemberRole(inviteClub, oldLink)) === null, '옛 코드로는 바로 못 들어옴', '바꾼 뒤에도 옛 코드로 들어왔습니다')
+  const newLink = 'kakao_invite_newlink'
+  const n = await joinAs(issueSessionToken(newLink), '새링크', renewed)
+  says(n.data.joined === true && (await readMemberRole(inviteClub, newLink)) === 'member', '새 코드로는 바로 부원', '새 코드로 못 들어왔습니다')
+  // 이미 부원이면 다시 눌러도 소속만 돌아옵니다
+  const twice = await joinAs(issueSessionToken(newLink), '새링크', renewed)
+  says(twice.data.alreadyMember === true && twice.data.membership?.code === renewed, '이미 부원이면 소속을 돌려줌', '이미 부원인데 다르게 답합니다')
+}
+
 // 부원 코드 칸이 생기기 전에 만든 동아리 — 칸을 비워 옛 문서처럼 만듭니다
 await stubDb().collection('clubs').doc(inviteClub).update({ joinCode: '' })
-const legacy = check('코드 칸이 없는 옛 동아리도 찾음', await call(tokenA, 'find-code', { code: memberCode }), 200)
+// 칸이 비면 예전 계산값으로 읽습니다 — 초대 시트를 열면 그 값이 나오고 칸도 채워집니다
+const legacyCode = (await call(tokenLead, 'invite', { clubId: inviteClub })).data.code
+if (!/^[A-Z]{0,4}[2-9A-Z]{4}$/.test(legacyCode)) { console.log('  ✗ 옛 동아리의 코드가 이상합니다:', legacyCode); fails++ }
+await stubDb().collection('clubs').doc(inviteClub).update({ joinCode: '' })
+const legacy = check('코드 칸이 없는 옛 동아리도 찾음', await call(tokenA, 'find-code', { code: legacyCode }), 200)
 if (legacy.data.club?.id !== inviteClub) { console.log('  ✗ 옛 동아리를 못 찾았습니다'); fails++ }
 const filled = (await stubDb().collection('clubs').doc(inviteClub).get()).data().joinCode
-if (filled !== memberCode) { console.log('  ✗ 찾으면서 칸을 안 채웠습니다:', filled); fails++ }
+if (filled !== legacyCode) { console.log('  ✗ 찾으면서 칸을 안 채웠습니다:', filled); fails++ }
 else console.log('  찾는 김에 칸을 채움')
+{
+  // 옛 코드(계산값)로도 바로 부원이 됩니다 — 단톡에 이미 올라간 링크가 이 값입니다
+  await stubDb().collection('clubs').doc(inviteClub).update({ joinCode: '' })
+  const old = 'kakao_invite_legacy'
+  const r = await joinAs(issueSessionToken(old), '옛동아리', legacyCode)
+  if (r.data.joined !== true) { console.log('  ✗ 코드 칸이 빈 동아리에서 옛 코드로 못 들어왔습니다:', JSON.stringify(r.data)); fails++ }
+  else console.log('  코드 칸이 빈 동아리도 옛 코드로 바로 부원')
+}
 
 console.log('\n── 16. 운영진 자리 넘기기 ──')
 /**
