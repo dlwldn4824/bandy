@@ -69,6 +69,7 @@ function aloneRow(): ClubMember[] {
       id: 'me',
       initial: who?.initial ?? me.initial,
       name: who?.nickname ?? me.name,
+      ...(who?.realName ? { realName: who.realName } : {}),
       sub: '동아리를 만든 사람',
       role: 'manager',
       joined: '방금',
@@ -84,6 +85,7 @@ interface ServerMember {
   userId: string
   initial: string
   name: string
+  realName?: string
   sub: string
   role: 'manager' | 'member'
   joined: string
@@ -131,6 +133,7 @@ async function hydrateMembers(clubId: string) {
         id: m.userId || m.id,
         initial: m.initial || (m.name ? m.name.slice(0, 1) : '?'),
         name: m.name || '이름 없음',
+        ...(m.realName ? { realName: m.realName } : {}),
         sub: m.sub || (m.role === 'manager' ? '운영진' : '부원'),
         role: m.role,
         joined: m.joined || '',
@@ -227,16 +230,29 @@ export function useMembers() {
     /** 운영진이 한 명뿐이면 그 사람이 사라질 때 동아리가 잠깁니다 */
     alone: managers.length === 1,
 
-    /** 직책을 적습니다 — 비워 보내면 지워집니다. 권한은 안 바뀝니다 */
-    setTitle(id: string, title: string) {
+    /**
+     * 직책을 적습니다 — 비워 보내면 지워집니다. 권한은 안 바뀝니다.
+     * 실명을 같이 보내면 명단에 실명도 적습니다(본인이 안 적은 부원 채우기).
+     */
+    setTitle(id: string, title: string, realName?: string) {
       const next = title.trim().slice(0, 12)
+      const name = realName === undefined ? undefined : realName.trim().slice(0, 20)
       if (onServer) {
         publishServer(
-          members.map((m) => (m.id === id ? { ...m, title: next || undefined } : m)),
+          members.map((m) =>
+            m.id === id
+              ? { ...m, title: next || undefined, ...(name !== undefined ? { realName: name || undefined } : {}) }
+              : m,
+          ),
         )
         const send = async () => {
           try {
-            await callJoins('set-title', { clubId, userId: id, title: next })
+            await callJoins('set-title', {
+              clubId,
+              userId: id,
+              title: next,
+              ...(name !== undefined ? { realName: name } : {}),
+            })
           } catch (e) {
             if (!(e instanceof NoServerError)) console.warn('[members] 직책 반영 실패', e)
           }

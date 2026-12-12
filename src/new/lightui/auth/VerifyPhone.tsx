@@ -4,6 +4,7 @@ import Button from '../components/Button.tsx'
 import { callJoins } from './bandyApi.ts'
 import { getSession, pullProfile } from './kakao.ts'
 import './VerifyPhone.css'
+import { formatPhone } from '../phone.ts'
 
 /**
  * 내 전화번호 확인.
@@ -25,12 +26,7 @@ const digits = (v: string) => v.replace(/\D/g, '')
 const looksLikeMobile = (d: string) => /^01[016789]\d{7,8}$/.test(d)
 
 /** `01012345678` 을 `010-1234-5678` 로 — 적는 동안 읽기 쉽게 */
-function pretty(v: string): string {
-  const d = digits(v).slice(0, 11)
-  if (d.length < 4) return d
-  if (d.length < 8) return `${d.slice(0, 3)}-${d.slice(3)}`
-  return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`
-}
+const pretty = formatPhone
 
 const VerifyPhone = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
   const session = getSession()

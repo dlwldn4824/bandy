@@ -316,6 +316,39 @@ console.log('  ── 직책 (회장 · 총무) ──')
   else console.log('  지워짐')
 }
 
+console.log('\n── 명단의 이름은 지금의 프로필에서, 실명은 옆에 ──')
+{
+  // 들어온 뒤에 닉네임을 바꿔도 명단이 따라와야 합니다
+  check('A 가 닉네임 · 실명 저장', await call(tokenA, 'me-save', { nickname: '새닉네임', realName: '  홍길동  ' }), 200)
+  let roster = (await call(tokenA, 'members', { clubId })).data.members
+  let a = roster.find((m) => m.userId === A)
+  if (a?.name !== '새닉네임') { console.log('  ✗ 명단이 옛 닉네임을 보입니다:', a?.name); fails++ }
+  else console.log('  명단이 바꾼 닉네임을 보임')
+  if (a?.realName !== '홍길동') { console.log('  ✗ 실명이 안 보입니다:', a?.realName); fails++ }
+  else console.log('  실명이 보임 (앞뒤 빈칸은 뗌)')
+
+  // 본인이 안 적은 부원은 운영진이 명단에서 채웁니다
+  check('부원이 남의 실명 적기', await call(tokenB, 'set-title', { clubId, userId: A, title: '', realName: '김철수' }), 403)
+  check('운영진이 부원 실명 적기', await call(tokenA, 'set-title', { clubId, userId: B, title: '', realName: '김부원' }), 200)
+  roster = (await call(tokenA, 'members', { clubId })).data.members
+  const b = roster.find((m) => m.userId === B)
+  if (b?.realName !== '김부원') { console.log('  ✗ 운영진이 적은 실명이 안 보입니다:', b?.realName); fails++ }
+  else console.log('  운영진이 적은 실명이 보임')
+
+  // 직책만 고치면 적어 둔 실명은 그대로
+  check('직책만 고치기', await call(tokenA, 'set-title', { clubId, userId: B, title: '총무' }), 200)
+  roster = (await call(tokenA, 'members', { clubId })).data.members
+  if (roster.find((m) => m.userId === B)?.realName !== '김부원') { console.log('  ✗ 직책을 고쳤더니 실명이 지워졌습니다'); fails++ }
+  else console.log('  직책만 고치면 실명은 그대로')
+
+  // 본인이 프로필에 적은 실명이 먼저
+  check('B 가 실명 저장', await call(tokenB, 'me-save', { realName: '김진짜' }), 200)
+  roster = (await call(tokenA, 'members', { clubId })).data.members
+  if (roster.find((m) => m.userId === B)?.realName !== '김진짜') { console.log('  ✗ 본인이 적은 실명이 안 이깁니다'); fails++ }
+  else console.log('  본인이 적은 실명이 먼저')
+  check('직책 되돌리기', await call(tokenA, 'set-title', { clubId, userId: B, title: '' }), 200)
+}
+
 console.log('\n── 8. 이미 부원인데 또 신청 ──')
 const again = check('create(A) 다시', await call(tokenA, 'create', { kind: 'join', clubId, clubName: '테스트동아리', school: '테스트대' }), 200)
 console.log('  alreadyMember:', again.data.alreadyMember)

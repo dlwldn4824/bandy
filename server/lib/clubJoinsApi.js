@@ -353,6 +353,18 @@ async function readMember(db, clubId, userId) {
   return snap.exists ? snap.data() : null
 }
 
+/** 사람들의 프로필을 한꺼번에 — 없는 사람은 빠집니다 */
+async function readPeople(db, userIds) {
+  const ids = [...new Set(userIds.filter(Boolean))]
+  const out = new Map()
+  if (ids.length === 0) return out
+  const snaps = await Promise.all(ids.map((id) => db.collection(USERS_COLLECTION).doc(id).get()))
+  snaps.forEach((snap, i) => {
+    if (snap.exists) out.set(ids[i], snap.data() || {})
+  })
+  return out
+}
+
 async function listMembers(db, clubId) {
   const snap = await db.collection(CLUB_MEMBERS_COLLECTION).where('clubId', '==', clubId).get()
   return snap.docs.map((d) => d.data())
@@ -896,8 +908,25 @@ async function handleMembers(db, body, uid) {
   if (!mine) return { status: 403, json: { ok: false, error: 'not_member' } }
 
   const rows = await listMembers(db, clubId)
+  /*
+    이름은 지금의 프로필에서 읽습니다.
+
+    명단 줄에는 들어온 순간의 닉네임이 복사돼 있습니다. 동아리를 만들 때
+    닉네임이 비어 있었으면 그 뒤에 정해도 명단에는 계속 「이름 없음」 이었고,
+    닉네임을 바꿔도 옛 이름이 남았습니다. 실명도 여기서 붙입니다.
+  */
+  const people = await readPeople(db, rows.map((r) => r.userId))
   const members = rows
-    .map((r) => ({ ...serializeMember(r), me: r.userId === uid }))
+    .map((r) => {
+      const who = people.get(r.userId) || {}
+      return {
+        ...serializeMember(r),
+        name: String(who.nickname || '').trim() || r.name || '',
+        // 본인이 적은 실명이 먼저, 없으면 운영진이 명단에서 적어 둔 것
+        realName: String(who.realName || '').trim() || r.realName || '',
+        me: r.userId === uid,
+      }
+    })
     .sort((a, b) => (a.role === b.role ? a.name.localeCompare(b.name, 'ko') : a.role === 'manager' ? -1 : 1))
   return { status: 200, json: { ok: true, members } }
 }
@@ -1019,8 +1048,14 @@ async function handleSetTitle(db, body, uid) {
   if (!target) return { status: 404, json: { ok: false, error: 'member_not_found' } }
 
   const title = normalizeText(body.title, TITLE_MAX)
-  await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, userId)).update({ title })
-  return { status: 200, json: { ok: true, title } }
+  const patch = { title }
+  /*
+    실명 — 본인이 아직 안 적은 부원을 운영진이 명단에서 채웁니다. 이 동아리
+    명단에만 남고, 본인이 프로필에 실명을 적으면 그쪽이 먼저 보입니다.
+  */
+  if (body.realName !== undefined) patch.realName = normalizeText(body.realName, 20)
+  await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, userId)).update(patch)
+  return { status: 200, json: { ok: true, title, ...(patch.realName !== undefined ? { realName: patch.realName } : {}) } }
 }
 
 async function handleHandOverAndLeave(db, body, uid) {

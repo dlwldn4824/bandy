@@ -12,6 +12,7 @@ import { shrink, uploadFailMessage } from '../photos.ts'
 import { onboardingOptions } from '../../mocks/auth.ts'
 import { WHO, type WhoKey } from './S1bOnboarding.tsx'
 import './S14bProfile.css'
+import { formatPhone } from '../phone.ts'
 
 /**
  * 프로필 고치기.
@@ -34,6 +35,7 @@ import './S14bProfile.css'
 /** 서버에 적힌 내 줄 — 화면이 쓰는 칸만 */
 interface ServerMe {
   nickname?: string
+  realName?: string
   who?: string
   school?: string
   department?: string
@@ -43,18 +45,14 @@ interface ServerMe {
 }
 
 /** 010-1234-5678 꼴로 보여 줍니다. 저장은 숫자만 갑니다 */
-function prettyPhone(raw: string): string {
-  const d = raw.replace(/\D/g, '').slice(0, 11)
-  if (d.length < 4) return d
-  if (d.length < 8) return `${d.slice(0, 3)}-${d.slice(3)}`
-  return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`
-}
+const prettyPhone = formatPhone
 
 const S14bProfile = () => {
   const navigate = useNavigate()
   const session = getSession()
 
   const [nickname, setNickname] = useState(session?.nickname ?? '')
+  const [realName, setRealName] = useState(session?.realName ?? '')
   /*
     서버가 `who` 를 돌려주기 전까지의 값.
 
@@ -89,6 +87,7 @@ const S14bProfile = () => {
         if (!alive || !out.user) return
         const u = out.user
         if (u.nickname) setNickname(u.nickname)
+        if (u.realName) setRealName(u.realName)
         if (u.who) setWho(u.who as WhoKey)
         if (u.school !== undefined) setSchool(u.school)
         if (u.department !== undefined) setDepartment(u.department)
@@ -110,6 +109,7 @@ const S14bProfile = () => {
   const phoneDigits = phone.replace(/\D/g, '')
   const ready =
     nickname.trim().length > 0 &&
+    realName.trim().length > 0 &&
     phoneDigits.length >= 10 &&
     (!needsSchool || (school.trim() && department.trim()))
 
@@ -144,6 +144,7 @@ const S14bProfile = () => {
     saveProfile({
       ...session,
       nickname: name,
+      realName: realName.trim(),
       initial: name.slice(0, 1),
       // 학교를 안 묻는 사람(직장인·그 외)은 비웁니다. 빈 값이 맞는 답입니다.
       school: needsSchool ? school.trim() : '',
@@ -160,6 +161,7 @@ const S14bProfile = () => {
     */
     pushProfile({
       nickname: name,
+      realName: realName.trim(),
       who,
       school: needsSchool ? school.trim() : '',
       department: needsSchool ? department.trim() : '',
@@ -237,6 +239,18 @@ const S14bProfile = () => {
             placeholder="공연장에서 불릴 이름"
             maxLength={12}
           />
+
+          <div className="ob__gap-16" />
+          <span className="ob__label">실명</span>
+          <input
+            className="lui-input"
+            value={realName}
+            onChange={(e) => setRealName(e.target.value)}
+            placeholder="홍길동"
+            autoComplete="name"
+            maxLength={20}
+          />
+          <p className="ob__hint">동아리 부원 명단에서 닉네임 옆에 표시됩니다.</p>
 
           <div className="ob__gap-26" />
           <span className="ob__label">어떤 분이세요?</span>

@@ -1365,6 +1365,8 @@ export interface ClubMember {
   id: string
   initial: string
   name: string
+  /** 실명 — 닉네임 옆에 보입니다. 비어 있으면 아직 아무도 안 적은 것입니다 */
+  realName?: string
   /** 학과 · 파트 */
   sub: string
   role: 'manager' | 'member'

@@ -148,3 +148,7 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* 닉네임 옆의 실명 */
+.s26__real { margin-left: 6px; font-weight: 400; color: var(--lui-sub); }
+.s26__field { display: block; margin: 14px 0 6px; font-size: 13px; font-weight: 600; color: var(--lui-ink); }

@@ -110,6 +110,8 @@ export async function saveUser(db, uid, body) {
 
   const patch = { updatedAt: now }
   if (body.nickname !== undefined) patch.nickname = text(body.nickname, 40)
+  // 실명 — 동아리 명단에서 닉네임 옆에 보입니다. 닉네임만으로는 누가 누군지 헷갈립니다
+  if (body.realName !== undefined) patch.realName = text(body.realName, 20)
   if (body.who !== undefined) patch.who = text(body.who, 20)
   if (body.school !== undefined) patch.school = text(body.school, 60)
   if (body.department !== undefined) patch.department = text(body.department, 60)
@@ -148,6 +150,7 @@ export async function saveUser(db, uid, body) {
     const fresh = {
       id: uid,
       nickname: '',
+      realName: '',
       profileImage: '',
       profileImageOwn: false,
       who: '',

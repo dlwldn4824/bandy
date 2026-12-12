@@ -353,6 +353,7 @@ export async function completeKakaoSignIn(code: string, state?: string | null): 
     id: s.id,
     provider: 'kakao',
     nickname: s.nickname,
+    realName: s.realName ?? saved?.realName ?? '',
     school: s.school ?? saved?.school ?? '',
     department: s.department ?? saved?.department ?? '',
     onboarded: s.onboarded ?? saved?.onboarded ?? false,
@@ -388,6 +389,7 @@ export async function completeKakaoSignIn(code: string, state?: string | null): 
 
 interface ServerUser {
   nickname?: string
+  realName?: string
   who?: string
   school?: string
   department?: string
@@ -425,6 +427,7 @@ export async function pullProfile(): Promise<BandyUser | null> {
   const merged: BandyUser = {
     ...here,
     nickname: saved.nickname || here.nickname,
+    realName: saved.realName || here.realName,
     school: saved.school ?? here.school,
     department: saved.department ?? here.department,
     onboarded: saved.onboarded ?? here.onboarded,
@@ -448,6 +451,7 @@ export async function pullProfile(): Promise<BandyUser | null> {
  */
 export function pushProfile(user: {
   nickname?: string
+  realName?: string
   who?: string | null
   school?: string
   department?: string
@@ -459,6 +463,7 @@ export function pushProfile(user: {
 }) {
   const body: Record<string, unknown> = {}
   if (user.nickname !== undefined) body.nickname = user.nickname
+  if (user.realName !== undefined) body.realName = user.realName
   if (user.who !== undefined && user.who !== null) body.who = user.who
   if (user.school !== undefined) body.school = user.school
   if (user.department !== undefined) body.department = user.department

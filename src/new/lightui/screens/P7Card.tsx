@@ -22,6 +22,7 @@ import {
   useMyExchanges,
 } from '../people/cards.ts'
 import './P7Card.css'
+import { formatPhone } from '../phone.ts'
 
 /**
  * P7 내 명함 — 공연장에서 처음 만난 사람과 주고받는 자리.
@@ -124,9 +125,10 @@ const P7Card = () => {
                 className="lui-input"
                 type="tel"
                 inputMode="numeric"
-                placeholder="01012345678"
+                placeholder="010-0000-0000"
+                maxLength={13}
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => setPhone(formatPhone(e.target.value))}
               />
               <Button
                 disabled={digits.length < 10}

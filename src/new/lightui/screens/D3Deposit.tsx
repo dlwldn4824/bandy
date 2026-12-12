@@ -25,6 +25,7 @@ import glossSoft from '../assets/gloss-soft-accent.svg'
 import glossSpec from '../assets/gloss-spec-accent.svg'
 import { copyText } from '../share/share.ts'
 import './D3Deposit.css'
+import { formatPhone } from '../phone.ts'
 
 /**
  * D3 입금 안내 — Figma 185:2
@@ -420,11 +421,12 @@ const D3Deposit = () => {
           <span className="lui-field__label">연락처</span>
           <input
             className="lui-input"
-            value={who.phone}
+            type="tel"
+            value={formatPhone(who.phone)}
             onChange={(ev) => setWho({ ...who, phone: digitsOf(ev.target.value) })}
-            placeholder="숫자만"
+            placeholder="010-0000-0000"
             inputMode="numeric"
-            maxLength={11}
+            maxLength={13}
             autoComplete="tel"
           />
         </label>

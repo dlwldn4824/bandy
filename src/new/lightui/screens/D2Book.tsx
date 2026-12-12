@@ -17,6 +17,7 @@ import { usePublicShow } from '../shows/publicShow.ts'
 import { showFacts } from '../shows/showFacts.ts'
 import NotSelling from '../shows/NotSelling.tsx'
 import './D2Book.css'
+import { formatPhone } from '../phone.ts'
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
 
@@ -75,7 +76,7 @@ const D2Book = () => {
   // 로그인해 두었으면 이름과 연락처를 채워 둡니다
   const saved = getSession()
   const [name, setName] = useState(saved?.nickname ?? '')
-  const [phone, setPhone] = useState(saved?.phone ?? '')
+  const [phone, setPhone] = useState(formatPhone(saved?.phone ?? ''))
   const [depositor, setDepositor] = useState('')
   const [tried, setTried] = useState(false)
   /**
@@ -209,9 +210,11 @@ const D2Book = () => {
               <span className="lui-field__label">{booking.buyer.phoneLabel}</span>
               <input
                 className={`lui-input${tried && digits.length < 10 ? ' lui-input--bad' : ''}`}
-                inputMode="tel"
+                type="tel"
+                inputMode="numeric"
+                maxLength={13}
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => setPhone(formatPhone(e.target.value))}
                 placeholder={booking.buyer.phonePlaceholder}
                 autoComplete="tel"
               />

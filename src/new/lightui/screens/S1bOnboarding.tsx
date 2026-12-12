@@ -11,6 +11,7 @@ import { forgetSide, parseSide } from '../auth/side.ts'
 import { takeReturn } from '../auth/returnTo.ts'
 import { takePick } from '../auth/pendingPick.ts'
 import './S1bOnboarding.css'
+import { formatPhone } from '../phone.ts'
 
 /**
  * 온보딩 1스텝 — 최초 로그인 뒤 학교·학과·닉네임을 받습니다.
@@ -61,6 +62,7 @@ const DRAFT_KEY = 'bandy.lightui.onboardingDraft'
 
 interface Draft {
   nickname: string
+  realName?: string
   who: string | null
   school: string
   department: string
@@ -131,6 +133,7 @@ const S1bOnboarding = () => {
   // 약관을 보러 나갔다 돌아왔을 때 적던 것을 되살립니다
   const draft = readDraft()
   const [nickname, setNickname] = useState(draft.nickname ?? session?.nickname ?? '')
+  const [realName, setRealName] = useState(draft.realName ?? session?.realName ?? '')
   const [who, setWho] = useState<WhoKey | null>((draft.who as WhoKey | null | undefined) ?? null)
   const needsSchool = form.school && (WHO.find((w) => w.key === who)?.needsSchool ?? false)
   const [school, setSchool] = useState(draft.school ?? session?.school ?? '')
@@ -139,7 +142,7 @@ const S1bOnboarding = () => {
   // 「불쾌한 내용을 올리지 않겠다」 에 대한 동의는 이용자 글이 있는 앱이면
   // 받아야 합니다 (Apple 1.2). 약관 안에 묻어 두지 않고 따로 체크를 받습니다.
   const [email, setEmail] = useState(draft.email ?? session?.email ?? '')
-  const [phone, setPhone] = useState(draft.phone ?? session?.phone ?? '')
+  const [phone, setPhone] = useState(formatPhone(draft.phone ?? session?.phone ?? ''))
   const [agreed, setAgreed] = useState(draft.agreed ?? false)
 
   /*
@@ -153,6 +156,7 @@ const S1bOnboarding = () => {
 
   const ready =
     nickname.trim() &&
+    realName.trim() &&
     who !== null &&
     (!needsSchool || (school.trim() && department.trim())) &&
     phoneDigits.length >= 10 &&
@@ -160,14 +164,15 @@ const S1bOnboarding = () => {
 
   // 적을 때마다 적어 둡니다. 약관을 보러 나갔다 와도 그대로 남습니다.
   useEffect(() => {
-    writeDraft({ nickname, who, school, department, email, phone, agreed })
-  }, [nickname, who, school, department, email, phone, agreed])
+    writeDraft({ nickname, realName, who, school, department, email, phone, agreed })
+  }, [nickname, realName, who, school, department, email, phone, agreed])
 
   const submit = () => {
     if (!ready || !session) return navigate(P.home)
     saveProfile({
       ...session,
       nickname: nickname.trim(),
+      realName: realName.trim(),
       // 학교를 안 묻는 사람(직장인·그 외)은 비워 둡니다. 빈 값이
       // 맞는 답이라 적어 두고, 끝냈다는 것은 onboarded 로 따로 남깁니다.
       school: needsSchool ? school : '',
@@ -185,6 +190,7 @@ const S1bOnboarding = () => {
     */
     pushProfile({
       nickname: nickname.trim(),
+      realName: realName.trim(),
       who: who,
       school: needsSchool ? school : '',
       department: needsSchool ? department : '',
@@ -234,6 +240,18 @@ const S1bOnboarding = () => {
             placeholder="공연장에서 불릴 이름"
             maxLength={12}
           />
+
+          <div className="ob__gap-16" />
+          <span className="ob__label">실명</span>
+          <input
+            className="lui-input"
+            value={realName}
+            onChange={(e) => setRealName(e.target.value)}
+            placeholder="홍길동"
+            autoComplete="name"
+            maxLength={20}
+          />
+          <p className="ob__hint">동아리 부원 명단에서 닉네임 옆에 표시됩니다.</p>
 
           <div className="ob__gap-26" />
           <span className="ob__label">어떤 분이세요?</span>
@@ -306,8 +324,8 @@ const S1bOnboarding = () => {
             inputMode="numeric"
             autoComplete="tel"
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="휴대폰 번호"
+            onChange={(e) => setPhone(formatPhone(e.target.value))}
+            placeholder="010-0000-0000"
             maxLength={13}
           />
           <p className="ob__hint">공연이 미뤄지거나 취소될 때 알려 드릴 번호예요. 예매 확인도 이 번호로 해요.</p>

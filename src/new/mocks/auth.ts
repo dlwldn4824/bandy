@@ -10,6 +10,8 @@ export interface BandyUser {
   /** 카카오 말고 이메일로도 들어옵니다 — 애플 가이드라인 4.8 과 심사자 로그인 때문 */
   provider: 'kakao' | 'email'
   nickname: string
+  /** 실명 — 동아리 명단에서 닉네임 옆에 보입니다 */
+  realName?: string
   /** 이메일로 가입했거나, 마이에서 적어 확인한 주소 */
   email?: string
   /** 메일 주소를 확인한 때. 적어 두기만 하고 확인 안 한 주소와 구분합니다 */

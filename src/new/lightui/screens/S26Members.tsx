@@ -38,7 +38,9 @@ const S26Members = () => {
   /** 내보낼지 묻는 중인 부원 */
   const [removing, setRemoving] = useState<ClubMember | null>(null)
   /** 직책을 적는 시트 — 누구 것인지와 적고 있는 글 */
-  const [titling, setTitling] = useState<{ m: ClubMember; text: string } | null>(null)
+  const [titling, setTitling] = useState<{ m: ClubMember; text: string; realName: string } | null>(
+    null,
+  )
   const { pending } = useJoinInbox()
   const { membership, setMembership } = useMembership()
   /** 확인 시트에 올려 둔 사람. 올릴 건지 내릴 건지도 같이 */
@@ -90,13 +92,18 @@ const S26Members = () => {
         title={
           <>
             {m.name}
+            {/* 닉네임만으로는 누가 누군지 헷갈립니다 */}
+            {m.realName && m.realName !== m.name && <span className="s26__real">{m.realName}</span>}
             {m.me && <span className="s26__me">나</span>}
           </>
         }
         sub={`${m.title ? `${m.title} · ` : ''}${m.sub} · ${m.joined}`}
         // 이름 쪽을 누르면 직책을 적습니다 (운영진만)
         {...(club
-          ? { onClick: () => setTitling({ m, text: m.title ?? '' }), slotInteractive: true }
+          ? {
+              onClick: () => setTitling({ m, text: m.title ?? '', realName: m.realName ?? '' }),
+              slotInteractive: true,
+            }
           : {})}
         slot={
           blocked ? (
@@ -258,9 +265,23 @@ const S26Members = () => {
       {/* 직책 — 권한과는 따로, 명단에 같이 표시되는 말 */}
       <Sheet
         open={titling !== null}
-        title={titling ? `${titling.m.name} 님의 직책` : ''}
+        title={titling ? `${titling.m.name} 님` : ''}
         onClose={() => setTitling(null)}
       >
+        <span className="s26__field">실명</span>
+        <input
+          className="lui-input"
+          value={titling?.realName ?? ''}
+          onChange={(e) =>
+            setTitling((now) => (now ? { ...now, realName: e.target.value.slice(0, 20) } : now))
+          }
+          placeholder="예) 홍길동"
+          maxLength={20}
+        />
+        <p className="lui-menu__note">
+          명단에서 닉네임 옆에 표시됩니다. 본인이 프로필에 실명을 적으면 그 이름이 먼저 보입니다.
+        </p>
+        <span className="s26__field">직책</span>
         <p className="lui-menu__note">
           회장 · 총무처럼 동아리에서 부르는 직책을 적으세요. 명단에 같이 표시됩니다. 운영진
           권한과는 상관없고, 비워 두시면 지워집니다.
@@ -292,7 +313,7 @@ const S26Members = () => {
           </Button>
           <Button
             onClick={() => {
-              if (titling) setTitle(titling.m.id, titling.text)
+              if (titling) setTitle(titling.m.id, titling.text, titling.realName)
               setTitling(null)
             }}
           >
