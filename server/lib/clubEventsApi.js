@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto'
 import { getAdminDb, mapFirestoreError } from './firebaseAdmin.js'
 import { verifyAdminToken, getBearerToken } from './adminToken.js'
 import { verifySessionToken } from './sessionToken.js'
@@ -94,6 +95,62 @@ const LOOKUP_SCOPE = 'club-event-lookup'
 function reservationId(eventId, phone) {
   // 한 행사 · 한 연락처 = 한 예약 (재예약은 같은 문서를 갱신)
   return `${eventId}__${normalizePhone(phone)}`
+}
+
+/**
+ * 입장 코드 — QR 에 들어갈 값.
+ *
+ * 문서 이름(`reservationId`)을 그대로 쓸 수는 없습니다. 거기엔 연락처가
+ * 들어 있어서, QR 을 찍으면 누구든 그 사람 전화번호를 읽습니다. 공연장
+ * 입구에서 남의 폰 화면을 찍는 일은 막을 수가 없습니다.
+ *
+ * 그래서 뜻 없는 코드를 따로 냅니다. 입구에서 이 코드로 예매를 찾고,
+ * 코드만으로는 누구인지도 어느 공연인지도 알 수 없습니다.
+ *
+ * 헷갈리는 글자(0·O·1·I)는 뺐습니다 — 안 읽히면 손으로 쳐야 합니다.
+ */
+function makeEntryCode() {
+  const chars = '23456789ACDEFGHJKLMNPQRSTUVWXYZ'
+  let out = ''
+  for (let i = 0; i < 12; i += 1) {
+    // 맞히면 남의 자리로 들어갈 수 있는 값이라 Math.random 을 쓰지 않습니다
+    out += chars[randomInt(chars.length)]
+  }
+  return out
+}
+
+/**
+ * 입장 코드가 없는 예매에 코드를 채워 줍니다.
+ *
+ * 코드를 내기 전에 들어온 예매가 이미 있습니다. 그대로 두면 그 사람들
+ * 티켓에는 QR 이 영영 안 생깁니다. 티켓을 열거나 운영진이 명단을 열 때
+ * 빈 것을 채웁니다.
+ *
+ * 관객과 운영진이 같은 때 열면 둘이 서로 다른 코드를 낼 수 있어서,
+ * 문서를 다시 읽고 비어 있을 때만 적습니다 (트랜잭션). 못 적으면 코드
+ * 없이 돌려줍니다. 그 티켓은 입구에서 이름으로 찾습니다.
+ */
+async function withEntryCodes(db, docs) {
+  return Promise.all(
+    docs.map(async (d) => {
+      const data = d.data()
+      if (data.entryCode) return { id: d.id, data }
+      try {
+        const ref = db.collection(EVENT_RESERVATIONS_COLLECTION).doc(d.id)
+        const entryCode = await db.runTransaction(async (tx) => {
+          const now = await tx.get(ref)
+          const had = now.exists ? now.data()?.entryCode : ''
+          if (had) return had
+          const made = makeEntryCode()
+          tx.set(ref, { entryCode: made }, { merge: true })
+          return made
+        })
+        return { id: d.id, data: { ...data, entryCode } }
+      } catch {
+        return { id: d.id, data }
+      }
+    })
+  )
 }
 
 /**
@@ -322,6 +379,9 @@ async function handleReserve(db, body, req) {
       startsAt: eventData.startsAt || null,
       createdAt: existing?.createdAt || new Date(),
       updatedAt: new Date(),
+      // 한 번 낸 코드는 그대로 둡니다 — 매수만 고쳤는데 QR 이 바뀌면
+      // 이미 찍어 둔 화면이 입구에서 안 먹습니다
+      entryCode: existing?.entryCode || makeEntryCode(),
       ...(startsOver
         ? { payState: 'waiting', paidAt: null, refundedAt: null, attendedAt: null, cancelledAt: null }
         : {}),
@@ -399,11 +459,12 @@ async function handleMyReservations(db, body, req) {
     .where('phone', '==', phone)
     .get()
 
+  // 이름까지 맞는 것만 — 남의 예매에 코드를 채울 까닭이 없습니다
+  const mineDocs = snap.docs.filter((d) => normalizeName(d.data()?.name) === name)
+  const coded = await withEntryCodes(db, mineDocs)
   const reservations = await withCurrentEventInfo(
     db,
-    snap.docs
-      .map((d) => serializeReservation(d.id, d.data(), { includePhone: true }))
-      .filter((r) => normalizeName(r.name) === name)
+    coded.map((d) => serializeReservation(d.id, d.data, { includePhone: true }))
   )
   reservations.sort((a, b) => (a.startsAt || 0) - (b.startsAt || 0))
 
@@ -509,9 +570,10 @@ async function handleClubReservations(db, body, uid) {
     .where('clubId', '==', access.clubId)
     .get()
 
+  const coded = await withEntryCodes(db, snap.docs)
   const reservations = await withCurrentEventInfo(
     db,
-    snap.docs.map((d) => serializeReservation(d.id, d.data(), { includePhone: true }))
+    coded.map((d) => serializeReservation(d.id, d.data, { includePhone: true }))
   )
   reservations.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
 
@@ -534,7 +596,29 @@ async function handleMarkAttended(db, body, uid) {
   const access = await requireClubAccess(db, body, uid)
   if (access.error) return access.error
 
-  const id = normalizeText(body.reservationId, 200)
+  /*
+    입구에서는 둘 중 하나로 찾습니다.
+
+    - `entryCode` — QR 을 읽었을 때. 코드만으로 찾습니다
+    - `reservationId` — 이름으로 찾아 손으로 누를 때 (목록에서 바로 옵니다)
+
+    문서 이름에는 연락처가 들어 있어서 QR 에 넣을 수 없습니다. 찍으면
+    누구든 읽습니다. 그래서 뜻 없는 코드를 따로 내고 그걸 QR 에 넣습니다.
+
+    코드로 들어온 것도 **그 동아리 공연의 예매인지** 아래에서 다시 봅니다.
+    남의 공연 코드를 들고 와도 거기서 걸립니다.
+  */
+  const code = normalizeText(body.entryCode, 40).toUpperCase()
+  let id = normalizeText(body.reservationId, 200)
+  if (!id && code) {
+    const found = await db
+      .collection(EVENT_RESERVATIONS_COLLECTION)
+      .where('entryCode', '==', code)
+      .limit(1)
+      .get()
+    if (found.empty) return { status: 404, json: { ok: false, error: 'reservation_not_found' } }
+    id = found.docs[0].id
+  }
   if (!id) return { status: 400, json: { ok: false, error: 'invalid_reservation_id' } }
 
   const ref = db.collection(EVENT_RESERVATIONS_COLLECTION).doc(id)

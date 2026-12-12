@@ -1,0 +1,28 @@
+/* 입구 QR 스캐너 — S12 의 어두운 윗칸을 그대로 씁니다 */
+.scan {
+  background: var(--lui-always-dark);
+  min-height: 360px;
+  padding: 22px 20px 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+.scan__view { position: relative; width: 232px; height: 232px; border-radius: 22px; overflow: hidden; }
+.scan__video { width: 100%; height: 100%; }
+.scan__video video { width: 100% !important; height: 100% !important; object-fit: cover; display: block; }
+.scan__frame { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.scan__hint { font-size: 13px; line-height: 20px; color: #9ea3ab; text-align: center; word-break: keep-all; max-width: 290px; }
+
+.scan__result {
+  width: 100%; max-width: 290px;
+  padding: 12px 14px; border-radius: 14px;
+  display: flex; flex-direction: column; gap: 3px;
+  background: #fff; color: var(--lui-ink);
+}
+.scan__result-title { font-size: 15px; font-weight: 800; letter-spacing: -0.3px; }
+.scan__result-body { font-size: 12.5px; line-height: 19px; color: var(--lui-body); word-break: keep-all; }
+.scan__result--bad { background: var(--lui-accent); color: #fff; }
+.scan__result--bad .scan__result-body { color: #fff; }
+.scan__result--warn .scan__result-title { color: var(--lui-accent); }

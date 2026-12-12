@@ -434,6 +434,46 @@ else console.log('  입장만 풀리고 입금 확인은 남음')
 if (undone.data.reservation?.status !== 'reserved') { console.log('  ✗ 옛 칸도 같이 풀려야 합니다:', undone.data.reservation?.status); fails++ }
 check('다시 입장', await callEv(tokenA, 'mark-attended', { clubId, reservationId: resId }), 200)
 
+console.log('  ── 입장 코드 (QR) ──')
+/**
+ * 티켓의 QR 은 그림 한 장이었습니다. 이제 예매마다 코드가 나오고 그게
+ * QR 에 들어갑니다. 예매 번호는 넣을 수 없습니다. 연락처가 들어 있어서
+ * 남의 폰 화면을 찍으면 그대로 읽힙니다.
+ */
+const qrShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '큐알 시험', startsAt: Date.now() + 21 * 86400000, venueName: '소극장' })).data.event.id
+await callEv(tokenA, 'club-set-stage', { clubId, eventId: qrShow, stage: 'selling' })
+const qrBooked = check('예매하면 입장 코드가 나옴', await callEv(null, 'reserve', { eventId: qrShow, name: '큐알관객', phone: '01022229999' }), 200)
+const qrCode = qrBooked.data.reservation?.entryCode || ''
+const qrResId = qrBooked.data.reservation?.id
+if (!/^[2-9A-HJ-NP-Z]{12}$/.test(qrCode)) { console.log('  ✗ 입장 코드 모양이 아닙니다:', qrCode); fails++ }
+else if (qrCode.includes('2222') || qrCode.includes('9999')) { console.log('  ✗ 코드에 연락처가 비칩니다'); fails++ }
+else console.log('  코드에는 연락처가 없음')
+
+const qrAgain = await callEv(null, 'reserve', { eventId: qrShow, name: '큐알관객', phone: '01022229999', headcount: 2 })
+if (qrAgain.data.reservation?.entryCode !== qrCode) { console.log('  ✗ 매수만 고쳤는데 코드가 바뀌었습니다'); fails++ }
+else console.log('  매수를 고쳐도 코드는 그대로')
+
+const qrMine = await callEv(null, 'my-reservations', { name: '큐알관객', phone: '01022229999' })
+if (qrMine.data.reservations?.find((r) => r.eventId === qrShow)?.entryCode !== qrCode) { console.log('  ✗ 내 예매 목록의 코드가 다릅니다'); fails++ }
+else console.log('  내 예매 목록에서도 같은 코드')
+
+check('코드로 입장 — 입금 확인 전', await callEv(tokenA, 'mark-attended', { clubId, entryCode: qrCode }), 409)
+await callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: qrResId })
+check('남이 우리 코드로 입장 처리', await callEv(tokenD, 'mark-attended', { clubId: otherClub, entryCode: qrCode }), 403)
+check('쪽지 없이 코드로 입장 처리', await callEv(null, 'mark-attended', { clubId, entryCode: qrCode }), 403)
+check('없는 코드', await callEv(tokenA, 'mark-attended', { clubId, entryCode: 'ZZZZZZZZZZZZ' }), 404)
+const qrIn = check('코드로 입장', await callEv(tokenA, 'mark-attended', { clubId, entryCode: qrCode.toLowerCase() }), 200)
+if (qrIn.data.reservation?.id !== qrResId || qrIn.data.reservation?.payState !== 'entered') { console.log('  ✗ 그 예매가 입장으로 안 바뀌었습니다'); fails++ }
+else console.log('  코드로 찾은 예매가 입장 처리됨')
+
+// 코드가 생기기 전에 들어온 예매도 명단을 열면 채워집니다
+const qrList = await callEv(tokenA, 'club-reservations', { clubId })
+const noCode = (qrList.data.reservations || []).filter((r) => !r.entryCode)
+if (noCode.length > 0) { console.log('  ✗ 코드 없는 예매가 남았습니다:', noCode.length); fails++ }
+else console.log('  명단의 예매에는 전부 코드가 있음')
+const codes = (qrList.data.reservations || []).map((r) => r.entryCode)
+if (new Set(codes).size !== codes.length) { console.log('  ✗ 코드가 겹칩니다'); fails++ }
+
 console.log('  ── 남의 동아리 예매에 손대기 ──')
 /**
  * 「운영진이다」 만으로는 아무것도 보증하지 않습니다 — 동아리 등록은

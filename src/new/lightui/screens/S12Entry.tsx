@@ -21,6 +21,7 @@ import { forget } from '../local/outbox.ts'
 import { useRemembered } from '../local/remember.ts'
 import { COPY } from '../pay/ticketState.ts'
 import scanFrame from '../assets/scan-frame.svg'
+import EntryScanner, { type ScanResult } from '../tickets/EntryScanner.tsx'
 import './S12Entry.css'
 import { DEMO } from '../demo.ts'
 
@@ -126,6 +127,51 @@ const S12Entry = () => {
         ]
       : []
 
+  /**
+   * QR 을 읽었을 때.
+   *
+   * QR 에는 입장 코드만 들어 있습니다. 이미 받아 둔 오늘 명단에서 찾으니
+   * 인터넷이 끊겨도 읽힙니다 (입장 기록은 기기에 적어 두고 나중에 올립니다).
+   *
+   * 들여보내는 기준은 「이름으로 찾기」 와 같습니다. 입금이 확인된 예매만
+   * 들어갑니다. QR 로는 되고 이름으로는 안 되면 줄 선 사람마다 결과가
+   * 달라집니다.
+   */
+  const onScan = (raw: string): ScanResult => {
+    const code = raw.trim().toUpperCase()
+    const row = mine.find((r) => r.entryCode !== '' && r.entryCode === code)
+    if (!row) {
+      const other = rows.find((r) => r.entryCode !== '' && r.entryCode === code)
+      return other
+        ? {
+            tone: 'bad',
+            title: '오늘 공연 티켓이 아니에요',
+            body: `${other.name} · ${other.eventTitle || '다른 공연'} 예매입니다.`,
+          }
+        : {
+            tone: 'bad',
+            title: '우리 명단에 없는 QR 이에요',
+            body: '방금 예매했다면 명단을 새로 받아야 합니다. 이름으로 찾아볼 수 있어요.',
+          }
+    }
+    const who = `${row.name} · 일반 ${row.headcount}매`
+    if (row.payState === 'cancelled' || row.payState === 'refunded') {
+      return { tone: 'bad', title: '취소한 예매예요', body: who }
+    }
+    if (row.payState === 'entered') {
+      return { tone: 'warn', title: '이미 입장한 티켓이에요', body: who }
+    }
+    if (row.payState !== 'confirmed') {
+      return {
+        tone: 'bad',
+        title: '입금 확인 전이에요',
+        body: `${who}. 입금 관리에서 확인하면 들여보낼 수 있어요.`,
+      }
+    }
+    markAttended(row.id, true)
+    return { tone: 'ok', title: '입장', body: who }
+  }
+
   /** 이름으로 찾기 — 오늘 예매한 사람 중에서 */
   const found = useMemo(() => {
     const needle = q.trim()
@@ -160,10 +206,17 @@ const S12Entry = () => {
         }
       />
       <div className="lui-body">
-        <div className="s12__scan">
-          <img src={scanFrame} alt="" />
-          <p className="s12__scan-hint">{e.scanHint}</p>
-        </div>
+        {/* 오늘 공연이 있을 때만 카메라를 둡니다 — 읽어도 맞춰 볼 명단이 없습니다 */}
+        {live ? (
+          <EntryScanner hint={e.scanHint} onCode={onScan} />
+        ) : (
+          <div className="s12__scan">
+            <img src={scanFrame} alt="" />
+            <p className="s12__scan-hint">
+              {mock ? e.scanHint : '오늘 여는 공연이 있으면 여기서 QR 을 읽습니다.'}
+            </p>
+          </div>
+        )}
 
         <div className="s12__body">
           <div className="lui-card s12__count">

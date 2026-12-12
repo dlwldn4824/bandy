@@ -381,6 +381,17 @@ export function statusForPayState(payState) {
 export function serializeReservation(id, data = {}, { includePhone = false } = {}) {
   return {
     id,
+    /**
+     * 입장 코드 — 티켓의 QR 에 들어가는 값.
+     *
+     * 문서 이름(`id`)에는 연락처가 들어 있어서 QR 에 넣을 수 없습니다.
+     * 찍으면 누구든 읽습니다. 이 코드는 뜻이 없고, 입구에서 예매를 찾는
+     * 데에만 씁니다.
+     *
+     * 코드가 생기기 전에 들어온 예매에는 없습니다 — 그런 티켓은 이름으로
+     * 찾아 들여보냅니다.
+     */
+    entryCode: data.entryCode || '',
     eventId: data.eventId || '',
     eventTitle: data.eventTitle || '',
     clubId: data.clubId || '',

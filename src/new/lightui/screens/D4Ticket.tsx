@@ -21,7 +21,7 @@ import { setlistLines, useMyCrewShows } from '../shows/crew.ts'
 import PendingNotice from '../tickets/PendingNotice.tsx'
 import { CANCEL_RULES, cancelBlock } from '../tickets/reservations.ts'
 import { isDemoUser } from '../clubs/owner.ts'
-import qr from '../assets/ticket-qr.svg'
+import { QRCodeSVG } from 'qrcode.react'
 import '../tickets/tickets.css'
 import '../shows/crew.css'
 import './D4Ticket.css'
@@ -136,9 +136,24 @@ const D4Ticket = () => {
               </div>
               <div className="d4__notch" />
               <div className="d4__ticket-body">
-                {canEnter ? (
+                {canEnter && reservation.entryCode ? (
+                  /*
+                    진짜 QR 입니다. 전에는 `ticket-qr.svg` 한 장을 모든
+                    티켓이 보여 줬습니다. 찍어도 뜻이 없는 그림이라
+                    입구에서는 결국 이름으로 찾아야 했습니다.
+
+                    안에 든 것은 입장 코드뿐입니다. 예매 번호에는 연락처가
+                    들어 있어서 넣을 수 없습니다. 남의 폰 화면을 찍으면
+                    그대로 읽힙니다.
+                  */
                   <div className="d4__qr">
-                    <img src={qr} alt="입장 QR" />
+                    <QRCodeSVG value={reservation.entryCode} size={175} level="M" />
+                  </div>
+                ) : canEnter ? (
+                  /* 코드가 생기기 전에 들어온 예매 — 입구에서 이름으로 찾습니다 */
+                  <div className="d4__qr d4__qr--locked">
+                    <span className="d4__locked-title">이 티켓에는 QR 이 없어요</span>
+                    <span className="d4__locked-body">입구에서 이름을 말하면 찾아 줍니다.</span>
                   </div>
                 ) : (
                   <div className="d4__qr d4__qr--locked">
@@ -270,8 +285,9 @@ const D4Ticket = () => {
             <div className="d4__notch" />
             <div className="d4__ticket-body">
               {canEnter ? (
+                /* 데모 티켓 — 서버에 없는 예매라 코드도 견본입니다 */
                 <div className="d4__qr">
-                  <img src={qr} alt="입장 QR" />
+                  <QRCodeSVG value={reservation?.entryCode || 'BANDY-DEMO'} size={175} level="M" />
                 </div>
               ) : (
                 /* 빈 네모만 두면 고장으로 읽힙니다 — 왜 닫혀 있는지 적습니다 */

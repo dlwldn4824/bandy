@@ -28,6 +28,7 @@ import { set as setTicketState, type PayState } from '../pay/ticketState.ts'
 /** 서버가 돌려주는 예매 한 건 (`serializeReservation`) */
 interface ServerReservation {
   id: string
+  entryCode?: string
   eventId?: string
   eventTitle?: string
   clubId?: string
@@ -43,6 +44,14 @@ interface ServerReservation {
 export interface Reservation {
   /** 서버가 준 예매 번호. 아직 못 올린 사본은 `device:<공연>` 입니다 */
   id: string
+  /**
+   * 입장 코드 — 티켓의 QR 에 들어가는 값.
+   *
+   * 예매 번호에는 연락처가 들어 있어서 QR 에 넣을 수 없습니다. 찍으면
+   * 누구든 읽습니다. 코드가 생기기 전에 들어온 예매에는 없고, 그런
+   * 티켓은 입구에서 이름으로 찾습니다.
+   */
+  entryCode: string
   eventId: string
   eventTitle: string
   clubId: string
@@ -88,6 +97,7 @@ function toPayState(value: unknown): PayState {
 function fromServer(r: ServerReservation): Reservation {
   return {
     id: r.id,
+    entryCode: r.entryCode ?? '',
     eventId: r.eventId || '',
     eventTitle: r.eventTitle || '',
     clubId: r.clubId || '',
@@ -244,6 +254,8 @@ export async function reserve(
     if (!(e instanceof NoServerError)) throw e
     const copy: Reservation = {
       id: `device:${input.eventId}`,
+      // 서버에 못 올린 예매에는 입장 코드가 없습니다 — QR 도 안 열립니다
+      entryCode: '',
       eventId: input.eventId,
       eventTitle: input.eventTitle ?? '',
       clubId: '',

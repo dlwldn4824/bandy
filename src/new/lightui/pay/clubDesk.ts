@@ -30,6 +30,8 @@ import type { PayState } from './ticketState.ts'
  */
 export interface DeskRow {
   id: string
+  /** 입장 코드 — 관객 티켓의 QR 에 든 값. 입구에서 이걸로 줄을 찾습니다 */
+  entryCode: string
   eventId: string
   eventTitle: string
   name: string
@@ -59,6 +61,7 @@ export interface DeskShow {
 
 interface ServerReservation {
   id: string
+  entryCode?: string
   eventId?: string
   eventTitle?: string
   name?: string
@@ -141,6 +144,7 @@ function toPayState(value: string | undefined): PayState {
 function fromServer(r: ServerReservation): DeskRow {
   return {
     id: r.id,
+    entryCode: r.entryCode || '',
     eventId: r.eventId || '',
     eventTitle: r.eventTitle || '',
     name: r.name || '',
