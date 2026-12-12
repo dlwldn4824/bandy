@@ -1750,5 +1750,96 @@ console.log('\n── 23. 예매 알림 문자 ──')
 }
 
 
+console.log('\n── 24. 문자 중계 서버 ──')
+/**
+ * 솔라피는 문자 발송 키를 고정 IP 에서만 받고, 버셀 함수에는 고정 IP 가
+ * 없습니다. 그래서 고정 IP 가 있는 서버(`relay/sms-relay.mjs`)를 거칩니다.
+ *
+ * 여기서는 가짜 솔라피를 내 컴퓨터에 띄우고, 중계 서버를 그 앞에 세운 뒤,
+ * **진짜 전송 함수**로 보내 봅니다. 실제 솔라피는 부르지 않습니다.
+ */
+{
+  const http = await import('node:http')
+  const sms = await import(`${BASE}sms.js`)
+  const { createRelay } = await import(new URL('../../relay/sms-relay.mjs', import.meta.url).href)
+  const says = (ok, good, bad) => { if (ok) console.log('  ' + good); else { console.log('  ✗ ' + bad); fails++ } }
+  const listen = (server) => new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server.address().port)))
+  const close = (server) => new Promise((resolve) => server.close(resolve))
+
+  // 가짜 솔라피 — 받은 것을 모아 두고 200 을 돌려줍니다
+  const got = []
+  const fake = http.createServer((req, res) => {
+    let body = ''
+    req.on('data', (c) => { body += c })
+    req.on('end', () => {
+      got.push({ method: req.method, path: req.url, auth: req.headers.authorization || '', relaySecret: req.headers['x-relay-secret'], body })
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify(req.url.endsWith('/detail') ? { failedMessageList: [{ to: '01046000002' }] } : { ok: true }))
+    })
+  })
+  const fakePort = await listen(fake)
+
+  const SECRET = 'relay-test-secret-0123456789abcdef-xyz'
+  const lines = []
+  const relay = createRelay({ secret: SECRET, upstream: `http://127.0.0.1:${fakePort}`, log: (l) => lines.push(l) })
+  const relayPort = await listen(relay)
+  const RELAY = `http://127.0.0.1:${relayPort}`
+  const call = (path, { method = 'POST', secret, auth = 'HMAC-SHA256 x', body = '{}' } = {}) =>
+    fetch(RELAY + path, { method, headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: auth } : {}), ...(secret ? { 'X-Relay-Secret': secret } : {}) }, ...(method === 'POST' ? { body } : {}) })
+
+  let threw = false
+  try { createRelay({ secret: 'short' }) } catch { threw = true }
+  says(threw, '비밀값이 짧으면 중계 서버가 뜨지 않음', '짧은 비밀값으로도 떴습니다')
+
+  says((await call('/health', { method: 'GET' })).status === 200, '살아 있는지는 비밀값 없이 답함', '/health 가 200 이 아닙니다')
+  says((await call('/messages/v4/send')).status === 404 && got.length === 0, '비밀값이 없으면 404, 솔라피까지 안 감', '비밀값 없는 요청이 넘어갔습니다')
+  says((await call('/messages/v4/send', { secret: SECRET + 'x' })).status === 404 && got.length === 0, '비밀값이 틀리면 404', '틀린 비밀값이 통했습니다')
+  says((await call('/cash/v1/balance', { secret: SECRET, method: 'GET' })).status === 404 && got.length === 0, '문자 보내는 길이 아니면 비밀값이 맞아도 404', '다른 길이 넘어갔습니다')
+  says((await call('/messages/v4/list', { secret: SECRET })).status === 404 && got.length === 0, '적어 둔 두 길 말고는 POST 도 404', '다른 POST 가 넘어갔습니다')
+  says((await call('/messages/v4/send', { secret: SECRET, auth: '' })).status === 400 && got.length === 0, '서명이 없으면 400', '서명 없는 요청이 넘어갔습니다')
+
+  // 진짜 전송 함수로 — 밴디 서버가 하는 그대로
+  process.env.SOLAPI_API_KEY = 'test-key'; process.env.SOLAPI_API_SECRET = 'test-secret'; process.env.SOLAPI_SENDER = '01000000000'
+  process.env.SMS_RELAY_URL = RELAY + '/'
+  process.env.SMS_RELAY_SECRET = SECRET
+  sms.setSmsTransport()
+
+  says(sms.smsConfigured() === true, '중계 서버를 적어 두면 보낼 수 있는 상태', '설정이 안 된 것으로 봅니다')
+  const one = await sms.sendSms('010-4600-0001', '[밴디] 중계 시험')
+  const first = got[0]
+  says(one === true && got.length === 1 && first.method === 'POST' && first.path === '/messages/v4/send', '한 통이 중계 서버를 거쳐 솔라피의 같은 길에 닿음', '안 닿았습니다: ' + JSON.stringify([one, got.map((g) => g.path)]))
+  says(!!first && /^HMAC-SHA256 apiKey=test-key, date=.+, salt=[0-9a-f]{64}, signature=[0-9a-f]{64}$/.test(first.auth), '서명은 밴디 서버가 만든 것이 그대로 감', '서명이 달라졌습니다: ' + first?.auth)
+  says(!!first && first.relaySecret === undefined, '중계 비밀값은 솔라피로 넘기지 않음', '비밀값이 솔라피까지 갔습니다')
+  says(!!first && JSON.parse(first.body).message.to === '01046000001' && JSON.parse(first.body).message.text === '[밴디] 중계 시험', '번호와 내용이 그대로 감', '내용이 달라졌습니다: ' + first?.body)
+
+  const many = await sms.sendSmsMany([{ to: '01046000002', text: '가' }, { to: '01046000003', text: '나' }])
+  says(got.length === 2 && got[1].path === '/messages/v4/send-many/detail' && many.ok === true && many.sent === 1 && many.failedTo.join() === '01046000002', '여러 통도 거치고, 솔라피가 못 받은 번호가 돌아옴', '달라졌습니다: ' + JSON.stringify([many, got.map((g) => g.path)]))
+
+  says(lines.length > 0 && lines.every((l) => !/010\d{8}|중계 시험|test-key|relay-test/.test(l)), '중계 서버 로그에 번호 · 내용 · 키가 없음', '로그에 남았습니다: ' + lines.join(' | '))
+
+  console.log('  ── 잘못 적은 설정 ──')
+  process.env.SMS_RELAY_SECRET = 'short'
+  says(sms.smsConfigured() === false, '중계 비밀값이 짧으면 설정 안 된 것으로', '짧은 비밀값으로 보내려 합니다')
+  process.env.SMS_RELAY_SECRET = SECRET
+  process.env.SMS_RELAY_URL = 'http://relay.example.com'
+  says(sms.smsConfigured() === false, 'https 가 아닌 주소는 쓰지 않음 (번호와 내용이 그대로 지나갑니다)', 'http 주소로 보내려 합니다')
+  const before = got.length
+  const skipped = await sms.sendSms('010-4600-0004', '안 나가야 함')
+  says(skipped?.skipped === true && got.length === before, '그럴 때 솔라피를 바로 부르지도 않음', '나갔습니다: ' + JSON.stringify(skipped))
+  process.env.SMS_RELAY_URL = 'https://relay.example.com/'
+  says(sms.smsConfigured() === true && sms.smsRelay().base === 'https://relay.example.com', 'https 주소는 받고 끝의 / 는 뗌', 'https 주소를 못 읽습니다')
+
+  console.log('  ── 중계 서버가 죽었을 때 ──')
+  process.env.SMS_RELAY_URL = RELAY
+  await close(relay)
+  const down = await sms.sendSms('010-4600-0005', '중계가 죽음', { timeoutMs: 1500 })
+  says(down === false, '중계 서버에 못 닿으면 던지지 않고 false', '달라졌습니다: ' + JSON.stringify(down))
+
+  delete process.env.SMS_RELAY_URL; delete process.env.SMS_RELAY_SECRET
+  delete process.env.SOLAPI_API_KEY; delete process.env.SOLAPI_API_SECRET; delete process.env.SOLAPI_SENDER
+  await close(fake)
+}
+
+
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)

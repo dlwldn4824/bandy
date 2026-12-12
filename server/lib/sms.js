@@ -34,13 +34,52 @@ export const SMS_TIMEOUT_MS = 4000
  */
 export const SMS_MAX_BYTES = 90
 
-/** 솔라피 키가 둘 다 있고 보낼 번호도 적혀 있어야 보낼 수 있습니다 */
+/**
+ * 중계 서버 — 고정 IP 가 있는 국내 서버 (`relay/sms-relay.mjs`).
+ *
+ * 솔라피는 문자 발송 키를 「직접 지정한 고정 IP」 에서만 받습니다. 모든 IP
+ * 허용도, 클라우드 대역도 안 됩니다. 버셀 함수에는 고정 IP 가 없어서
+ * 솔라피를 바로 부르면 거절당합니다. 그래서 `SMS_RELAY_URL` 이 있으면
+ * 솔라피 대신 그 서버로 보내고, 그 서버가 같은 요청을 솔라피에 넘깁니다.
+ * 서명은 여기서 합니다 — 솔라피 키는 중계 서버에 두지 않습니다.
+ *
+ * 돌려주는 값:
+ *   `null`                    중계를 안 씁니다 (솔라피를 바로 부릅니다)
+ *   `{ base, secret }`        이 서버를 거칩니다
+ *   `{ broken: true }`        적어 두긴 했는데 쓸 수 없습니다 — 아래 까닭
+ *
+ * 쓸 수 없는 경우는 둘입니다. 비밀값이 없거나, 주소가 https 가 아닌 경우.
+ * 암호화 없이 보내면 전화번호와 문자 내용, 솔라피 서명이 그대로 지나갑니다.
+ * 이럴 때 솔라피를 바로 부르는 쪽으로 물러서지 않습니다. 어차피 거절당하고,
+ * 「설정했는데 왜 안 가지」 를 찾기만 어려워집니다.
+ */
+export function smsRelay() {
+  const raw = String(process.env.SMS_RELAY_URL || '').trim().replace(/\/+$/, '')
+  if (!raw) return null
+  const secret = String(process.env.SMS_RELAY_SECRET || '')
+  let url
+  try {
+    url = new URL(raw)
+  } catch {
+    return { broken: true }
+  }
+  // 내 컴퓨터에서 시험할 때만 http 를 받습니다
+  const local = url.hostname === '127.0.0.1' || url.hostname === 'localhost'
+  if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) return { broken: true }
+  if (secret.length < 32) return { broken: true }
+  return { base: raw, secret }
+}
+
+/**
+ * 솔라피 키가 둘 다 있고 보낼 번호도 적혀 있어야 보낼 수 있습니다.
+ * 중계 서버를 적어 뒀다면 그것도 쓸 수 있는 모양이어야 합니다.
+ */
 export const smsConfigured = () =>
   Boolean(
     process.env.SOLAPI_API_KEY &&
       process.env.SOLAPI_API_SECRET &&
       process.env.SOLAPI_SENDER,
-  )
+  ) && !smsRelay()?.broken
 
 /**
  * 숫자만 남깁니다 — 「010-1234-5678」 도 「01012345678」 도 같은 값이 됩니다.
@@ -152,13 +191,17 @@ function solapiAuthHeader() {
  */
 async function solapiTransport(messages, { timeoutMs = SMS_TIMEOUT_MS } = {}) {
   const single = messages.length === 1
+  // 중계 서버가 있으면 같은 길을 그 서버에서 부릅니다 (위 `smsRelay`)
+  const relay = smsRelay()
+  if (relay?.broken) return { ok: false }
   const res = await fetch(
-    `${SOLAPI_BASE}/messages/v4/${single ? 'send' : 'send-many/detail'}`,
+    `${relay ? relay.base : SOLAPI_BASE}/messages/v4/${single ? 'send' : 'send-many/detail'}`,
     {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: solapiAuthHeader(),
+        ...(relay ? { 'X-Relay-Secret': relay.secret } : {}),
       },
       body: JSON.stringify(single ? { message: messages[0] } : { messages, allowDuplicates: true }),
       signal: AbortSignal.timeout(timeoutMs),
