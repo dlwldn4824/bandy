@@ -101,6 +101,11 @@ export function getAdminBucket() {
   }
 }
 
+/** 시험에서는 보내는 자리를 바꿔 끼우므로 파이어베이스는 켜진 것으로 칩니다 */
+export function ensureFirebaseApp() {
+  return true
+}
+
 export function mapFirestoreError(e) {
   return String(e)
 }

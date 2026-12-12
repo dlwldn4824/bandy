@@ -2643,5 +2643,54 @@ console.log('\n── 교류 동아리와 같이 한 일 ──')
   await callEv(tokenA, 'club-delete-event', { clubId, eventId: tId })
 }
 
+console.log('\n── 알림을 많이 보낼 때 ──')
+/**
+ * 예매자 천이백 명에게 보내는 경우. FCM 은 한 번에 오백 대까지만 받아서,
+ * 한 번에 넘기면 묶음 전체가 거절되고 아무에게도 안 갔습니다.
+ */
+{
+  const says = (ok, good, bad) => { if (!ok) fails++; console.log(`${ok ? '✓' : '✗'} ${ok ? good : bad}`) }
+  const { pushToUsers, SEND_CHUNK, savePushToken, removePushToken } = await import(`${BASE}push.js`)
+  const { getAdminDb } = await import(`${BASE}firebaseAdmin.js`)
+  const pdb = getAdminDb()
+  const many = Array.from({ length: 1200 }, (_, i) => `kakao_crowd_${i}`)
+  const tokenOf = (i) => `${i === 7 ? 'dead-' : 'crowd-'}device-token-${String(i).padStart(6, '0')}`
+  for (const [i, userId] of many.entries()) await savePushToken(pdb, userId, tokenOf(i))
+
+  const batches = []
+  let lookups = 0
+  const realCollection = pdb.collection.bind(pdb)
+  setPushSender(async (tokens) => {
+    batches.push(tokens.length)
+    if (tokens.length > SEND_CHUNK) throw new Error('too many tokens')
+    // 둘째 묶음은 FCM 이 넘어진 것으로
+    if (batches.length === 2) throw new Error('fcm down')
+    return { failed: tokens.filter((t) => t.startsWith('dead-')) }
+  })
+  pdb.collection = (name) => {
+    const col = realCollection(name)
+    if (name !== 'pushTokens') return col
+    return { ...col, where: (...args) => { lookups += 1; return col.where(...args) } }
+  }
+  const started = Date.now()
+  const sent = await pushToUsers(pdb, many, { title: '시험', body: '많이 보내기' })
+  pdb.collection = realCollection
+
+  says(batches.every((n) => n <= SEND_CHUNK), `오백 대씩 나눠 보냄 (${batches.join(' · ')})`, `한 번에 ${Math.max(...batches)} 대를 넘겼습니다`)
+  says(batches.reduce((a, b) => a + b, 0) === 1200, '천이백 대를 빠짐없이 묶음에 담음', `묶음에 담긴 수가 ${batches.reduce((a, b) => a + b, 0)}`)
+  says(sent === 1200 - 500 - 1, `한 묶음이 넘어져도 나머지는 보냄 (${sent}대)`, `보낸 수가 ${sent}`)
+  says(lookups === 1200, '사람마다 한 번씩 찾음', `찾은 횟수 ${lookups}`)
+  says(Date.now() - started < 5000, '금방 끝남', `${Date.now() - started}ms 걸림`)
+  const left = await pdb.collection('pushTokens').where('userId', '==', many[7]).get()
+  says(left.docs.length === 0, '지워진 기기는 지움', '지워진 기기가 남았습니다')
+
+  // 치웁니다 — 다른 시험의 「누구에게 갔나」 를 흐리지 않게
+  for (const [i, userId] of many.entries()) await removePushToken(pdb, userId, tokenOf(i))
+  setPushSender(async (tokens, message) => {
+    pushed.push({ tokens, message })
+    return { failed: tokens.filter((t) => t.startsWith('dead-')) }
+  })
+}
+
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)

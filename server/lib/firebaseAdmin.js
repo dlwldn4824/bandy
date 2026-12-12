@@ -24,24 +24,8 @@ function bucketName(serviceAccount) {
  * FIREBASE_SERVICE_ACCOUNT 환경 변수(서비스 계정 키 JSON 문자열 또는 base64)를
  * 사용해 firebase-admin을 초기화하고 Firestore 인스턴스를 반환합니다.
  */
-/**
- * 어느 데이터베이스를 쓸지.
- *
- * `DB_BACKEND=supabase` 면 슈퍼베이스로 갑니다. 안 적으면 지금까지처럼
- * 파이어스토어입니다.
- *
- * 스위치를 여기 둔 까닭은, 서버 스물세 파일이 전부 이 함수 하나를
- * 부르기 때문입니다. 여기서 갈아끼우면 부르는 자리는 한 줄도 안
- * 바뀌고, 뭔가 틀어지면 환경 변수 하나로 되돌아옵니다.
- */
-export function getAdminDb() {
-  if (cachedDb) return cachedDb
-
-  if (process.env.DB_BACKEND === 'supabase') {
-    cachedDb = getSupabaseDb()
-    return cachedDb
-  }
-
+/** 파이어베이스 앱을 켭니다. 서비스 계정이 없으면 던집니다 (`not_configured`) */
+function initFirebaseApp() {
   if (!getApps().length) {
     const raw = process.env.FIREBASE_SERVICE_ACCOUNT
     if (!raw) {
@@ -63,7 +47,43 @@ export function getAdminDb() {
 
     initializeApp({ credential: cert(serviceAccount), storageBucket: bucketName(serviceAccount) })
   }
+}
 
+/**
+ * 폰 알림처럼 데이터베이스와 상관없이 파이어베이스가 필요한 곳에서 부릅니다.
+ * 켜졌으면 true, 서비스 계정이 없으면 false — 던지지 않습니다.
+ *
+ * 데이터베이스를 슈퍼베이스로 바꾸면 `getAdminDb` 는 파이어베이스를 안 켭니다.
+ * 그래서 알림 쪽이 따로 켤 수 있어야 합니다.
+ */
+export function ensureFirebaseApp() {
+  try {
+    initFirebaseApp()
+    return getApps().length > 0
+  } catch {
+    return false
+  }
+}
+
+/**
+ * 어느 데이터베이스를 쓸지.
+ *
+ * `DB_BACKEND=supabase` 면 슈퍼베이스로 갑니다. 안 적으면 지금까지처럼
+ * 파이어스토어입니다.
+ *
+ * 스위치를 여기 둔 까닭은, 서버 스물세 파일이 전부 이 함수 하나를
+ * 부르기 때문입니다. 여기서 갈아끼우면 부르는 자리는 한 줄도 안
+ * 바뀌고, 뭔가 틀어지면 환경 변수 하나로 되돌아옵니다.
+ */
+export function getAdminDb() {
+  if (cachedDb) return cachedDb
+
+  if (process.env.DB_BACKEND === 'supabase') {
+    cachedDb = getSupabaseDb()
+    return cachedDb
+  }
+
+  initFirebaseApp()
   cachedDb = getFirestore()
   return cachedDb
 }
