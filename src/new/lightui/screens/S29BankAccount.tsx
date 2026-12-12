@@ -9,6 +9,7 @@ import { useMembership } from '../auth/membership.ts'
 import { JoinApiError, NoServerError } from '../auth/bandyApi.ts'
 import { bankProblem, useBankAccount, type BankAccount } from '../pay/bankAccount.ts'
 import DepositHook from '../pay/DepositHook.tsx'
+import { useGoBack } from '../useGoBack.ts'
 import './S29BankAccount.css'
 
 /**
@@ -32,6 +33,7 @@ import './S29BankAccount.css'
  */
 const S29BankAccount = () => {
   const navigate = useNavigate()
+  const goBack = useGoBack(P.console)
   const { membership, memberships } = useMembership()
 
   /** 계좌를 적을 수 있는 동아리 — 내가 운영진인 곳만입니다 */
@@ -57,7 +59,6 @@ const S29BankAccount = () => {
   const [name, setName] = useState('')
   const [account, setAccount] = useState('')
   const [holder, setHolder] = useState('')
-  const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -67,7 +68,6 @@ const S29BankAccount = () => {
     setAccount(bank?.account ?? '')
     setHolder(bank?.holder ?? '')
     setError('')
-    setSaved(false)
   }, [clubId, bank?.name, bank?.account, bank?.holder])
 
   const draft: BankAccount = { name, account, holder }
@@ -80,8 +80,9 @@ const S29BankAccount = () => {
     setError('')
     try {
       await setBankAccount(draft)
-      setSaved(true)
-      window.setTimeout(() => setSaved(false), 1800)
+      // 저장하면 들어온 화면으로 나갑니다. 이 화면에 남아 있으면 됐는지 안 됐는지
+      // 버튼 글자를 다시 봐야 압니다
+      goBack()
     } catch (e) {
       setError(messageFor(e))
     } finally {
@@ -257,7 +258,7 @@ const S29BankAccount = () => {
 
       <div className="lui-bottombar lui-bottombar--stack">
         <Button block disabled={!canSave || mine.length === 0} onClick={save}>
-          {busy ? '저장하는 중' : saved ? '저장했어요' : loading ? '불러오는 중' : '저장하기'}
+          {busy ? '저장하는 중' : loading ? '불러오는 중' : '저장하기'}
         </Button>
         <button type="button" className="s29__back" onClick={() => navigate(P.console)}>
           운영으로 돌아가기

@@ -12,6 +12,7 @@ import { useMembers } from '../auth/members.ts'
 import { whenText } from '../shows/myTickets.ts'
 import { setCrew, setCrewFailMessage, useEventCrew } from '../shows/crew.ts'
 import '../shows/crew.css'
+import { useGoBack } from '../useGoBack.ts'
 
 /**
  * S36 공연진 — 운영진이 **이 공연에 서는 부원을 고르는** 자리.
@@ -37,6 +38,7 @@ const S36Crew = () => {
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState('')
   const [saved, setSaved] = useState('')
+  const goBack = useGoBack(P.showStage(showId))
   const [notMembers, setNotMembers] = useState<string[]>([])
 
   // 서버에 적힌 명단이 처음 값입니다
@@ -78,6 +80,12 @@ const S36Crew = () => {
     try {
       const out = await setCrew(clubId, showId, picked, parts)
       setNotMembers(out.notMembers)
+      // 저장하면 들어온 화면으로 나갑니다. 부원이 아니라서 빠진 사람이 있으면
+      // 남습니다 — 조용히 나가면 다 들어간 줄 압니다
+      if (out.notMembers.length === 0) {
+        goBack()
+        return
+      }
       setSaved(
         out.crew.length > 0
           ? `${out.crew.length}명을 이 공연 공연진으로 적었어요.`

@@ -10,6 +10,7 @@ import { NoServerError } from '../auth/bandyApi.ts'
 import { saveRecruit } from '../clubs/recruits.ts'
 import { recruitForm as f } from '../../mocks/bandyLight.ts'
 import './S5Recruit.css'
+import { useGoBack } from '../useGoBack.ts'
 
 const man = (n: number) => `${(n / 10000).toLocaleString('ko-KR')}만 원`
 
@@ -58,6 +59,7 @@ function dropDraft() {
  */
 const S5Recruit = () => {
   const navigate = useNavigate()
+  const goBack = useGoBack(P.clubOps)
   const [params] = useSearchParams()
   /** 고치기 — 교류 탭의 내 글에서 들어옵니다 */
   const editing = params.get('id') ?? ''
@@ -70,7 +72,6 @@ const S5Recruit = () => {
   // 공연장은 직접 잡은 곳만 적습니다. 「밴디 빈 날에서 연결」 은 아직 되는
   // 일이 아니라 뺐습니다. 못 잡았으면 비워 둡니다
   const [place, setPlace] = useState('')
-  const [saved, setSaved] = useState(false)
   const [posting, setPosting] = useState(false)
   const [failed, setFailed] = useState('')
 
@@ -88,8 +89,8 @@ const S5Recruit = () => {
   const save = () => {
     try {
       sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ title, date, teams, about }))
-      setSaved(true)
-      window.setTimeout(() => setSaved(false), 1800)
+      // 적어 두고 나갑니다. 다시 들어오면 적던 것이 그대로 있습니다
+      goBack()
     } catch {
       /* 저장이 막힌 기기에서는 조용히 넘어갑니다 — 적던 것은 화면에 그대로 있습니다 */
     }
@@ -211,7 +212,7 @@ const S5Recruit = () => {
         <div className="s5__pair">
           {/* 규칙 1 — 기본 버튼은 「올리기」 하나 */}
           <Button variant="ghost" onClick={save} disabled={posting}>
-            {saved ? '저장했어요' : '임시 저장'}
+            임시 저장
           </Button>
           <Button disabled={!ready || posting} onClick={post}>
             {posting
