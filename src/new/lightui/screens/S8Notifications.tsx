@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import MoreMenu from '../components/MoreMenu.tsx'
+import TabBar from '../components/TabBar.tsx'
 import TopBar from '../components/TopBar.tsx'
 import SectionHeader from '../components/SectionHeader.tsx'
 import ListRow from '../components/ListRow.tsx'
@@ -120,6 +121,7 @@ const S8Notifications = () => {
           <div className="s8__gap-26" />
         </div>
       </div>
+      <TabBar active="home" />
     </Phone>
   )
 }

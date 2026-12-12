@@ -476,7 +476,10 @@ html.lui-page[data-lui-theme='dark'],
   display: flex;
   align-items: center;
   border-top: 1px solid var(--lui-line-2);
-  padding: 12px 0 calc(18px + env(safe-area-inset-bottom));
+  /* 아래 여백은 둘 중 큰 쪽 하나만 씁니다. 홈 막대가 있는 아이폰에서 18px 에 막대 자리(34px)를
+     더하면 글자 아래가 52px 나 비어서 바가 떠 보입니다. 막대는 맨 아래 13px 안쪽에 있어서
+     막대 자리에서 6px 을 줄여도 글자와 닿지 않습니다 */
+  padding: 12px 0 max(18px, calc(env(safe-area-inset-bottom) - 6px));
   background: var(--lui-card);
   flex: none;
   margin-top: 28px;
