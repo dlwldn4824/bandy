@@ -3,14 +3,13 @@ import Button from './Button.tsx'
 import Cable from './Cable.tsx'
 import { DEMO } from '../demo.ts'
 import { connected as c } from '../../mocks/bandyLight.ts'
-import '../screens/C4Connected.css'
+import './ConnectedResult.css'
 
 /**
  * C4 「연결되었어요」 — 화면이 아니라 결과입니다.
  *
- * 제안을 수락한 순간(S6 상세 · L2-b 목록) 그 화면 위에 전체로 덮이고,
- * `/ui/connections/new` 로 직접 들어오면 한 장짜리 화면으로도 열립니다.
- * `overlay` 는 그 차이(덮을 것인가, 자리에 깔 것인가)만 가릅니다.
+ * 제안을 수락한 순간(S6 상세 · L2-b 목록) 그 화면 위에 전체로 덮입니다.
+ * 주소로 따로 여는 화면(`/ui/connections/new`)은 뺐습니다.
  *
  * 적어 둔 값(「멜로딕과 렉사가」, 멜 × 렉)은 데모에서만 기본값이 됩니다.
  * 전에는 넘겨받은 것이 없으면 언제나 그 값을 그렸고, 그래서 실제 동아리

@@ -672,10 +672,10 @@ const ISSUES = {
     where: 'push/push.ts · PushRow',
   },
   'nfc-tap-no-end': {
-    fixed: 'ec8950f — 못 쓰는 기기면 말하고, 20초면 멈춥니다',
+    fixed: 'ec8950f — 못 쓰는 기기면 말하고, 20초면 멈춥니다. 그 뒤 맞대기 화면(P5)과 연결됨 화면(C4)은 아예 뺐습니다',
     kind: 'deadend', sev: 'major',
     title: '맞대기 화면이 끝나지 않는다 — 연결됨(C4)으로 가는 길이 없다',
-    where: 'P5Tap.tsx · C4Connected (들어오는 경로 없음)',
+    where: 'P5Tap.tsx · C4Connected (둘 다 지운 화면)',
   },
   'clubops-ungated-back': {
     fixed: 'fd26456 — 다른 운영 화면과 똑같이 감쌌습니다',

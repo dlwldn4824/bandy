@@ -15,16 +15,12 @@ import { useMyCard, useMyExchanges } from '../people/cards.ts'
 import './P4People.css'
 
 /**
- * P4 현장 네트워킹 — Figma 296:2 에서 버튼 구성을 바꿨습니다.
+ * P4 현장 네트워킹 — Figma 296:2
  *
- * 원래는 카드마다 검정 「인사하기」 가 있고 아래에도 검정 「휴대폰 맞대서 연결하기」 가 있어서
- * 한 화면에 똑같이 생긴 검정 버튼이 셋이었고, 셋 다 같은 P5 로 갔습니다.
- * 지금은 ① 맨 위 한 줄 = 아무나와 맞대기, ② 사람 카드 = 그 사람과 맞대기 로 나누고
- * 채운 버튼은 하나도 쓰지 않습니다. 카드 자체가 누르는 자리입니다.
+ * 휴대폰을 맞대는 화면(P5)은 뺐습니다. 명함은 코드와 QR 로만 주고받고,
+ * 이 화면의 줄과 사람 카드는 모두 「내 명함」 으로 갑니다.
  *
- * **「오늘 남긴 연결」 이 적어 둔 숫자였습니다.** 맞대기(P5)가 아무것도
- * 저장하지 않았으니 늘 수가 없었습니다. 이제 서버의 교환 기록을 읽습니다
- * (`people/cards.ts` — 서버에는 처음부터 있었고 부르는 화면이 없었습니다).
+ * 「주고받은 명함」 은 서버의 교환 기록을 읽습니다(`people/cards.ts`).
  *
  * 「오늘 여기 온 사람」 네 사람은 **데모에서만** 섭니다. 어느 공연에 누가
  * 와 있는지는 서버가 내주지 않습니다 — 내주면 티켓 하나로 그날 관객
@@ -44,8 +40,8 @@ const P4People = () => {
   const { exchanges } = useMyExchanges()
   const { card } = useMyCard()
 
-  const tapWith = (name?: string) =>
-    navigate(name ? `${P.liveTap(showId)}?with=${encodeURIComponent(name)}` : P.liveTap(showId))
+  /** 명함은 코드와 QR 로 주고받습니다 — 내 명함 화면에 둘 다 있습니다 */
+  const openCard = () => navigate(`${P.card}?show=${showId}`)
 
   return (
     <Phone>
@@ -91,7 +87,7 @@ const P4People = () => {
 
           <div className="p4__gap-18" />
           {/* 주고받을 것이 있어야 만납니다 — 내 명함이 맨 위 */}
-          <button type="button" className="p4-nfc" onClick={() => navigate(`${P.card}?show=${showId}`)}>
+          <button type="button" className="p4-nfc" onClick={openCard}>
             <span className="p4-nfc__glyph" aria-hidden>
               <span />
               <span />
@@ -105,20 +101,6 @@ const P4People = () => {
             <Icon name="chevron-right" size={18} className="p4-nfc__chev" />
           </button>
 
-          <div className="p4__gap-14" />
-          {/* 아무나와 바로 — 채운 버튼 대신 한 줄 */}
-          <button type="button" className="p4-nfc" onClick={() => tapWith()}>
-            <span className="p4-nfc__glyph" aria-hidden>
-              <span />
-              <span />
-            </span>
-            <span className="p4-nfc__main">
-              <span className="p4-nfc__title">{np.tapRow.title}</span>
-              <span className="p4-nfc__sub">{np.tapRow.sub}</span>
-            </span>
-            <Icon name="chevron-right" size={18} className="p4-nfc__chev" />
-          </button>
-
           <div className="p4__gap-18" />
           <div className="p4__list">
             {people.length === 0 && (
@@ -127,7 +109,7 @@ const P4People = () => {
                   누가 와 있는지는 보여 주지 않아요.
                   대신 만난 사람과 명함을 주고받습니다.
                 </p>
-                <Button variant="ghost" onClick={() => navigate(`${P.card}?show=${showId}`)}>
+                <Button variant="ghost" onClick={openCard}>
                   내 명함 열기
                 </Button>
               </div>
@@ -146,7 +128,7 @@ const P4People = () => {
                 <button
                   type="button"
                   className="p4-person__tap"
-                  onClick={() => tapWith(person.name)}
+                  onClick={openCard}
                 >
                 <span className="p4-person__head">
                   <span className="p4-person__avatar">{person.initial}</span>
@@ -171,7 +153,7 @@ const P4People = () => {
                 <span className="p4-person__bubble">{person.mission}</span>
 
                 <span className="p4-person__go">
-                  맞대서 인사하기
+                  명함 주고받기
                   <Icon name="chevron-right" size={15} />
                 </span>
                 </button>

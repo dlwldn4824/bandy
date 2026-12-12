@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
-import MoreMenu from '../components/MoreMenu.tsx'
 import TabBar from '../components/TabBar.tsx'
 import TopBar from '../components/TopBar.tsx'
 import SectionHeader from '../components/SectionHeader.tsx'
@@ -149,27 +148,7 @@ const C1Connections = () => {
 
   return (
     <Phone>
-      <TopBar
-        title="우리의 연결"
-        right={
-          <MoreMenu
-            items={
-              DEMO
-                ? [
-                    { label: '교류 단계란?', sub: '어떻게 올라가는지 보기', to: P.connectionStages },
-                    { label: '최근 연결된 동아리', to: P.connected },
-                  ]
-                : [
-                    { label: '교류는 어떻게 맺나요?', sub: '신청부터 수락까지', to: P.connectionStages },
-                    // 맺은 곳이 없으면 열어도 보여 줄 것이 없습니다
-                    ...(partners.length > 0
-                      ? [{ label: '최근 연결된 동아리', to: P.connected }]
-                      : []),
-                  ]
-            }
-          />
-        }
-      />
+      <TopBar title="우리의 연결" />
       <div className="lui-body">
         <div className="c1">
           <div className="c1__gap-14" />
@@ -498,14 +477,6 @@ const C1Connections = () => {
                   sub={c.archive.sub}
                   chevron
                   onClick={() => setArchiveOpen(true)}
-                />
-                {/* 설명 화면(C3)으로 가는 길 — 평소엔 눈에 띌 필요가 없어 맨 아래에 둡니다 */}
-                <ListRow
-                  avatar={c.stagesRow.initial}
-                  title={DEMO ? c.stagesRow.title : '교류는 어떻게 맺나요?'}
-                  sub={DEMO ? c.stagesRow.sub : '신청하고 수락하면 맺어집니다'}
-                  chevron
-                  onClick={() => navigate(P.connectionStages)}
                 />
               </div>
             </>

@@ -124,7 +124,6 @@ export const P = {
   liveStore: (id: string) => `/ui/live/${id}/store`,           // P2
   liveEntered: (id: string) => `/ui/live/${id}/entered`,       // P3
   livePeople: (id: string) => `/ui/live/${id}/people`,         // P4
-  liveTap: (id: string) => `/ui/live/${id}/tap`,               // P5
   liveGuestbook: (id: string) => `/ui/live/${id}/guestbook`,   // P6
 
   /**
@@ -139,6 +138,4 @@ export const P = {
   // 연결
   connections: '/ui/connections',                       // C1
   connection: (id: string) => `/ui/connections/${id}`, // C2
-  connectionStages: '/ui/connections/stages',           // C3
-  connected: '/ui/connections/new',                     // C4
 } as const

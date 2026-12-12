@@ -258,7 +258,7 @@ const P7Card = () => {
           <SectionHeader title="코드로 연결하기" />
           <div className="lui-card p7-join">
             <p className="p7-empty__body">
-              맞대기가 안 되는 기기(아이폰 사파리)에서는 코드를 적어도 똑같이 연결됩니다.
+              상대의 QR 을 찍기 어려우면 코드를 적으셔도 똑같이 연결됩니다.
             </p>
             <input
               className="lui-input"

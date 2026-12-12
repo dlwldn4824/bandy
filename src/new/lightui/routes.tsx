@@ -52,13 +52,10 @@ import S16InviteSms from './screens/S16InviteSms.tsx'
 import S17InviteCard from './screens/S17InviteCard.tsx'
 import C1Connections from './screens/C1Connections.tsx'
 import C2Relation from './screens/C2Relation.tsx'
-import C3Stages from './screens/C3Stages.tsx'
-import C4Connected from './screens/C4Connected.tsx'
 import P1ShowLive from './screens/P1ShowLive.tsx'
 import P2Preorder from './screens/P2Preorder.tsx'
 import P3Entered from './screens/P3Entered.tsx'
 import P4People from './screens/P4People.tsx'
-import P5Tap from './screens/P5Tap.tsx'
 import P6Guestbook from './screens/P6Guestbook.tsx'
 import P7Card from './screens/P7Card.tsx'
 import P8Met from './screens/P8Met.tsx'
@@ -209,15 +206,17 @@ export const lightUiRoutes = [
   <Route key="ui-invite-sms" path="/ui/invite/sms" element={<S16InviteSms />} />,
   <Route key="ui-invite-card" path="/ui/i/:code" element={<S17InviteCard />} />,
   <Route key="ui-connections" path="/ui/connections" element={<C1Connections />} />,
-  <Route key="ui-stages" path="/ui/connections/stages" element={<C3Stages />} />,
-  <Route key="ui-connected" path="/ui/connections/new" element={<C4Connected />} />,
+  // 「교류 단계」 「연결됨」 화면은 뺐습니다. 옛 주소는 교류 기록(:id)으로 읽히지 않게 목록으로 돌립니다
+  <Route key="ui-stages" path="/ui/connections/stages" element={<Navigate to="/ui/connections" replace />} />,
+  <Route key="ui-connected" path="/ui/connections/new" element={<Navigate to="/ui/connections" replace />} />,
 
   // 공연 당일 (티켓 구매 이후)
   <Route key="ui-live" path="/ui/live/:showId" element={<P1ShowLive />} />,
   <Route key="ui-live-store" path="/ui/live/:showId/store" element={<P2Preorder />} />,
   <Route key="ui-live-entered" path="/ui/live/:showId/entered" element={<P3Entered />} />,
   <Route key="ui-live-people" path="/ui/live/:showId/people" element={<P4People />} />,
-  <Route key="ui-live-tap" path="/ui/live/:showId/tap" element={<P5Tap />} />,
+  // 「명함 맞대기」 화면은 뺐습니다. 옛 주소는 사람 화면을 엽니다
+  <Route key="ui-live-tap" path="/ui/live/:showId/tap" element={<P4People />} />,
   <Route key="ui-live-guestbook" path="/ui/live/:showId/guestbook" element={<P6Guestbook />} />,
   // 명함 — 공연 밖에서도 엽니다. `?show=` 가 붙으면 어느 공연에서 만났는지 같이 남습니다
   <Route key="ui-card" path="/ui/card" element={<P7Card />} />,
