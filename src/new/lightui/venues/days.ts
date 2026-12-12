@@ -325,7 +325,15 @@ export function useDayApplications() {
   }
 }
 
-/** 공연장이 보는 자기 날과 지원함 — 올리기·내리기·지우기·수락·거절 */
+/**
+ * 공연장이 보는 자기 날과 지원함 — 올리기·내리기·지우기·수락·거절.
+ *
+ * **지금 쓰는 화면이 없습니다.** 이 훅을 쓰던 공연장 화면(L3)은 공연장
+ * 로그인과 함께 없어졌습니다 (a33cbb9). 지우지 않고 둔 것은 정한 일이라서
+ * 입니다 — 공연장이 가입하기 시작하면 그때 화면을 붙입니다
+ * (server/lib/venueDaysApi.js 머리말). 그 전에는 서버가 운영자 토큰이 아닌
+ * 부름을 전부 막으니, 이 훅을 불러도 `not_a_venue` 만 돌아옵니다.
+ */
 export function useVenueDays() {
   const membership = getMembership()
   /*
