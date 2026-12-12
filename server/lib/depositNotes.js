@@ -25,6 +25,7 @@
  */
 
 import crypto from 'node:crypto'
+import { Buffer } from 'node:buffer'
 import { getAdminDb } from './firebaseAdmin.js'
 import {
   CLUBS_COLLECTION,
