@@ -1,6 +1,7 @@
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useNoticeFeed } from '../notifications/feed.ts'
 import OtherClubJoins from '../auth/OtherClubJoins.tsx'
+import PushAsk from '../push/PushAsk.tsx'
 import Phone from '../components/Phone.tsx'
 import TabBar from '../components/TabBar.tsx'
 import SectionHeader from '../components/SectionHeader.tsx'
@@ -88,7 +89,8 @@ const L1Home = () => {
   */
   const counted = DEMO || feed.state !== 'loading'
   const { isLiked, toggleLike } = useLikes()
-  const { unreadCount } = useNoticeFeed()
+  const { unreadCount, newMembers } = useNoticeFeed()
+  const runsAny = useMembership().memberships.some((m) => m.role === 'manager')
   const [params, setParams] = useSearchParams()
 
   const asked = params.get('view') as View | null
@@ -161,6 +163,31 @@ const L1Home = () => {
 
           {/* 참여 신청이 기다리고 있으면 홈 맨 위에서 알립니다 */}
           <OtherClubJoins all onOpen={() => navigate(P.joinRequests)} />
+
+          {/*
+            새로 들어온 부원 — 다른 운영진이 받아 준 사람도 여기서 압니다. 알림을
+            열어 보면 사라집니다.
+          */}
+          {newMembers.length > 0 && (
+            <div className="ocj">
+              <button type="button" className="ocj__row" onClick={() => navigate(P.notifications)}>
+                <span className="ocj__main">
+                  <span className="ocj__title">새로 들어온 부원 {newMembers.length}명</span>
+                  <span className="ocj__sub">
+                    {newMembers
+                      .slice(0, 3)
+                      .map((m) => m.title.replace('님이 부원이 되었습니다', ''))
+                      .join(' · ')}
+                    {newMembers.length > 3 ? ` 외 ${newMembers.length - 3}명` : ''}
+                  </span>
+                </span>
+                <span className="ocj__go">보기</span>
+              </button>
+            </div>
+          )}
+
+          {/* 참여 신청을 폰 알림으로 — 켤 수 있는 기기의 운영진에게만 묻습니다 */}
+          <PushAsk manager={runsAny} />
 
           {/* 운영진에게만, 할 일이 있을 때만 — 입금 확인과 입장이 홈에서
               세 번 눌러야 나왔습니다 */}

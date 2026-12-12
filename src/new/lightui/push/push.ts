@@ -1,5 +1,6 @@
 import { getMessaging, getToken, onMessage, isSupported, type Messaging } from 'firebase/messaging'
 import app from '../../../shared/config/firebase.ts'
+import { callJoins, hasAuthToken } from '../auth/bandyApi.ts'
 
 /**
  * 웹 푸시 (Firebase Cloud Messaging).
@@ -79,8 +80,8 @@ export async function enablePush(): Promise<{ ok: boolean; state: PushState; tok
     if (!token) return { ok: false, state: 'off' }
 
     localStorage.setItem(TOKEN_KEY, token)
-    // TODO: 서버에 토큰을 올려야 실제로 보낼 수 있습니다.
-    // 사용자 문서에 기기별로 쌓고, 기기를 바꾸면 옛 토큰을 지워야 합니다.
+    // 서버에 올려야 실제로 보낼 수 있습니다. 못 올렸으면 다음에 앱을 열 때 다시 올립니다
+    await tellServer(token)
     return { ok: true, state: 'on', token }
   } catch {
     return { ok: false, state: 'off' }
@@ -89,8 +90,39 @@ export async function enablePush(): Promise<{ ok: boolean; state: PushState; tok
 
 /** 이 기기에서만 끕니다. 브라우저 권한 자체는 사용자만 되돌릴 수 있습니다. */
 export function disablePush() {
+  const token = getPushToken()
   localStorage.removeItem(TOKEN_KEY)
-  // TODO: 서버에서도 이 토큰을 지워야 합니다. 안 지우면 끈 기기로 계속 갑니다.
+  localStorage.removeItem(SYNCED_KEY)
+  // 서버에서도 지웁니다 — 안 지우면 끈 기기로 계속 갑니다
+  if (token && hasAuthToken()) void callJoins('push-token', { token, off: true }).catch(() => {})
+}
+
+/** 서버에 올린 때 — 하루에 한 번만 다시 올립니다 */
+const SYNCED_KEY = 'bandy.push.synced'
+
+async function tellServer(token: string): Promise<boolean> {
+  if (!hasAuthToken()) return false
+  try {
+    await callJoins('push-token', { token })
+    localStorage.setItem(SYNCED_KEY, `${Date.now()}`)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * 켜 둔 기기의 토큰을 서버에 다시 올립니다 (하루에 한 번).
+ *
+ * 로그인하기 전에 켠 기기, 서버에 올리는 길이 생기기 전에 켠 기기는 토큰이
+ * 기기에만 있습니다. 앱을 열 때 한 번 올려 둡니다.
+ */
+export function syncPushToken() {
+  const token = getPushToken()
+  if (!token || typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+  const at = Number(localStorage.getItem(SYNCED_KEY) || 0)
+  if (Date.now() - at < 24 * 60 * 60 * 1000) return
+  void tellServer(token)
 }
 
 export function getPushToken(): string | null {
@@ -114,8 +146,8 @@ export async function onForegroundPush(
   if (!m) return () => {}
   return onMessage(m, (payload) => {
     handler({
-      title: payload.notification?.title ?? '밴디',
-      body: payload.notification?.body ?? '',
+      title: payload.data?.title ?? payload.notification?.title ?? '밴디',
+      body: payload.data?.body ?? payload.notification?.body ?? '',
     })
   })
 }

@@ -31,8 +31,11 @@ if (config.projectId && config.messagingSenderId) {
   const messaging = firebase.messaging()
 
   messaging.onBackgroundMessage((payload) => {
-    const title = (payload.notification && payload.notification.title) || '밴디'
-    const body = (payload.notification && payload.notification.body) || ''
+    // 서버는 `data` 에만 실어 보냅니다 — `notification` 을 실으면 브라우저가 한 번,
+    // 여기서 또 한 번 띄워 같은 알림이 둘 옵니다
+    const data = payload.data || {}
+    const title = data.title || (payload.notification && payload.notification.title) || '밴디'
+    const body = data.body || (payload.notification && payload.notification.body) || ''
     // 같은 공연 알림이 여러 번 오면 쌓이지 않고 마지막 것만 남게 tag 를 씁니다
     const tag = (payload.data && payload.data.tag) || 'bandy'
     const link = (payload.data && payload.data.link) || '/ui'

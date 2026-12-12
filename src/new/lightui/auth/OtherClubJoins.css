@@ -5,7 +5,11 @@
   width: 100%; padding: 14px 16px; border-radius: 14px;
   background: var(--lui-tint); text-align: left;
 }
-.ocj__main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ocj__main { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ocj__title { font-size: 13.5px; font-weight: 700; color: var(--lui-accent); word-break: keep-all; }
 .ocj__sub { font-size: 11.5px; color: var(--lui-sub); word-break: keep-all; }
 .ocj__go { flex: none; font-size: 12.5px; font-weight: 700; color: var(--lui-accent); }
+
+/* 「켜기」 — 줄 안의 채운 버튼 */
+.ocj__go--on { padding: 7px 14px; border-radius: 999px; background: var(--lui-accent); color: #fff; }
+.ocj__go:disabled { opacity: 0.5; }

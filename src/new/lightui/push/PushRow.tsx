@@ -17,8 +17,8 @@ import './PushRow.css'
  */
 
 const SAY: Record<PushState, { sub: string; can: boolean }> = {
-  on: { sub: '입금 확인과 공연 당일 공지를 이 기기로 보냅니다', can: true },
-  off: { sub: '켜면 입금 확인과 공연 당일 공지를 받습니다', can: true },
+  on: { sub: '참여 신청이 오거나 받아들여지면 이 기기로 알려 드립니다', can: true },
+  off: { sub: '켜시면 참여 신청이 오거나 받아들여졌을 때 알림이 옵니다', can: true },
   denied: {
     sub: '이 브라우저에서 알림을 막아 뒀습니다. 주소창 옆 자물쇠에서 풀 수 있어요',
     can: false,

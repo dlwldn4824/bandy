@@ -157,12 +157,27 @@ export function useNoticeFeed() {
     to: P.clubMembers,
     clubId: j.clubId,
   }))
-  const week = mark(DEMO ? demo(n.thisWeek) : joinedRows, false)
-  const unread = today.filter((i) => i.unread).map((i) => i.key)
+  /*
+    받은 지 이레가 안 된 부원은 읽기 전까지 「새로 들어온 부원」 입니다 — 다른
+    운영진이 받아 줬어도 나는 몰랐을 수 있습니다. 홈 맨 위와 종의 숫자에 같이
+    들어갑니다. 더 오래된 것은 지난 알림에만 남습니다.
+  */
+  const WEEK = 7 * DAY
+  const week: Notice[] = DEMO
+    ? mark(demo(n.thisWeek), false)
+    : joinedRows.map((row, i) => {
+        const at = Date.parse(joinedLately[i]?.at ?? '')
+        const recent = Number.isFinite(at) && Date.now() - at < WEEK
+        return { ...row, unread: recent && !read.includes(row.key) }
+      })
+  const newMembers = week.filter((i) => i.unread && i.key.startsWith('joined:'))
+  const unread = [...today, ...week].filter((i) => i.unread).map((i) => i.key)
 
   return {
     today,
     week,
+    /** 아직 안 본 새 부원 — 홈 맨 위에 표시됩니다 */
+    newMembers,
     /** 안 읽은 알림 수 — 홈의 종 아이콘에 붙습니다 */
     unreadCount: unread.length,
     unreadKeys: unread,

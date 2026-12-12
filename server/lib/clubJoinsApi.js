@@ -14,6 +14,7 @@ import {
 } from './bandyCore.js'
 import { normalizeName, normalizePhone } from './guestNormalize.js'
 import crypto from 'crypto'
+import { pushToUsers, savePushToken, removePushToken, validPushToken } from './push.js'
 import {
   bytesFromDataUrl,
   sniff,
@@ -122,6 +123,8 @@ const USER_ACTIONS = new Set([
   'set-role',
   // 직책(회장 · 총무 …) 적기 — 권한은 안 바뀝니다
   'set-title',
+  // 폰 알림을 받을 기기 — 켜면 적고 끄면 지웁니다
+  'push-token',
   // 부원·운영진 초대 — 부원 코드는 여러 번, 운영진 코드는 한 번
   'invite',
   // 받은 코드가 어느 동아리 것인지 찾습니다
@@ -508,6 +511,20 @@ async function handleCreate(db, body, uid) {
   }
   // 같은 동아리로 다시 신청하면 덮어씁니다 — 거절당한 뒤 다시 보내는 길입니다
   await db.collection(CLUB_JOINS_COLLECTION).doc(id).set(doc)
+
+  /*
+    운영진의 폰으로 알립니다. 신청한 사람은 「기다리는 중」 인데 받는 사람은 앱을
+    열어 봐야 온 줄 알았습니다. 알림을 켠 기기가 없으면 아무 일도 없습니다.
+  */
+  const managerIds = (await listMembers(db, clubId).catch(() => []))
+    .filter((r) => r.role === 'manager')
+    .map((r) => r.userId)
+  await pushToUsers(db, managerIds, {
+    title: `${club.name || clubName} 참여 신청`,
+    body: `${doc.userName || '새 부원'}님이 참여를 신청했습니다. 들어온 신청에서 받으실 수 있습니다.`,
+    link: '/ui/console/joins',
+    tag: `join:${clubId}`,
+  })
   return { status: 200, json: { ok: true, request: serializeJoin(id, doc) } }
 }
 
@@ -738,6 +755,13 @@ async function handleDecide(db, body, uid) {
       joinedAt: Date.now(),
     })
 
+    // 신청한 사람에게 — 받아들여졌는지 앱을 열어 보지 않아도 알게
+    await pushToUsers(db, [req.userId], {
+      title: req.clubName || '밴디',
+      body: '참여 신청이 받아들여졌습니다. 이제 부원입니다.',
+      link: '/ui/clubs',
+      tag: `joined:${req.clubId}`,
+    })
   }
 
   return { status: 200, json: { ok: true, request: serializeJoin(id, { ...req, state, reason, decidedAt }) } }
@@ -795,6 +819,26 @@ async function handleSetRole(db, body, uid) {
  * 같이 표시되는 말일 뿐입니다. 운영진만 적을 수 있고, 비워 보내면 지워집니다.
  */
 const TITLE_MAX = 12
+
+/**
+ * 폰 알림을 받을 기기를 적습니다 (`off` 면 지웁니다).
+ *
+ * 토큰은 브라우저가 기기마다 받아 오는 값입니다. 로그인한 사람 것으로만 적습니다.
+ */
+async function handlePushToken(db, body, uid) {
+  if (!uid) return { status: 401, json: { ok: false, error: 'login_required' } }
+  const token = typeof body.token === 'string' ? body.token.trim() : ''
+  if (!validPushToken(token)) return { status: 400, json: { ok: false, error: 'bad_token' } }
+  try {
+    if (body.off) await removePushToken(db, uid, token)
+    else await savePushToken(db, uid, token)
+  } catch (error) {
+    // 토큰을 둘 곳이 없는 저장소(옮기는 중인 쪽)에서는 알림만 안 갑니다
+    console.warn('[push] 토큰을 못 적었습니다', error?.message || error)
+    return { status: 503, json: { ok: false, error: 'push_unavailable' } }
+  }
+  return { status: 200, json: { ok: true } }
+}
 
 async function handleSetTitle(db, body, uid) {
   const clubId = normalizeText(body.clubId, 80)
@@ -1903,6 +1947,9 @@ export async function handleClubJoinsRequest(req, res) {
         break
       case 'set-role':
         result = await handleSetRole(db, body, uid)
+        break
+      case 'push-token':
+        result = await handlePushToken(db, body, uid)
         break
       case 'set-title':
         result = await handleSetTitle(db, body, uid)

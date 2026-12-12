@@ -108,7 +108,8 @@ const S8Notifications = () => {
                         avatar={item.initial}
                         title={item.title}
                         sub={item.sub}
-                        chevron
+                        slot={item.unread ? <span className="lui-unread" /> : undefined}
+                        chevron={!item.unread}
                         onClick={() => open(item)}
                       />
                     ))}

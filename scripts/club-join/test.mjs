@@ -376,13 +376,59 @@ if (!open.data.club || !open.data.club.bank || open.data.club.bank.account !== '
 }
 console.log('  예매자가 보는 계좌:', open.data.club.name, JSON.stringify(open.data.club.bank))
 
+console.log('  ── 폰 알림 (참여 신청 → 운영진 기기) ──')
+/**
+ * 알림을 켠 기기의 토큰을 서버가 받아 두고, 참여 신청이 오면 그 동아리
+ * 운영진의 기기로 보냅니다. 실제로 내보내는 자리만 바꿔 끼워, 누구에게 무엇이
+ * 가는지를 봅니다.
+ */
+const { setPushSender } = await import(`${BASE}push.js`)
+const pushed = []
+setPushSender(async (tokens, message) => {
+  pushed.push({ tokens, message })
+  return { failed: tokens.filter((t) => t.startsWith('dead-')) }
+})
+const deviceA = 'device-token-of-manager-A-0001'
+check('쪽지 없이 토큰 올리기', await call(null, 'push-token', { token: deviceA }), 401)
+check('너무 짧은 토큰', await call(tokenA, 'push-token', { token: 'short' }), 400)
+check('운영진이 토큰 올리기', await call(tokenA, 'push-token', { token: deviceA }), 200)
+check('죽은 기기 토큰도 올라감', await call(tokenA, 'push-token', { token: 'dead-device-token-0000002' }), 200)
+
 // 부원 C 를 만듭니다. 승인까지
 const C = 'kakao_plain_member'
 const tokenC = issueSessionToken(C)
 await call(tokenC, 'create', { kind: 'join', clubId, clubName: '테스트동아리', school: '테스트대', userName: '부원', userInitial: '부' })
+{
+  const last = pushed[pushed.length - 1]
+  if (!last || !last.tokens.includes(deviceA)) throw new Error('참여 신청이 운영진 기기로 안 갔습니다: ' + JSON.stringify(pushed))
+  if (!last.message.body.includes('부원님이 참여를 신청')) throw new Error('알림 글이 다릅니다: ' + JSON.stringify(last.message))
+  if (last.message.link !== '/ui/console/joins') throw new Error('알림을 누르면 가는 곳이 다릅니다: ' + last.message.link)
+  console.log('  ✓ 참여 신청 → 운영진 기기', last.tokens.length, '대 ·', last.message.title)
+  // 못 받는 기기는 지워져서 다음에는 안 갑니다
+  const before = pushed.length
+  await call(tokenC, 'create', { kind: 'join', clubId, clubName: '테스트동아리', school: '테스트대', userName: '부원', userInitial: '부' })
+  const again = pushed[before]
+  if (!again || again.tokens.some((t) => t.startsWith('dead-'))) throw new Error('죽은 기기 토큰이 안 지워졌습니다: ' + JSON.stringify(again))
+  console.log('  ✓ 못 받는 기기는 다음부터 빠짐')
+  // 끄면 안 갑니다
+  check('운영진이 알림 끄기', await call(tokenA, 'push-token', { token: deviceA, off: true }), 200)
+  const off = pushed.length
+  await call(tokenC, 'create', { kind: 'join', clubId, clubName: '테스트동아리', school: '테스트대', userName: '부원', userInitial: '부' })
+  if (pushed.length !== off) throw new Error('알림을 끈 기기로 갔습니다: ' + JSON.stringify(pushed[off]))
+  console.log('  ✓ 끈 기기로는 안 감')
+  // 신청한 사람이 알림을 켰으면, 받아들여졌을 때 그 사람에게 갑니다
+  check('신청한 사람이 토큰 올리기', await call(tokenC, 'push-token', { token: 'device-token-of-applicant-C-01' }), 200)
+}
 const inboxC = await call(tokenA, 'inbox', { clubId })
 const pendingC = inboxC.data.requests.find((r) => r.userId === C && r.state === 'pending')
 await call(tokenA, 'decide', { requestId: pendingC.id, state: 'approved' })
+{
+  const last = pushed[pushed.length - 1]
+  if (!last || !last.tokens.includes('device-token-of-applicant-C-01') || !last.message.body.includes('이제 부원입니다')) {
+    throw new Error('받아들여진 것이 신청한 사람 기기로 안 갔습니다: ' + JSON.stringify(last))
+  }
+  console.log('  ✓ 받아 주면 신청한 사람 기기로 감')
+}
 
 check('부원은 공연을 못 올림', await callEv(tokenC, 'club-upsert-event', { clubId, title: '몰래 올린 공연', startsAt: Date.now() + 86400000 }), 403)
 check('부원은 공연을 못 지움', await callEv(tokenC, 'club-delete-event', { clubId, eventId: showId }), 403)

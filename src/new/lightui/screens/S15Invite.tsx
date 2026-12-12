@@ -10,7 +10,9 @@ import Icon from '../components/Icon.tsx'
 import { P } from '../paths.ts'
 import { invite as iv } from '../../mocks/bandyLight.ts'
 import { renderTicketImage, type TicketTheme } from '../share/ticketImage.ts'
-import { copyLink, downloadStoryImage, shareByKakao, shareBySms } from '../share/share.ts'
+import { copyLink, downloadStoryImage, shareBySms } from '../share/share.ts'
+import { useMyReservations } from '../tickets/reservations.ts'
+import { DEMO } from '../demo.ts'
 import inviteTicket from '../assets/invite-ticket.png'
 import './S15Invite.css'
 
@@ -21,9 +23,52 @@ const TICKET_THEMES: { key: TicketTheme; label: string }[] = [
 ]
 
 /** S15 초대 보내기 — Figma 235:2 */
+/*
+  실제로 쓰는 사람에게도 적어 둔 공연(「멜로딕 단독 공연」)과 적어 둔 숫자
+  (「보낸 초대 12명 · 링크를 연 사람 8명」)가 그대로 보였습니다. 그 공연은 없는
+  공연이고, 초대를 세는 길도 없습니다. 이제 **내가 예매한 공연 가운데 가장 가까운
+  것**을 보냅니다. 예매한 공연이 없으면 없다고 말합니다. 세지 않는 숫자는 뺐습니다.
+*/
+function whenOf(ms: number): string {
+  if (!ms) return ''
+  const d = new Date(ms)
+  const day = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()]
+  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  return `${d.getMonth() + 1}.${d.getDate()} (${day}) ${hm}`
+}
+
 const S15Invite = () => {
   const navigate = useNavigate()
-  const [message, setMessage] = useState(iv.message)
+  const { items } = useMyReservations()
+  const mine = DEMO
+    ? null
+    : (items
+        .filter((r) => !r.pending && r.payState !== 'cancelled' && r.payState !== 'refunded')
+        .filter((r) => !r.startsAt || r.startsAt > Date.now() - 6 * 60 * 60 * 1000)
+        .sort((a, b) => (a.startsAt || Infinity) - (b.startsAt || Infinity))[0] ?? null)
+  const src = DEMO
+    ? {
+        title: iv.title,
+        when: iv.when,
+        ticketWhen: iv.ticketWhen,
+        venue: iv.venue,
+        poster: iv.poster as string | undefined,
+        link: iv.link,
+        fullLink: iv.fullLink,
+      }
+    : mine
+      ? {
+          title: mine.eventTitle,
+          when: [whenOf(mine.startsAt), mine.clubName].filter(Boolean).join(' · '),
+          ticketWhen: whenOf(mine.startsAt),
+          venue: mine.clubName,
+          poster: undefined as string | undefined,
+          link: `hibandy.com/ui/show/${mine.eventId}`,
+          fullLink: `https://www.hibandy.com/ui/show/${mine.eventId}`,
+        }
+      : null
+  const [message, setMessage] = useState(DEMO ? iv.message : '')
+  const said = message.trim() || (src ? `${src.title} 같이 보러 가요.` : '')
   const [preview, setPreview] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [theme, setTheme] = useState<TicketTheme>('dark')
@@ -32,11 +77,11 @@ const S15Invite = () => {
   const fileRef = useRef<HTMLInputElement>(null)
 
   const ticket = {
-    title: iv.title,
-    when: iv.ticketWhen,
-    venue: iv.venue,
-    poster: poster ?? iv.poster,
-    link: iv.link,
+    title: src?.title ?? '',
+    when: src?.ticketWhen ?? '',
+    venue: src?.venue ?? '',
+    poster: poster ?? src?.poster,
+    link: src?.link ?? '',
     theme,
   }
 
@@ -58,6 +103,7 @@ const S15Invite = () => {
   useEffect(() => {
     let url: string | null = null
     let alive = true
+    if (!src) return
     renderTicketImage(ticket, 'og')
       .then((blob) => {
         if (!alive) return
@@ -72,7 +118,7 @@ const S15Invite = () => {
       if (url) URL.revokeObjectURL(url)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [theme, poster])
+  }, [theme, poster, src?.link])
 
   const say = (text: string) => {
     setToast(text)
@@ -80,16 +126,10 @@ const S15Invite = () => {
   }
 
   const onChannel = async (id: string) => {
-    if (id === 'sms') return void shareBySms(message, iv.fullLink)
-    if (id === 'kakao') {
-      // 말없이 문자 앱을 열지 않습니다 — 카카오를 눌렀는데 문자가 열리면 잘못 누른 줄 압니다
-      if (shareByKakao() === 'unsupported') {
-        return say('카카오톡 공유는 아직이에요. 링크를 복사해 보내 주세요')
-      }
-      return
-    }
+    if (!src) return
+    if (id === 'sms') return void shareBySms(said, src.fullLink)
     if (id === 'link') {
-      const r = await copyLink(iv.fullLink)
+      const r = await copyLink(src.fullLink)
       return say(r === 'copied' ? '링크를 복사했어요' : '복사가 막혀 있어요. 주소를 길게 눌러 복사해 주세요')
     }
     if (id === 'story') {
@@ -99,17 +139,42 @@ const S15Invite = () => {
     }
   }
 
+  if (!src) {
+    return (
+      <Phone>
+        <TopBar title="친구 초대" fallback={P.me} />
+        <div className="lui-body">
+          <div className="s15">
+            <div className="s15__gap-26" />
+            <div className="lui-card s15__none">
+              <p className="s15__none-title">예매한 공연이 아직 없습니다</p>
+              <p className="s15__none-body">
+                공연을 예매하시면 그 공연의 링크를 친구에게 보내실 수 있습니다.
+              </p>
+              <Button variant="ghost" onClick={() => navigate(P.home)}>
+                공연 둘러보기
+              </Button>
+            </div>
+          </div>
+        </div>
+      </Phone>
+    )
+  }
+
   return (
     <Phone>
       <TopBar
         title="초대하기"
+        fallback={P.me}
         right={
-          <MoreMenu
-            items={[
-              { label: '문자로 초대', to: P.inviteSms },
-              { label: '초대 카드 미리 보기', to: P.inviteCard(iv.eventId) },
-            ]}
-          />
+          DEMO ? (
+            <MoreMenu
+              items={[
+                { label: '문자로 초대', to: P.inviteSms },
+                { label: '초대 카드 미리 보기', to: P.inviteCard(iv.eventId) },
+              ]}
+            />
+          ) : undefined
         }
       />
       <div className="lui-body">
@@ -119,14 +184,14 @@ const S15Invite = () => {
           <div className="lui-card s15__preview">
             <img src={preview ?? inviteTicket} alt="문자로 보낼 때 보이는 티켓 모습" />
             <div className="s15__meta">
-              <span className="s15__title">{iv.title}</span>
-              <span className="s15__when">{iv.when}</span>
-              <span className="s15__link">{iv.link}</span>
+              <span className="s15__title">{src.title}</span>
+              <span className="s15__when">{src.when}</span>
+              <span className="s15__link">{src.link}</span>
             </div>
           </div>
 
           <div className="s15__gap-26" />
-          <SectionHeader title="티켓 디자인" aside={poster ? '올린 사진' : '기본 포스터'} />
+          <SectionHeader title="티켓 디자인" aside={poster ? '올린 사진' : DEMO ? '기본 포스터' : undefined} />
           <div className="s15__themes">
             {TICKET_THEMES.map((t) => (
               <button
@@ -172,9 +237,10 @@ const S15Invite = () => {
           />
 
           <div className="s15__gap-26" />
-          <SectionHeader title="같이 보낼 말" aside="기본 문구" />
+          <SectionHeader title="같이 보낼 말" aside={DEMO ? '기본 문구' : undefined} />
           <textarea
             className="lui-input s15__message"
+            placeholder={`${src.title} 같이 보러 가요.`}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
           />
@@ -183,7 +249,8 @@ const S15Invite = () => {
           <SectionHeader title="어디로 보낼까요" />
           {/* 규칙 5 — 56px 원형 아이콘 버튼 + 아래 라벨, 카카오톡만 #FEE500 */}
           <div className="lui-share">
-            {iv.channels.map((ch) => (
+            {/* 카카오톡은 아직 보낼 수 없어서 뺐습니다 — 눌러도 「아직이에요」 만 나오던 버튼입니다 */}
+            {iv.channels.filter((ch) => ch.id !== 'kakao').map((ch) => (
               <button
                 key={ch.id}
                 type="button"
@@ -200,19 +267,34 @@ const S15Invite = () => {
             ))}
           </div>
 
-          <div className="s15__gap-26" />
-          <SectionHeader title="내 초대 현황" aside="이번 공연" />
-          <SummaryBox items={iv.stats} />
+          {/* 초대를 세는 길이 없습니다 — 적어 둔 숫자는 데모에서만 보입니다 */}
+          {DEMO && (
+            <>
+              <div className="s15__gap-26" />
+              <SectionHeader title="내 초대 현황" aside="이번 공연" />
+              <SummaryBox items={iv.stats} />
+            </>
+          )}
 
           <div className="s15__gap-14" />
-          <p className="s15__notice">{iv.notice}</p>
+          <p className="s15__notice">
+            {DEMO ? iv.notice : '링크를 받은 사람은 로그인 없이 공연을 보고 예매할 수 있습니다.'}
+          </p>
         </div>
       </div>
 
       {toast && <div className="s15__toast">{toast}</div>}
 
       <div className="lui-bottombar">
-        <Button block flat onClick={() => { shareBySms(message, iv.fullLink); navigate(P.inviteSms) }}>
+        <Button
+          block
+          flat
+          onClick={() => {
+            shareBySms(said, src.fullLink)
+            // 「문자로 받은 모습」 은 적어 둔 견본 화면입니다 — 데모에서만 넘어갑니다
+            if (DEMO) navigate(P.inviteSms)
+          }}
+        >
           문자로 초대 보내기
         </Button>
       </div>
