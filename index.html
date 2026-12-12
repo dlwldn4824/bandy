@@ -12,6 +12,18 @@
     <link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
+    <!--
+      홈 화면에 추가했을 때 주소창 없이 앱처럼 열리게 합니다.
+      매니페스트의 start_url 이 /ui 라서, 소개 페이지에서 추가해도 앱 화면으로 열립니다.
+      상태바는 default 로 둡니다 — black-translucent 는 상태바 글자가 흰색이라
+      흰 바탕인 앱 화면에서 시계와 배터리가 보이지 않습니다.
+    -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="밴디" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+
     <title>BANDY · 밴디 — 대학 밴드 동아리 공연 플랫폼</title>
     <meta name="description" content="공연장 빈 날에 밴드를 연결합니다. 같이 설 팀과 보러 올 사람까지, 대학 밴드 동아리 공연 플랫폼. 노원 대학가에서 시작합니다." />
     <meta name="theme-color" content="#ffffff" />

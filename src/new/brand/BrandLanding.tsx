@@ -3,6 +3,7 @@ import Nav from './sections/Nav.tsx'
 import Hero from './sections/Hero.tsx'
 import PhoneTour from './sections/PhoneTour.tsx'
 import Venue from './sections/Venue.tsx'
+import HomeInstall from './sections/HomeInstall.tsx'
 import Problem from './sections/Problem.tsx'
 import LogoIntro from './sections/LogoIntro.tsx'
 import { Chapter, MapConnect, Record, Steps, Tickets, Week } from './sections/Lower.tsx'
@@ -19,15 +20,16 @@ import './brand.css'
  *   03 지금 — 공연 한 번 잡기가 왜 이렇게 어려운지
  *   04 폰 목업 투어 — 폰 하나를 고정해 두고 앱 화면 5장이 넘어감
  *
- * 아래쪽(05~12)은 `Bandy Landing v3` 시안의 구성을 따릅니다.
+ * 아래쪽(05~13)은 `Bandy Landing v3` 시안의 구성을 따릅니다.
  *   05 풀블리드 공연 사진 + 문장 하나
  *   06 보러 가는 쪽이라면 — 왼쪽 펼침 목록 + 오른쪽에 붙어 따라오는 화면
  *   07 다른 학교 밴드와도 — 왼쪽 동아리 목록 + 오른쪽 연결도
  *   08 같이한 기록 — 탭으로 걸러 보는 카드
  *   09 BANDY 로 치른 공연 — 실제 포스터 가로 배열
- *   10 공연장이라면 — 비는 날 등록
- *   11 입장권 두 장 — 실제 발행했던 티켓 디자인 그대로
- *   12 마지막 한 줄 + 푸터
+ *   10 홈 화면에 추가 — 앱을 설치하지 않고 앱처럼 여는 순서
+ *   11 공연장이라면 — 비는 날 등록
+ *   12 입장권 두 장 — 실제 발행했던 티켓 디자인 그대로
+ *   13 마지막 한 줄 + 푸터
  *
  * 폰 안의 화면과 티켓·포스터는 전부 우리가 실제로 쓴 목업입니다.
  * 앱 화면(/ui)과 라우트가 분리되어 있습니다. 예전 앱은 /old 아래입니다.
@@ -62,6 +64,7 @@ export default function BrandLanding() {
       <MapConnect />
       <Record />
       <Week />
+      <HomeInstall />
       <Venue />
       <Tickets />
       <Outro />
