@@ -8,6 +8,7 @@ import { P } from '../paths.ts'
 import { getSession, saveProfile, pushProfile } from '../auth/kakao.ts'
 import { onboardingOptions } from '../../mocks/auth.ts'
 import { forgetSide, parseSide, recallSide } from '../auth/side.ts'
+import { takeReturn } from '../auth/returnTo.ts'
 import type { JoinSide } from '../../mocks/auth.ts'
 import './S1bOnboarding.css'
 
@@ -217,7 +218,9 @@ const S1bOnboarding = () => {
     // 동아리는 여기서 끝나지 않습니다 — 방금 고른 학교를 들고 「우리 동아리
     // 찾기」 로 넘어갑니다. SIDE_FORM 의 to 는 학교를 모르는 채로 만들어 둔
     // 주소라, 그것만 쓰면 다음 화면이 학교를 못 받습니다.
-    navigate(side === 'club' ? P.clubPick(needsSchool ? school : undefined) : form.to)
+    if (side === 'club') return navigate(P.clubPick(needsSchool ? school : undefined))
+    // 공연을 열려다 가입한 사람은 그 공연으로 돌려보냅니다
+    navigate(takeReturn() ?? form.to)
   }
 
   return (
@@ -362,7 +365,7 @@ const S1bOnboarding = () => {
         </Button>
         {/* 가입 중에만. 고치러 온 사람에게 「나중에」 는 할 말이 아닙니다 */}
         {!editing && (
-          <button type="button" className="ob__later" onClick={() => navigate(P.home)}>
+          <button type="button" className="ob__later" onClick={() => navigate(takeReturn() ?? P.home)}>
             나중에 할게요
           </button>
         )}

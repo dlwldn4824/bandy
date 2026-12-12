@@ -6,6 +6,7 @@ import Logo from '../components/Logo.tsx'
 import { P } from '../paths.ts'
 import { KakaoSignInError, needsOnboarding, signInWithKakao } from '../auth/kakao.ts'
 import { readSide } from '../auth/side.ts'
+import { peekReturn, takeReturn } from '../auth/returnTo.ts'
 import { joinSides } from '../../mocks/auth.ts'
 import './S1Start.css'
 
@@ -18,6 +19,8 @@ const S1Start = () => {
   const picked = joinSides.find((s) => s.key === side)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // 공연을 열려다 여기로 온 사람 — 왜 로그인 화면이 떴는지 말해 줍니다
+  const cameForShow = peekReturn()?.startsWith('/ui/show/') === true
 
   // MOCK: 지금은 가짜 사용자를 돌려줍니다 (src/lightui/auth/kakao.ts)
   const kakao = async () => {
@@ -25,7 +28,7 @@ const S1Start = () => {
     setBusy(true)
     try {
       const user = await signInWithKakao()
-      navigate(needsOnboarding(user) ? P.onboarding(side) : P.home)
+      navigate(needsOnboarding(user) ? P.onboarding(side) : (takeReturn() ?? P.home))
     } catch (e) {
       setError(e instanceof KakaoSignInError ? e.message : '로그인 중 문제가 생겼어요.')
     } finally {
@@ -60,6 +63,9 @@ const S1Start = () => {
           <div className="s1__space" />
 
           <div className="s1__actions">
+            {cameForShow && (
+              <p className="s1__why">로그인하시면 공연 정보와 예매 화면이 열립니다.</p>
+            )}
             {/* 규칙 1 — 기본 버튼 하나, 보조는 외곽선. Figma 가 평평하게 그려 두어 flat 입니다 */}
             {/*
               이메일이 주 버튼이었습니다. 그런데 서버에 메일 설정이 아직

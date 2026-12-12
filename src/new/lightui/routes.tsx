@@ -1,5 +1,6 @@
 import { Navigate, Route } from 'react-router-dom'
 import ManagerOnly from './components/ManagerOnly.tsx'
+import SignedInOnly from './components/SignedInOnly.tsx'
 import L1Home from './screens/L1Home.tsx'
 import D1Show from './screens/D1Show.tsx'
 import D2Book from './screens/D2Book.tsx'
@@ -75,8 +76,19 @@ export const lightUiRoutes = [
   <Route key="ui-clubsent" path="/ui/start/club/sent" element={<S1dClubSent />} />,
   <Route key="ui-blocked" path="/ui/blocked" element={<S22Blocked />} />,
   <Route key="ui-home" path="/ui" element={<L1Home />} />,
-  <Route key="ui-show" path="/ui/show/:showId" element={<D1Show />} />,
-  <Route key="ui-book" path="/ui/show/:showId/book" element={<D2Book />} />,
+  // 공유받은 공연 주소를 로그인 안 된 창에서 열면 로그인이 먼저입니다.
+  // 마치면 열려던 공연으로 돌아옵니다. 입금 안내와 티켓은 감싸지 않습니다 —
+  // 로그인 없이 예매해 둔 사람이 자기 티켓을 못 열면 안 됩니다
+  <Route key="ui-show" path="/ui/show/:showId" element={
+      <SignedInOnly>
+        <D1Show />
+      </SignedInOnly>
+    } />,
+  <Route key="ui-book" path="/ui/show/:showId/book" element={
+      <SignedInOnly>
+        <D2Book />
+      </SignedInOnly>
+    } />,
   <Route key="ui-deposit" path="/ui/show/:showId/deposit" element={<D3Deposit />} />,
   <Route key="ui-ticket" path="/ui/ticket/:showId" element={<D4Ticket />} />,
   <Route key="ui-map" path="/ui/map" element={<Navigate to="/ui?view=map" replace />} />,

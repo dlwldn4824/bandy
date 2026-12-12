@@ -179,6 +179,13 @@ function checkSource() {
     /<ManagerOnly[^>]*>\s*<S25ClubOps/s.test(routes),
     '/ui/console/teams 만 열려 있으면 뒤로가기가 게이트로 갑니다')
 
+  // 로그인 안 된 창에서 공연을 열면 로그인이 먼저이고, 마치면 그 공연으로 돌아오는가
+  check('FIX_SHOW_NEEDS_LOGIN',
+    /<SignedInOnly>\s*<D1Show/.test(routes) && /<SignedInOnly>\s*<D2Book/.test(routes) &&
+      /takeReturn\(\)/.test(read('src/new/lightui/screens/S1cKakaoReturn.tsx')) &&
+      /takeReturn\(\)/.test(read('src/new/lightui/screens/S1bOnboarding.tsx')),
+    '공유받은 공연을 로그인 없이 예매하면 티켓이 계정에 안 붙고, 로그인 뒤 홈으로 가면 공연을 다시 찾아야 합니다')
+
   // 부원이 보는 「다음 공연」 이 공연 상세로 가는가
   // 공연 id 를 어디서 읽는지는 그 뒤로 바뀌었습니다(`showRun.showId` → `id`).
   // 갈림 자체를 봅니다 — 같은 id 로 운영진은 운영 화면, 부원은 상세로.
@@ -627,6 +634,7 @@ const ISSUES = {
     where: 'S17InviteCard.tsx (TopBar·TabBar 없음)',
   },
   'guest-no-login-gate': {
+    fixed: '공연 상세와 예매는 로그인한 사람에게만 엽니다 — 로그인 없이 사는 티켓이 없어졌습니다',
     kind: 'premise', sev: 'major',
     title: '로그인 없이 산 티켓이 계정에 안 붙는다 (막지는 않되 말해는 줍니다)',
     where: 'D2Book — dde54b4 로 「이 기기에만 남는다」 고 적습니다. 티켓을 계정에 붙이는 길은 아직 없습니다',
@@ -875,9 +883,14 @@ function walk(p) {
 
   /* ── 6. 예매 → 입금 → 티켓 ─────────────────────────── */
   if (p.ticket !== 'none') {
+    if (!session) {
+      // 로그인 안 된 창에서는 공연이 열리지 않습니다. 로그인을 먼저 하고
+      // 열려던 공연으로 돌아옵니다 (SignedInOnly · auth/returnTo.ts)
+      go('S1 시작 (공연을 열려다 로그인)')
+      session = { school: '', department: '', provider: 'kakao' }
+    }
     go('D1 공연 상세')
     go('D2 예매')
-    if (!session) hit('guest-no-login-gate')
     go('D3 입금 안내')
     hit('deposit-cancel-dead')
     // 적어 둔 날짜가 지나면 D1 은 「끝난 공연이에요」 로 막는데, 주소로 들어간

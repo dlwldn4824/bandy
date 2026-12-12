@@ -7,6 +7,7 @@ import { P } from '../paths.ts'
 import { EmailSignInError, isEmail, sendEmailCode, verifyEmailCode } from '../auth/email.ts'
 import { needsOnboarding, saveSession } from '../auth/kakao.ts'
 import { readSide } from '../auth/side.ts'
+import { takeReturn } from '../auth/returnTo.ts'
 import './S21Email.css'
 
 /**
@@ -53,7 +54,7 @@ const S21Email = () => {
     try {
       const user = await verifyEmailCode(sentTo, code)
       saveSession(user)
-      navigate(needsOnboarding(user) ? P.onboarding(side) : P.home)
+      navigate(needsOnboarding(user) ? P.onboarding(side) : (takeReturn() ?? P.home))
     } catch (e) {
       setError(e instanceof EmailSignInError ? e.message : '확인하지 못했어요.')
     } finally {

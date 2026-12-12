@@ -6,6 +6,7 @@ import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
 import { KakaoSignInError, completeKakaoSignIn, needsOnboarding } from '../auth/kakao.ts'
 import { recallSide } from '../auth/side.ts'
+import { takeReturn } from '../auth/returnTo.ts'
 import './S1cKakaoReturn.css'
 
 /**
@@ -46,7 +47,8 @@ const S1cKakaoReturn = () => {
 
     completeKakaoSignIn(code, params.get('state'))
       .then((user) => {
-        navigate(needsOnboarding(user) ? P.onboarding(side) : P.home, { replace: true })
+        // 공연을 열려다 로그인한 사람은 홈이 아니라 그 공연으로 돌려보냅니다
+        navigate(needsOnboarding(user) ? P.onboarding(side) : (takeReturn() ?? P.home), { replace: true })
       })
       .catch((e) => {
         setError(e instanceof KakaoSignInError ? e.message : '카카오 로그인에 실패했어요.')

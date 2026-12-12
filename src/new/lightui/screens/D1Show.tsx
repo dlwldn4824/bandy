@@ -20,6 +20,8 @@ import { usePublicShow } from '../shows/publicShow.ts'
 import { DEMO } from '../demo.ts'
 import { showWhen } from '../calendar.ts'
 import ShareShowSheet from '../share/ShareShowSheet.tsx'
+import Setlist from '../shows/Setlist.tsx'
+import { setlistRows, songCount } from '../shows/setlistRows.ts'
 import mapVenue from '../assets/map-venue.svg'
 import './D1Show.css'
 
@@ -53,6 +55,8 @@ const D1Show = () => {
   const [share, setShare] = useState(false)
   // 포스터를 크게 보기 — 공연 정보가 포스터에만 적혀 있는 경우가 많습니다
   const [zoom, setZoom] = useState(false)
+  // 셋리스트가 길면 앞의 몇 곡만 보여 주고 펼치게 합니다
+  const [allSongs, setAllSongs] = useState(false)
   /**
    * 우리가 만든 공연도 상세가 있어야 합니다. 예매를 열어 놓고 관객이
    * 눌렀더니 「그 공연을 찾을 수 없어요」 면 연 적이 없는 것과 같습니다.
@@ -104,7 +108,8 @@ const D1Show = () => {
           lat: sale?.venueLat ?? 0,
           lng: sale?.venueLng ?? 0,
         },
-        notice: sale?.description ? '' : '아직 자세한 내용을 올리지 않았습니다.',
+        // 소개는 없어도 셋리스트를 적어 둔 공연이면 올린 것이 있는 것입니다
+        notice: sale?.description || sale?.setlist ? '' : '아직 자세한 내용을 올리지 않았습니다.',
         price: !sale ? '가격 미정' : sale.price > 0 ? `${sale.price.toLocaleString()}원` : '무료',
         priceValue: sale?.price ?? 0,
         remain: sale?.seatsLeft == null ? '' : `${sale.seatsLeft}석 남음`,
@@ -113,6 +118,17 @@ const D1Show = () => {
     : DEMO
       ? showDetailFor(showId)
       : null
+  /*
+    셋리스트는 티켓에만 나오고 있었습니다. 예매하기 전에 무슨 곡을 하는지
+    보고 싶은 사람이 볼 길이 없었습니다.
+
+    따로 적은 셋리스트가 없는 옛 공연은 서버가 소개 글을 셋리스트 칸에도
+    돌려줍니다. 그대로 그리면 소개 글이 「1번 곡」 으로 한 번 더 나옵니다.
+  */
+  const setlist =
+    sale && sale.setlist && sale.setlist !== sale.description ? setlistRows(sale.setlist) : []
+  const SONGS_SHOWN = 6
+  const longSetlist = setlist.length > SONGS_SHOWN + 2
   const canEdit = !!mine?.clubId && memberships.some(
     (m) => m.clubId === mine.clubId && m.role === 'manager',
   )
@@ -311,6 +327,18 @@ const D1Show = () => {
               <div className="d1__gap-26" />
               <SectionHeader title="공연 소개" />
               <p className="d1__about">{s.about.join('\n')}</p>
+            </>
+          )}
+
+          {setlist.length > 0 && (
+            <>
+              <div className="d1__gap-26" />
+              <SectionHeader
+                title="셋리스트"
+                aside={longSetlist ? (allSongs ? '접기' : `${songCount(setlist)}곡 모두 보기`) : `${songCount(setlist)}곡`}
+                onAside={longSetlist ? () => setAllSongs((v) => !v) : undefined}
+              />
+              <Setlist rows={longSetlist && !allSongs ? setlist.slice(0, SONGS_SHOWN) : setlist} card />
             </>
           )}
 

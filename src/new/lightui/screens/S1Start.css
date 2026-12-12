@@ -39,3 +39,10 @@
   font-size: inherit; font-weight: 700; color: var(--lui-sub);
   text-decoration: underline; text-underline-offset: 2px;
 }
+
+/* 공연 주소로 들어왔다가 로그인 화면을 만난 사람에게 */
+.s1__why {
+  margin: 0 0 4px;
+  font-size: 13px; font-weight: 600; line-height: 1.5; text-align: center;
+  color: var(--lui-ink);
+}
