@@ -13,6 +13,9 @@
 /** 한 공연에 세울 수 있는 팀 수 */
 export const RUN_TEAMS_MAX = 12
 
+/** 직접 적는 시간표의 줄 수 */
+export const RUN_SCHEDULE_MAX = 20
+
 /** 분 단위 조건들. 이름은 화면의 `TimelineOptions` 와 같습니다 */
 const MINUTE_KEYS = [
   'minutesPerSong',
@@ -35,6 +38,33 @@ function clockText(value) {
   const m = /^(\d{2}):(\d{2})$/.exec(typeof value === 'string' ? value : '')
   if (!m) return null
   return Number(m[1]) < 24 && Number(m[2]) < 60 ? m[0] : null
+}
+
+/**
+ * 직접 적은 시간표 — 「14:00~17:30 리허설」 같은 줄들.
+ *
+ * 곡 수로 계산하는 타임라인만 있었습니다. 그런데 동아리가 실제로 들고
+ * 있는 것은 대관 시간에 맞춘 시간표입니다 — 리허설 세 시간, 저녁 한 시간.
+ * 곡 수를 아무리 맞춰도 그 시각은 안 나옵니다. 그래서 적은 대로 남깁니다.
+ *
+ * 없으면 빈 배열입니다 (이 칸이 생기기 전에 저장한 것도 그렇게 읽습니다).
+ * 내용이 빈 줄은 버리고, 시각이 틀린 줄이 있으면 통째로 `null` 입니다.
+ */
+function cleanSchedule(raw) {
+  if (raw === undefined || raw === null) return []
+  if (!Array.isArray(raw) || raw.length > RUN_SCHEDULE_MAX) return null
+  const rows = []
+  for (const row of raw) {
+    if (!row || typeof row !== 'object') return null
+    const label = String(row.label ?? '').trim().slice(0, 40)
+    if (!label) continue
+    const at = clockText(row.at)
+    if (!at) return null
+    const until = row.until ? clockText(row.until) : ''
+    if (until === null) return null
+    rows.push({ at, until, label, note: String(row.note ?? '').trim().slice(0, 60) })
+  }
+  return rows
 }
 
 /**
@@ -68,7 +98,10 @@ export function cleanRunPlan(raw) {
     options[key] = n
   }
 
-  return { teams, options }
+  const schedule = cleanSchedule(raw.schedule)
+  if (!schedule) return null
+
+  return { teams, options, schedule }
 }
 
 /** 저장된 값을 내보낼 때. 없거나 모양이 틀리면 `null` */

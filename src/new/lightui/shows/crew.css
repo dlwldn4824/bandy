@@ -45,3 +45,7 @@
 .cw-facts__row { display: flex; gap: 12px; align-items: baseline; }
 .cw-facts__k { font-size: 11.5px; color: var(--lui-sub); min-width: 58px; }
 .cw-facts__v { font-size: 13.5px; font-weight: 700; letter-spacing: -0.26px; flex: 1; }
+.cw-set li.cw-set__part {
+  padding: 14px 2px 6px; font-size: 11.5px; font-weight: 800; color: var(--lui-sub);
+  letter-spacing: 0.02em; border-bottom: 0;
+}

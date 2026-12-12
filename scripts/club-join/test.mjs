@@ -466,6 +466,16 @@ console.log('\n── 12.6 공연 당일 타임라인의 재료 ──')
   check('시작 시각이 글자가 아니면 거부', await callEv(tokenA, 'club-set-run-plan', { clubId, eventId: runId, plan: { teams: plan.teams, options: { ...options, startAt: '25:00' } } }), 400)
   check('곡 수가 숫자가 아니면 거부', await callEv(tokenA, 'club-set-run-plan', { clubId, eventId: runId, plan: { teams: [{ name: '팀', songs: '많이' }], options } }), 400)
 
+  // 직접 적은 시간표 — 곡 수로는 안 나오는, 대관 시간에 맞춘 시각들
+  says(Array.isArray(kept.data.event?.runPlan?.schedule) && kept.data.event.runPlan.schedule.length === 0, '시간표를 안 보내면 빈 시간표', '시간표 칸이 없습니다: ' + JSON.stringify(kept.data.event?.runPlan))
+  const schedule = [{ at: '14:00', until: '17:30', label: '리허설', note: '25곡' }, { at: '18:00', label: '  ' }, { at: '18:00', label: '관객 입장' }]
+  const timed = check('운영진이 시간표를 직접 적음', await callEv(tokenA, 'club-set-run-plan', { clubId, eventId: runId, plan: { ...plan, schedule } }), 200)
+  says(timed.data.event?.runPlan?.schedule?.length === 2, '내용이 빈 줄은 버림', '빈 줄이 남았습니다: ' + JSON.stringify(timed.data.event?.runPlan?.schedule))
+  says(timed.data.event?.runPlan?.schedule?.[0]?.until === '17:30' && timed.data.event?.runPlan?.schedule?.[0]?.note === '25곡' && timed.data.event?.runPlan?.schedule?.[1]?.until === '', '끝나는 시각과 덧붙인 말이 남음', '시간표 줄이 틀렸습니다: ' + JSON.stringify(timed.data.event?.runPlan?.schedule))
+  check('시각이 틀린 줄이 있으면 거부', await callEv(tokenA, 'club-set-run-plan', { clubId, eventId: runId, plan: { ...plan, schedule: [{ at: '25:00', label: '리허설' }] } }), 400)
+  check('끝나는 시각이 틀려도 거부', await callEv(tokenA, 'club-set-run-plan', { clubId, eventId: runId, plan: { ...plan, schedule: [{ at: '14:00', until: '오후', label: '리허설' }] } }), 400)
+  check('시간표가 21줄이면 거부', await callEv(tokenA, 'club-set-run-plan', { clubId, eventId: runId, plan: { ...plan, schedule: Array.from({ length: 21 }, (_, i) => ({ at: '10:00', label: '줄' + i })) } }), 400)
+
   // 공연 정보를 고쳐도 타임라인은 남아야 합니다 — 고치는 화면은 이 값을 모릅니다
   await callEv(tokenA, 'club-upsert-event', { ...base, eventId: runId, title: '타임라인 시험 (고침)' })
   const after = await callEv(tokenA, 'get', { eventId: runId })

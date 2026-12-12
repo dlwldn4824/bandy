@@ -18,7 +18,8 @@ import PayHere from '../pay/PayHere.tsx'
 import { useReservation } from '../tickets/reservations.ts'
 import CancelBookingSheet from '../tickets/CancelBookingSheet.tsx'
 import { usePublicShow } from '../shows/publicShow.ts'
-import { setlistLines, useMyCrewShows } from '../shows/crew.ts'
+import { useMyCrewShows } from '../shows/crew.ts'
+import Setlist, { setlistRows, songCount } from '../shows/Setlist.tsx'
 import PendingNotice from '../tickets/PendingNotice.tsx'
 import { CANCEL_RULES, cancelBlock } from '../tickets/reservations.ts'
 import { isDemoUser } from '../clubs/owner.ts'
@@ -78,7 +79,7 @@ const D4Ticket = () => {
    * 비어 있었습니다.
    */
   const publicShow = usePublicShow(showId)
-  const setlist = publicShow.state === 'found' ? setlistLines(publicShow.sale.description) : []
+  const setlist = publicShow.state === 'found' ? setlistRows(publicShow.sale.description) : []
   /**
    * 입금 전인 티켓에는 **보낼 곳을 바로 둡니다.**
    *
@@ -237,15 +238,8 @@ const D4Ticket = () => {
             {setlist.length > 0 && (
               <>
                 <div className="d4__gap-26" />
-                <SectionHeader title="셋리스트" aside={`${setlist.length}곡`} />
-                <ol className="cw-set lui-card" style={{ padding: '4px 16px' }}>
-                  {setlist.map((song, i) => (
-                    <li key={`${i}-${song}`}>
-                      <span className="cw-set__no">{i + 1}</span>
-                      <span>{song}</span>
-                    </li>
-                  ))}
-                </ol>
+                <SectionHeader title="셋리스트" aside={`${songCount(setlist)}곡`} />
+                <Setlist rows={setlist} card />
               </>
             )}
 

@@ -13,7 +13,17 @@ import { useShowNotices, sinceText } from '../shows/notices.ts'
 import { getMembership } from '../auth/membership.ts'
 import { DEMO } from '../demo.ts'
 import { usePublicShow } from '../shows/publicShow.ts'
-import { RUN_TEAMS_MAX, runPlanFailMessage, saveRunPlan, type RunTeam } from '../shows/runPlan.ts'
+import {
+  RUN_SCHEDULE_MAX,
+  RUN_TEAMS_MAX,
+  parseSchedule,
+  rowLength,
+  runPlanFailMessage,
+  saveRunPlan,
+  scheduleText,
+  type RunRow,
+  type RunTeam,
+} from '../shows/runPlan.ts'
 import { showWhen } from '../calendar.ts'
 import './S19Run.css'
 
@@ -83,8 +93,16 @@ const S19Run = () => {
   const me = getMembership()
 
   /** 서버에 남아 있는 것 — 고치다 닫으면 여기로 되돌립니다 */
-  const [saved, setSaved] = useState<{ teams: RunTeam[]; opt: TimelineOptions } | null>(null)
+  const [saved, setSaved] = useState<{ teams: RunTeam[]; opt: TimelineOptions; rows: RunRow[] } | null>(null)
   const [teams, setTeams] = useState<RunTeam[]>([])
+  /*
+    직접 적은 시간표. 동아리가 실제로 들고 있는 것은 대관 시간에 맞춘
+    시간표라, 곡 수로 계산한 시각과 맞지 않습니다. 적은 것이 있으면 계산
+    대신 그대로 보여 줍니다. 고칠 때는 글 한 덩어리로 고칩니다 — 노션이나
+    단톡의 시간표를 그대로 붙여 넣을 수 있게.
+  */
+  const [rows, setRows] = useState<RunRow[]>([])
+  const [rowsText, setRowsText] = useState('')
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
 
@@ -98,9 +116,14 @@ const S19Run = () => {
       공연에 적힌 시각을 씁니다.
     */
     // 팀을 다 지우고 저장한 것은 안 짠 것과 같이 봅니다
-    const planned = foundPlan && foundPlan.teams.length > 0 ? foundPlan : null
+    const planned =
+      foundPlan && (foundPlan.teams.length > 0 || (foundPlan.schedule?.length ?? 0) > 0) ? foundPlan : null
     const first = {
-      teams: planned?.teams ?? [{ name: foundShow.clubName, songs: 0, ours: true }],
+      teams:
+        planned && planned.teams.length > 0
+          ? planned.teams
+          : [{ name: foundShow.clubName, songs: 0, ours: true }],
+      rows: planned?.schedule ?? [],
       opt: planned?.options ?? {
         ...DEFAULT_OPTIONS,
         startAt: foundShow.at.slice(11, 16) || DEFAULT_OPTIONS.startAt,
@@ -109,6 +132,8 @@ const S19Run = () => {
     setSaved(first)
     setTeams(first.teams)
     setOpt(first.opt)
+    setRows(first.rows)
+    setRowsText(scheduleText(first.rows))
   }, [foundShow, foundPlan])
 
   // 주최인지 참여인지는 라인업이 정합니다.
@@ -134,6 +159,8 @@ const S19Run = () => {
     : (lineup.find((t) => t.host)?.id ?? '')
   /** 곡 수가 다 적혀야 계산합니다 — 0곡인 팀을 세우면 지어낸 시각이 나옵니다 */
   const ready = lineup.length > 0 && lineup.every((t) => t.songs > 0)
+  /** 직접 적은 시간표가 있으면 계산한 것 대신 그것을 보여 줍니다 */
+  const fixed = !DEMO && rows.length > 0
   const result = useMemo(() => buildTimeline(lineup, opt), [lineup, opt])
   const title = DEMO ? r.title : (foundShow?.title ?? '')
   const when = DEMO
@@ -150,6 +177,8 @@ const S19Run = () => {
     if (!DEMO && saved) {
       setTeams(saved.teams)
       setOpt(saved.opt)
+      setRows(saved.rows)
+      setRowsText(scheduleText(saved.rows))
     }
     setSaveError('')
     setTune(false)
@@ -157,16 +186,32 @@ const S19Run = () => {
 
   const savePlan = async () => {
     if (!foundShow || saving) return
+    // 시각을 못 읽은 줄을 조용히 버리면, 적은 사람은 저장된 줄 압니다
+    const typed = parseSchedule(rowsText)
+    if (typed.bad.length > 0) {
+      setSaveError(`시각을 찾지 못한 줄이 있습니다: 「${typed.bad[0]}」. 줄마다 14:00 같은 시각을 적어 주세요.`)
+      return
+    }
+    if (typed.rows.length > RUN_SCHEDULE_MAX) {
+      setSaveError(`시간표는 ${RUN_SCHEDULE_MAX}줄까지 적을 수 있습니다.`)
+      return
+    }
     setSaving(true)
     setSaveError('')
     try {
       const kept = await saveRunPlan(foundShow.clubId, foundShow.id, {
         teams: teams.filter((t) => t.name.trim()).map((t) => ({ ...t, name: t.name.trim() })),
         options: opt,
+        schedule: typed.rows,
       })
-      setSaved({ teams: kept.teams, opt: kept.options })
-      setTeams(kept.teams)
+      const keptRows = kept.schedule ?? []
+      const keptTeams =
+        kept.teams.length > 0 ? kept.teams : [{ name: foundShow.clubName, songs: 0, ours: true }]
+      setSaved({ teams: keptTeams, opt: kept.options, rows: keptRows })
+      setTeams(keptTeams)
       setOpt(kept.options)
+      setRows(keptRows)
+      setRowsText(scheduleText(keptRows))
       setTune(false)
     } catch (error) {
       setSaveError(runPlanFailMessage(error))
@@ -249,27 +294,61 @@ const S19Run = () => {
           <div className="s19__gap-26" />
           <SectionHeader
             title="타임라인"
-            aside={isHost ? (DEMO ? '조건 바꾸기' : '팀 · 조건 바꾸기') : ready ? `${result.callTime} 집합` : undefined}
+            aside={
+              isHost
+                ? DEMO
+                  ? '조건 바꾸기'
+                  : '시간표 고치기'
+                : fixed
+                  ? `${rows[0].at}부터`
+                  : ready
+                    ? `${result.callTime} 집합`
+                    : undefined
+            }
             onAside={isHost ? () => setTune(true) : undefined}
           />
-          {!ready && (
+          {!ready && !fixed && (
             <div className="lui-card s19__plan">
               <p className="s19__empty">
                 {isHost
-                  ? '공연팀과 팀마다 곡 수를 적으면 리허설부터 종료까지 시각을 계산합니다.'
+                  ? '정해진 시간표를 그대로 적으시거나, 공연팀과 곡 수를 적어 리허설부터 종료까지 시각을 계산하실 수 있습니다.'
                   : '주최 동아리가 아직 타임라인을 짜지 않았어요.'}
               </p>
               {isHost && (
                 <>
                   <Button block variant="ghost" onClick={() => setTune(true)}>
-                    공연팀 적기
+                    시간표 적기
                   </Button>
                   <div className="s19__gap-14" />
                 </>
               )}
             </div>
           )}
-          {ready && (
+          {fixed && (
+            <>
+              <div className="lui-card s19__plan">
+                {rows.map((row, i) => {
+                  const sub = [row.until ? `${row.until}까지` : '', row.note].filter(Boolean).join(' · ')
+                  const len = rowLength(row)
+                  return (
+                    <div key={`${row.at}-${i}`} className="s19-slot">
+                      <span className="s19-slot__at">{row.at}</span>
+                      <span className="s19-slot__main">
+                        <span className="s19-slot__title">{row.label}</span>
+                        {sub && <span className="s19-slot__sub">{sub}</span>}
+                      </span>
+                      {len && <span className="s19-slot__dur">{len}</span>}
+                    </div>
+                  )
+                })}
+              </div>
+              <div className="s19__gap-14" />
+              <div className="s19__why">
+                <p className="s19__why-line">운영진이 직접 적은 시간표입니다.</p>
+              </div>
+            </>
+          )}
+          {ready && !fixed && (
             <>
           <div className="lui-card s19__plan">
             <div className="s19-sum">
@@ -359,7 +438,24 @@ const S19Run = () => {
       </div>
 
       {/* 조건 바꾸기 — 주최만 */}
-      <Sheet open={tune} title={DEMO ? '타임라인 조건' : '공연팀과 조건'} onClose={closeTune}>
+      <Sheet open={tune} title={DEMO ? '타임라인 조건' : '시간표'} onClose={closeTune}>
+        {!DEMO && (
+          <div className="s19-fixed">
+            <span className="s19-fixed__title">시간표 직접 적기</span>
+            <textarea
+              className="lui-input s19-fixed__text"
+              rows={7}
+              value={rowsText}
+              onChange={(e) => setRowsText(e.target.value)}
+              placeholder={'14:00-17:30 리허설\n17:30-18:30 저녁\n18:00 관객 입장\n18:30-20:00 1부'}
+            />
+            <p className="s19-teams__note">
+              한 줄에 하나씩 시각과 내용을 적어 주세요. 노션이나 단톡에 있는 시간표를 그대로
+              붙여 넣으셔도 됩니다. 시간표를 적으시면 아래 계산 대신 이 시간표가 표시됩니다.
+            </p>
+            <span className="s19-fixed__title">곡 수로 계산하기</span>
+          </div>
+        )}
         {!DEMO && (
           <div className="s19-teams">
             {teams.map((team, i) => (

@@ -7,7 +7,8 @@ import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
 import { whenText } from '../shows/myTickets.ts'
 import { getSession } from '../auth/kakao.ts'
-import { setlistLines, useEventCrew } from '../shows/crew.ts'
+import { useEventCrew } from '../shows/crew.ts'
+import Setlist, { setlistRows, songCount } from '../shows/Setlist.tsx'
 import '../shows/crew.css'
 
 /**
@@ -31,7 +32,7 @@ const S37CrewShow = () => {
   // 서버는 명단을 그대로 줍니다. 그 중 내 줄을 찾는 것은 여기서 합니다.
   const myPart =
     load.state === 'ready' ? (load.crew.find((c) => c.userId === myId)?.part ?? '') : ''
-  const songs = show ? setlistLines(show.description) : []
+  const songs = show ? setlistRows(show.description) : []
 
   return (
     <Phone>
@@ -100,7 +101,7 @@ const S37CrewShow = () => {
               <div className="cw__gap-26" />
               <SectionHeader
                 title="셋리스트"
-                aside={songs.length > 0 ? `${songs.length}곡` : undefined}
+                aside={songs.length > 0 ? `${songCount(songs)}곡` : undefined}
               />
               {songs.length === 0 ? (
                 <p className="cw__note">
@@ -108,14 +109,7 @@ const S37CrewShow = () => {
                   표시됩니다.
                 </p>
               ) : (
-                <ol className="cw-set">
-                  {songs.map((song, i) => (
-                    <li key={`${i}-${song}`}>
-                      <span className="cw-set__no">{i + 1}</span>
-                      <span>{song}</span>
-                    </li>
-                  ))}
-                </ol>
+                <Setlist rows={songs} />
               )}
 
               <div className="cw__gap-26" />

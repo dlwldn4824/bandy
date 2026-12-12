@@ -206,7 +206,7 @@ const S10bShowEdit = () => {
             onChange={(e) => set({ description: e.target.value.slice(0, 2000) })}
             placeholder={'예)\n입장료 무료\n\n1. 페퍼톤스 — 행운을 빌어요\n2. 나상현씨밴드 — 찬란'}
           />
-          <p className="s10b__hint">{draft.description.length} / 2000자 · 한 줄에 한 곡</p>
+          <p className="s10b__hint">{draft.description.length} / 2000자 · 한 줄에 한 곡 · 「1부」 「2부」 「앵콜」 만 적은 줄은 구분 줄로 표시됩니다</p>
 
           <div className="s10b__gap-26" />
         </div>
