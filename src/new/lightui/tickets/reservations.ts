@@ -37,6 +37,7 @@ interface ServerReservation {
   phone?: string
   headcount?: number
   payState?: string
+  autoPay?: string
   startsAt?: number | null
   createdAt?: number | null
 }
@@ -63,6 +64,11 @@ export interface Reservation {
   /** 공연 시각 (밀리초). 모르면 0 */
   startsAt: number
   createdAt: number
+  /**
+   * 입금이 들어오면 자동으로 확인되는 예매인지. 이름과 금액으로 맞추므로
+   * 이럴 때만 「이 이름 그대로 보내 주세요」 를 보여 줍니다.
+   */
+  autoPay?: boolean
   /** 아직 서버에 안 올라간 기기 사본 — 화면에 그대로 적습니다 */
   pending?: boolean
   /** 서버가 거절한 까닭 (마감·매진 등). 사본을 지우기 전에 알려 줍니다 */
@@ -106,6 +112,7 @@ function fromServer(r: ServerReservation): Reservation {
     phone: digits(r.phone || ''),
     headcount: r.headcount && r.headcount > 0 ? r.headcount : 1,
     payState: toPayState(r.payState),
+    autoPay: r.autoPay === 'pending',
     startsAt: r.startsAt || 0,
     createdAt: r.createdAt || 0,
   }

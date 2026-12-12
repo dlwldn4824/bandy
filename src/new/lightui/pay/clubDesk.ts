@@ -39,6 +39,13 @@ export interface DeskRow {
   payState: PayState
   /** 운영진이 입금을 확인한 시각 — 환불할 돈이 있는지가 이걸로 갈립니다 */
   paidAt: number | null
+  /** 입금이 맞아서 자동으로 확인된 예매 */
+  paidAuto?: boolean
+  /**
+   * 입금 자동 확인이 어디까지 왔는지 — 서버의 `autoPay` 그대로.
+   * 빈 글자면 이 예매는 운영진이 눌러 확인합니다.
+   */
+  autoPay?: string
   refundedAt: number | null
   startsAt: number | null
   createdAt: number | null
@@ -68,6 +75,8 @@ interface ServerReservation {
   headcount?: number
   payState?: string
   paidAt?: number | null
+  paidBy?: string
+  autoPay?: string
   refundedAt?: number | null
   startsAt?: number | null
   createdAt?: number | null
@@ -151,6 +160,8 @@ function fromServer(r: ServerReservation): DeskRow {
     headcount: r.headcount ?? 1,
     payState: toPayState(r.payState),
     paidAt: r.paidAt ?? null,
+    paidAuto: r.paidBy === 'auto',
+    autoPay: r.autoPay || '',
     refundedAt: r.refundedAt ?? null,
     startsAt: r.startsAt ?? null,
     createdAt: r.createdAt ?? null,

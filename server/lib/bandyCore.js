@@ -396,6 +396,17 @@ export function statusForPayState(payState) {
   return 'reserved'
 }
 
+const AUTO_PAY_STATES = [
+  'pending',
+  'paid',
+  'conflict',
+  'failed',
+  'name_unfit',
+  'amount_mismatch',
+  'wrong_account',
+  'paid_after_cancel',
+]
+
 export function serializeReservation(id, data = {}, { includePhone = false } = {}) {
   return {
     id,
@@ -423,6 +434,18 @@ export function serializeReservation(id, data = {}, { includePhone = false } = {
     status: data.status === 'cancelled' || data.status === 'attended' ? data.status : 'reserved',
     payState: normalizePayState(data.payState, data.status),
     paidAt: toMillis(data.paidAt),
+    /** 입금이 맞아서 자동으로 확인됐으면 'auto'. 사람이 눌렀으면 빈 글자 */
+    paidBy: data.paidBy === 'auto' ? 'auto' : '',
+    /**
+     * 입금 자동 확인이 어디까지 왔는지 (autoDeposit.js). 빈 글자면 이 예매는
+     * 자동 확인을 쓰지 않습니다 — 운영진이 눌러 확인합니다.
+     *
+     *   pending   이 이름 · 이 금액으로 들어올 돈을 기다리는 중
+     *   paid      들어와서 확인됨
+     *   conflict  같은 이름 · 같은 금액의 예매가 또 있어 가릴 수 없음
+     *   그 밖     자동으로는 못 함 (운영진이 확인)
+     */
+    autoPay: AUTO_PAY_STATES.includes(data.autoPayState) ? data.autoPayState : '',
     /** 운영진이 「돌려줬다」 고 표시한 시각 */
     refundedAt: toMillis(data.refundedAt),
     startsAt: toMillis(data.startsAt),

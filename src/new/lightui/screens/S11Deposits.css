@@ -32,6 +32,8 @@
 .s11-row__bottom { display: flex; align-items: center; justify-content: space-between; }
 .s11-row__sub { font-size: 12.5px; color: var(--lui-sub); }
 .s11-row__state { font-size: 12.5px; color: var(--lui-sub); }
+/* 입금 자동 확인이 이 줄에 대해 하고 있는 일 */
+.s11-row__hint { margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: var(--lui-sub); }
 
 /* 「입금 신고」 — 예매자가 보냈다고 알린 건. 규칙 7 의 빨강(확인이 필요한 데이터) */
 .s11__reported {

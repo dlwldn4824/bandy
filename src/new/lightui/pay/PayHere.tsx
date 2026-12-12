@@ -21,12 +21,15 @@ const PayHere = ({
   bank,
   amount,
   payerName,
+  auto = false,
 }: {
   bank: BankAccount
   /** 보낼 돈. 0 이면 금액 줄을 두지 않습니다 */
   amount: number
   /** 입금자명 — 운영진이 통장에서 이 이름으로 찾습니다 */
   payerName: string
+  /** 입금이 들어오면 자동으로 확인되는 예매 — 이름이 한 글자라도 다르면 안 맞습니다 */
+  auto?: boolean
 }) => {
   const [copied, setCopied] = useState<Copied>(null)
 
@@ -80,6 +83,12 @@ const PayHere = ({
           <span className="payhere__k">입금자명</span>
           <span className="payhere__v">{payerName}</span>
         </div>
+      )}
+      {auto && payerName && amount > 0 && (
+        <p className="payhere__note">
+          입금자명을 「{payerName.replace(/\s+/g, '')}」 그대로, {won(amount)}을 한 번에 보내시면 입금이
+          자동으로 확인됩니다. 이름이나 금액이 다르면 운영진이 확인한 뒤에 티켓이 열립니다.
+        </p>
       )}
       <Button variant="ghost" onClick={() => void copy('account', bank.account)}>
         {copied === 'account' ? '계좌번호를 복사했어요' : '계좌번호 복사'}

@@ -163,6 +163,7 @@ const D4Ticket = () => {
                   bank={bank}
                   amount={price * reservation.headcount}
                   payerName={reservation.name}
+                  auto={reservation.autoPay === true}
                 />
                 <div className="d4__gap-14" />
                 <Button disabled={telling} onClick={() => void tellPaid()}>

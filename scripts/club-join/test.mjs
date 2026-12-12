@@ -1841,5 +1841,217 @@ console.log('\n── 24. 문자 중계 서버 ──')
 }
 
 
+console.log('\n── 25. 입금 자동 확인 ──')
+/**
+ * 페이싱크가 「돈이 들어왔다」 고 알리면 예매를 자동으로 확인합니다
+ * (autoDeposit.js). **시험은 페이싱크를 부르지 않습니다** — 부르는 함수를
+ * 바꿔 끼워, 가짜 페이싱크가 주문을 들고 있게 합니다.
+ *
+ * 보는 것: 설정이 없으면 아무 일도 없다 · 예매하면 주문이 열린다 (이름 ·
+ * 금액만 간다) · 알림을 받으면 다시 물어보고 확인한다 · 알림을 흉내 내도
+ * 확인되지 않는다 · 금액이나 계좌가 다르면 확인하지 않는다 · 취소하거나
+ * 손으로 확인하면 주문이 닫힌다.
+ */
+{
+  const crypto = await import('node:crypto')
+  const auto = await import(`${BASE}autoDeposit.js`)
+  const sms = await import(`${BASE}sms.js`)
+  const { getAdminDb } = await import(`${BASE}firebaseAdmin.js`)
+  const { resetRateLimit } = await import(`${BASE}rateLimit.js`)
+  const adb = getAdminDb()
+  const says = (ok, good, bad) => { if (ok) console.log('  ' + good); else { console.log('  ✗ ' + bad); fails++ } }
+  const resDoc = async (id) => (await adb.collection('eventReservations').doc(id).get()).data() || {}
+
+  // 가짜 페이싱크 — 주문과 입금을 들고 있습니다
+  const invoices = new Map()
+  const txs = new Map()
+  const calls = []
+  let seq = 0
+  let down = false
+  auto.setAutoDepositTransport(async (method, path, body) => {
+    calls.push({ method, path, body })
+    if (down) throw new Error('페이싱크가 답이 없음')
+    if (method === 'POST' && path === '/v2/invoices') {
+      const clash = [...invoices.values()].find((i) => i.status === 'PENDING' && i.customer.name === body.customer.name && i.amount === body.amount)
+      if (clash) return { status: 409, json: { code: '220010', data: { invoiceId: clash.id } } }
+      const id = 'ivc_test' + String(++seq).padStart(6, '0')
+      const inv = { id, status: 'PENDING', customer: { ...body.customer }, amount: body.amount, paidAmount: null, amountDiff: null, matchedTransactionId: null, expiresAt: body.expiresAt, metadata: body.metadata }
+      invoices.set(id, inv)
+      return { status: 200, json: { code: '10001', data: inv } }
+    }
+    const one = path.match(/^\/v2\/invoices\/([^/]+)(\/cancel)?$/)
+    if (one) {
+      const inv = invoices.get(one[1])
+      if (!inv) return { status: 404, json: { code: '20014' } }
+      if (method === 'GET') return { status: 200, json: { code: '10001', data: inv } }
+      if (inv.status !== 'PENDING') return { status: 409, json: { code: '220011' } }
+      if (one[2]) { inv.status = 'CANCELED'; return { status: 200, json: { code: '10001', data: inv } } }
+      if (method === 'PATCH') { inv.amount = body.amount; inv.customer.name = body.customer.name; return { status: 200, json: { code: '10001', data: inv } } }
+    }
+    const tx = path.match(/^\/v2\/transactions\/([^/]+)$/)
+    if (tx && method === 'GET') {
+      return txs.has(tx[1]) ? { status: 200, json: { code: '10001', data: txs.get(tx[1]) } } : { status: 404, json: { code: '20013' } }
+    }
+    return { status: 404, json: null }
+  })
+  /** 돈이 들어온 것으로 칩니다 — 가짜 페이싱크의 주문을 결제 완료로 */
+  const deposit = (invoiceId, { amount, account = '110-222-333444' } = {}) => {
+    const inv = invoices.get(invoiceId)
+    const id = 'trx_test' + String(++seq).padStart(6, '0')
+    txs.set(id, { id, bankAccount: { id: 'bac_x', number: account }, depositorName: inv.customer.name, amount: amount ?? inv.amount })
+    Object.assign(inv, { status: 'PAID', paidAmount: amount ?? inv.amount, matchedTransactionId: id })
+  }
+
+  const SECRET = 'whsec_' + Buffer.from('paysync-test-signing-key-0123456789').toString('base64')
+  const on = () => { process.env.PAYSYNC_API_KEY = 'sk_live_test'; process.env.PAYSYNC_WEBHOOK_SECRET = SECRET; process.env.PAYSYNC_ACCOUNTS = '110-222-333444, 999-00-112233' }
+  const off = () => { delete process.env.PAYSYNC_API_KEY; delete process.env.PAYSYNC_WEBHOOK_SECRET; delete process.env.PAYSYNC_ACCOUNTS }
+  const sign = (id, ts, raw, secret = SECRET) =>
+    'v1,' + crypto.createHmac('sha256', Buffer.from(secret.replace('whsec_', ''), 'base64')).update(`${id}.${ts}.${raw}`).digest('base64')
+  /** 페이싱크가 보내는 것처럼 — 서명한 원래 바이트로 */
+  const hook = async (type, invoiceId, { badSig = false, oldTs = false, parsedOnly = false, unsigned = false } = {}) => {
+    const raw = JSON.stringify({ id: 'evt_' + ++seq, type, timestamp: new Date().toISOString(), data: { id: invoiceId, status: 'PAID' } }, null, 2)
+    const ts = String(Math.floor(Date.now() / 1000) - (oldTs ? 3600 : 0))
+    const id = 'whm_' + seq
+    const req = {
+      method: 'POST',
+      headers: unsigned ? {} : { 'webhook-id': id, 'webhook-timestamp': ts, 'webhook-signature': badSig ? sign(id, ts, raw + ' ') : sign(id, ts, raw) },
+      ...(parsedOnly ? { body: JSON.parse(raw) } : { rawBody: raw, body: JSON.parse(raw) }),
+    }
+    let out = {}
+    const res = { status(c) { out.status = c; return res }, json(d) { out.data = d; return res } }
+    await auto.handleAutoDepositWebhook(req, res)
+    return out
+  }
+  const freshLimit = () => resetRateLimit('club-event-reserve', 'unknown')
+
+  // 문자는 이 묶음에서 안 봅니다. 나가려 해도 설정이 없어 안 나갑니다
+  sms.setSmsTransport(async () => true)
+  check('계좌를 적어 두고', await call(tokenA, 'bank-save', { clubId, name: '시험은행', account: '110-222-333444', holder: '노을' }), 200)
+  const show = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '자동 확인 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장', price: 7000 })).data.event.id
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: show, stage: 'selling' })
+  await freshLimit()
+
+  console.log('  ── 설정이 없으면 ──')
+  off()
+  const plain = await callEv(null, 'reserve', { eventId: show, name: '설정없음', phone: '01047000001' })
+  says(plain.status === 200 && calls.length === 0 && plain.data.reservation.autoPay === '', '예매는 되고 페이싱크는 부르지 않음', '달라졌습니다: ' + JSON.stringify([plain.status, calls.length, plain.data.reservation?.autoPay]))
+  says((await hook('invoice.paid', 'ivc_test000000')).data?.skipped === 'not_configured', '알림이 와도 200 으로 넘김', '설정 없이 알림을 처리했습니다')
+  says(auto.autoDepositConfigured() === false, '키 셋이 다 있어야 켜짐', '설정이 없는데 켜졌습니다')
+
+  console.log('  ── 예매하면 주문이 열린다 ──')
+  on()
+  const r1 = await callEv(null, 'reserve', { eventId: show, name: '김 자동', phone: '010-4700-0002', headcount: 2 })
+  const id1 = r1.data.reservation?.id
+  const d1 = await resDoc(id1)
+  const made = calls.find((c) => c.method === 'POST' && c.path === '/v2/invoices')
+  says(r1.status === 200 && r1.data.reservation.autoPay === 'pending' && d1.autoPayState === 'pending' && /^ivc_/.test(d1.autoPayInvoiceId), '주문이 열리고 예매에 적힘', '안 열렸습니다: ' + JSON.stringify([r1.data.reservation?.autoPay, d1.autoPayState]))
+  says(made?.body.customer.name === '김자동' && made.body.amount === 14000 && made.body.sendGuideEmail === false, '이름은 빈칸 없이, 금액은 7,000원 × 2매', '보낸 것이 다릅니다: ' + JSON.stringify(made?.body))
+  says(!JSON.stringify(made?.body).includes('4700') && Object.keys(made.body.customer).join() === 'name', '전화번호는 보내지 않음', '전화번호가 나갔습니다: ' + JSON.stringify(made?.body))
+  says(made.body.expiresAt > Date.now() / 1000 + 9 * 86400 && made.body.expiresAt < Date.now() / 1000 + 11 * 86400, '공연 다음 날까지 열어 둠', '기한이 다릅니다: ' + made.body.expiresAt)
+
+  const more = await callEv(null, 'reserve', { eventId: show, name: '김 자동', phone: '01047000002', headcount: 3 })
+  says(more.status === 200 && invoices.get(d1.autoPayInvoiceId).amount === 21000 && (await resDoc(id1)).autoPayAmount === 21000 && invoices.size === 1, '매수를 고치면 같은 주문의 금액을 고침', '금액이 안 바뀌었습니다: ' + invoices.get(d1.autoPayInvoiceId).amount)
+
+  console.log('  ── 알림을 받으면 ──')
+  const early = await hook('invoice.paid', d1.autoPayInvoiceId)
+  says(early.status === 200 && early.data.settled === false && (await resDoc(id1)).payState === 'waiting', '알림이 와도 페이싱크에 물어 보니 아직이면 확인하지 않음', '돈이 안 들어왔는데 확인됐습니다: ' + JSON.stringify(early))
+  deposit(d1.autoPayInvoiceId)
+  says((await hook('invoice.paid', d1.autoPayInvoiceId, { badSig: true })).status === 401 && (await resDoc(id1)).payState === 'waiting', '서명이 틀리면 401', '틀린 서명이 통했습니다')
+  says((await hook('invoice.paid', d1.autoPayInvoiceId, { oldTs: true })).status === 401, '한 시간 전 서명은 받지 않음', '오래된 서명이 통했습니다')
+  says((await hook('invoice.paid', d1.autoPayInvoiceId, { unsigned: true })).status === 401, '서명이 없으면 401', '서명 없이 통했습니다')
+  const paid = await hook('invoice.paid', d1.autoPayInvoiceId)
+  const after = await resDoc(id1)
+  says(paid.status === 200 && paid.data.settled === true && after.payState === 'confirmed' && after.paidBy === 'auto' && after.autoPayState === 'paid' && after.paidAt, '돈이 들어오고 서명이 맞으면 확인됨', '확인되지 않았습니다: ' + JSON.stringify([paid, after.payState, after.paidBy]))
+  const seen = (await callEv(tokenA, 'club-reservations', { clubId })).data.reservations.find((r) => r.id === id1)
+  says(seen?.payState === 'confirmed' && seen.paidBy === 'auto' && seen.autoPay === 'paid', '운영진 명단에 「자동으로 확인됨」 으로', '명단이 다릅니다: ' + JSON.stringify([seen?.payState, seen?.paidBy, seen?.autoPay]))
+  const again = await hook('invoice.paid', d1.autoPayInvoiceId)
+  says(again.status === 200 && again.data.settled === false, '같은 알림이 또 와도 그대로', '두 번 처리했습니다: ' + JSON.stringify(again))
+  says((await hook('invoice.paid', 'ivc_unknown000001')).data?.ignored === true, '우리가 연 주문이 아니면 넘김', '모르는 주문을 처리했습니다')
+  says((await hook('transaction.created', d1.autoPayInvoiceId)).data?.ignored === true, '다른 종류의 알림은 넘김', '다른 알림을 처리했습니다')
+
+  console.log('  ── 몸통의 원래 바이트를 못 얻을 때 ──')
+  const r2 = await callEv(null, 'reserve', { eventId: show, name: '이바이트', phone: '01047000003' })
+  const id2 = r2.data.reservation.id
+  const inv2 = (await resDoc(id2)).autoPayInvoiceId
+  const fake = await hook('invoice.paid', inv2, { parsedOnly: true })
+  says(fake.status === 200 && fake.data.settled === false && (await resDoc(id2)).payState === 'waiting', '알림을 흉내 내도, 페이싱크가 아직이라 하면 확인되지 않음', '흉내 낸 알림으로 확인됐습니다: ' + JSON.stringify(fake))
+  deposit(inv2)
+  const real = await hook('invoice.paid', inv2, { parsedOnly: true })
+  says(real.data.settled === true && (await resDoc(id2)).payState === 'confirmed', '정말 들어온 돈이면 확인됨 (페이싱크에 물어본 답으로)', '확인되지 않았습니다: ' + JSON.stringify(real))
+
+  console.log('  ── 맞지 않는 돈 ──')
+  const r3 = await callEv(null, 'reserve', { eventId: show, name: '박금액', phone: '01047000004' })
+  const id3 = r3.data.reservation.id
+  const inv3 = (await resDoc(id3)).autoPayInvoiceId
+  deposit(inv3, { amount: 5000 })
+  const short = await hook('invoice.paid', inv3)
+  says(short.data.reason === 'amount_mismatch' && (await resDoc(id3)).payState === 'waiting' && (await resDoc(id3)).autoPayState === 'amount_mismatch', '금액이 다르면 확인하지 않음', '다른 금액으로 확인됐습니다: ' + JSON.stringify(short))
+
+  const r4 = await callEv(null, 'reserve', { eventId: show, name: '최계좌', phone: '01047000005' })
+  const id4 = r4.data.reservation.id
+  const inv4 = (await resDoc(id4)).autoPayInvoiceId
+  deposit(inv4, { account: '999-00-112233' })
+  const other = await hook('invoice.paid', inv4)
+  says(other.data.reason === 'wrong_account' && (await resDoc(id4)).payState === 'waiting', '다른 동아리 계좌로 들어온 돈으로는 확인하지 않음', '남의 계좌 입금으로 확인됐습니다: ' + JSON.stringify(other))
+
+  console.log('  ── 같은 이름 · 같은 금액 ──')
+  const twinA = await callEv(null, 'reserve', { eventId: show, name: '정쌍둥이', phone: '01047000006' })
+  const twinB = await callEv(null, 'reserve', { eventId: show, name: '정쌍둥이', phone: '01047000007' })
+  says(twinA.data.reservation.autoPay === 'pending' && twinB.status === 200 && twinB.data.reservation.autoPay === 'conflict', '둘째는 예매는 되고 자동 확인만 빠짐 (운영진이 확인)', '달라졌습니다: ' + JSON.stringify([twinA.data.reservation?.autoPay, twinB.status, twinB.data.reservation?.autoPay]))
+  await freshLimit()
+
+  console.log('  ── 취소 · 손으로 확인 ──')
+  const invA = (await resDoc(twinA.data.reservation.id)).autoPayInvoiceId
+  check('예매자가 취소', await callEv(null, 'cancel', { eventId: show, name: '정쌍둥이', phone: '01047000006' }), 200)
+  says(invoices.get(invA).status === 'CANCELED' && (await resDoc(twinA.data.reservation.id)).autoPayState === 'closed', '취소하면 주문도 닫힘', '주문이 열린 채입니다: ' + invoices.get(invA).status)
+  Object.assign(invoices.get(invA), { status: 'PAID', paidAmount: 7000 })
+  const late = await hook('invoice.paid', invA)
+  says(late.data.settled === false && (await resDoc(twinA.data.reservation.id)).payState === 'cancelled', '취소한 예매는 뒤늦은 입금으로 되살아나지 않음', '취소한 예매가 확인됐습니다: ' + JSON.stringify(late))
+
+  const r5 = await callEv(null, 'reserve', { eventId: show, name: '한수동', phone: '01047000008' })
+  const id5 = r5.data.reservation.id
+  const inv5 = (await resDoc(id5)).autoPayInvoiceId
+  check('운영진이 손으로 확인', await callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: id5 }), 200)
+  says(invoices.get(inv5).status === 'CANCELED' && (await resDoc(id5)).paidBy === 'manager', '손으로 확인하면 주문을 닫음', '주문이 열린 채입니다: ' + invoices.get(inv5).status)
+  check('확인을 물리면', await callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: id5, paid: false }), 200)
+  const reopened = await resDoc(id5)
+  says(reopened.autoPayState === 'pending' && reopened.autoPayInvoiceId !== inv5 && invoices.get(reopened.autoPayInvoiceId)?.status === 'PENDING', '새 주문을 열어 다시 기다림', '다시 열리지 않았습니다: ' + JSON.stringify([reopened.autoPayState, reopened.autoPayInvoiceId]))
+
+  console.log('  ── 매칭을 풀면 ──')
+  Object.assign(invoices.get(d1.autoPayInvoiceId), { status: 'PENDING', paidAmount: null, matchedTransactionId: null })
+  const undone = await hook('invoice.reopened', d1.autoPayInvoiceId)
+  says(undone.data.reopened === true && (await resDoc(id1)).payState === 'reported' && (await resDoc(id1)).paidBy == null, '자동으로 확인했던 예매를 「확인 필요」 로 돌려놓음', '그대로입니다: ' + JSON.stringify(undone))
+
+  console.log('  ── 자동 확인을 못 쓰는 예매 ──')
+  await freshLimit()
+  const longName = await callEv(null, 'reserve', { eventId: show, name: '이름이열여섯글자를넘는아주긴사람이름', phone: '01047000009' })
+  says(longName.status === 200 && longName.data.reservation.autoPay === 'name_unfit', '이름이 16자를 넘으면 예매는 되고 자동 확인만 빠짐', '달라졌습니다: ' + JSON.stringify([longName.status, longName.data.reservation?.autoPay]))
+  const freeShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '무료 자동 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장' })).data.event.id
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: freeShow, stage: 'selling' })
+  const before = invoices.size
+  const free = await callEv(null, 'reserve', { eventId: freeShow, name: '무료자동', phone: '01047000010' })
+  says(free.status === 200 && free.data.reservation.autoPay === '' && invoices.size === before, '무료 공연은 주문을 열지 않음', '무료인데 주문을 열었습니다')
+  process.env.PAYSYNC_ACCOUNTS = '999-00-112233'
+  const unlinked = await callEv(null, 'reserve', { eventId: show, name: '계좌미연결', phone: '01047000011' })
+  says(unlinked.status === 200 && unlinked.data.reservation.autoPay === '' && invoices.size === before, '페이싱크에 연결하지 않은 계좌의 공연도 열지 않음', '연결 안 된 계좌인데 열었습니다')
+  on()
+  down = true
+  const offline = await callEv(null, 'reserve', { eventId: show, name: '답없음', phone: '01047000012' })
+  says(offline.status === 200 && offline.data.reservation.autoPay === 'failed', '페이싱크가 답이 없어도 예매는 됨', '예매가 막혔습니다: ' + JSON.stringify([offline.status, offline.data?.error]))
+  const reId = (await resDoc(id5)).autoPayInvoiceId
+  deposit(reId)
+  says((await hook('invoice.paid', reId)).status === 503 && (await resDoc(id5)).payState === 'reported', '물어볼 수 없으면 503 — 페이싱크가 다시 보냄', '확인 없이 넘어갔습니다')
+  down = false
+  says((await hook('invoice.paid', reId)).data.settled === true && (await resDoc(id5)).payState === 'confirmed', '다시 온 알림으로 확인됨', '다시 와도 확인되지 않았습니다')
+
+  says(auto.depositorName(' 홍 길 동 ') === '홍길동' && auto.depositorName('') === '' && auto.depositorName('가'.repeat(17)) === '', '입금자명은 빈칸 없이 1~16자', '입금자명 규칙이 다릅니다')
+
+  off()
+  auto.setAutoDepositTransport()
+  sms.setSmsTransport()
+  await freshLimit()
+}
+
+
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)

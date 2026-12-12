@@ -10,6 +10,7 @@ import { geocodeAddress, readCoords } from './geocode.js'
 import { cleanRunPlan } from './runPlan.js'
 import { readUser, readLikes, changeLikes, LIKES_MAX } from './userRecord.js'
 import { notifyReceipt, notifyPaid, notifyCancelled, notifyChanged } from './bookingSms.js'
+import { openInvoice, closeInvoice } from './autoDeposit.js'
 import {
   CLUBS_COLLECTION,
   CLUB_EVENTS_COLLECTION,
@@ -396,6 +397,7 @@ async function handleReserve(db, body, req) {
         ? {
             payState: 'waiting',
             paidAt: null,
+            paidBy: null,
             refundedAt: null,
             attendedAt: null,
             cancelledAt: null,
@@ -439,11 +441,24 @@ async function handleReserve(db, body, req) {
     await notifyReceipt(db, req, { reservation: outcome.reservation, price: outcome.price })
   }
 
+  /**
+   * 입금 자동 확인 — 이 예매의 이름과 금액으로 들어올 돈을 기다리게 해 둡니다
+   * (autoDeposit.js). 매수를 고쳤으면 금액도 고칩니다. 설정이 없으면 아무
+   * 일도 하지 않고, 실패해도 예매는 된 것입니다.
+   */
+  const auto = await openInvoice(db, resRef)
+
   return {
     status: 200,
     json: {
       ok: true,
-      reservation: serializeReservation(resRef.id, outcome.reservation, { includePhone: true }),
+      reservation: serializeReservation(
+        resRef.id,
+        // 자동 확인을 기다리는 중인지는 예매 화면이 알아야 합니다 — 「이 이름
+        // 그대로 보내 주세요」 를 그때만 보여 줍니다
+        { ...outcome.reservation, ...(auto.state ? { autoPayState: auto.state } : {}) },
+        { includePhone: true },
+      ),
       seatsLeft: outcome.seatsLeft,
       updated: outcome.updated,
     },
@@ -559,6 +574,9 @@ async function handleCancel(db, body, req) {
   // 방금 취소된 것에만 보냅니다. 이미 취소된 예매를 또 눌렀을 때는 안 갑니다.
   if (outcome.cancelled) {
     await notifyCancelled(req, { reservation: outcome.reservation })
+    // 기다리던 입금 주문도 닫습니다. 안 닫으면 같은 이름 · 같은 금액으로
+    // 뒤에 들어온 남의 돈이 취소된 예매에 맞습니다
+    await closeInvoice(resRef, outcome.reservation, 'cancelled')
   }
   return { status: 200, json: { ok: true, cancelled: true } }
 }
@@ -1064,10 +1082,17 @@ async function handleClubConfirmPaid(db, body, uid) {
       payState,
       status: statusForPayState(payState),
       paidAt: paid ? new Date() : null,
+      // 누가 확인했는지 — 사람이 눌렀으면 'manager', 입금이 맞아서 자동으로
+      // 됐으면 'auto' (autoDeposit.js)
+      paidBy: paid ? 'manager' : null,
       updatedAt: new Date(),
     },
     { merge: true }
   )
+
+  // 사람이 확인했으면 기다리던 입금 주문은 닫고, 확인을 물렸으면 다시 엽니다
+  if (paid) await closeInvoice(ref, snap.data(), 'confirmed_by_manager')
+  else await openInvoice(db, ref)
 
   // 입금 확인 문자 — 확인되지 않았던 예매가 확인으로 바뀔 때만. 확인을
   // 취소할 때나, 이미 확인된(입장까지 한) 예매를 다시 누를 때는 안 갑니다.

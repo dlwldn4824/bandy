@@ -45,8 +45,25 @@ const mdhm = (ms: number | null) => {
   return `${t.getMonth() + 1}.${t.getDate()}`
 }
 
+/**
+ * 입금 자동 확인이 이 줄에 대해 하고 있는 일 — 운영진이 무엇을 해야 하는지로
+ * 적습니다. 자동 확인을 쓰지 않는 예매에는 아무것도 적지 않습니다.
+ */
+const AUTO_HINT: Record<string, string> = {
+  pending: '예매자 이름과 금액이 같은 입금이 들어오면 자동으로 확인됩니다.',
+  conflict: '이름과 금액이 같은 예매가 또 있어 자동으로 가릴 수 없습니다. 통장을 보고 확인해 주세요.',
+  amount_mismatch: '예매 금액과 다른 금액이 들어왔습니다. 통장을 보고 확인해 주세요.',
+  wrong_account: '다른 계좌로 들어온 입금입니다. 통장을 보고 확인해 주세요.',
+  name_unfit: '이름이 16자를 넘어 자동으로 맞출 수 없습니다. 통장을 보고 확인해 주세요.',
+  failed: '자동 확인에 연결하지 못했습니다. 통장을 보고 확인해 주세요.',
+  paid_after_cancel: '취소한 뒤에 입금이 들어왔습니다. 돌려줄 돈이 있는지 통장을 확인해 주세요.',
+}
+
 /** 서버 줄을 화면 줄로 — 금액은 공연의 티켓값에서 셉니다 */
-function toRow(row: DeskRow, shows: DeskShow[]): DepositRow & { id: string; pending?: boolean } {
+function toRow(
+  row: DeskRow,
+  shows: DeskShow[],
+): DepositRow & { id: string; pending?: boolean; auto?: boolean; hint?: string } {
   const price = shows.find((s) => s.id === row.eventId)?.price ?? 0
   const when =
     row.payState === 'refunded'
@@ -63,6 +80,8 @@ function toRow(row: DeskRow, shows: DeskShow[]): DepositRow & { id: string; pend
     reported: row.payState === 'reported',
     state: COPY[row.payState].pill,
     pending: row.pending,
+    auto: row.paidAuto === true,
+    hint: AUTO_HINT[row.autoPay ?? ''],
   }
 }
 
@@ -74,6 +93,8 @@ const Row = ({
   note,
   live,
   pending,
+  auto,
+  hint,
 }: {
   row: DepositRow
   line?: boolean
@@ -86,6 +107,10 @@ const Row = ({
   live?: boolean
   /** 아직 서버에 못 올린 줄 */
   pending?: boolean
+  /** 입금이 맞아서 자동으로 확인된 줄 */
+  auto?: boolean
+  /** 자동 확인이 이 줄에 대해 하고 있는 일 */
+  hint?: string
 }) => (
   <div className={`s11-row${line ? ' s11-row--line' : ''}`}>
     <div className="s11-row__top">
@@ -95,6 +120,7 @@ const Row = ({
         {row.reported && <span className="s11__reported">입금 신고</span>}
         {live && <span className="s11__live">이 기기</span>}
         {pending && <span className="s11__live">아직 안 올라감</span>}
+        {auto && <span className="s11__live">자동 확인</span>}
       </span>
       <span className="s11-row__amount">{row.amount}</span>
     </div>
@@ -108,6 +134,7 @@ const Row = ({
         <span className="s11-row__state">{note ?? row.state}</span>
       )}
     </div>
+    {hint && <p className="s11-row__hint">{hint}</p>}
   </div>
 )
 
@@ -146,7 +173,9 @@ const S11Deposits = () => {
     const paid = rows.filter((r) => r.payState === 'confirmed' || r.payState === 'entered')
     // 돌려줄 돈이 있는 것은 **확인했던 취소**입니다. 안 받은 돈은 돌려줄 것도 없습니다.
     const refund = rows.filter(
-      (r) => r.payState === 'refunded' || (r.payState === 'cancelled' && r.paidAt),
+      (r) =>
+        r.payState === 'refunded' ||
+        (r.payState === 'cancelled' && (r.paidAt || r.autoPay === 'paid_after_cancel')),
     )
     return {
       need: need.sort((a, b) => Number(b.payState === 'reported') - Number(a.payState === 'reported')),
@@ -288,6 +317,7 @@ const S11Deposits = () => {
                       key={row.id}
                       row={view}
                       pending={view.pending}
+                      hint={view.hint}
                       line={i < server.need.length - 1}
                       actLabel={busy === row.id ? '올리는 중' : '확인'}
                       act={() => void run(row.id, () => confirmPaid(row.id, true))}
@@ -336,6 +366,7 @@ const S11Deposits = () => {
                       key={row.id}
                       row={view}
                       pending={view.pending}
+                      auto={view.auto}
                       line={i < server.paid.length - 1}
                       /* 이미 들어온 사람은 여기서 풀지 않습니다 — 입장을
                          되돌리는 길은 입장 관리에 있습니다. 여기서 풀면
@@ -383,6 +414,7 @@ const S11Deposits = () => {
                       key={row.id}
                       row={view}
                       pending={view.pending}
+                      hint={row.autoPay === 'paid_after_cancel' ? view.hint : undefined}
                       line={i < server.refund.length - 1}
                       actLabel={
                         busy === row.id ? '올리는 중' : done ? '환불 표시 취소' : '돌려줬다고 표시'
