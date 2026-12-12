@@ -551,6 +551,8 @@ export type ClubDetail = Omit<typeof clubDetail, 'upcoming' | 'instagram' | 'pas
   upcoming: { id?: string; thumb: string; title: string; sub: string } | null
   /** 한 줄 소개 — 이름 아래에 섭니다. 소개(about)와 따로입니다 */
   tagline?: string
+  /** 그 학교 메일로 인증한 동아리 — 학교 이름 옆에 딱지를 답니다 */
+  verified?: boolean
   /**
    * 다가오는 공연 **전부**. 서버에서 받을 때만 찹니다.
    *

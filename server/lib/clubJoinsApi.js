@@ -24,8 +24,9 @@ import {
   MAX_BYTES,
 } from './posterUpload.js'
 import { getClientIp, checkRateLimit, recordRateLimitFailure } from './rateLimit.js'
+import { baseDomain, checkSchoolMail, isSchoolDomain } from './schoolDomains.js'
 import {
-  SCHOOL_MAIL_RE,
+  MAIL_RE,
   CODE_TTL_MS,
   MAX_ATTEMPTS,
   RESEND_COOLDOWN_MS,
@@ -162,7 +163,10 @@ const COSTLY_ACTIONS = new Set([
 
 const RATE_LIMITS = {
   // 남의 주소로 메일이 나가는 유일한 길입니다
-  'verify-school-send': { maxFailures: 5, windowMs: 60 * 60 * 1000 },
+  // 다른 학교 메일을 넣어 돌려보낸 것도 한 번으로 셉니다. 주소를 고쳐 다시
+  // 넣을 여유는 있어야 해서 다섯에서 열로 늘렸습니다. 메일이 실제로 나가는
+  // 횟수는 동아리마다 60초 간격이 따로 막습니다
+  'verify-school-send': { maxFailures: 10, windowMs: 60 * 60 * 1000 },
   // 코드를 맞혀 보는 길 — 동아리마다 다섯 번 틀리면 코드가 버려지지만,
   // 동아리를 갈아 가며 맞히는 것은 여기서 막습니다
   'verify-school-check': { maxFailures: 20, windowMs: 60 * 60 * 1000 },
@@ -1427,15 +1431,42 @@ async function handleVerifySchoolSend(db, body, uid) {
   if (denied) return denied
 
   const email = normalizeText(body.email, 120).toLowerCase()
-  const match = email.match(SCHOOL_MAIL_RE)
+  const match = email.match(MAIL_RE)
   // 학교 메일이 아니면 증명되는 게 없습니다
-  if (!match) return { status: 400, json: { ok: false, error: 'not_a_school_mail' } }
-  const domain = match[1].toLowerCase()
+  if (!match || !isSchoolDomain(match[1])) {
+    return { status: 400, json: { ok: false, error: 'not_a_school_mail' } }
+  }
+  const domain = baseDomain(match[1])
 
   const clubSnap = await db.collection(CLUBS_COLLECTION).doc(clubId).get()
   if (!clubSnap.exists) return { status: 404, json: { ok: false, error: 'club_not_found' } }
   const club = clubSnap.data() || {}
   if (club.verified === true) return { status: 409, json: { ok: false, error: 'already_verified' } }
+
+  /**
+   * 메일이 **이 동아리에 적힌 학교** 것인지 봅니다.
+   *
+   * 전에는 `ac.kr` 이기만 하면 됐습니다. 광운대학교 동아리가 다른 학교
+   * 메일로 코드를 받아도 딱지가 붙었고, 딱지에는 학교 이름이 안 적히니
+   * 보는 사람은 광운대학교가 확인해 준 줄 압니다.
+   *
+   * 학교를 안 적은 동아리는 학교 딱지를 달 수 없습니다. 무엇을
+   * 인증하는지가 없습니다.
+   */
+  const school = normalizeText(club.university, 60)
+  if (!school) return { status: 400, json: { ok: false, error: 'no_school' } }
+  const fit = await checkSchoolMail(school, domain)
+  if (fit.result === 'mismatch') {
+    return {
+      status: 400,
+      json: { ok: false, error: 'school_mismatch', detail: { school, expected: fit.expected || [] } },
+    }
+  }
+  // 표에 없는 학교인데 등록 기록도 못 읽었습니다. 맞는지 모르는 채로
+  // 보내지 않습니다. 다시 하면 될 수 있는 일이라 그렇게 말합니다
+  if (fit.result !== 'ok') {
+    return { status: 503, json: { ok: false, error: 'school_check_failed', detail: { school } } }
+  }
 
   const ref = db.collection(CLUB_VERIFY_COLLECTION).doc(safeId(clubId))
   const now = Date.now()

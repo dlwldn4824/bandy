@@ -20,6 +20,7 @@ interface ServerClub {
   category?: string
   tagline?: string
   intro?: string
+  verified?: boolean
   memberCount?: number | null
   foundedYear?: number | null
   emblem?: string
@@ -78,6 +79,7 @@ function toDetail(c: ServerClub, connected: ServerClub[] = []): ClubDetail {
     logo: c.logoUrl || '',
     initial: c.emblem || c.name.slice(0, 1),
     name: c.name,
+    verified: c.verified === true && !!c.university,
     sub,
     instagram: c.instagram || '',
     youtube: c.youtube || '',

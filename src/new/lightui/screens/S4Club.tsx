@@ -319,7 +319,11 @@ const S4Club = () => {
                         onSelect: () => enterOps(P.connections),
                       },
                     ]
-                  : [{ label: '대화 열기', to: P.chat('melodic') }]),
+                  : // 동아리끼리 주고받는 대화는 아직 서버에 없습니다. 데모 밖에서
+                    // 이 줄을 누르면 빈 화면이 열려서 뺍니다
+                    DEMO
+                    ? [{ label: '대화 열기', to: P.chat('melodic') }]
+                    : []),
                 {
                   label: '신고 · 차단',
                   danger: true,
@@ -337,7 +341,12 @@ const S4Club = () => {
           </div>
           <div className="s4__gap-14" />
           <h1 className="s4__name">{c.name}</h1>
-          <p className="s4__sub">{c.sub}</p>
+          <p className="s4__sub">
+            {c.sub}
+            {/* 학교 이름은 등록할 때 적은 글자일 뿐입니다. 그 학교 메일로
+                확인된 동아리에만 딱지를 답니다 */}
+            {c.verified && <span className="s4__verified">학교 인증</span>}
+          </p>
           {/* 한 줄 소개 — 이 동아리가 뭘 하는 곳인지 이름 바로 아래에서 읽힙니다 */}
           {c.tagline && <p className="s4__tagline">{c.tagline}</p>}
           {/* 적어 둔 링크만 그립니다. 서버가 주소를 통째로 두므로 그대로

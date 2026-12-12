@@ -207,6 +207,8 @@ export interface KnownClub {
    * 처음에 필수로 두었는데, 그러면 그런 동아리는 들어올 자리가 없습니다.
    */
   school: string | null
+  /** 그 학교 메일로 인증한 동아리 — 서버 목록에서만 옵니다 */
+  verified?: boolean
   /** 학교가 없을 때 대신 보여 줄 것 — 「서울 연합」 「노원 직장인」 */
   area?: string
   /**

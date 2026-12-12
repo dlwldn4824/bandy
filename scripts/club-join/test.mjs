@@ -16,6 +16,8 @@
  * 메모리 흉내를 씁니다 (stub-firestore.mjs).
  */
 process.env.SESSION_TOKEN_SECRET = 'local-test-secret-for-join-flow'
+// 학교 도메인 등록 기록을 밖에 묻지 않습니다. 시험은 표만 봅니다
+process.env.BANDY_WHOIS = 'off'
 process.env.ADMIN_TOKEN_SECRET = 'local-test-secret-for-join-flow'
 
 /*
@@ -238,17 +240,35 @@ const cleared = check('계좌를 내리면', await call(tokenB, 'bank-save', { c
 if (cleared.data.bank !== null) throw new Error('내렸는데 남아 있습니다')
 check('다시 적어 둡니다', await call(tokenB, 'bank-save', { clubId, name: '시험은행', account: '110-222-333444', holder: '노을' }), 200)
 
-console.log('\n── 6. 학교 딱지 ──')
+console.log('\n── 6. 학교 딱지 — 그 학교 메일이어야 ──')
 check('학교 메일이 아니면', await call(tokenB, 'verify-school-send', { clubId, email: 'nuri@gmail.com' }), 400)
 check('부원이 인증을 걸면', await call(tokenA, 'verify-school-send', { clubId, email: 'a@kw.ac.kr' }), 403)
-const sentMail = check('운영자가 학교 메일로', await call(tokenB, 'verify-school-send', { clubId, email: 'a@kw.ac.kr' }), 200)
+// 테스트대는 표에 없는 학교입니다. 광운대학교 메일로는 인증되지 않습니다
+const otherSchool = check('표에 없는 학교가 남의 학교 메일로', await call(tokenB, 'verify-school-send', { clubId, email: 'a@kw.ac.kr' }), 400)
+if (otherSchool.data.error !== 'school_mismatch') { console.log('  ✗ 까닭이 다릅니다:', otherSchool.data.error); fails++ }
+check('표에 없는 학교 · 등록 기록을 못 읽으면 보내지 않음', await call(tokenB, 'verify-school-send', { clubId, email: 'a@nowhere-school.ac.kr' }), 503)
+
+const V = 'kakao_verify_owner'
+const tokenV = issueSessionToken(V)
+const kwClub = check('광운대학교 동아리 등록', await call(tokenV, 'claim', { clubName: '인증시험동아리', school: '광운대학교', userName: '인증', userInitial: '인' }), 200)
+const kwId = kwClub.data.membership.clubId
+const wrongSchool = check('다른 학교 메일로', await call(tokenV, 'verify-school-send', { clubId: kwId, email: 'a@snu.ac.kr' }), 400)
+if (wrongSchool.data.error !== 'school_mismatch' || !(wrongSchool.data.detail?.expected || []).includes('kw.ac.kr')) { console.log('  ✗ 어느 메일이어야 하는지 안 알려 줍니다:', JSON.stringify(wrongSchool.data)); fails++ }
+else console.log('  맞는 주소를 알려 줌:', wrongSchool.data.detail.expected.join(', '))
+const sentMail = check('그 학교 메일로', await call(tokenV, 'verify-school-send', { clubId: kwId, email: 'a@kw.ac.kr' }), 200)
 console.log('  도메인:', sentMail.data.domain, '· 코드는 메일 설정이 없어 화면으로:', Boolean(sentMail.data.devCode))
-check('틀린 코드', await call(tokenB, 'verify-school-check', { clubId, code: '000000' }), 400)
-const done = check('맞는 코드', await call(tokenB, 'verify-school-check', { clubId, code: sentMail.data.devCode }), 200)
+check('틀린 코드', await call(tokenV, 'verify-school-check', { clubId: kwId, code: '000000' }), 400)
+const done = check('맞는 코드', await call(tokenV, 'verify-school-check', { clubId: kwId, code: sentMail.data.devCode }), 200)
 console.log('  →', JSON.stringify(done.data))
-check('두 번 인증', await call(tokenB, 'verify-school-send', { clubId, email: 'a@kw.ac.kr' }), 409)
+check('두 번 인증', await call(tokenV, 'verify-school-send', { clubId: kwId, email: 'a@kw.ac.kr' }), 409)
 const adminView = check('밴디가 보는 인증 기록', await call(admin, 'admin-verifications'), 200)
 console.log('  기록:', JSON.stringify(adminView.data.verifications))
+
+// 학교가 내준 하위 주소도 같은 학교입니다
+const subClub = await call(issueSessionToken('kakao_verify_sub'), 'claim', { clubName: '하위주소동아리', school: '광운대', userName: '하', userInitial: '하' })
+check('줄여 적은 학교 이름 · 하위 주소', await call(issueSessionToken('kakao_verify_sub'), 'verify-school-send', { clubId: subClub.data.membership.clubId, email: 'a@m.kw.ac.kr' }), 200)
+const noSchool = await call(issueSessionToken('kakao_verify_none'), 'claim', { clubName: '학교없는밴드', school: '', userName: '무', userInitial: '무' })
+check('학교를 안 적은 동아리', await call(issueSessionToken('kakao_verify_none'), 'verify-school-send', { clubId: noSchool.data.membership.clubId, email: 'a@kw.ac.kr' }), 400)
 
 console.log('\n── 7. 운영진 0명 막기 · 운영진 한도 ──')
 check('마지막 운영진 내리기', await call(tokenB, 'set-role', { clubId, userId: B, role: 'member' }), 409)

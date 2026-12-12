@@ -24,6 +24,8 @@ interface ServerClub {
   logoUrl?: string
   category?: string
   eventCount?: number
+  /** 학교 메일로 인증했는가 */
+  verified?: boolean
 }
 
 function toKnown(c: ServerClub): KnownClub {
@@ -40,6 +42,7 @@ function toKnown(c: ServerClub): KnownClub {
     ...(c.logoUrl ? { logo: c.logoUrl } : {}),
     ...(c.category ? { category: c.category } : {}),
     ...(c.eventCount ? { events: c.eventCount } : {}),
+    ...(c.verified ? { verified: true } : {}),
   }
 }
 
@@ -68,7 +71,11 @@ const cache = new Map<string, KnownClub[]>()
  *   전에는 늘 모음 전체를 읽어 왔고, 동아리가 늘수록 느려지고 요금이
  *   올랐습니다.
  */
-export function useClubDirectoryLoad(university?: string): {
+export function useClubDirectoryLoad(
+  university?: string,
+  /** 참이면 서버에 묻지 않습니다. 전체 목록이 필요할 때만 읽으려는 화면이 씁니다 */
+  skip = false,
+): {
   clubs: KnownClub[]
   loading: boolean
 } {
@@ -77,6 +84,7 @@ export function useClubDirectoryLoad(university?: string): {
   const [loading, setLoading] = useState(!cache.has(key))
 
   useEffect(() => {
+    if (skip) return
     const hit = cache.get(key)
     if (hit) {
       setClubs(hit)
@@ -110,7 +118,7 @@ export function useClubDirectoryLoad(university?: string): {
     return () => {
       alive = false
     }
-  }, [key, university])
+  }, [key, university, skip])
 
   return { clubs, loading }
 }

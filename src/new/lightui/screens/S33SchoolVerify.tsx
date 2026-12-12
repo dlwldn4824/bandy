@@ -21,7 +21,10 @@ import './S33SchoolVerify.css'
  */
 
 const MESSAGES: Record<string, string> = {
-  not_a_school_mail: '학교 메일(ac.kr)이어야 해요.',
+  not_a_school_mail: '학교에서 받은 메일 주소여야 해요.',
+  no_school: '동아리에 학교가 적혀 있지 않아 학교 인증을 할 수 없어요.',
+  school_check_failed: '이 학교의 메일 주소를 지금 확인하지 못했어요. 잠시 뒤에 다시 해 주세요.',
+  too_many_requests: '너무 여러 번 했어요. 한 시간쯤 뒤에 다시 해 주세요.',
   already_verified: '이미 인증된 동아리예요.',
   cooldown: '조금 뒤에 다시 받을 수 있어요.',
   send_failed: '메일을 보내지 못했어요. 잠시 뒤에 다시 해 주세요.',
@@ -51,7 +54,7 @@ const S33SchoolVerify = () => {
   if (!membership || !isManager) {
     return (
       <Phone>
-        <TopBar title="학교 인증" back={P.console} />
+        <TopBar title="학교 인증" back={P.clubProfile} />
         <div className="lui-body">
           <p className="s33__none">동아리 운영진만 인증할 수 있어요.</p>
         </div>
@@ -62,7 +65,7 @@ const S33SchoolVerify = () => {
   if (membership.verified) {
     return (
       <Phone>
-        <TopBar title="학교 인증" back={P.console} />
+        <TopBar title="학교 인증" back={P.clubProfile} />
         <div className="lui-body">
           <div className="s33">
             <span className="s33__badge">인증됨</span>
@@ -72,12 +75,15 @@ const S33SchoolVerify = () => {
               학교 딱지가 붙었습니다
             </h1>
             {membership.verifiedDomain && (
-              <p className="s33__lead">{membership.verifiedDomain} 메일로 확인했습니다.</p>
+              <p className="s33__lead">@{membership.verifiedDomain} 메일로 확인했습니다.</p>
             )}
+            <p className="s33__lead">
+              동아리 페이지와 동아리 찾기에서 학교 이름 옆에 「학교 인증」 이 보입니다.
+            </p>
           </div>
         </div>
         <div className="lui-bottombar">
-          <Button block onClick={() => navigate(P.console)}>
+          <Button block onClick={() => navigate(P.clubProfile)}>
             돌아가기
           </Button>
         </div>
@@ -87,7 +93,21 @@ const S33SchoolVerify = () => {
 
   const fail = (e: unknown) => {
     if (e instanceof NoServerError) return setErr('서버에 연결하지 못했어요.')
-    if (e instanceof JoinApiError) return setErr(MESSAGES[e.code] ?? '하지 못했어요.')
+    if (e instanceof JoinApiError) {
+      // 다른 학교 메일이면 어느 주소여야 하는지까지 말합니다. 「안 돼요」 만
+      // 듣고는 무엇을 고쳐야 하는지 알 수 없습니다
+      if (e.code === 'school_mismatch') {
+        const detail = (e.detail ?? {}) as { school?: string; expected?: string[] }
+        const school = detail.school || '동아리에 적힌 학교'
+        const want = (detail.expected ?? []).map((d) => `@${d}`).join(' 또는 ')
+        return setErr(
+          want
+            ? `${school} 메일이 아니에요. ${want} 로 끝나는 주소를 넣어 주세요.`
+            : `${school} 메일이 아니에요. 그 학교에서 받은 메일 주소를 넣어 주세요.`,
+        )
+      }
+      return setErr(MESSAGES[e.code] ?? '하지 못했어요.')
+    }
     setErr('하지 못했어요.')
   }
 
@@ -126,7 +146,7 @@ const S33SchoolVerify = () => {
 
   return (
     <Phone>
-      <TopBar title="학교 인증" back={P.console} />
+      <TopBar title="학교 인증" back={P.clubProfile} />
       <div className="lui-body">
         <div className="s33">
           <h1 className="s33__title">
@@ -136,7 +156,8 @@ const S33SchoolVerify = () => {
             {objectParticle(membership.clubName)} 확인합니다
           </h1>
           <p className="s13__lead s33__lead">
-            학교 딱지가 붙으면 부원이 우리 동아리를 찾을 때 헷갈리지 않습니다.
+            동아리에 적은 학교에서 받은 메일이어야 합니다. 확인되면 동아리 페이지와
+            동아리 찾기에서 학교 이름 옆에 「학교 인증」 이 붙습니다.
           </p>
 
           <label className="lui-field">

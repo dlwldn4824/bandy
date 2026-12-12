@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import Icon from '../components/Icon.tsx'
 import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
 import Button from '../components/Button.tsx'
@@ -235,6 +236,27 @@ const S34ClubProfile = () => {
           <p className="s34__lead">
             찾기 화면과 동아리 페이지에 이대로 섭니다. 비워 두면 안 보입니다.
           </p>
+
+          {/* 학교 인증은 공연이 아니라 동아리에 붙는 것이라 여기 둡니다.
+              전에는 공연 관리 화면에 있어서 공연을 올리는 데 필요한 것처럼
+              보였습니다 */}
+          <button
+            type="button"
+            className="s34__school"
+            onClick={() => navigate(P.schoolVerify)}
+          >
+            <span className="s34__school-main">
+              <span className="s34__school-title">
+                {membership.verified ? '학교 인증됨' : '학교 메일로 인증하기'}
+              </span>
+              <span className="s34__school-sub">
+                {membership.verified
+                  ? `${membership.verifiedDomain ? `@${membership.verifiedDomain} 메일로 확인했어요. ` : ''}동아리 페이지의 학교 이름 옆에 딱지가 보여요.`
+                  : '동아리에 적은 학교의 메일로 확인하면, 동아리 페이지의 학교 이름 옆에 「학교 인증」 딱지가 붙어요.'}
+              </span>
+            </span>
+            <Icon name="chevron-right" size={16} />
+          </button>
 
           <div className="s34__photos">
             <label className={`s34__cover${cover ? ' s34__cover--has' : ''}`}>

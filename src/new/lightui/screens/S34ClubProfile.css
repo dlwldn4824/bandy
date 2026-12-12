@@ -143,3 +143,14 @@
 /* 저장 결과 — 버튼 바로 위. 본문 아래에 두면 버튼에 가려 안 보입니다 */
 .s34__said { font-size: 13px; line-height: 19px; font-weight: 700; color: var(--lui-ink, #17181c); text-align: center; word-break: keep-all; margin: 0 0 8px; }
 .s34__said--bad { color: var(--lui-accent); }
+
+/* 학교 인증으로 가는 줄 */
+.s34__school {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 14px 16px; margin: 0 0 22px; text-align: left;
+  border: 1px solid var(--lui-line); border-radius: var(--lui-r-card, 16px);
+  background: none; color: var(--lui-fg, #17181c); cursor: pointer;
+}
+.s34__school-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.s34__school-title { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+.s34__school-sub { font-size: 12.5px; color: var(--lui-sub, #8a8f98); line-height: 1.6; word-break: keep-all; }

@@ -240,7 +240,7 @@ const S1cClubPick = () => {
                         {/* 방금 승인된 동아리는 부원 수도 창단 연도도 아직
                             비어 있습니다 — 없는 값을 지어내지 않고 뺍니다 */}
                         {[
-                          clubPlace(club),
+                          clubPlace(club) + (club.verified ? ' · 학교 인증' : ''),
                           club.members ? `부원 ${club.members}명` : null,
                           club.since ? `${club.since}년 창단` : null,
                         ]

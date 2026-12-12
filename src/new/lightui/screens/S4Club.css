@@ -350,3 +350,10 @@
 .s4-pastnew__title { font-size: 14px; font-weight: 700; color: var(--lui-ink); }
 .s4-pastnew__sub { font-size: 11.5px; line-height: 1.6; color: var(--lui-sub); word-break: keep-all; }
 .s4-pastnew__chev { color: var(--lui-sub-2); flex: none; }
+
+/* 학교 인증 딱지 — 학교 이름 옆 */
+.s4__verified {
+  display: inline-block; margin-left: 6px; padding: 1px 7px;
+  border: 1px solid var(--lui-line); border-radius: var(--lui-r-pill);
+  font-size: 11px; font-weight: 600; color: var(--lui-ink); vertical-align: 1px;
+}
