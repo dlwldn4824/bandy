@@ -53,9 +53,14 @@
   (`clubEvents` 에 라인업 칸이 없습니다). 그래서 타임라인은 적어 둔 6팀으로
   계산하는 계산기입니다. 공지만 진짜로 남게 했습니다. 라인업 모델은
   `clubEventsApi.js` 를 들고 있는 `ops-state` 와 겹칩니다.
-- **`scripts/simulate-personas.mjs`** — 전제 둘(`CLUBPICK_READS_ONLY_PARAM`,
-  `JOIN_APPROVE_ONLY_OWN_DEVICE`)이 코드와 어긋나 종료 코드 1 입니다. 둘 다
-  코드가 좋아져서 어긋난 것이니 고칠 쪽은 시뮬레이터입니다. 이번에 못 했습니다.
+- **명함 화면 둘이 페르소나 모델에 없습니다** — `scripts/simulate-personas.mjs`
+  의 전제 다섯이 코드와 어긋나 종료 코드 1 이던 것은 고쳤고(전제 32개 전부
+  일치, `--env prod` 로 끝까지 못 간 사람 0명), `/ui/card` 와 `/ui/card/:code`
+  는 여정에 아직 넣지 않았습니다. 공연 당일 현장에서 갈라지는 길이라 차원을
+  하나 더 들여야 합니다. 되돌아가도 경고가 뜨지 않습니다.
+- **「입금 확인 중」 에서 더 안 가는 것** (`--env prod` 에서 46.8%) — 확인이
+  운영진 기기 저장소에 남아 예매자 기기에서 안 열립니다. `pay/ticketState.ts`
+  는 `ops-state` 것이라 손대지 않았습니다.
 
 ## 새로 생긴 서버
 
