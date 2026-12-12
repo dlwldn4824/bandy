@@ -168,7 +168,7 @@ const S28ShowStage = () => {
             적어 둔 공연(데모)에는 길을 두지 않습니다. 서버에 없는 id 라서
             눌러도 「그 공연이 없어요」 로 끝납니다.
           */}
-          {mine && (
+          {mine && !locked && (
             <>
               <div className="s28__gap-14" />
               <button
@@ -177,8 +177,10 @@ const S28ShowStage = () => {
                 onClick={() => navigate(P.showEdit(mine.id))}
               >
                 <span className="s28-edit__main">
-                  <span className="s28-edit__title">공연 정보 수정</span>
-                  <span className="s28-edit__sub">포스터 · 공연장 · 가격 · 셋리스트</span>
+                  <span className="s28-edit__title">공연 정보 고치기</span>
+                  <span className="s28-edit__sub">
+                    공연명 · 일시 · 공연장 · 포스터 · 가격 · 셋리스트
+                  </span>
                 </span>
                 <Icon name="chevron-right" size={16} className="s28-edit__chev" />
               </button>
@@ -187,7 +189,17 @@ const S28ShowStage = () => {
 
           <div className="s28__gap-26" />
           <SectionHeader title="단계" />
-          {/* 사다리 — 지난 칸·지금 칸·앞으로 올 칸 */}
+          {/*
+            사다리 — 지난 칸·지금 칸·앞으로 올 칸.
+
+            여섯 칸마다 설명을 다 적고 있었습니다. 위 「지금」 카드가 지금
+            단계의 설명을 이미 적고 있으니 같은 말이 두 번이고, 나머지 다섯
+            줄은 아직 오지도 않은 단계의 설명이라 읽을 까닭이 없었습니다.
+            열두 줄이 벽처럼 쌓여서 정작 눌러야 할 버튼이 그 아래로 밀렸습니다.
+
+            이제 앞으로 올 칸은 이름만 둡니다. 지금 어디쯤인지는 점과 굵기로
+            보이고, 지금 단계가 무슨 뜻인지는 위 카드가 말합니다.
+          */}
           <div className="lui-card s28__ladder">
             {STAGES.map((s, i) => {
               const at = STAGES.findIndex((x) => x.key === stage)
@@ -197,7 +209,6 @@ const S28ShowStage = () => {
                   <span className="s28-step__dot" aria-hidden />
                   <span className="s28-step__main">
                     <span className="s28-step__label">{s.label}</span>
-                    <span className="s28-step__what">{s.what}</span>
                   </span>
                 </div>
               )
@@ -289,33 +300,23 @@ const S28ShowStage = () => {
           )}
 
           {/*
-            고치기와 내리기.
+            내리기.
 
-            둘 다 길이 없었습니다. 공연명을 잘못 적으면 공연을 하나 더
-            만들어야 했고(같은 공연이 둘 섭니다), 잘못 만든 공연은 영원히
-            둘러보기에 서 있었습니다. 서버는 둘 다 처음부터 받고 있었는데
-            누르는 자리가 없었습니다.
+            고치는 길이 여기에도 있었습니다. 위 「공연 정보 고치기」 와
+            같은 곳으로 가는데 이름과 설명이 달라서(「공연 고치기 — 공연명 ·
+            일시 · 공연장 · 포스터」 대 「공연 정보 수정 — 포스터 · 공연장 ·
+            가격 · 셋리스트」), 어느 쪽을 눌러야 가격을 고치는지 알 수가
+            없었습니다. 실은 둘 다 같은 화면이고 거기서 다 고칩니다.
+            위에 하나만 둡니다.
 
-            끝난 공연은 고치지 않습니다 — 지난 일을 고쳐 적는 것이 됩니다.
+            내리는 길은 여기 둡니다 — 되돌릴 수 없는 일은 눌러야 하는 것
+            옆에 있으면 안 됩니다.
           */}
           {mine && (
             <>
               <div className="s28__gap-26" />
               <SectionHeader title="이 공연" />
               <div className="lui-card s28__edit">
-                {!locked && (
-                  <button
-                    type="button"
-                    className="s28-edit"
-                    onClick={() => navigate(P.showEdit(show.id))}
-                  >
-                    <span className="s28-edit__main">
-                      <span className="s28-edit__k">공연 고치기</span>
-                      <span className="s28-edit__how">공연명 · 일시 · 공연장 · 포스터</span>
-                    </span>
-                    <Icon name="chevron-right" size={16} className="s28-edit__chev" />
-                  </button>
-                )}
                 <button
                   type="button"
                   className="s28-edit s28-edit--danger"
