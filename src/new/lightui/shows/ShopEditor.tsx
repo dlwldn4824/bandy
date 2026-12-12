@@ -92,7 +92,7 @@ const ShopEditor = ({
                 className="shopedit__remove"
                 onClick={() => onChange(items.filter((x) => x.id !== item.id))}
               >
-                빼기
+                삭제
               </button>
             </div>
             <input

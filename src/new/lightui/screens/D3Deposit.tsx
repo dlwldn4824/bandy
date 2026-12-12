@@ -261,7 +261,7 @@ const D3Deposit = () => {
               <img src={glossSpec} alt="" />
             </span>
             <p className="lui-banner__title">
-              {reported ? '보냈다고 알렸어요' : '아직 입금 전이에요'}
+              {reported ? '입금했다고 알렸습니다' : '아래 계좌로 입금해 주세요'}
             </p>
             <p className="lui-banner__body">
               {dueText(due)}

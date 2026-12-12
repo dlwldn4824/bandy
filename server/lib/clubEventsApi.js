@@ -13,7 +13,7 @@ import { readUser, readLikes, changeLikes, LIKES_MAX } from './userRecord.js'
 import { notifyReceipt, notifyPaid, notifyCancelled, notifyChanged } from './bookingSms.js'
 import { openInvoice, closeInvoice } from './autoDeposit.js'
 import { depositHookAction } from './depositNotes.js'
-import { pushToUsers } from './push.js'
+import { pushToUsers, pushPaid } from './push.js'
 import {
   CLUBS_COLLECTION,
   CLUB_EVENTS_COLLECTION,
@@ -1228,7 +1228,7 @@ async function handleClubSetExtras(db, body, uid) {
     )
   }
   if (body.encore && typeof body.encore === 'object') {
-    const cleaned = cleanEncore(body.encore)
+    const cleaned = cleanEncore(body.encore, snap.data()?.setlist, snap.data()?.encore)
     if (cleaned.error) return { status: 400, json: { ok: false, error: cleaned.error } }
     patch.encore = cleaned.encore
   }
@@ -1260,7 +1260,7 @@ async function handleClubEncoreTally(db, body, uid) {
     return { status: 403, json: { ok: false, error: 'forbidden' } }
   }
 
-  const encore = encoreOf(snap.data()?.encore)
+  const encore = encoreOf(snap.data()?.encore, snap.data()?.setlist)
   // 꺼 둔 동안에도 모인 표는 보입니다
   return {
     status: 200,
@@ -1297,7 +1297,7 @@ async function findMyReservation(db, body, req) {
   return {
     eventId,
     ref,
-    encore: encoreOf(eventSnap.data()?.encore),
+    encore: encoreOf(eventSnap.data()?.encore, eventSnap.data()?.setlist),
     entered: normalizePayState(data.payState, data.status) === 'entered',
     vote: typeof data.encoreVote === 'string' ? data.encoreVote : '',
   }
@@ -1384,6 +1384,27 @@ async function handleReportPaid(db, body) {
   }
 
   await ref.set({ payState: 'reported', updatedAt: new Date() }, { merge: true })
+
+  /*
+    운영진 폰으로 알립니다. 전에는 누른 사람도 받는 사람도 아무 소식이 없었습니다 —
+    운영진은 앱을 열어 봐야 알았고, 예매자는 그동안 「확인 기다리는 중」 만 봤습니다.
+    처음 알릴 때만 보냅니다. 같은 버튼을 또 눌러도 다시 울리지 않습니다.
+  */
+  if (now === 'waiting' && data.clubId) {
+    try {
+      const members = await db.collection(CLUB_MEMBERS_COLLECTION).where('clubId', '==', data.clubId).get()
+      const managers = members.docs.map((d) => d.data()).filter((m) => m.role === 'manager').map((m) => m.userId)
+      await pushToUsers(db, managers, {
+        title: `${data.eventTitle || '공연'} 입금 확인 요청`,
+        body: `${data.name}님이 입금했다고 알렸습니다. 통장을 확인하고 눌러 주세요.`,
+        link: '/ui/deposits',
+        tag: `deposit:${eventId}`,
+      })
+    } catch (error) {
+      console.warn('[push] 입금 알림을 못 보냈습니다', error?.message || error)
+    }
+  }
+
   const saved = await ref.get()
   return {
     status: 200,
@@ -1446,6 +1467,7 @@ async function handleClubConfirmPaid(db, body, uid) {
   // 취소할 때나, 이미 확인된(입장까지 한) 예매를 다시 누를 때는 안 갑니다.
   if (paid && now !== 'confirmed' && now !== 'entered') {
     await notifyPaid(db, { ref, reservation: snap.data() })
+    await pushPaid(db, snap.data())
   }
 
   const saved = await ref.get()

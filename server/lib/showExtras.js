@@ -10,7 +10,7 @@ import { storageUrlFor } from './posterUpload.js'
  */
 
 export const SHOP_MAX = 30
-export const ENCORE_SONGS_MAX = 10
+export const ENCORE_SONGS_MAX = 60
 const KINDS = ['goods', 'drink']
 
 const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '')
@@ -70,26 +70,55 @@ export function shopOf(list) {
     }))
 }
 
+/** 「1부」 「앵콜」 같은 줄은 곡이 아니라 구분 줄입니다 (화면의 `setlistRows` 와 같은 규칙) */
+const PART = /^(\d+\s*부|앵콜|앙코르|encore|인터미션|intermission|오프닝|opening)$/i
+
 /**
- * 앵콜 곡 투표 설정을 다듬습니다. 후보는 한 줄에 한 곡, 같은 곡은 한 번만.
+ * 셋리스트의 곡 — 앵콜 투표의 후보입니다.
  *
- * 켜려면 후보가 둘은 있어야 합니다. 하나뿐이면 고를 것이 없습니다.
+ * 후보를 따로 적게 했더니 셋리스트와 같은 곡을 한 번 더 옮겨 적어야 했습니다.
+ * 이제 후보는 기본으로 셋리스트 전체이고, 운영진은 뺄 곡만 고릅니다. 셋리스트를
+ * 고치면 후보도 같이 바뀝니다.
  */
-export function cleanEncore(value) {
+export function songsOfSetlist(setlist) {
   const songs = []
-  for (const raw of Array.isArray(value?.songs) ? value.songs : []) {
-    const song = text(raw, 60)
+  for (const raw of String(setlist || '').split('\n')) {
+    const line = raw.trim()
+    if (!line || PART.test(line)) continue
+    const song = line.replace(/^(\d+[.)]|[*•·-])\s+/, '').slice(0, 60)
     if (song && !songs.includes(song)) songs.push(song)
     if (songs.length >= ENCORE_SONGS_MAX) break
   }
-  const on = value?.on === true
-  if (on && songs.length < 2) return { error: 'encore_needs_songs' }
-  return { encore: { on, songs } }
+  return songs
 }
 
-export function encoreOf(value) {
-  const songs = Array.isArray(value?.songs) ? value.songs.filter((s) => typeof s === 'string' && s) : []
-  return { on: value?.on === true && songs.length >= 2, songs: songs.slice(0, ENCORE_SONGS_MAX) }
+/** 뺀 곡 — 셋리스트에 있는 곡만 받습니다 */
+function excludedOf(value, all) {
+  const list = Array.isArray(value) ? value : []
+  return all.filter((song) => list.includes(song))
+}
+
+/**
+ * 적어 두는 것은 켰는지와 뺀 곡뿐입니다. 켜려면 남는 곡이 둘은 있어야 합니다.
+ * `excluded` 를 안 보내면 전에 뺀 것을 그대로 둡니다 (토글만 누른 때).
+ */
+export function cleanEncore(value, setlist, before) {
+  const all = songsOfSetlist(setlist)
+  const on = value?.on === true
+  const excluded = excludedOf(Array.isArray(value?.excluded) ? value.excluded : before?.excluded, all)
+  if (on && all.length - excluded.length < 2) return { error: 'encore_needs_songs' }
+  return { encore: { on, excluded } }
+}
+
+/**
+ * 읽을 때 — 후보는 그때의 셋리스트에서 뺀 곡을 지운 것입니다.
+ * `all` 은 운영진 화면이 곡마다 「제외」 를 보여 주는 데 씁니다.
+ */
+export function encoreOf(value, setlist) {
+  const all = songsOfSetlist(setlist)
+  const excluded = excludedOf(value?.excluded, all)
+  const songs = all.filter((song) => !excluded.includes(song))
+  return { on: value?.on === true && songs.length >= 2, songs, all, excluded }
 }
 
 /** 표를 셉니다. 후보에서 빠진 곡에 던진 표는 세지 않습니다 */

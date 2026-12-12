@@ -23,7 +23,12 @@ export interface ShopItem {
 
 export interface Encore {
   on: boolean
+  /** 투표 후보 — 셋리스트에서 뺀 곡을 지운 것 */
   songs: string[]
+  /** 셋리스트의 곡 전부 (운영진 화면이 곡마다 「제외」 를 보여 줍니다) */
+  all: string[]
+  /** 운영진이 뺀 곡 */
+  excluded: string[]
 }
 
 export interface EncoreTally {
@@ -32,7 +37,6 @@ export interface EncoreTally {
 }
 
 export const SHOP_MAX = 30
-export const ENCORE_SONGS_MAX = 10
 export const KIND_LABEL: Record<ShopKind, string> = { goods: '굿즈', drink: '음료' }
 
 export const won = (n: number) => (n > 0 ? `${n.toLocaleString('ko-KR')}원` : '무료')
@@ -53,20 +57,19 @@ export function shopFrom(value: unknown): ShopItem[] {
     }))
 }
 
-export function encoreFrom(value: unknown): Encore {
-  const v = (value ?? {}) as { on?: unknown; songs?: unknown }
-  const songs = Array.isArray(v.songs) ? v.songs.filter((s): s is string => typeof s === 'string' && s !== '') : []
-  return { on: v.on === true && songs.length >= 2, songs }
-}
+const strings = (value: unknown) =>
+  Array.isArray(value) ? value.filter((s): s is string => typeof s === 'string' && s !== '') : []
 
-/** 후보 칸에 적은 글을 곡 목록으로 — 한 줄에 한 곡 */
-export function songsFromText(text: string): string[] {
-  const out: string[] = []
-  for (const line of text.split('\n')) {
-    const song = line.trim().slice(0, 60)
-    if (song && !out.includes(song)) out.push(song)
+export function encoreFrom(value: unknown): Encore {
+  const v = (value ?? {}) as { on?: unknown; songs?: unknown; all?: unknown; excluded?: unknown }
+  const songs = strings(v.songs)
+  const all = strings(v.all)
+  return {
+    on: v.on === true && songs.length >= 2,
+    songs,
+    all: all.length > 0 ? all : songs,
+    excluded: strings(v.excluded),
   }
-  return out.slice(0, ENCORE_SONGS_MAX)
 }
 
 type Saved = { event?: { shop?: unknown; encore?: unknown } }
@@ -74,7 +77,7 @@ type Saved = { event?: { shop?: unknown; encore?: unknown } }
 /** 보낸 칸만 고칩니다 */
 export async function saveExtras(
   showId: string,
-  patch: { shop?: ShopItem[]; encore?: Encore },
+  patch: { shop?: ShopItem[]; encore?: { on: boolean; excluded?: string[] } },
 ): Promise<{ shop: ShopItem[]; encore: Encore }> {
   const clubId = getMembership()?.clubId ?? ''
   if (!clubId) throw new Error('no_club')
@@ -117,7 +120,7 @@ export async function voteEncore(who: Who, song: string): Promise<EncoreState> {
 
 export function extrasFailMessage(error: unknown): string {
   const code = error instanceof JoinApiError ? error.code : ''
-  if (code === 'encore_needs_songs') return '투표를 켜려면 후보 곡이 두 곡 이상 있어야 합니다.'
+  if (code === 'encore_needs_songs') return '투표를 켜려면 셋리스트에 곡이 두 곡 이상 남아 있어야 합니다.'
   if (code === 'not_a_manager' || code === 'forbidden') return '운영진만 고칠 수 있습니다.'
   if (code === 'encore_closed') return '투표가 닫혔습니다.'
   if (code === 'not_entered') return '입장 확인이 끝난 티켓만 투표할 수 있습니다.'

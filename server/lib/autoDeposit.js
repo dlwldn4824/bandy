@@ -52,6 +52,7 @@ import {
   toMillis,
 } from './bandyCore.js'
 import { notifyPaid } from './bookingSms.js'
+import { pushPaid } from './push.js'
 
 const PAYSYNC_BASE = 'https://api.paysync.kr'
 const PAYSYNC_TIMEOUT_MS = 4000
@@ -354,6 +355,7 @@ async function settle(db, ref, invoice) {
       { merge: true },
     )
     await notifyPaid(db, { ref, reservation: cur })
+    await pushPaid(db, cur)
     return { status: 200, json: { ok: true, settled: true } }
   }
 

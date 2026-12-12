@@ -7,32 +7,34 @@ import Toggle from '../components/Toggle.tsx'
 import Button from '../components/Button.tsx'
 import ShopEditor from '../shows/ShopEditor.tsx'
 import { usePublicShow } from '../shows/publicShow.ts'
+import { useNavigate } from 'react-router-dom'
 import {
-  ENCORE_SONGS_MAX,
   extrasFailMessage,
   loadEncoreTally,
   saveExtras,
-  songsFromText,
+  type Encore,
   type EncoreTally,
   type ShopItem,
 } from '../shows/extras.ts'
-import { setlistRows } from '../shows/setlistRows.ts'
 import { P } from '../paths.ts'
 import './S29ShowExtras.css'
 
 /**
  * 굿즈 · 음료 · 앵콜 곡 투표 — 공연 하나에 딸린 것을 운영진이 고칩니다.
  *
- * 목록과 후보 곡은 「저장」 을 눌러야 올라갑니다. 투표를 켜고 끄는 것은 누르는
- * 즉시 올라갑니다. 공연 중에 무대 옆에서 누르는 버튼이라 한 번에 돼야 합니다.
+ * 굿즈 목록은 「저장」 을 눌러야 올라갑니다. 앵콜 투표는 켜고 끄는 것도, 곡을
+ * 빼는 것도 누르는 즉시 올라갑니다. 공연 중에 무대 옆에서 누르는 버튼이라 한
+ * 번에 돼야 합니다.
+ *
+ * 후보는 따로 적지 않습니다. 셋리스트의 곡이 전부 들어가고, 뺄 곡만 고릅니다.
  */
 const S29ShowExtras = () => {
   const { showId = '' } = useParams()
+  const navigate = useNavigate()
   const remote = usePublicShow(showId)
 
   const [items, setItems] = useState<ShopItem[]>([])
-  const [songsText, setSongsText] = useState('')
-  const [on, setOn] = useState(false)
+  const [encore, setEncore] = useState<Encore>({ on: false, songs: [], all: [], excluded: [] })
   const [loaded, setLoaded] = useState(false)
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -45,8 +47,7 @@ const S29ShowExtras = () => {
   useEffect(() => {
     if (loaded || remote.state !== 'found') return
     setItems(remote.sale.shop)
-    setSongsText(remote.sale.encore.songs.join('\n'))
-    setOn(remote.sale.encore.on)
+    setEncore(remote.sale.encore)
     setLoaded(true)
   }, [remote, loaded])
 
@@ -60,14 +61,6 @@ const S29ShowExtras = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showId])
 
-  const songs = songsFromText(songsText)
-  const setlistSongs =
-    remote.state === 'found'
-      ? setlistRows(remote.sale.setlist)
-          .filter((row) => row.kind === 'song')
-          .map((row) => row.text)
-      : []
-
   const fail = (error: unknown) => {
     setNote('')
     setFailed(extrasFailMessage(error))
@@ -77,39 +70,55 @@ const S29ShowExtras = () => {
     setFailed('')
     setNote('')
     setSaving(true)
-    // 후보가 둘 밑으로 줄면 켜 둘 수 없습니다 — 같이 끕니다
-    const nextOn = on && songs.length >= 2
-    void saveExtras(showId, { shop: items.filter((item) => item.name.trim() !== ''), encore: { on: nextOn, songs } })
+    void saveExtras(showId, { shop: items.filter((item) => item.name.trim() !== '') })
       .then((saved) => {
         setItems(saved.shop)
-        setSongsText(saved.encore.songs.join('\n'))
-        setOn(saved.encore.on)
         setNote('저장했습니다.')
-        readTally()
       })
       .catch(fail)
       .finally(() => setSaving(false))
   }
 
-  const flip = (next: boolean) => {
-    if (next && songs.length < 2) {
-      setNote('')
-      setFailed('투표를 켜려면 후보 곡이 두 곡 이상 있어야 합니다.')
-      return
-    }
+  /** 투표 설정을 바로 올립니다 — 켜고 끄기와 곡 빼기 */
+  const send = (next: { on: boolean; excluded: string[] }, done: (saved: Encore) => string) => {
     setFailed('')
     setNote('')
     setSwitching(true)
-    void saveExtras(showId, { encore: { on: next, songs } })
+    void saveExtras(showId, { encore: next })
       .then((saved) => {
-        setOn(saved.encore.on)
-        setSongsText(saved.encore.songs.join('\n'))
-        setNote(saved.encore.on ? '투표를 열었습니다. 입장한 티켓에 표시됩니다.' : '투표를 닫았습니다.')
+        setEncore(saved.encore)
+        setNote(done(saved.encore))
         readTally()
       })
       .catch(fail)
       .finally(() => setSwitching(false))
   }
+
+  const left = encore.all.length - encore.excluded.length
+  const flip = (next: boolean) => {
+    if (next && left < 2) {
+      setNote('')
+      setFailed('투표를 켜려면 셋리스트에 곡이 두 곡 이상 남아 있어야 합니다.')
+      return
+    }
+    send({ on: next, excluded: encore.excluded }, (saved) =>
+      saved.on ? '투표를 열었습니다. 입장한 티켓에 표시됩니다.' : '투표를 닫았습니다.',
+    )
+  }
+
+  const toggleSong = (song: string) => {
+    const out = encore.excluded.includes(song)
+    const excluded = out ? encore.excluded.filter((s) => s !== song) : [...encore.excluded, song]
+    // 켜 둔 채 둘 밑으로 줄이면 서버가 거절합니다 — 먼저 알려 드립니다
+    if (encore.on && encore.all.length - excluded.length < 2) {
+      setNote('')
+      setFailed('투표 중에는 곡을 두 곡보다 적게 남길 수 없습니다.')
+      return
+    }
+    send({ on: encore.on, excluded }, () => (out ? `「${song}」 을 다시 넣었습니다.` : `「${song}」 을 뺐습니다.`))
+  }
+
+  const countOf = (song: string) => tally?.rows.find((row) => row.song === song)?.count ?? 0
 
   if (remote.state === 'missing') {
     return (
@@ -144,58 +153,70 @@ const S29ShowExtras = () => {
           )}
 
           <div className="s29__gap-26" />
-          <SectionHeader title="앵콜 곡 투표" aside={on ? '열림' : '닫힘'} />
+          <SectionHeader title="앵콜 곡 투표" aside={encore.on ? '받는 중' : '꺼짐'} />
           <div className="lui-card s29__switch">
             <span className="s29__switch-text">
               <b>입장한 티켓에서 투표 받기</b>
-              <span>입장 확인이 끝난 관객의 티켓에 후보 곡이 표시됩니다. 예매 하나에 한 표입니다.</span>
+              <span>셋리스트의 곡이 입장 확인이 끝난 관객의 티켓에 표시됩니다. 예매 하나에 한 표입니다.</span>
             </span>
-            <Toggle on={on} onChange={flip} label="앵콜 곡 투표" disabled={!loaded || switching} />
+            <Toggle
+              on={encore.on}
+              onChange={flip}
+              label="앵콜 곡 투표"
+              disabled={!loaded || switching || encore.all.length < 2}
+            />
           </div>
 
-          <div className="s29__gap-10" />
-          <span className="s29__label">후보 곡</span>
-          <textarea
-            className="lui-input s29__area"
-            value={songsText}
-            onChange={(e) => setSongsText(e.target.value.slice(0, 800))}
-            placeholder={'한 줄에 한 곡'}
-          />
-          <p className="s29__hint">
-            {songs.length} / {ENCORE_SONGS_MAX}곡 · 후보를 고치신 뒤 「저장」 을 누르셔야 반영됩니다.
-          </p>
-          {setlistSongs.length > 0 && songs.length === 0 && (
-            <button
-              type="button"
-              className="s29__fill"
-              onClick={() => setSongsText(setlistSongs.slice(0, ENCORE_SONGS_MAX).join('\n'))}
-            >
-              셋리스트에서 가져오기
-            </button>
-          )}
-
-          {tally && tally.rows.length > 0 && (
-            <>
-              <div className="s29__gap-14" />
-              <div className="lui-card s29__tally">
-                <div className="s29__tally-head">
-                  <b>지금까지 {tally.total}표</b>
+          <div className="s29__gap-14" />
+          {encore.all.length === 0 ? (
+            <div className="lui-card s29__empty">
+              <p>셋리스트를 적으시면 곡이 여기에 표시됩니다.</p>
+              <button type="button" className="s29__fill" onClick={() => navigate(P.showEdit(showId))}>
+                셋리스트 적기
+              </button>
+            </div>
+          ) : (
+            <div className="lui-card s29__songs">
+              <div className="s29__songs-head">
+                <b>
+                  후보 {left}곡{encore.excluded.length > 0 ? ` · ${encore.excluded.length}곡 제외` : ''}
+                </b>
+                {tally && (
                   <button type="button" className="s29__refresh" onClick={readTally}>
-                    새로 읽기
+                    {tally.total}표 · 새로고침
                   </button>
-                </div>
-                {tally.rows.map((row) => (
-                  <div key={row.song} className="s29__bar">
-                    <span className="s29__bar-name">{row.song}</span>
-                    <span className="s29__bar-track">
-                      <span className="s29__bar-fill" style={{ width: `${(row.count / top) * 100}%` }} />
-                    </span>
-                    <span className="s29__bar-count">{row.count}</span>
-                  </div>
-                ))}
+                )}
               </div>
-            </>
+              {encore.all.map((song) => {
+                const out = encore.excluded.includes(song)
+                const n = countOf(song)
+                return (
+                  <div key={song} className={`s29__song${out ? ' s29__song--out' : ''}`}>
+                    <span className="s29__song-main">
+                      <span className="s29__song-name">{song}</span>
+                      {!out && tally && tally.total > 0 && (
+                        <span className="s29__song-bar">
+                          <span className="s29__bar-track">
+                            <span className="s29__bar-fill" style={{ width: `${(n / top) * 100}%` }} />
+                          </span>
+                          <span className="s29__bar-count">{n}표</span>
+                        </span>
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      className="s29__song-act"
+                      disabled={switching}
+                      onClick={() => toggleSong(song)}
+                    >
+                      {out ? '다시 넣기' : '제외'}
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
           )}
+          <p className="s29__hint">셋리스트를 고치시면 후보도 같이 바뀝니다.</p>
 
           <div className="s29__gap-26" />
         </div>

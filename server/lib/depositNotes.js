@@ -37,6 +37,7 @@ import {
   toMillis,
 } from './bandyCore.js'
 import { notifyPaid } from './bookingSms.js'
+import { pushPaid } from './push.js'
 import { closeInvoice } from './autoDeposit.js'
 import { matchNote } from './depositText.js'
 
@@ -172,6 +173,7 @@ export async function handleDepositNoteRequest(req, res) {
         // 다른 길(페이싱크)로 기다리던 주문이 있으면 닫습니다
         await closeInvoice(ref, cur, 'confirmed_by_note')
         await notifyPaid(db, { ref, reservation: cur })
+        await pushPaid(db, cur)
         result = 'confirmed'
       }
     } else if (found.kind === 'ambiguous') {

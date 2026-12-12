@@ -81,7 +81,7 @@ const CoHosts = ({
             className="lui-input"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="함께 여는 동아리 이름"
+            placeholder="함께 공연하는 동아리 이름"
             maxLength={40}
             autoFocus
           />
@@ -116,7 +116,7 @@ const CoHosts = ({
       )}
 
       <p className="ch__hint">
-        연합 공연이면 함께 여는 동아리를 추가하세요. 공연 화면과 티켓에 같이 표시됩니다. 예매
+        연합 공연이면 함께 공연하는 동아리를 추가하세요. 공연 화면과 티켓에 같이 표시됩니다. 예매
         입금은 {hostName || '우리 동아리'} 계좌로 받고, 입금 확인도 {hostName || '우리 동아리'}{' '}
         운영진이 합니다.
       </p>

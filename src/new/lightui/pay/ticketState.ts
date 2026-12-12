@@ -88,17 +88,32 @@ export function set(showId: string, next: PayState) {
   publish()
 }
 
+/**
+ * QR 자리에 QR 대신 적는 한 줄 — **언제 열리는지**를 바로 말합니다.
+ *
+ * 전에는 「QR 은 아직 닫혀 있어요」 라고 적고 그 아래에 까닭을 따로 뒀습니다.
+ * 닫혀 있다는 것은 보면 아는 것이고, 궁금한 것은 어떻게 하면 열리느냐입니다.
+ */
+export const QR_LOCKED: Record<PayState, string> = {
+  waiting: 'QR은 입금이 확인되면 열립니다',
+  reported: 'QR은 운영진이 확인하면 열립니다',
+  confirmed: '',
+  entered: '',
+  cancelled: '취소한 예매입니다',
+  refunded: '환불한 예매입니다',
+}
+
 export const COPY: Record<PayState, { pill: string; short: string; guide: string }> = {
   waiting: {
     pill: '입금 전',
     short: '입금이 확인되면 열립니다',
-    guide: '아직 입금 전이에요. 입금하고 「입금했어요」 를 눌러 주세요.',
+    guide: '입금하신 뒤 「입금했어요」 를 누르시면 운영진에게 알림이 갑니다.',
   },
   reported: {
     pill: '입금 확인 중',
     short: '운영진이 확인하면 열립니다',
     guide:
-      '보냈다고 알렸어요. 운영진이 통장을 보고 확인하면 QR 이 열려요.',
+      '입금했다고 알렸습니다. QR은 운영진이 확인하면 열립니다.',
   },
   confirmed: {
     pill: '입금 확인됨',
@@ -202,6 +217,13 @@ export function useTicketState(showId: string) {
   // 운영진이 확인했는지는 저쪽에서 일어납니다 — 들어올 때 한 번 물어봅니다
   useEffect(() => {
     void syncTicket(showId)
+    // 은행 앱에 다녀오거나 알림을 누르고 돌아왔을 때도 묻습니다. 안 물으면
+    // 운영진이 확인한 뒤에도 화면을 닫았다 열어야 QR 이 열립니다
+    const again = () => {
+      if (document.visibilityState === 'visible') void syncTicket(showId)
+    }
+    document.addEventListener('visibilitychange', again)
+    return () => document.removeEventListener('visibilitychange', again)
   }, [showId])
 
   return {

@@ -282,7 +282,7 @@ export function serializeClubEvent(id, data = {}) {
     /** 굿즈 · 음료 — 동아리가 공연마다 등록합니다. 없으면 빈 배열 */
     shop: shopOf(data.shop),
     /** 앵콜 곡 투표 — 켜 두면 입장한 티켓에서 고릅니다 */
-    encore: encoreOf(data.encore),
+    encore: encoreOf(data.encore, data.setlist),
     createdAt: toMillis(data.createdAt),
     updatedAt: toMillis(data.updatedAt),
   }

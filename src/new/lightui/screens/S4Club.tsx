@@ -618,7 +618,8 @@ const S4Club = () => {
                               : '함께 한 공연은 아직 없습니다'}
                           </span>
                           <span className="s4__peer-note">
-                            공연 보러 온 예매 {peer.shared.visits}번 · 보러 간 예매 {peer.shared.visitsBack}번
+                            {peer.name} 부원이 보러 온 횟수 {peer.shared.visits}번 · 보러 간 횟수{' '}
+                            {peer.shared.visitsBack}번
                           </span>
                         </>
                       ) : (

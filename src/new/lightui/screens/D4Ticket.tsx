@@ -13,7 +13,7 @@ import Sheet from '../components/Sheet.tsx'
 import DirectionsSheet from '../components/DirectionsSheet.tsx'
 import { P } from '../paths.ts'
 import { ticketFor, ticketMissing, showLiveFor } from '../../mocks/bandyLight.ts'
-import { useTicketState } from '../pay/ticketState.ts'
+import { QR_LOCKED, useTicketState } from '../pay/ticketState.ts'
 import PayHere from '../pay/PayHere.tsx'
 import { useReservation } from '../tickets/reservations.ts'
 import CancelBookingSheet from '../tickets/CancelBookingSheet.tsx'
@@ -209,10 +209,10 @@ const D4Ticket = () => {
                   </div>
                 ) : (
                   <div className="d4__qr d4__qr--locked">
-                    <span className="d4__locked-title">
-                      {state === 'cancelled' ? '취소한 예매예요' : 'QR 은 아직 닫혀 있어요'}
-                    </span>
-                    <span className="d4__locked-body">{copy.short}</span>
+                    <span className="d4__locked-title">{QR_LOCKED[state]}</span>
+                    {(state === 'cancelled' || state === 'refunded') && (
+                      <span className="d4__locked-body">{copy.short}</span>
+                    )}
                   </div>
                 )}
                 <div className="d4__facts">
@@ -226,7 +226,7 @@ const D4Ticket = () => {
                   </div>
                   {reservation.clubName && (
                     <div className="d4__fact">
-                      <span className="d4__fact-k">여는 동아리</span>
+                      <span className="d4__fact-k">공연 동아리</span>
                       <span className="d4__fact-v">
                         {hostLine(
                           reservation.clubName,
@@ -349,10 +349,10 @@ const D4Ticket = () => {
               ) : (
                 /* 빈 네모만 두면 고장으로 읽힙니다 — 왜 닫혀 있는지 적습니다 */
                 <div className="d4__qr d4__qr--locked">
-                  <span className="d4__locked-title">
-                    {state === 'cancelled' ? '취소한 예매예요' : 'QR 은 아직 닫혀 있어요'}
-                  </span>
-                  <span className="d4__locked-body">{copy.short}</span>
+                  <span className="d4__locked-title">{QR_LOCKED[state]}</span>
+                  {(state === 'cancelled' || state === 'refunded') && (
+                    <span className="d4__locked-body">{copy.short}</span>
+                  )}
                 </div>
               )}
               <div className="d4__facts">

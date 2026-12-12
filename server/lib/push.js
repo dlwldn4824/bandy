@@ -116,3 +116,20 @@ export async function pushToUsers(db, userIds, message) {
     return 0
   }
 }
+
+/**
+ * 입금이 확인됐다고 예매한 사람의 기기로 알립니다.
+ *
+ * 「입금했어요」 를 누른 사람은 그 뒤로 티켓을 몇 번이고 다시 열어 봐야
+ * QR 이 열렸는지 알 수 있었습니다. 로그인한 채 예매한 사람에게만 갑니다 —
+ * 로그인 없이 한 예매는 누구 기기인지 모릅니다(그쪽은 문자).
+ */
+export async function pushPaid(db, reservation) {
+  if (!reservation?.userId || !reservation?.eventId) return 0
+  return pushToUsers(db, [reservation.userId], {
+    title: '입금이 확인됐습니다',
+    body: `${reservation.eventTitle || '예매한 공연'} · 티켓의 QR이 열렸습니다.`,
+    link: `/ui/ticket/${encodeURIComponent(reservation.eventId)}`,
+    tag: `paid:${reservation.eventId}`,
+  })
+}

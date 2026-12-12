@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Phone from '../components/Phone.tsx'
 import MoreMenu from '../components/MoreMenu.tsx'
 import TopBar from '../components/TopBar.tsx'
@@ -117,8 +117,8 @@ const Row = ({
     <div className="s11-row__top">
       <span className="s11-row__who">
         <span className="s11-row__name">{row.name}</span>
-        {/* 입금 신고 = 예매자가 보냈다고 알린 건 (입금 대기와 구분) */}
-        {row.reported && <span className="s11__reported">입금 신고</span>}
+        {/* 예매자가 「입금했어요」 를 누른 건 — 통장을 볼 차례인 줄 */}
+        {row.reported && <span className="s11__reported">입금했다고 알림</span>}
         {live && <span className="s11__live">이 기기</span>}
         {pending && <span className="s11__live">아직 안 올라감</span>}
         {auto && <span className="s11__live">자동 확인</span>}
@@ -149,6 +149,16 @@ const S11Deposits = () => {
   // 예매자가 「입금했어요」 를 누르면 여기 「입금 신고」 가 뜨고, 여기서
   // 확인을 누르면 저쪽 QR 이 열립니다 — 그게 수동 확인의 전부입니다.
   const { stateOf, confirm } = useTicketStates()
+
+  // 알림을 누르고 돌아왔을 때 방금 들어온 건이 보여야 합니다 — 다시 볼 때 한 번 받습니다
+  useEffect(() => {
+    const again = () => {
+      if (document.visibilityState === 'visible') reload()
+    }
+    document.addEventListener('visibilitychange', again)
+    return () => document.removeEventListener('visibilitychange', again)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   // 적어 둔 42건은 멜로딕의 예매입니다 (clubs/owner.ts)
   const demo = useIsDemoClub()
   /** 서버에 예매가 하나도 없을 때만 적어 둔 것을 보여 줍니다 */
@@ -298,7 +308,7 @@ const S11Deposits = () => {
               )}
               <div className="s11__sec">
                 <span className="s11__sec-title">확인 필요한 예매</span>
-                <span className="s11__sec-aside">신고한 사람 먼저</span>
+                <span className="s11__sec-aside">입금했다고 알린 사람 먼저</span>
               </div>
               <div className="s11__gap-6" />
               {counts.need === 0 ? (
@@ -436,10 +446,8 @@ const S11Deposits = () => {
           )}
 
           <div className="s11__gap-22" />
-          <p className="s11__note">{d.note}</p>
-          <div className="s11__gap-14" />
           <Button variant="ghost" onClick={reload}>
-            목록 새로 받기
+            새로고침
           </Button>
         </div>
       </div>

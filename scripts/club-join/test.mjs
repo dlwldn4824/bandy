@@ -2461,10 +2461,19 @@ console.log('\n── 굿즈 · 음료 · 앵콜 곡 투표 ──')
   const two = check('목록 고치기', await callEv(tokenA, 'club-set-extras', { clubId, eventId: xId, shop: [{ id: shop[1].id, kind: 'drink', name: '생맥주', price: 6000, stock: 0 }] }), 200)
   says(two.data.event.shop.length === 1 && two.data.event.shop[0].id === shop[1].id && two.data.event.shop[0].stock === 0, '고친 목록이 남고, 0 은 0 으로', '목록이 다릅니다: ' + JSON.stringify(two.data.event.shop))
 
-  check('후보 하나로는 못 켬', await callEv(tokenA, 'club-set-extras', { clubId, eventId: xId, encore: { on: true, songs: ['여름의 끝'] } }), 400)
-  const off = check('후보만 적어 두기', await callEv(tokenA, 'club-set-extras', { clubId, eventId: xId, encore: { on: false, songs: ['여름의 끝', '밤의 노원', '여름의 끝', ' '] } }), 200)
-  says(off.data.event.encore.on === false && off.data.event.encore.songs.join('|') === '여름의 끝|밤의 노원', '같은 곡 · 빈 줄은 한 번만', '후보가 다릅니다: ' + JSON.stringify(off.data.event.encore))
-  says(off.data.event.shop.length === 1, '투표만 고치면 굿즈는 그대로', '굿즈가 바뀌었습니다')
+  // 후보는 셋리스트입니다. 곡이 하나뿐이면 켤 수 없습니다
+  await callEv(tokenA, 'club-upsert-event', { ...base, eventId: xId, title: '굿즈 시험 (고침)', setlist: '1부\n여름의 끝' })
+  check('셋리스트에 곡이 하나면 못 켬', await callEv(tokenA, 'club-set-extras', { clubId, eventId: xId, encore: { on: true } }), 400)
+  await callEv(tokenA, 'club-upsert-event', { ...base, eventId: xId, title: '굿즈 시험 (고침)', setlist: '1부\n1. 여름의 끝\n2. 밤의 노원\n앵콜\n여름의 끝\n ' })
+  await callEv(tokenA, 'club-upsert-event', { ...base, eventId: xId, title: '굿즈 시험 (고침)', setlist: '1부\n1. 여름의 끝\n2. 밤의 노원\n3. 새벽 세 시\n앵콜\n여름의 끝\n ' })
+  const read = (await callEv(tokenA, 'club-set-extras', { clubId, eventId: xId, encore: { on: false } })).data.event.encore
+  says(read.on === false && read.songs.join('|') === '여름의 끝|밤의 노원|새벽 세 시', '기본은 셋리스트 전곡 — 구분 줄 · 번호 · 같은 곡은 빼고', '후보가 다릅니다: ' + JSON.stringify(read))
+  const cut = (await callEv(tokenA, 'club-set-extras', { clubId, eventId: xId, encore: { on: false, excluded: ['새벽 세 시', '없는 곡'] } })).data.event.encore
+  says(cut.songs.join('|') === '여름의 끝|밤의 노원' && cut.excluded.join('|') === '새벽 세 시' && cut.all.length === 3, '뺀 곡은 후보에서 빠지고, 셋리스트에 없는 곡은 안 받음', '다릅니다: ' + JSON.stringify(cut))
+  check('둘 밑으로 남으면 못 켬', await callEv(tokenA, 'club-set-extras', { clubId, eventId: xId, encore: { on: true, excluded: ['새벽 세 시', '밤의 노원'] } }), 400)
+  const kept2 = (await callEv(tokenA, 'club-set-extras', { clubId, eventId: xId, encore: { on: false } })).data.event.encore
+  says(kept2.excluded.join('|') === '새벽 세 시', '토글만 보내면 뺀 곡은 그대로', '뺀 곡이 풀렸습니다: ' + JSON.stringify(kept2))
+  says(kept2 && (await callEv(tokenA, 'club-set-extras', { clubId, eventId: xId, encore: { on: false } })).data.event.shop.length === 1, '투표만 고치면 굿즈는 그대로', '굿즈가 바뀌었습니다')
 
   await callEv(tokenA, 'club-set-stage', { clubId, eventId: xId, stage: 'selling' })
   const who = { eventId: xId, name: '앵콜관객', phone: '01077778888' }
@@ -2472,7 +2481,7 @@ console.log('\n── 굿즈 · 음료 · 앵콜 곡 투표 ──')
   await callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: rid })
 
   check('꺼져 있으면 못 던짐', await callEv(null, 'encore-vote', { ...who, song: '여름의 끝' }), 409)
-  await callEv(tokenA, 'club-set-extras', { clubId, eventId: xId, encore: { on: true, songs: ['여름의 끝', '밤의 노원'] } })
+  await callEv(tokenA, 'club-set-extras', { clubId, eventId: xId, encore: { on: true } })
   check('입장 전에는 못 던짐', await callEv(null, 'encore-vote', { ...who, song: '여름의 끝' }), 403)
   const before = check('입장 전 상태', await callEv(null, 'encore-state', who), 200)
   says(before.data.encore.on === true && before.data.entered === false && before.data.tally === null, '켜져 있지만 아직 입장 전, 집계는 안 보임', '상태가 다릅니다: ' + JSON.stringify(before.data))
@@ -2491,7 +2500,7 @@ console.log('\n── 굿즈 · 음료 · 앵콜 곡 투표 ──')
   const tally = check('운영진이 집계를 봄', await callEv(tokenA, 'club-encore-tally', { clubId, eventId: xId }), 200)
   says(tally.data.tally.rows.map((r) => `${r.song}:${r.count}`).join('|') === '여름의 끝:0|밤의 노원:1', '곡마다 몇 표인지', '집계가 다릅니다: ' + JSON.stringify(tally.data.tally))
 
-  await callEv(tokenA, 'club-set-extras', { clubId, eventId: xId, encore: { on: false, songs: ['여름의 끝', '밤의 노원'] } })
+  await callEv(tokenA, 'club-set-extras', { clubId, eventId: xId, encore: { on: false } })
   check('끄면 더 못 던짐', await callEv(null, 'encore-vote', { ...who, song: '여름의 끝' }), 409)
   const closed = await callEv(tokenA, 'club-encore-tally', { clubId, eventId: xId })
   says(closed.data.tally.total === 1, '꺼도 모인 표는 남음', '표가 사라졌습니다')
