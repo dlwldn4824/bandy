@@ -109,6 +109,8 @@ const S4Club = () => {
   const pendingJoin = useClubJoin()
   const joinPending = pendingJoin?.state === 'pending' && pendingJoin.clubId === clubId
   const [joining, setJoining] = useState(false)
+  /** 교류 신청 자리 — 운영진으로 교류할지, 부원으로 들어갈지 고르는 시트 */
+  const [choosing, setChoosing] = useState(false)
 
   /*
     교류는 **동아리 대 동아리**입니다. 보내는 쪽은 지금 보고 있는 내
@@ -129,7 +131,12 @@ const S4Club = () => {
    * 누르면 「아직 밴디에 등록하지 않은 동아리예요」 가 떴습니다 — 등록한
    * 사람이 자기 동아리를 보고 그 말을 들었습니다.
    */
-  const load = useClubDetail(clubId)
+  /*
+    팔로우한 뒤에도 「팔로워 0」 이었습니다. 서버는 페이지를 열 때 세어 주는데,
+    누른 뒤에 다시 묻지 않았습니다. 누를 때마다 한 번 더 읽습니다.
+  */
+  const [reread, setReread] = useState(0)
+  const load = useClubDetail(clubId, reread)
   const c = load.state === 'found' ? load.club : DEMO ? clubFor(clubId) : undefined
 
   // 아직 물어보는 중입니다. 여기서 「등록 전」 이라고 말하면, 맞는 동아리도
@@ -265,6 +272,25 @@ const S4Club = () => {
 
   /* 서버에서 받은 것은 전부, 적어 둔 것은 하나뿐이라 그 하나 */
   const ahead = c.upcomingAll ?? (c.upcoming ? [c.upcoming] : [])
+
+  /** 부원 가입 신청 — 버튼과 운영진의 선택 시트가 같이 씁니다 */
+  const joinClub = async () => {
+    if (joinPending) return navigate(P.clubJoinSent)
+    if (!hasAuthToken()) return navigate(P.start())
+    const me = getSession()
+    // 운영진은 신청함에서 실명을 보고 받습니다
+    if (!me?.nickname?.trim() || !me?.realName?.trim()) return navigate(P.onboarding('club'))
+    setJoining(true)
+    const result = await rememberClubJoin({
+      kind: 'join',
+      clubId,
+      clubName: c.name,
+      school: clubIdParts(clubId, me.school ?? '').school,
+    })
+    setJoining(false)
+    if (result === 'need_name') return navigate(P.onboarding('club'))
+    navigate(P.clubJoinSent)
+  }
 
   return (
     <Phone>
@@ -451,7 +477,7 @@ const S4Club = () => {
                   setUnfollowAsk(true)
                   return
                 }
-                void toggle(clubId, c.name)
+                void toggle(clubId, c.name).then((r) => r.ok && setReread((n) => n + 1))
               }}
             >
               {following ? '팔로잉 ✓' : '팔로우'}
@@ -461,25 +487,7 @@ const S4Club = () => {
               <Button
                 variant={joinPending ? 'ghost' : 'primary'}
                 disabled={joining}
-                onClick={async () => {
-                  if (joinPending) return navigate(P.clubJoinSent)
-                  if (!hasAuthToken()) return navigate(P.start())
-                  const me = getSession()
-                  // 운영진은 신청함에서 실명을 보고 받습니다
-                  if (!me?.nickname?.trim() || !me?.realName?.trim()) {
-                    return navigate(P.onboarding('club'))
-                  }
-                  setJoining(true)
-                  const result = await rememberClubJoin({
-                    kind: 'join',
-                    clubId,
-                    clubName: c.name,
-                    school: clubIdParts(clubId, me.school ?? '').school,
-                  })
-                  setJoining(false)
-                  if (result === 'need_name') return navigate(P.onboarding('club'))
-                  navigate(P.clubJoinSent)
-                }}
+                onClick={() => void joinClub()}
               >
                 {joinPending ? '신청 보냄' : joining ? '보내는 중…' : '부원 가입 신청'}
               </Button>
@@ -500,7 +508,9 @@ const S4Club = () => {
                     navigate(P.connections)
                     return
                   }
-                  setAsking(true)
+                  // 이미 이 동아리 부원이면 고를 것이 교류 하나입니다
+                  if (seat) return setAsking(true)
+                  setChoosing(true)
                 }}
               >
                 {standing.kind === 'connected'
@@ -509,7 +519,9 @@ const S4Club = () => {
                     ? '신청 보냈어요'
                     : standing.kind === 'incoming'
                       ? '받은 신청 보기'
-                      : '교류 신청'}
+                      : seat
+                        ? '교류 신청'
+                        : '교류 · 가입 신청'}
               </Button>
             )}
           </div>
@@ -816,6 +828,37 @@ const S4Club = () => {
         openedFromOutside={reporting}
         onOutsideClose={() => setReporting(false)}
       />
+      <Sheet open={choosing} title={`${c.name}에 무엇을 신청할까요?`} onClose={() => setChoosing(false)}>
+        <div className="s4-choose">
+          <button
+            type="button"
+            className="lui-card s4-choose__row"
+            onClick={() => {
+              setChoosing(false)
+              setAsking(true)
+            }}
+          >
+            <b>운영진으로 교류 신청</b>
+            <span>{sender ? `${sender.clubName} 이름으로 보냅니다. 받아 주면 교류 동아리가 됩니다.` : ''}</span>
+          </button>
+          <button
+            type="button"
+            className="lui-card s4-choose__row"
+            disabled={joining}
+            onClick={() => {
+              setChoosing(false)
+              void joinClub()
+            }}
+          >
+            <b>{joinPending ? '부원 신청 보냄' : '부원으로 가입 신청'}</b>
+            <span>
+              {joinPending
+                ? '운영진이 받아 주기를 기다리는 중입니다.'
+                : `나 한 사람이 ${c.name} 부원으로 들어갑니다. 운영진이 실명을 보고 받아 줍니다.`}
+            </span>
+          </button>
+        </div>
+      </Sheet>
       <Sheet open={unfollowAsk} title={`${c.name} 팔로우를 끊을까요?`} onClose={() => setUnfollowAsk(false)}>
         <p className="lui-menu__note">끊으면 새 공연과 소식 알림이 더 오지 않습니다.</p>
         <Button block onClick={() => setUnfollowAsk(false)}>
@@ -826,7 +869,7 @@ const S4Club = () => {
           className="s4-unfollow"
           onClick={() => {
             setUnfollowAsk(false)
-            void toggle(clubId, c.name)
+            void toggle(clubId, c.name).then((r) => r.ok && setReread((n) => n + 1))
           }}
         >
           팔로우 끊기

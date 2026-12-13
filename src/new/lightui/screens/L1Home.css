@@ -33,9 +33,15 @@
 .l1__shows {
   display: flex;
   gap: 12px;
-  height: 274px;
   align-items: flex-start;
   overflow-x: auto;
+  /*
+    높이를 274px 로 박아 두었는데 카드(포스터 + 딱지 + 두 줄)가 그보다 길었습니다.
+    가로 스크롤 칸은 넘친 세로도 스크롤이 되어, 손가락이 조금만 비껴도 칸이
+    위아래로 움직이고 포스터 위가 잘려 보였습니다. 높이는 내용대로, 세로는 잠급니다.
+  */
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
   /* 프레임 밖으로 자연스럽게 흘러나가도록 좌우 패딩을 되돌립니다 */
   margin: 0 -20px;
@@ -125,3 +131,4 @@
   margin: 0;
   word-break: keep-all;
 }
+.l1__search { display: flex; align-items: center; gap: 8px; width: 100%; height: 44px; margin: 14px 0 22px; padding: 0 14px; border: 1px solid var(--lui-line); border-radius: 12px; background: var(--lui-card, transparent); font: inherit; font-size: 14px; color: var(--lui-sub); text-align: left; cursor: pointer; }

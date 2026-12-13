@@ -207,6 +207,15 @@ const L1Home = () => {
             밴드와 연결할까요?
           </h1>
 
+          {/* 공연을 찾을 길이 「이번 주」 줄과 달력뿐이었습니다. 검색 화면은 공연도 찾습니다 */}
+          <button type="button" className="l1__search" onClick={() => navigate(P.search)}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
+              <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
+              <path d="M20 20l-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+            공연 · 동아리 · 공연장 찾기
+          </button>
+
           {/* 이번 주만 보여 주면 다음 달 공연을 찾을 곳이 없습니다 */}
           <SectionHeader
             title={!DEMO && soon && live.length > 0 ? '곧 열리는 공연' : '이번 주 공연'}

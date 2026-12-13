@@ -259,7 +259,8 @@ export function clubIdParts(clubId: string, mySchool = ''): { school: string; na
   return { school: '', name: /^[a-z0-9-]+$/i.test(id) ? '' : unslug(id) }
 }
 
-export function useClubDetail(clubId: string): ClubLoad {
+/** @param reread 바뀌면 한 번 더 읽습니다 — 팔로우한 뒤 팔로워 수를 다시 받으려고 */
+export function useClubDetail(clubId: string, reread = 0): ClubLoad {
   const [load, setLoad] = useState<ClubLoad>({ state: 'loading' })
 
   useEffect(() => {
@@ -307,7 +308,7 @@ export function useClubDetail(clubId: string): ClubLoad {
     return () => {
       alive = false
     }
-  }, [clubId])
+  }, [clubId, reread])
 
   return load
 }

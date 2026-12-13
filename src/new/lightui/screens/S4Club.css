@@ -364,3 +364,7 @@
 }
 .s4-unfollow { display: block; width: 100%; text-align: center; margin-top: 6px; padding: 12px 0; border: 0; background: none; font-size: 13px; color: var(--lui-sub); text-decoration: underline; cursor: pointer; }
 .s4__seat { margin-left: 8px; vertical-align: 4px; font-size: 11px; }
+.s4-choose { display: flex; flex-direction: column; gap: 10px; }
+.s4-choose__row { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 15px 16px; text-align: left; font: inherit; cursor: pointer; }
+.s4-choose__row b { font-size: 15px; color: var(--lui-ink); }
+.s4-choose__row span { font-size: 12.5px; line-height: 1.6; color: var(--lui-sub); word-break: keep-all; }

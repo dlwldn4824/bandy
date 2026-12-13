@@ -12,6 +12,7 @@ import { useFollows } from '../clubs/follows.ts'
 import { clubPlace, findClubs } from '../../mocks/auth.ts'
 import { useGoBack } from '../useGoBack.ts'
 import Face from '../components/Face.tsx'
+import { shortDate, upcoming, usePublicShows } from '../shows/publicShows.ts'
 import './S3Search.css'
 
 /** S3 검색 — Figma 206:2 */
@@ -25,7 +26,8 @@ const S3Search = () => {
    * 서 있었습니다 — 취소는 방금 한 일을 되돌리는 단추입니다.
    */
   const goBack = useGoBack()
-  const [query, setQuery] = useState(s.query)
+  // 검색 칸이 「밴드」 가 적힌 채로 열렸습니다 — 견본 값이었습니다
+  const [query, setQuery] = useState(DEMO ? s.query : '')
   const [recent, setRecent] = useState(DEMO ? s.recent : [])
 
   /**
@@ -56,6 +58,21 @@ const S3Search = () => {
     [dir, query],
   )
 
+  /*
+    공연도 찾습니다. 홈에서 공연을 찾을 길이 「이번 주」 줄과 달력뿐이었습니다.
+    제목 · 동아리 이름 · 공연장으로 찾고, 안 끝난 공연만 가까운 날 순으로 둡니다.
+  */
+  const showsLoad = usePublicShows()
+  const shows = useMemo(() => {
+    const q = query.trim().toLowerCase().replace(/\s+/g, '')
+    if (!q) return []
+    return upcoming(showsLoad.shows)
+      .filter((x) =>
+        [x.title, x.clubName, x.venueName].some((f) => f.toLowerCase().replace(/\s+/g, '').includes(q)),
+      )
+      .slice(0, 8)
+  }, [showsLoad.shows, query])
+
   /** 많이 찾는 검색어 — 셀 길이 아직 없습니다. 지어낸 순위를 세우지 않습니다. */
   const trending = DEMO ? s.trending : []
   // 팔로우는 서버에 남습니다. 전에는 화면 안에만 있어서 나갔다 오면
@@ -73,6 +90,9 @@ const S3Search = () => {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label="검색어"
+              placeholder="공연 · 동아리 · 공연장 이름"
+              enterKeyHint="search"
+              autoFocus
             />
             <button type="button" className="s3__cancel" onClick={() => goBack()}>
               취소
@@ -105,6 +125,34 @@ const S3Search = () => {
             이미 아는 목록을 받았습니다. 이 목록이 등록된 동아리 전부라
             더 볼 것이 없습니다 — 몇 곳인지만 적습니다.
           */}
+          {query.trim() && (
+            <>
+              <SectionHeader title="공연" aside={shows.length > 0 ? String(shows.length) : undefined} />
+              <div className="lui-card s3__clubs">
+                {shows.length === 0 && (
+                  <p className="s3__none">
+                    {showsLoad.state === 'loading'
+                      ? '공연을 찾는 중입니다…'
+                      : showsLoad.state === 'failed'
+                        ? '공연 목록을 불러오지 못했습니다. 잠시 뒤 다시 찾아 주세요.'
+                        : `‘${query.trim()}’ 으로 찾은 다가오는 공연이 없습니다.`}
+                  </p>
+                )}
+                {shows.map((x) => (
+                  <ListRow
+                    key={x.id}
+                    avatar={<Face initial={(x.clubName || x.title).slice(0, 1)} src={x.poster} />}
+                    title={x.title || x.clubName}
+                    sub={[x.clubName, x.venueName, shortDate(x.startsAt)].filter(Boolean).join(' · ')}
+                    chevron
+                    onClick={() => navigate(P.show(x.id))}
+                  />
+                ))}
+              </div>
+              <div className="s3__gap-26" />
+            </>
+          )}
+
           <SectionHeader title="동아리" aside={clubs.length > 0 ? String(clubs.length) : undefined} />
           <div className="lui-card s3__clubs">
             {clubs.length === 0 && (
