@@ -309,6 +309,8 @@ export function notifyReceipt(db, req, { reservation, price }) {
       bank = club.exists ? normalizeBank(club.data()?.bank) : null
     }
 
+    // 무료 공연은 예매하는 순간 확정입니다 — 「접수」가 아니라 「확정」을 보냅니다
+    if (unit === 0) return sendOne(to, paidText({ title: reservation.eventTitle, free: true }))
     return sendOne(to, receiptText({ title: reservation.eventTitle, bank, amount: unit * headcount }))
   })
 }

@@ -413,6 +413,12 @@ async function handleReserve(db, body, req) {
 
   const capacity = normalizeCount(eventData.capacity, { fallback: 0 })
   const base = seatBaseOf(eventData)
+  /*
+    무료 공연은 **선착순 즉시 확정**입니다. 받을 돈이 없는데 「입금 대기」로
+    두면 관객은 0원 입금 화면을 보고, 운영진은 한 명씩 「확인」을 눌러야
+    입장 QR 이 나갔습니다. 자리는 위 정원(capacity)으로 막힙니다.
+  */
+  const free = normalizeCount(eventData.price, { fallback: 0 }) === 0
 
   // 교류 경유 여부 (읽기 전용)
   let viaConnection = false
@@ -482,15 +488,17 @@ async function handleReserve(db, body, req) {
       ...(bookerId ? { userId: bookerId, bookerClubIds } : {}),
       ...(startsOver
         ? {
-            payState: 'waiting',
-            paidAt: null,
-            paidBy: null,
+            payState: free ? 'confirmed' : 'waiting',
+            paidAt: free ? new Date() : null,
+            paidBy: free ? 'free' : null,
             refundedAt: null,
             attendedAt: null,
             cancelledAt: null,
             // 알림 문자를 보냈다는 표시도 처음부터입니다 — 새 예매의 입금
             // 확인과 하루 전 문자는 다시 가야 합니다 (bookingSms.js)
-            paidSmsAt: null,
+            // 무료는 접수 문자가 곧 확정 문자입니다(bookingSms.notifyReceipt) —
+            // 운영진이 확인을 다시 눌러도 한 번 더 가지 않게 적어 둡니다
+            paidSmsAt: free ? new Date() : null,
             remindedAt: null,
             remindedFor: null,
           }

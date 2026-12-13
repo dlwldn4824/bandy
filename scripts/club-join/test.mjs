@@ -686,7 +686,7 @@ console.log('\n── 13. 단계와 입금 ──')
  * 전에는 둘 다 폰 안에 있었습니다. 그래서 「마감」 을 눌러도 예매가
  * 계속 들어왔고, 「입금 확인」 을 눌러도 관객 표는 안 살아났습니다.
  */
-const liveId = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '단계 시험', startsAt: Date.now() + 20 * 86400000, venueName: '소극장' })).data.event.id
+const liveId = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '단계 시험', startsAt: Date.now() + 20 * 86400000, venueName: '소극장', price: 5000 })).data.event.id
 
 check('부원은 단계를 못 옮김', await callEv(tokenC, 'club-set-stage', { clubId, eventId: liveId, stage: 'selling' }), 403)
 check('남의 공연 단계를 못 옮김', await callEv(tokenD, 'club-set-stage', { clubId: otherClub, eventId: liveId, stage: 'closed' }), 403)
@@ -742,7 +742,7 @@ console.log('  ── 입장 코드 (QR) ──')
  * QR 에 들어갑니다. 예매 번호는 넣을 수 없습니다. 연락처가 들어 있어서
  * 남의 폰 화면을 찍으면 그대로 읽힙니다.
  */
-const qrShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '큐알 시험', startsAt: Date.now() + 21 * 86400000, venueName: '소극장' })).data.event.id
+const qrShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '큐알 시험', startsAt: Date.now() + 21 * 86400000, venueName: '소극장', price: 5000 })).data.event.id
 await callEv(tokenA, 'club-set-stage', { clubId, eventId: qrShow, stage: 'selling' })
 const qrBooked = check('예매하면 입장 코드가 나옴', await callEv(null, 'reserve', { eventId: qrShow, name: '큐알관객', phone: '01022229999' }), 200)
 const qrCode = qrBooked.data.reservation?.entryCode || ''
@@ -1255,6 +1255,7 @@ const bookId = (
     startsAt: Date.now() + 15 * 86400000,
     venueName: '소극장',
     capacity: 4,
+    price: 5000,
   })
 ).data.event.id
 await callEv(tokenA, 'club-set-stage', { clubId, eventId: bookId, stage: 'selling' })
@@ -1868,8 +1869,9 @@ console.log('\n── 23. 예매 알림 문자 ──')
   const freeShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '무료 문자 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장' })).data.event.id
   await callEv(tokenA, 'club-set-stage', { clubId, eventId: freeShow, stage: 'selling' })
   const free = await during(() => callEv(null, 'reserve', { eventId: freeShow, name: '무료관객', phone: '01041000003' }))
-  says(free.sent[0]?.text === '[밴디] 무료 문자 시험 예매 접수\nhibandy.com/ui/tickets', '무료 공연은 계좌 없이 티켓 주소만', '문구가 다릅니다: ' + JSON.stringify(free.sent[0]?.text))
+  says(free.sent[0]?.text === '[밴디] 무료 문자 시험 예매 확정. 입장 QR이 발급되었습니다.\nhibandy.com/ui/tickets', '무료 공연은 예매하자마자 「예매 확정」 한 통', '문구가 다릅니다: ' + JSON.stringify(free.sent[0]?.text))
   const freeId = free.result.data.reservation?.id
+  says(free.result.data.reservation?.payState === 'confirmed', '무료 공연은 입금 대기 없이 바로 확정', '확정이 아닙니다: ' + free.result.data.reservation?.payState)
 
   const home = await during(() => callEv(null, 'reserve', { eventId: smsShow, name: '집전화', phone: '02-123-4567' }))
   check('집 전화로 예매', home.result, 200)
@@ -1885,7 +1887,7 @@ console.log('\n── 23. 예매 알림 문자 ──')
   const repaid = await during(() => callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: smsResId }))
   says(repaid.result.status === 200 && repaid.sent.length === 0, '다시 확인해도 또 가지 않음 — 예매 하나에 한 번', '확인을 누를 때마다 나갑니다')
   const freePaid = await during(() => callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: freeId }))
-  says(freePaid.sent[0]?.text.includes('무료 문자 시험 예매 확정. 입장 QR이'), '무료 공연은 「예매 확정」', '무료인데 입금이라고 적었습니다: ' + JSON.stringify(freePaid.sent[0]?.text))
+  says(freePaid.result.status === 200 && freePaid.sent.length === 0, '무료 예매는 운영진이 확인을 눌러도 확정 문자가 또 가지 않음', '두 번 나갔습니다: ' + JSON.stringify(freePaid.sent.map((m) => m.text)))
 
   console.log('  ── 예매 취소 ──')
   const gone = await during(() => callEv(null, 'cancel', { eventId: smsShow, name: '문자하나', phone: '01041000002' }))

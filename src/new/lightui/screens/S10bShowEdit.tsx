@@ -208,6 +208,9 @@ const S10bShowEdit = () => {
             placeholder="비워 두면 무료"
             maxLength={9}
           />
+          <p className="s10b__hint">
+            무료 공연은 입금 확인 없이 예매하는 순간 확정되고, 아래 좌석 수가 차면 마감됩니다(선착순).
+          </p>
 
           <div className="s10b__gap-14" />
           <span className="s10b__label">좌석</span>

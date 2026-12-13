@@ -103,6 +103,11 @@ const D2Book = () => {
     기다렸습니다. 서버에 수수료 칸이 생기기 전에는 어느 화면도 더하지 않습니다.
   */
   const total = ticketTotal + addonTotal
+  /*
+    무료 공연 — 서버가 예매하는 순간 확정합니다(선착순). 보낼 돈이 없으니
+    입금자명 칸 · 「계좌 받기」 를 두지 않고, 예매하면 바로 티켓으로 갑니다.
+  */
+  const free = load.state === 'found' && total === 0
 
   /*
     머리글도 **그 공연 것**을 씁니다.
@@ -200,7 +205,7 @@ const D2Book = () => {
           )}
 
           <div className="d2__gap" />
-          <SectionHeader title="예매자 정보" aside="입금자명으로 확인해요" />
+          <SectionHeader title="예매자 정보" aside={free ? '선착순으로 바로 확정돼요' : '입금자명으로 확인해요'} />
           <div className="d2__fields">
             <label className="lui-field">
               <span className="lui-field__label">{booking.buyer.nameLabel}</span>
@@ -225,16 +230,18 @@ const D2Book = () => {
                 autoComplete="tel"
               />
             </label>
-            <label className="lui-field">
-              <span className="lui-field__label">{booking.buyer.depositorLabel}</span>
-              <input
-                className="lui-input"
-                value={depositor}
-                onChange={(e) => setDepositor(e.target.value)}
-                placeholder={booking.buyer.depositorPlaceholder}
-                autoComplete="off"
-              />
-            </label>
+            {!free && (
+              <label className="lui-field">
+                <span className="lui-field__label">{booking.buyer.depositorLabel}</span>
+                <input
+                  className="lui-input"
+                  value={depositor}
+                  onChange={(e) => setDepositor(e.target.value)}
+                  placeholder={booking.buyer.depositorPlaceholder}
+                  autoComplete="off"
+                />
+              </label>
+            )}
             {tried && !ready && (
               <p className="d2__bad" role="alert">
                 {booking.buyerRequired}
@@ -252,7 +259,7 @@ const D2Book = () => {
                   k: `${a.name}${(addons[a.id] ?? 0) > 1 ? ` ×${addons[a.id]}` : ''}`,
                   v: won(a.price * (addons[a.id] ?? 0)),
                 })),
-              { k: '결제 금액', v: won(total), total: true, accent: true, divider: true },
+              { k: '결제 금액', v: free ? '무료' : won(total), total: true, accent: true, divider: true },
             ]}
           />
         </div>
@@ -324,13 +331,15 @@ const D2Book = () => {
                   입금자명이 거기서 갈립니다 — 목으로 떨어지면 남의 금액과
                   남의 이름을 보고 돈을 보내게 됩니다.
                 */
-                navigate(P.deposit(showId), { state: { reservation } })
+                // 무료 공연은 서버가 바로 확정합니다 — 입금 화면 없이 티켓으로
+                if (reservation.payState === 'confirmed') navigate(P.ticket(showId))
+                else navigate(P.deposit(showId), { state: { reservation } })
               })
               .catch((e) => setFailed(reserveFailMessage(e)))
               .finally(() => setSending(false))
           }}
         >
-          {sending ? '예매를 보내고 있어요' : `${won(total)} · 계좌 받기`}
+          {sending ? '예매를 보내고 있어요' : free ? '무료로 예매하기' : `${won(total)} · 계좌 받기`}
         </Button>
       </div>
     </Phone>
