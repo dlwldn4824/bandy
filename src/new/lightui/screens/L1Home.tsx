@@ -300,6 +300,24 @@ const L1Home = () => {
 
           <div className="lui-card l1__map">
             <RadarMap className="l1__map-canvas" pins={near.shows > 0} />
+            {/* PC 에서만 지도 옆에 서는 목록 — 넓은 화면에서 소개 카드 한 장만 두면
+                한 번 더 눌러야 공연이 보입니다. 모바일에서는 CSS 로 숨깁니다 */}
+            <ul className="l1-near">
+              {shows.length === 0 && <li className="l1-near__none">예정된 공연이 없습니다.</li>}
+              {shows.slice(0, 6).map((show) => (
+                <li key={show.id}>
+                  <button type="button" className="l1-near__row" onClick={() => navigate(P.show(show.id))}>
+                    <span className="l1-near__thumb">{show.poster && <img src={show.poster} alt="" />}</span>
+                    <span className="l1-near__main">
+                      <span className="l1-near__title">{show.title}</span>
+                      <span className="l1-near__sub">
+                        {show.venue} · {show.date}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
             <ListRow
               className="l1__map-row"
               title={

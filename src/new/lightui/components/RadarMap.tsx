@@ -115,7 +115,7 @@ const RadarMap = ({ sweepOnMount = true, pins = true, onDone, children, classNam
           className="lui-radar__base"
           viewBox={`0 0 ${MAP_VIEWBOX.w} ${MAP_VIEWBOX.h}`}
           fill="none"
-          preserveAspectRatio="none"
+          preserveAspectRatio="xMidYMid meet"
           aria-hidden
           dangerouslySetInnerHTML={{ __html: MAP_BASE }}
         />
@@ -133,7 +133,7 @@ const RadarMap = ({ sweepOnMount = true, pins = true, onDone, children, classNam
         className="lui-radar__pins"
         viewBox={`0 0 ${MAP_VIEWBOX.w} ${MAP_VIEWBOX.h}`}
         fill="none"
-        preserveAspectRatio="none"
+        preserveAspectRatio="xMidYMid meet"
         aria-hidden
       >
         {(pins ? MAP_PINS : []).map((pin) => (

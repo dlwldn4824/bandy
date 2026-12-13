@@ -1056,14 +1056,11 @@ const leadDevice = 'device-token-of-invite-lead-0001'
 await call(tokenLead, 'push-token', { token: leadDevice })
 for (const [who, name] of [[plain, '그냥부원'], [third, '세번째']]) {
   const r = await joinAs(issueSessionToken(who), name, memberCode)
-  // 코드가 맞아도 바로 들이지 않습니다 — 실명을 보고 운영진이 받습니다
-  if (r.data.joined === true || (await readMemberRole(inviteClub, who)) !== null) { console.log('  ✗ 초대 링크로 왔다고 실명 확인 없이 들어갔습니다:', who); fails++ }
-  const p = await pendingOf(who)
-  if (!p || p.code !== memberCode || p.realName !== name) { console.log('  ✗ 신청함에 링크 표시나 실명이 없습니다:', JSON.stringify(p)); fails++ }
-  check(`운영진이 ${name} 받기`, await approveByLead(who), 200)
-  if ((await readMemberRole(inviteClub, who)) !== 'member') { console.log('  ✗ 받았는데 부원 문서가 없습니다:', who); fails++ }
+  // 초대 링크(부원 코드)로 오면 승인 없이 그 자리에서 부원입니다 (2026-12-14)
+  if (r.data.joined !== true || r.data.membership?.role !== 'member' || (await readMemberRole(inviteClub, who)) !== 'member') { console.log('  ✗ 초대 링크로 왔는데 바로 부원이 안 됐습니다:', who, JSON.stringify(r.data)); fails++ }
+  if (r.data.request?.code !== memberCode || r.data.request?.realName !== name || r.data.request?.state !== 'approved') { console.log('  ✗ 받은 줄에 링크 표시나 실명이 없습니다:', JSON.stringify(r.data.request)); fails++ }
 }
-console.log('  부원 코드는 두 사람이 써도 그대로, 둘 다 실명을 보고 받은 뒤 부원으로')
+console.log('  부원 코드는 두 사람이 써도 그대로, 둘 다 승인 없이 바로 부원')
 {
   // 받은 뒤 본인이 실명을 바꿔도 명단은 운영진이 보고 받은 실명입니다
   await call(tokenPlain, 'me-save', { realName: '바꾼이름' })
@@ -1090,8 +1087,8 @@ console.log('  부원 코드는 두 사람이 써도 그대로, 둘 다 실명�
   if (seen?.state !== 'approved' || !seen?.decidedAt || seen?.code !== memberCode) { console.log('  ✗ 코드로 온 사람이 받은 줄로 안 남았습니다:', JSON.stringify(seen)); fails++ }
   else console.log('  코드로 온 사람도 받은 줄로 남음')
   // 운영진 기기로 알립니다
-  const told = pushed.filter((x) => x.tokens.includes(leadDevice) && x.message.body.includes('초대 링크로 참여를 신청했습니다') && !x.message.body.startsWith('밴디 사용자'))
-  if (told.length !== 2 || told[0].message.link !== '/ui/console/joins' || !told[0].message.body.startsWith('그냥부원')) { console.log('  ✗ 운영진 기기로 간 알림이 다릅니다:', JSON.stringify(told)); fails++ }
+  const told = pushed.filter((x) => x.tokens.includes(leadDevice) && x.message.body.includes('초대 링크로 들어왔습니다') && !x.message.body.startsWith('밴디 사용자'))
+  if (told.length !== 2 || told[0].message.link !== '/ui/console/members' || !told[0].message.body.startsWith('그냥부원')) { console.log('  ✗ 운영진 기기로 간 알림이 다릅니다:', JSON.stringify(told)); fails++ }
   else console.log('  들어올 때마다 운영진 기기로 알림')
 }
 
@@ -1185,9 +1182,8 @@ console.log('  ── 코드로 신청 · 내보내기 · 부원 코드 바꾸�
   says(o.data.joined !== true && (await readMemberRole(inviteClub, oldLink)) === null, '옛 코드로는 바로 못 들어옴', '바꾼 뒤에도 옛 코드로 들어왔습니다')
   const newLink = 'kakao_invite_newlink'
   const n = await joinAs(issueSessionToken(newLink), '새링크', renewed)
-  says(n.data.joined !== true && (await pendingOf(newLink))?.code === renewed, '새 코드로 오면 링크 표시가 붙은 신청', '새 코드 신청에 표시가 없습니다')
-  await approveByLead(newLink)
-  says((await readMemberRole(inviteClub, newLink)) === 'member', '받으면 부원', '받았는데 부원이 아닙니다')
+  says(n.data.joined === true && n.data.request?.code === renewed, '새 코드로 오면 바로 부원', '새 코드로 왔는데 바로 안 들어갔습니다')
+  says((await readMemberRole(inviteClub, newLink)) === 'member', '부원 문서가 생김', '부원 문서가 없습니다')
   // 이미 부원이면 다시 눌러도 소속만 돌아옵니다
   const twice = await joinAs(issueSessionToken(newLink), '새링크', renewed)
   says(twice.data.alreadyMember === true && twice.data.membership?.code === renewed, '이미 부원이면 소속을 돌려줌', '이미 부원인데 다르게 답합니다')
@@ -1209,8 +1205,8 @@ else console.log('  찾는 김에 칸을 채움')
   await stubDb().collection('clubs').doc(inviteClub).update({ joinCode: '' })
   const old = 'kakao_invite_legacy'
   const r = await joinAs(issueSessionToken(old), '옛동아리', legacyCode)
-  if (r.data.joined === true || (await pendingOf(old))?.code !== legacyCode) { console.log('  ✗ 코드 칸이 빈 동아리에서 옛 코드가 안 맞습니다:', JSON.stringify(r.data)); fails++ }
-  else console.log('  코드 칸이 빈 동아리도 옛 코드가 맞는다고 표시')
+  if (r.data.joined !== true || r.data.request?.code !== legacyCode) { console.log('  ✗ 코드 칸이 빈 동아리에서 옛 코드가 안 맞습니다:', JSON.stringify(r.data)); fails++ }
+  else console.log('  코드 칸이 빈 동아리도 옛 코드로 바로 부원')
 }
 
 console.log('\n── 16. 운영진 자리 넘기기 ──')

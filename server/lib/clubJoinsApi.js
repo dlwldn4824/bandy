@@ -562,15 +562,15 @@ async function handleCreate(db, body, uid) {
   }
 
   /*
-    부원 코드(초대 링크)가 맞아도 **바로 부원이 되지 않습니다.**
+    부원 코드(초대 링크)가 맞으면 **그 자리에서 부원**입니다 (2026-12-14 결정).
 
-    전에는 링크로 오면 그 자리에서 부원이었습니다. 그랬더니 실명을 지어
-    적고 들어오는 사람이 생겼습니다. 실명을 확인할 길이 운영진 눈밖에 없어서,
-    링크로 온 사람도 신청함에 실명과 함께 올라가고 운영진이 받습니다.
-    코드가 맞았다는 표시(code)는 남겨서, 운영진이 「우리가 부른 사람」 인지
-    봅니다.
-
-    전에 거절했거나 내보낸 사람은 그 표시도 안 붙습니다.
+    운영진이 직접 보낸 링크라 이미 아는 사람입니다. 한때는 실명을 지어 적고
+    들어오는 사람 때문에 링크로 온 사람도 승인을 거치게 했는데, 승인이
+    부원을 받는 데 가장 큰 걸림이었습니다. 대신:
+    - 전에 거절했거나 내보낸 사람은 링크로 와도 승인을 거칩니다
+    - 운영진에게 「초대 링크로 들어왔다」 알림이 가고, 부원 관리에서
+      바로 내보낼 수 있습니다
+    - 검색으로 찾아온 사람(코드 없음)은 지금처럼 승인
   */
   const byMemberCode =
     clubSnap.exists && Boolean(entered) && !invitedRole && entered === memberCodeOf(clubId, club, clubName)
@@ -596,8 +596,49 @@ async function handleCreate(db, body, uid) {
     decidedAt: null,
     decidedBy: '',
   }
+  const instant = byMemberCode && !turnedAway && !invitedRole
+  if (instant) {
+    doc.state = 'approved'
+    doc.decidedAt = Date.now()
+    doc.decidedBy = 'invite-link'
+  }
   // 같은 동아리로 다시 신청하면 덮어씁니다 — 거절당한 뒤 다시 보내는 길입니다
   await joinRef.set(doc)
+
+  if (instant) {
+    const row = {
+      clubId,
+      clubName,
+      userId: uid,
+      name: doc.userName || '',
+      initial: doc.userInitial || '',
+      school: doc.school || '',
+      realName,
+      kind: 'club',
+      role: 'member',
+      joinedAt: Date.now(),
+      via: 'invite-link',
+    }
+    await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, uid)).set(row)
+    const managers = (await listMembers(db, clubId).catch(() => []))
+      .filter((r) => r.role === 'manager' && r.userId !== uid)
+      .map((r) => r.userId)
+    await pushToUsers(db, managers, {
+      title: `${club.name || clubName} 새 부원`,
+      body: `${realName}${doc.userName && doc.userName !== realName ? `(${doc.userName})` : ''}님이 초대 링크로 들어왔습니다. 모르는 사람이면 부원 관리에서 내보낼 수 있습니다.`,
+      link: '/ui/console/members',
+      tag: `joined-link:${clubId}`,
+    })
+    return {
+      status: 200,
+      json: {
+        ok: true,
+        joined: true,
+        request: serializeJoin(id, doc),
+        membership: membershipOf(clubId, club.name || clubName, row, memberCodeOf(clubId, club, clubName)),
+      },
+    }
+  }
 
   /*
     운영진의 폰으로 알립니다. 신청한 사람은 「기다리는 중」 인데 받는 사람은 앱을
