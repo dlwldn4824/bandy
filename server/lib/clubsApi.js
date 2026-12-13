@@ -172,17 +172,22 @@ async function handleGet(db, body) {
   /*
     부원 수는 명단을 셉니다 (운영진 포함).
 
-    동아리 문서의 `memberCount` 는 앱에서 만든 동아리에는 비어 있고, 사람이
-    들어와도 아무도 고치지 않았습니다. 그래서 부원이 있는 동아리도 「—」 로
-    떴습니다. 명단에 한 명이라도 있으면 그 수를 쓰고, 명단이 없는 동아리
-    (손으로 적어 넣은 곳)는 적혀 있던 값을 그대로 둡니다.
+    동아리 문서의 `memberCount` 는 만들 때 적은 대략의 인원입니다. 사람이
+    들어와도 아무도 고치지 않았습니다. 「부원」 은 명단에 실제로 든 사람만
+    셉니다 — 적은 값은 아래에서 규모(`declaredSize`)로 따로 나갑니다.
   */
   const memberSnap = await db
     .collection(CLUB_MEMBERS_COLLECTION)
     .where('clubId', '==', id)
     .limit(1000)
     .get()
-  if (memberSnap.size > 0) club.memberCount = memberSnap.size
+  /*
+    만들 때 적은 「대략 몇 명」 은 규모로 따로 내보냅니다. 전에는 그 값이
+    목록에서 「부원 26명」 으로 보였고, 페이지를 열면 명단 수(1명)로
+    바뀌어 같은 동아리가 두 숫자를 말했습니다.
+  */
+  club.declaredSize = normalizeCount(snap.data()?.memberCount) || null
+  club.memberCount = memberSnap.size
 
   const eventsSnap = await db
     .collection(CLUB_EVENTS_COLLECTION)

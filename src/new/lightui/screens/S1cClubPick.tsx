@@ -329,11 +329,10 @@ const ClubPick = () => {
                     <span className="s1c-row__main">
                       <span className="s1c-row__name">{club.name}</span>
                       <span className="s1c-row__sub">
-                        {/* 방금 승인된 동아리는 부원 수도 창단 연도도 아직
-                            비어 있습니다 — 없는 값을 지어내지 않고 뺍니다 */}
+                        {/* 목록의 인원은 만들 때 적은 대략의 수라 「부원」 으로 보이면
+                            안 됩니다. 실제 부원 수는 동아리 페이지에 있습니다 */}
                         {[
                           clubPlace(club) + (club.verified ? ' · 학교 인증' : ''),
-                          club.members ? `부원 ${club.members}명` : null,
                           club.since ? `${club.since}년 창단` : null,
                         ]
                           .filter(Boolean)
@@ -441,7 +440,7 @@ const ClubPick = () => {
                       ))}
                     </datalist>
                   </label>
-                  <p className="s1c-make__label">부원은 대략 몇 명인가요</p>
+                  <p className="s1c-make__label">규모 — 대략 몇 명인가요</p>
                   <label className="s1c-make__count">
                     <input
                       inputMode="numeric"

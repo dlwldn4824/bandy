@@ -234,7 +234,8 @@ const L2Clubs = () => {
           // 이유가 하나도 없을 때만 셀 수 있는 사실로 채웁니다
           const facts = [
             ...(c.events ? [`공연 ${c.events}회`] : []),
-            ...(c.members ? [`부원 ${c.members}명`] : []),
+            // 만들 때 적은 대략의 인원 — 실제 부원 수가 아닙니다
+            ...(c.members ? [`규모 약 ${c.members}명`] : []),
           ]
           return {
             club: { id: c.id, name: c.name, initial: c.name.slice(0, 1), logo: c.logo ?? '' },

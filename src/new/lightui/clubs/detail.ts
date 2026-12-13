@@ -38,6 +38,8 @@ interface ServerClub {
   youtube?: string
   videos?: { id: string; title?: string }[]
   followers?: number
+  /** 만들 때 적은 대략의 인원 — 「규모 약 N명」 으로만 씁니다 */
+  declaredSize?: number | null
   followersCapped?: boolean
   connectionCount?: number
   eventCount?: number
@@ -85,6 +87,8 @@ function toDetail(c: ServerClub, connected: (ServerClub & SharedHistory)[] = [])
     c.university || null,
     c.category ? LABELS[c.category] || null : null,
     c.foundedYear ? `${c.foundedYear}년 창단` : null,
+    // 운영진이 적은 대략의 인원입니다. 실제 부원 수는 아래 「부원」 칸입니다
+    c.declaredSize ? `규모 약 ${c.declaredSize}명` : null,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -106,6 +110,7 @@ function toDetail(c: ServerClub, connected: (ServerClub & SharedHistory)[] = [])
     youtube: c.youtube || '',
     // 센 값만 씁니다. 부원 수를 안 적은 동아리에 숫자를 지어내지 않습니다.
     stats: [
+      // 실제로 가입한 사람 수 — 적어 둔 규모와 섞지 않습니다
       { k: '부원', v: c.memberCount == null ? '—' : String(c.memberCount) },
       // 팔로워는 서버에 쌓이기만 하고 아무 데도 안 보이던 값입니다
       { k: '팔로워', v: c.followersCapped ? '999+' : String(c.followers ?? 0) },
