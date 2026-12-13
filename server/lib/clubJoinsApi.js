@@ -525,6 +525,8 @@ async function handleCreate(db, body, uid) {
   */
   const meSnap = await db.collection(USERS_COLLECTION).doc(uid).get()
   const realName = normalizeText(meSnap.exists ? meSnap.data()?.realName : '', 20)
+  // 닉네임도 프로필 것이 먼저입니다 — 기기의 값은 온보딩 전이면 카카오 기본값(「밴디 사용자」)입니다
+  const profileNick = normalizeText(meSnap.exists ? meSnap.data()?.nickname : '', 40)
   if (!realName) return { status: 400, json: { ok: false, error: 'real_name_required' } }
 
   const id = joinDocId(clubId, uid)
@@ -575,8 +577,8 @@ async function handleCreate(db, body, uid) {
     clubName,
     school: normalizeText(body.school, 60),
     userId: uid,
-    userName: normalizeText(body.userName, 40),
-    userInitial: normalizeText(body.userInitial, 4),
+    userName: profileNick || normalizeText(body.userName, 40),
+    userInitial: (profileNick ? profileNick.slice(0, 1) : '') || normalizeText(body.userInitial, 4),
     realName,
     state: 'pending',
     reason: '',
@@ -787,8 +789,25 @@ async function handleInbox(db, body, uid) {
     .where('clubId', '==', clubId)
     .where('kind', '==', 'join')
     .get()
+  /*
+    이름은 지금의 프로필에서 읽습니다 — 명단과 같은 까닭입니다. 신청 문서에는
+    보낸 순간 기기에 있던 닉네임이 복사돼 있어서, 온보딩 전에 보낸 신청은
+    받은 뒤에도 「밴디 사용자」 로 남았습니다. 실명은 신청 때 것이 먼저이고,
+    실명을 받기 전에 온 신청만 프로필 것을 씁니다.
+  */
+  const people = await readPeople(db, snap.docs.map((d) => d.data()?.userId))
   const requests = snap.docs
-    .map((d) => serializeJoin(d.id, d.data()))
+    .map((d) => {
+      const r = serializeJoin(d.id, d.data())
+      const who = people.get(r.userId) || {}
+      const nick = String(who.nickname || '').trim()
+      return {
+        ...r,
+        userName: nick || r.userName,
+        userInitial: nick ? nick.slice(0, 1) : r.userInitial,
+        realName: r.realName || String(who.realName || '').trim(),
+      }
+    })
     .filter((r) => r.state !== 'removed')
     .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
   return { status: 200, json: { ok: true, requests } }

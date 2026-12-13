@@ -1038,6 +1038,16 @@ console.log('  부원 코드는 두 사람이 써도 그대로, 둘 다 실명�
   else console.log('  들어온 뒤 실명을 바꿔도 명단은 받은 때의 실명')
   // 실명이 없으면 신청을 안 받습니다
   const nameless = issueSessionToken('kakao_invite_nameless')
+  // 신청함의 이름은 지금의 프로필에서 — 보낼 때 기기에 「밴디 사용자」 가 있었어도
+  {
+    const late = 'kakao_invite_lateNick'
+    const tk = issueSessionToken(late)
+    await joinAs(tk, '밴디 사용자', memberCode)
+    await call(tk, 'me-save', { nickname: '진짜닉' })
+    const seenRow = (await call(tokenLead, 'inbox', { clubId: inviteClub })).data.requests.find((r) => r.userId === late)
+    if (seenRow?.userName !== '진짜닉' || seenRow?.userInitial !== '진') { console.log('  ✗ 신청함이 보낼 때의 닉네임을 보입니다:', seenRow?.userName); fails++ }
+    else console.log('  신청함의 이름은 지금의 프로필 닉네임')
+  }
   check('실명 없이 신청', await call(nameless, 'create', { kind: 'join', clubId: inviteClub, clubName: '초대시험동아리', school: '초대대', userName: '익명', userInitial: '익', code: memberCode, noRealName: true }), 400)
 }
 {
@@ -1046,7 +1056,7 @@ console.log('  부원 코드는 두 사람이 써도 그대로, 둘 다 실명�
   if (seen?.state !== 'approved' || !seen?.decidedAt || seen?.code !== memberCode) { console.log('  ✗ 코드로 온 사람이 받은 줄로 안 남았습니다:', JSON.stringify(seen)); fails++ }
   else console.log('  코드로 온 사람도 받은 줄로 남음')
   // 운영진 기기로 알립니다
-  const told = pushed.filter((x) => x.tokens.includes(leadDevice) && x.message.body.includes('초대 링크로 참여를 신청했습니다'))
+  const told = pushed.filter((x) => x.tokens.includes(leadDevice) && x.message.body.includes('초대 링크로 참여를 신청했습니다') && !x.message.body.startsWith('밴디 사용자'))
   if (told.length !== 2 || told[0].message.link !== '/ui/console/joins' || !told[0].message.body.startsWith('그냥부원')) { console.log('  ✗ 운영진 기기로 간 알림이 다릅니다:', JSON.stringify(told)); fails++ }
   else console.log('  들어올 때마다 운영진 기기로 알림')
 }

@@ -285,7 +285,7 @@ const S14Me = () => {
                 onClick={() => navigate(P.clubJoinSent)}
               />
             )}
-            {inClub ? (
+            {inClub && (
               <ListRow
                 avatar="–"
                 title="동아리에서 나가기"
@@ -299,10 +299,12 @@ const S14Me = () => {
                 chevron
                 onClick={() => setLeaveOpen(true)}
               />
-            ) : (
+            )}
+            {/* 동아리는 여러 곳에 들 수 있습니다. 전에는 하나 들면 이 줄이 사라져 두 번째를 넣을 길이 없었습니다 */}
+            {(
               <ListRow
                 avatar="+"
-                title="동아리 만들기 · 참여하기"
+                title={inClub ? '다른 동아리 만들기 · 참여하기' : '동아리 만들기 · 참여하기'}
                 sub="만들면 운영진, 코드로 찾아 신청하면 받아 준 뒤 부원이 됩니다"
                 chevron
                 onClick={() => navigate(P.clubPick())}
