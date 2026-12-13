@@ -6,7 +6,7 @@ import Button from '../components/Button'
 import Icon from '../components/Icon'
 import { P } from '../paths'
 import { topicParticle } from '../korean.ts'
-import { findClubs, clubPlace, matchesCode, type KnownClub } from '../../mocks/auth'
+import { findClubs, clubPlace, matchesCode, onboardingOptions, type KnownClub } from '../../mocks/auth'
 import { rememberClubJoin, claimClub, type ClaimResult } from '../auth/clubJoin'
 import { useClubDirectoryLoad } from '../clubs/directory.ts'
 import { getSession } from '../auth/kakao.ts'
@@ -65,7 +65,13 @@ const S1cClubPick = () => {
 const ClubPick = () => {
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const school = params.get('school') ?? ''
+  /*
+    소속은 미리 채우지 않습니다. 전에는 내 프로필의 학교가 말없이 들어가서,
+    찾기는 그 학교로 좁혀지고 만드는 동아리에도 그 학교가 붙었습니다.
+    등록 전 동아리 페이지에서 「우리 동아리예요」 로 온 때만 그 동아리 주소에
+    적힌 학교를 소속 칸에 넣어 둡니다 — 그건 그 동아리의 값입니다.
+  */
+  const linkedSchool = params.get('school') ?? ''
 
   /**
    * 등록 전 동아리 페이지에서 「우리 동아리예요」 를 누르고 오면 이름이 실려
@@ -89,8 +95,8 @@ const ClubPick = () => {
   })
   const nameInput = useRef<HTMLInputElement>(null)
   // 적어 둔 아홉 곳 + 서버에 올라간 동아리 (승인된 동아리가 여기로 들어옵니다)
-  const { clubs: directory, loading } = useClubDirectoryLoad(school)
-  const byName = useMemo(() => findClubs(school, query, directory), [school, query, directory])
+  const { clubs: directory, loading } = useClubDirectoryLoad(undefined)
+  const byName = useMemo(() => findClubs('', query, directory), [query, directory])
   const typed = query.trim()
 
   /**
@@ -221,12 +227,24 @@ const ClubPick = () => {
   const [category, setCategory] = useState('')
   const [headcount, setHeadcount] = useState('')
   const count = Number(headcount)
-  const formReady = Boolean(category) && Number.isInteger(count) && count >= 1 && count <= 2000
+  /*
+    어느 학교 동아리인지 — 전에는 만드는 사람의 학교가 말없이 붙었습니다.
+    광운대 학생이 연합 동아리나 다른 학교 동아리를 만들어도 「광운대학교」 가
+    붙었고 고칠 자리가 없었습니다. 미리 골라 두지 않고, 만드는 사람이 고릅니다.
+  */
+  const [affil, setAffil] = useState(linkedSchool)
+  const clubSchool = affil.trim()
+  const formReady =
+    Boolean(category) &&
+    Number.isInteger(count) &&
+    count >= 1 &&
+    count <= 2000 &&
+    clubSchool.length > 1
 
   /** 운영진에게 등록을 부탁하는 링크 — 이름 · 학교가 적힌 채로 「새로 만들기」 가 열립니다 */
   const [asked, setAsked] = useState('')
   const askManager = async () => {
-    const link = `${window.location.origin}${P.clubPick(school || undefined, typed)}`
+    const link = `${window.location.origin}${P.clubPick(undefined, typed)}`
     const text = `밴디에 우리 동아리 「${typed}」 를 등록해 주세요. 링크를 열면 이름이 적혀 있어 바로 만들 수 있습니다. 등록하고 초대 링크를 보내 주세요.`
     if (canShareHere()) {
       const r = await shareHere('밴디 동아리 등록', text, link)
@@ -244,7 +262,7 @@ const ClubPick = () => {
     setTaken(undefined)
     setFailed(false)
     setBusy(true)
-    const r = await claimClub({ clubName: typed, school, category, memberCount: count })
+    const r = await claimClub({ clubName: typed, school: clubSchool, category, memberCount: count })
     setBusy(false)
     if (r.ok) return navigate(P.console)
     if (r.taken) return setTaken(r.taken)
@@ -257,12 +275,7 @@ const ClubPick = () => {
       <div className="lui-body">
         <div className="s1c">
           <p className="s1c__lead">
-            {school ? (
-              <>
-                {/* 조사 앞에 공백이 끼지 않게 붙여 씁니다 */}
-                <b>{school}</b>의 동아리를 찾습니다.
-              </>
-            ) : invited ? (
+            {invited ? (
               asInvitedMember ? (
                 '초대받은 동아리를 찾았습니다. 아래 동아리를 누르시면 참여 신청이 가고, 운영진이 받으면 부원이 됩니다.'
               ) : (
@@ -283,14 +296,6 @@ const ClubPick = () => {
             autoFocus
           />
 
-          {/* 학교로 좁히면 학교 밖 동아리가 영영 안 나옵니다 — 이름을 적으면
-              같이 찾는다는 걸 말해 줍니다. 연합 · 직장인 · 지역 밴드도 있습니다. */}
-          {school && (
-            <p className="s1c__hint">
-              연합 동아리나 직장인 밴드처럼 학교가 없는 곳은 <b>이름을 적으면</b> 같이
-              나옵니다.
-            </p>
-          )}
 
           <div className="s1c__gap" />
 
@@ -307,9 +312,7 @@ const ClubPick = () => {
                     : coded?.state === 'found' || matches.some((c) => matchesCode(c, typed))
                       ? '코드로 찾았어요'
                       : '찾은 동아리'
-                  : school
-                    ? '이 학교의 동아리'
-                    : '등록된 동아리'}
+                  : '등록된 동아리'}
               </p>
               <div className="lui-card s1c__list">
                 {matches.map((club) => (
@@ -360,36 +363,13 @@ const ClubPick = () => {
               없었습니다. 목록이 비었든 아니든 적으면 만들 수 있다고 합니다. */}
           {!typed &&
             !loading &&
-            (matches.length === 0 && school ? (
-              /*
-                학교는 골랐는데 그 학교에 등록된 동아리가 하나도 없는 사람.
-
-                지금까지는 「등록된 동아리가 아직 없어요」 한 줄만 있었습니다.
-                누를 것이 없는 줄이라, 적을 칸이 바로 위에 있는데도 다 끝난
-                화면처럼 읽혔습니다 — 다른 학교 사람은 거기서 멈췄습니다.
-
-                「첫 번째」 만 내밀면 떠안는 일처럼 들립니다. 등록이 뭘 해
-                주는지 한 줄 같이 둡니다.
-              */
-              <div className="lui-card s1c-first">
-                <p className="s1c-first__title">
-                  <b>{school}</b>의 첫 번째 밴드가 되어 보시는 건 어떨까요?
-                </p>
-                <p className="s1c-first__body">
-                  등록하시면 공연과 교류 기록이 동아리 페이지에 남습니다. 이후 가입하는
-                  부원도 동아리를 검색해 찾을 수 있습니다.
-                </p>
-                <Button variant="ghost" onClick={() => nameInput.current?.focus()}>
-                  동아리 이름 적기
-                </Button>
-              </div>
-            ) : (
+            (
               <p className="s1c__empty">
                 {matches.length === 0
                   ? '등록된 동아리가 아직 없어요. 위에 동아리 이름을 적으면 새로 만들 수 있어요.'
                   : '찾는 동아리가 없으면 위에 이름을 적어 새로 만들 수 있어요.'}
               </p>
-            ))}
+            )}
 
           {/* 코드처럼 생긴 것을 적었는데 아무것도 안 나오면, 그건 새 동아리를
               만들려는 게 아니라 코드를 잘못 적은 것입니다. 「ZZZZ99 새로
@@ -425,7 +405,7 @@ const ClubPick = () => {
                     <b>{typed}</b> 새로 만들기
                   </span>
                   <span className="s1c-new__sub">
-                    {`${school ? `${school} · ` : ''}만드신 분이 운영진이 됩니다`}
+                    만드신 분이 운영진이 됩니다
                   </span>
                 </button>
               ) : (
@@ -447,6 +427,20 @@ const ClubPick = () => {
                       </button>
                     ))}
                   </div>
+                  <p className="s1c-make__label">소속</p>
+                  <label className="s1c-make__count">
+                    <input
+                      list="s1c-schools"
+                      value={affil}
+                      onChange={(e) => setAffil(e.target.value.slice(0, 40))}
+                      placeholder="학교 이름, 또는 「서울 연합」 「직장인 밴드」"
+                    />
+                    <datalist id="s1c-schools">
+                      {onboardingOptions.schools.map((n) => (
+                        <option key={n} value={n} />
+                      ))}
+                    </datalist>
+                  </label>
                   <p className="s1c-make__label">부원은 대략 몇 명인가요</p>
                   <label className="s1c-make__count">
                     <input

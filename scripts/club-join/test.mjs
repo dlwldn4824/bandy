@@ -2833,6 +2833,32 @@ console.log('\n── 동아리를 만들 때 갈래와 부원 수 ──')
   else console.log('  모르는 갈래는 기타, 이상한 부원 수는 비움')
 }
 
+console.log('\n── 우리 부원들이 같이 하는 다른 동아리 ──')
+{
+  // 추천 이유 「우리 부원 N명이 활동」 — 누구인지는 안 나가고 수만 나갑니다
+  const db = stubDb()
+  const put = (clubId, userId) => db.collection('clubMembers').doc(`${clubId}__${userId}`).set({ clubId, userId, role: 'member' })
+  await put('peer-home', 'kakao_peer_me')
+  await put('peer-home', 'kakao_peer_a')
+  await put('peer-home', 'kakao_peer_b')
+  await put('peer-other', 'kakao_peer_a')
+  await put('peer-other', 'kakao_peer_b')
+  await put('peer-third', 'kakao_peer_b')
+  await put('peer-stranger', 'kakao_peer_x')
+  const r = await call(issueSessionToken('kakao_peer_me'), 'peer-clubs', {})
+  const peers = r.data?.peers ?? []
+  const got = Object.fromEntries(peers.map((x) => [x.clubId, x.members]))
+  if (got['peer-other'] !== 2 || got['peer-third'] !== 1 || 'peer-home' in got || 'peer-stranger' in got) {
+    console.log('  ✗ 부원들이 같이 하는 동아리 수가 틀립니다:', JSON.stringify(peers)); fails++
+  } else console.log('  우리 부원 2명 · 1명이 하는 동아리를 셈, 내 동아리와 모르는 동아리는 뺌')
+  if (peers.some((x) => Object.keys(x).some((k) => !['clubId', 'members'].includes(k)))) {
+    console.log('  ✗ 수 말고 다른 것이 나갑니다:', JSON.stringify(peers)); fails++
+  } else console.log('  누구인지는 안 나감')
+  const none = await call(issueSessionToken('kakao_peer_lonely'), 'peer-clubs', {})
+  if (!Array.isArray(none.data?.peers) || none.data.peers.length) { console.log('  ✗ 동아리 없는 사람에게 뭔가 나갑니다'); fails++ }
+  else console.log('  동아리가 없으면 빈 목록')
+}
+
 console.log('\n── 메일은 발송 서비스로, 안 되면 Gmail 로 ──')
 /**
  * 실제로는 한 통도 보내지 않습니다. 보내는 자리를 바꿔 끼우고, 마지막에는

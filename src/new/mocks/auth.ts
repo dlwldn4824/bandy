@@ -82,9 +82,6 @@ export type JoinSide = 'audience' | 'club'
  * 아래 목록은 자주 나올 것들을 추려 놓은 것일 뿐 제한이 아닙니다.
  */
 export const onboardingOptions = {
-  /** 입력 칸 아래에 바로 보여 주는 빠른 선택 */
-  topSchools: ['광운대학교', '서울과학기술대학교', '삼육대학교', '한양대학교'],
-  topDepartments: ['컴퓨터정보공학부', '로봇학부', '전자공학과', '경영학부'],
   schools: [
     '가천대학교', '가톨릭대학교', '감리교신학대학교', '건국대학교',
     '경기대학교', '경인교육대학교', '경희대학교', '고려대학교',
@@ -241,6 +238,8 @@ export interface KnownClub {
   logo?: string
   /** 올린 공연 수 — 추천 줄이 근거로 씁니다. 모르면 없습니다 */
   events?: number
+  /** 받아들여진 교류 수 — 추천 줄이 「교류 N곳」 으로 씁니다. 모르면 없습니다 */
+  connections?: number
   /** 갈래 (band · dance …). 서버 값 그대로 */
   category?: string
   /** 소개 한 줄 · 태그 — 찾을 때만 봅니다 */

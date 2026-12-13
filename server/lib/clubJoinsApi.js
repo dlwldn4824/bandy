@@ -143,6 +143,8 @@ const USER_ACTIONS = new Set([
   'delete-account',
   // 나가기 전에 동아리가 같이 닫히는지 미리 봅니다
   'leave-preview',
+  // 우리 동아리 부원들이 같이 하는 다른 동아리 — 추천 이유로 씁니다
+  'peer-clubs',
 ])
 const ADMIN_ACTIONS = new Set(['admin-verifications'])
 
@@ -883,6 +885,51 @@ async function handleDecide(db, body, uid) {
 }
 
 /* ─────────────────────────── 부원 ─────────────────────────── */
+
+/**
+ * 우리 동아리 부원들이 같이 하고 있는 다른 동아리 — 몇 명인지만.
+ *
+ * 동아리 탭의 「이런 동아리는 어때요」 가 「우리 부원 2명이 활동」 을 이유로
+ * 적습니다. 누구인지는 내보내지 않습니다. 세는 사람은 내 동아리 부원으로
+ * 한정하고, 한 번에 읽는 부원 수에 상한을 둡니다.
+ */
+const PEER_SCAN_MAX = 200
+async function handlePeerClubs(db, uid) {
+  const mine = await db.collection(CLUB_MEMBERS_COLLECTION).where('userId', '==', uid).get()
+  const myClubIds = new Set(
+    mine.docs.map((d) => d.data()).filter((r) => r.kind !== 'venue').map((r) => r.clubId).filter(Boolean),
+  )
+  if (!myClubIds.size) return { status: 200, json: { ok: true, peers: [] } }
+
+  const mates = new Set()
+  for (const clubId of myClubIds) {
+    const snap = await db.collection(CLUB_MEMBERS_COLLECTION).where('clubId', '==', clubId).get()
+    for (const d of snap.docs) {
+      const who = d.data().userId
+      if (who && who !== uid) mates.add(who)
+    }
+  }
+
+  const counts = new Map()
+  const people = Array.from(mates).slice(0, PEER_SCAN_MAX)
+  const rows = await Promise.all(
+    people.map((who) => db.collection(CLUB_MEMBERS_COLLECTION).where('userId', '==', who).get()),
+  )
+  for (const snap of rows) {
+    // 한 사람이 같은 동아리에 두 줄로 세어지지 않게 사람마다 한 번씩
+    const theirs = new Set(
+      snap.docs.map((d) => d.data()).filter((r) => r.kind !== 'venue').map((r) => r.clubId),
+    )
+    for (const clubId of theirs) {
+      if (!clubId || myClubIds.has(clubId)) continue
+      counts.set(clubId, (counts.get(clubId) || 0) + 1)
+    }
+  }
+  const peers = Array.from(counts, ([clubId, members]) => ({ clubId, members }))
+    .sort((a, b) => b.members - a.members)
+    .slice(0, 20)
+  return { status: 200, json: { ok: true, peers } }
+}
 
 async function handleMembers(db, body, uid) {
   const clubId = normalizeText(body.clubId, 80)
@@ -2149,6 +2196,9 @@ export async function handleClubJoinsRequest(req, res) {
         break
       case 'members':
         result = await handleMembers(db, body, uid)
+        break
+      case 'peer-clubs':
+        result = await handlePeerClubs(db, uid)
         break
       case 'find-code':
         result = await handleFindCode(db, body)

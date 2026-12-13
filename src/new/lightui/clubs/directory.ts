@@ -26,6 +26,8 @@ interface ServerClub {
   tagline?: string
   tags?: string[]
   eventCount?: number
+  /** 받아들여진 교류 수 — 서버가 세어 둡니다 */
+  connectionCount?: number
   /** 학교 메일로 인증했는가 */
   verified?: boolean
 }
@@ -46,6 +48,8 @@ function toKnown(c: ServerClub): KnownClub {
     // 소개 한 줄과 태그 — 「재즈」 「록」 처럼 동아리가 적어 둔 말로도 찾게
     ...(c.tagline || c.tags?.length ? { words: [c.tagline ?? '', ...(c.tags ?? [])].join(' ') } : {}),
     ...(c.eventCount ? { events: c.eventCount } : {}),
+    // 서버가 주는데 버리고 있었습니다 — 추천 줄이 「교류 N곳」 을 적을 근거입니다
+    ...(c.connectionCount ? { connections: c.connectionCount } : {}),
     ...(c.verified ? { verified: true } : {}),
   }
 }

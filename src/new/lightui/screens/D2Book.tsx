@@ -12,6 +12,9 @@ import { getSession, saveSession } from '../auth/kakao.ts'
 import { getMembership } from '../auth/membership.ts'
 import { reserve, reserveFailMessage } from '../tickets/reservations.ts'
 import { booking } from '../../mocks/bandyLight.ts'
+
+/** 서버(`clubEventsApi` reserve)가 한 번에 받는 매수 상한과 같습니다 */
+const SERVER_TICKET_MAX = 10
 import { useStage } from '../shows/stage.ts'
 import { usePublicShow } from '../shows/publicShow.ts'
 import { showFacts } from '../shows/showFacts.ts'
@@ -114,6 +117,8 @@ const D2Book = () => {
   const headPoster = show?.poster ?? ''
 
   // 자리를 정해 둔 공연만 남은 수를 말합니다 (capacity 가 0 이면 무제한)
+  // 한 번에 받는 매수는 서버가 정한 10장까지, 자리가 정해진 공연이면 남은 자리까지
+  const ticketMax = Math.max(1, Math.min(SERVER_TICKET_MAX, seatsLeft ?? SERVER_TICKET_MAX))
   const seatNote =
     seatsLeft === null ? '' : seatsLeft > 0 ? `${seatsLeft}자리 남았어요` : '자리가 찼어요'
 
@@ -144,10 +149,11 @@ const D2Book = () => {
           <div className="d2__gap" />
           {/* 자리를 정해 둔 공연이면 몇 자리 남았는지 여기서 말합니다 —
               다 고르고 누른 뒤에 「찼어요」 가 뜨면 늦습니다 */}
-          <SectionHeader
-            title="매수"
-            aside={seatNote || `1인 최대 ${booking.maxPerPerson}매`}
-          />
+          {/*
+            「1인 최대 4매」 가 늘 떠 있었습니다. 운영진이 정한 적 없는, 견본에
+            적힌 4였습니다. 정하지 않은 제한은 말하지 않습니다.
+          */}
+          <SectionHeader title="매수" aside={seatNote || undefined} />
           <div className="lui-card d2__option">
             <div className="d2__opt-row">
               <div className="d2__opt-main">
@@ -157,7 +163,7 @@ const D2Book = () => {
               <Stepper
                 value={tickets}
                 min={1}
-                max={booking.maxPerPerson}
+                max={ticketMax}
                 onChange={setTickets}
                 label="티켓"
               />

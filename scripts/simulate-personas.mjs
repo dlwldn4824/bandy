@@ -145,10 +145,16 @@ function checkSource() {
     /export function approveJoin/.test(clubJoin) && /current\.id !== requestId/.test(clubJoin),
     'approveJoin 이 id 를 맞춰 보지 않습니다 — 남의 신청을 받아도 내 소속이 바뀝니다')
 
-  // 온보딩 → 동아리 찾기로 고른 학교를 넘기는가 (M13)
-  check('FIX_CLUBPICK_SCHOOL_KEPT',
-    /P\.clubPick\(needsSchool \? school : undefined\)/.test(onboarding),
-    'SIDE_FORM.to 가 먼저 쓰여 학교가 안 넘어갑니다')
+  /*
+    동아리 찾기를 내 학교로 좁히지 않는가.
+    (M13 에서는 학교를 넘기게 했습니다. 그랬더니 찾기가 그 학교로 좁혀지고,
+    만드는 동아리에도 그 학교가 말없이 붙었습니다. 지금은 전체에서 찾고,
+    소속은 만드는 사람이 적습니다.)
+  */
+  check('FIX_CLUBPICK_NO_SCHOOL_DEFAULT',
+    /navigate\(P\.clubPick\(\), \{ replace: true \}\)/.test(onboarding) &&
+      /findClubs\('', query, directory\)/.test(clubPick),
+    '온보딩이 내 학교를 동아리 찾기로 넘기거나, 찾기가 학교로 좁혀집니다')
 
   // 온보딩을 끝냈다는 사실을 따로 적는가 (B2)
   check('FIX_ONBOARDED_FLAG',
@@ -250,7 +256,7 @@ function checkSource() {
     좁혔습니다: 학교가 세션에서 오지 않는가.
   */
   check('CLUBPICK_READS_ONLY_PARAM',
-    /const school = params\.get\('school'\)/.test(clubPick) &&
+    /const linkedSchool = params\.get\('school'\)/.test(clubPick) &&
       !/getSession\(\)\?\.(school|university)/.test(clubPick))
   // 가입 갈래에서도 공연장이 없어졌습니다
   check('ONBOARDING_HAS_NO_VENUE', !/venue:\s*\{/s.test(onboarding))

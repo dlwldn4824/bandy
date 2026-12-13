@@ -211,9 +211,9 @@ const S1bOnboarding = () => {
     // 공연이나 동아리 페이지를 열려다 가입한 사람은 그 화면으로 돌려보냅니다
     const back = asked === 'club' ? null : takeReturn()
     if (back) return navigate(back, { replace: true })
-    // 그 밖에는 방금 고른 학교를 들고 「우리 동아리 찾기」 로 넘어갑니다. 동아리가
-    // 없는 사람은 거기서 건너뜁니다.
-    navigate(P.clubPick(needsSchool ? school : undefined), { replace: true })
+    // 그 밖에는 「우리 동아리 찾기」 로 넘어갑니다. 내 학교로 좁히지 않습니다 —
+    // 연합 · 다른 학교 동아리가 안 보였습니다. 동아리가 없는 사람은 거기서 건너뜁니다.
+    navigate(P.clubPick(), { replace: true })
   }
 
   return (

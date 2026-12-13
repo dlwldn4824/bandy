@@ -123,7 +123,6 @@ export const booking = {
     title: '멜로딕 단독 공연',
     sub: '11.22 (일) 19:00 · 라디오가가',
   },
-  maxPerPerson: 4,
   /** 아무것도 안 고른 상태에서 시작합니다 — 장바구니에 몰래 담아 두지 않습니다 */
   initialTickets: 1,
   ticket: { name: '일반', price: 15000, priceLabel: '15,000원' },

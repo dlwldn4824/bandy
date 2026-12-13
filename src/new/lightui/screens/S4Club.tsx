@@ -101,7 +101,7 @@ const S4Club = () => {
   /*
     부원 가입 — 팔로우 옆에 나란히 둡니다.
 
-    부원이면 버튼이 「부원」 이라는 표시로만 남고 눌러도 나가지지 않습니다.
+    부원이면 버튼이 사라지고 이름 옆에 「부원」 딱지가 붙습니다. 눌러서 나가는 자리가 없습니다.
     나가기는 내 정보 → 「동아리에서 나가기」 한 곳에만 있고, 거기서
     동아리가 같이 닫히는지까지 보여 준 뒤에 나갑니다.
   */
@@ -362,7 +362,15 @@ const S4Club = () => {
             <Face initial={c.initial} src={c.logo} />
           </div>
           <div className="s4__gap-14" />
-          <h1 className="s4__name">{c.name}</h1>
+          <h1 className="s4__name">
+            {c.name}
+            {/* 들어 있으면 버튼 대신 딱지 — 눌러서 나가는 자리가 아닙니다 */}
+            {seat && (
+              <span className="lui-pill lui-pill--ink s4__seat">
+                {seat.role === 'manager' ? '운영진' : '부원'}
+              </span>
+            )}
+          </h1>
           <p className="s4__sub">
             {c.sub}
             {/* 학교 이름은 등록할 때 적은 글자일 뿐입니다. 그 학교 메일로
@@ -449,13 +457,11 @@ const S4Club = () => {
               {following ? '팔로잉 ✓' : '팔로우'}
             </Button>
             {/* 교류 신청 버튼이 서는 운영진 자리에는 세우지 않습니다 — 버튼이 셋이 됩니다 */}
-            {!(manages && !myClub && sender) && (
+            {!seat && !(manages && !myClub && sender) && (
               <Button
-                variant="ghost"
-                aria-disabled={Boolean(seat)}
+                variant={joinPending ? 'ghost' : 'primary'}
                 disabled={joining}
                 onClick={async () => {
-                  if (seat) return
                   if (joinPending) return navigate(P.clubJoinSent)
                   if (!hasAuthToken()) return navigate(P.start())
                   const me = getSession()
@@ -475,15 +481,7 @@ const S4Club = () => {
                   navigate(P.clubJoinSent)
                 }}
               >
-                {seat
-                  ? seat.role === 'manager'
-                    ? '운영진'
-                    : '부원'
-                  : joinPending
-                    ? '신청 보냄'
-                    : joining
-                      ? '보내는 중…'
-                      : '부원 가입 신청'}
+                {joinPending ? '신청 보냄' : joining ? '보내는 중…' : '부원 가입 신청'}
               </Button>
             )}
             {/*

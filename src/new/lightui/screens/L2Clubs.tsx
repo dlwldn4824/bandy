@@ -1,4 +1,4 @@
-import { Fragment, useMemo } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import TabBar from '../components/TabBar.tsx'
@@ -20,6 +20,7 @@ import { getSession } from '../auth/kakao.ts'
 import { clubFacts, clubPlace, findClubs, myFacts } from '../../mocks/auth.ts'
 import { recommendClubs } from '../recommend.ts'
 import ClubFinder from '../clubs/ClubFinder.tsx'
+import { callJoins, hasAuthToken } from '../auth/bandyApi.ts'
 import './L2Clubs.css'
 
 /**
@@ -184,7 +185,26 @@ const L2Clubs = () => {
    * 곳이 없는 사람에게는 이 칸이 늘 비어 있었습니다. 전체 목록은 모자랄
    * 때만 읽습니다. 동아리가 늘수록 그 읽기가 비싸집니다.
    */
-  const needMore = !DEMO && !schoolLoading && fromSchool.length < 3
+  /*
+    우리 동아리 부원들이 같이 하는 다른 동아리 — 서버가 수만 셉니다.
+    추천 이유 「우리 부원 N명이 활동」 의 근거입니다.
+  */
+  const [peers, setPeers] = useState<Map<string, number>>(new Map())
+  const inSomeClub = myClubs.length > 0
+  useEffect(() => {
+    if (DEMO || !inSomeClub || !hasAuthToken()) return
+    let alive = true
+    callJoins<{ peers?: { clubId: string; members: number }[] }>('peer-clubs')
+      .then((r) => {
+        if (alive) setPeers(new Map((r.peers ?? []).map((x) => [x.clubId, x.members])))
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [inSomeClub])
+
+  const needMore = !DEMO && !schoolLoading && (fromSchool.length < 3 || peers.size > 0)
   const { clubs: everyClub } = useClubDirectoryLoad(undefined, !needMore)
   const realSuggestions = useMemo(
     () => {
@@ -194,26 +214,46 @@ const L2Clubs = () => {
             (c) => !schoolIds.has(c.id) && !myIds.has(c.id) && !followedIds.has(c.id),
           )
         : []
-      return [...fromSchool, ...others].slice(0, 3).map((c) => ({
-        club: { id: c.id, name: c.name, initial: c.name.slice(0, 1), logo: c.logo ?? '' },
-        reasons: [
-          ...(schoolIds.has(c.id) ? ['같은 학교'] : []),
-          ...(c.events ? [`공연 ${c.events}회`] : []),
-          ...(c.members ? [`부원 ${c.members}명`] : []),
-        ].slice(0, 2),
-        sub: clubPlace(c),
-        sameSchool: schoolIds.has(c.id),
-      }))
+      /*
+        고르는 순서 — 우리 부원이 같이 하는 곳, 같은 학교, 교류가 많은 곳.
+        카드마다 왜 떴는지를 그대로 적습니다. 셀 수 없는 이유는 적지 않습니다.
+      */
+      const score = (c: (typeof fromSchool)[number]) =>
+        (peers.get(c.id) ?? 0) * 3 + (schoolIds.has(c.id) ? 2 : 0) + Math.min(c.connections ?? 0, 5) * 0.4
+      return [...fromSchool, ...others]
+        .map((c, i) => ({ c, i, s: score(c) }))
+        .sort((a, b) => b.s - a.s || a.i - b.i)
+        .slice(0, 3)
+        .map(({ c }) => {
+          const mates = peers.get(c.id) ?? 0
+          const why = [
+            ...(mates ? [`우리 부원 ${mates}명이 활동`] : []),
+            ...(schoolIds.has(c.id) ? ['같은 학교'] : []),
+            ...(c.connections ? [`교류 ${c.connections}곳`] : []),
+          ]
+          // 이유가 하나도 없을 때만 셀 수 있는 사실로 채웁니다
+          const facts = [
+            ...(c.events ? [`공연 ${c.events}회`] : []),
+            ...(c.members ? [`부원 ${c.members}명`] : []),
+          ]
+          return {
+            club: { id: c.id, name: c.name, initial: c.name.slice(0, 1), logo: c.logo ?? '' },
+            reasons: (why.length ? why : facts).slice(0, 3),
+            sub: clubPlace(c),
+            sameSchool: schoolIds.has(c.id),
+            hasWhy: why.length > 0,
+          }
+        })
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [schoolClubs, everyClub, needMore, myClubs, followed],
+    [schoolClubs, everyClub, needMore, myClubs, followed, peers],
   )
   const suggestions =
     realSuggestions.length > 0
       ? realSuggestions
       : demoSuggestions.map((s) => ({ ...s, club: { ...s.club, logo: '' } }))
   const suggestReal = realSuggestions.length > 0
-  const suggestFromSchool = suggestReal && realSuggestions.every((s) => s.sameSchool)
+  const suggestWhy = suggestReal && realSuggestions.some((s) => s.hasWhy)
 
   return (
     <Phone>
@@ -225,7 +265,7 @@ const L2Clubs = () => {
           </div>
           <div className="l2__gap-12" />
           {/* 찾기 · 가입 신청 · 만들기가 이 칸 하나에서 됩니다 */}
-          <ClubFinder mySchool={mySchool} myIds={myIds} />
+          <ClubFinder myIds={myIds} />
 
           {/* 내 학교에 아직 아무도 없을 때 — 비어 있다고 적는 대신 권유합니다.
               「첫 번째」 만 내밀면 떠안는 일처럼 들려서, 등록이 뭘 해 주는지
@@ -241,7 +281,7 @@ const L2Clubs = () => {
                   등록하시면 공연과 교류 기록이 동아리 페이지에 남습니다. 이후 가입하는
                   부원도 동아리를 검색해 찾을 수 있습니다.
                 </p>
-                <Button onClick={() => navigate(P.clubPick(mySchool))}>동아리 등록하기</Button>
+                <Button onClick={() => navigate(P.clubPick())}>동아리 등록하기</Button>
               </div>
             </>
           )}
@@ -417,8 +457,8 @@ const L2Clubs = () => {
           />
           {/* 무엇을 보고 고른 줄인지 — 근거가 바뀌면 이 문장도 바뀝니다 */}
           <p className="l2__note">
-            {suggestFromSchool
-              ? `${mySchool}에 등록된 다른 동아리입니다`
+            {suggestWhy
+              ? '우리 부원이 같이 하는 곳, 같은 학교, 교류가 많은 곳을 먼저 보여 드립니다'
               : suggestReal
                 ? '밴디에 등록된 다른 동아리입니다'
                 : clubFeed.suggestNote}
