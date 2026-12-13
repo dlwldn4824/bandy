@@ -53,7 +53,9 @@ const TabBar = ({ active }: { active: TabKey }) => {
     <nav className="lui-tabbar">
       {/* PC 의 사이드 탭에서만 보입니다 — 폰에서는 홈 위에 로고가 따로 있습니다 */}
       <Link to={P.home} className="lui-tabbar__brand" aria-label="홈으로">
-        <Logo alt="BANDY" />
+        {/* 접혀 있을 때는 표시만, 펼치면 글자 로고까지 */}
+        <Logo kind="mark" className="lui-tabbar__brand-mark" alt="BANDY" />
+        <Logo className="lui-tabbar__brand-full" alt="" />
       </Link>
       {tabs.map((tab) => {
         const on = tab.key === lit

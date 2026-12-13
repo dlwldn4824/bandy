@@ -97,7 +97,7 @@
 
 /* 내 주변 지도 카드 */
 .l1__map { border-radius: 20px; overflow: hidden; }
-.l1__map-canvas { height: 238px; }
+.l1__map-canvas { height: auto; aspect-ratio: 378 / 238; }  /* 지도 그림의 비율 — 높이를 못 박으면 넓은 화면에서 옆으로 늘어납니다 */
 .l1__map-row { border-top: 1px solid var(--lui-line-2); }
 
 /* ── 보기 전환 — 목록 · 지도 · 달력 ──
