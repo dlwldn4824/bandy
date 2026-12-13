@@ -225,6 +225,20 @@ async function handleList(db, body, uid) {
   if (clubId) query = query.where('clubId', '==', clubId)
   if (category) query = query.where('category', '==', category)
   if (university) query = query.where('university', '==', university)
+  /*
+    거르는 조건이 없으면(홈 · 지도 · 검색) 정렬 없이 앞 N 건을 읽고 있었습니다.
+    문서 id 순 앞 N 건이라, 지난 공연을 읽었다 버리고 공연이 늘면 다가오는
+    공연이 아예 목록에서 빠질 수 있었습니다. 필드 하나로만 거르고 정렬하는
+    모양은 자동 단일 필드 지수로 돌아서 지수를 따로 배포할 일이 없습니다.
+    (날짜가 없는 공연은 이 목록에서 빠집니다 — 만들 때 날짜를 받습니다.)
+  */
+  const plain = !clubId && !category && !university
+  if (plain && !includePast) {
+    // startsAt 은 날짜형(Timestamp)으로 저장됩니다 — 숫자로 비교하면 하나도 안 걸립니다
+    query = query.where('startsAt', '>=', new Date(Date.now() - 12 * 60 * 60 * 1000)).orderBy('startsAt', 'asc')
+  } else if (plain) {
+    query = query.orderBy('startsAt', 'desc')
+  }
 
   const snap = await query.limit(limit).get()
   let events = snap.docs.map((d) => serializeClubEvent(d.id, d.data()))

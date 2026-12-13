@@ -148,3 +148,29 @@
   /* 가로로 넘기는 줄은 PC 에서 마우스로도 밀 수 있게 스크롤 막대를 얇게 보입니다 */
   .lui ::-webkit-scrollbar { height: 6px; }
 }
+
+/*
+  공연 상세 — PC 에서는 포스터를 왼쪽에 세우고(스크롤해도 따라옴) 정보는
+  오른쪽에. 가운데 760px 기둥에 포스터를 가로로 잘라 깔던 것을 바꿉니다.
+  포스터는 대개 세로라 3:4 칸에 담습니다.
+*/
+@media (min-width: 1024px) {
+  .lui:has(.d1__hero) { max-width: 1440px; }
+  .lui:has(.d1__hero) > .lui-body {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    column-gap: 40px;
+    align-items: start;
+    padding: 24px 32px 0;
+  }
+  .lui:has(.d1__hero) > .lui-body > .d1__hero {
+    position: sticky;
+    top: 24px;
+    height: auto;
+    aspect-ratio: 3 / 4;
+    border-radius: 18px;
+    overflow: hidden;
+  }
+  .lui:has(.d1__hero) > .lui-body > .d1__body { padding: 0 0 32px; }
+  .lui:has(.d1__hero) > .lui-bottombar { padding-left: 32px; padding-right: 32px; }
+}

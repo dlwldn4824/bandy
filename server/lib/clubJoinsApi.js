@@ -943,27 +943,42 @@ async function handlePeerClubs(db, uid) {
   )
   if (!myClubIds.size) return { status: 200, json: { ok: true, peers: [] } }
 
+  // 내 동아리 명단은 한꺼번에 읽습니다 (전에는 동아리마다 하나씩 차례로)
   const mates = new Set()
-  for (const clubId of myClubIds) {
-    const snap = await db.collection(CLUB_MEMBERS_COLLECTION).where('clubId', '==', clubId).get()
+  const rosters = await Promise.all(
+    Array.from(myClubIds).map((clubId) => db.collection(CLUB_MEMBERS_COLLECTION).where('clubId', '==', clubId).get()),
+  )
+  for (const snap of rosters) {
     for (const d of snap.docs) {
       const who = d.data().userId
       if (who && who !== uid) mates.add(who)
     }
   }
 
+  /*
+    같은 동아리 사람들이 든 곳 — 30명씩 묶어 묻습니다(Firestore 'in' 의 윗값).
+    전에는 사람마다 질의를 하나씩 보내서 탭을 열 때마다 최대 200개가 나갔습니다.
+  */
   const counts = new Map()
   const people = Array.from(mates).slice(0, PEER_SCAN_MAX)
+  const chunks = []
+  for (let i = 0; i < people.length; i += 30) chunks.push(people.slice(i, i + 30))
   const rows = await Promise.all(
-    people.map((who) => db.collection(CLUB_MEMBERS_COLLECTION).where('userId', '==', who).get()),
+    chunks.map((ids) => db.collection(CLUB_MEMBERS_COLLECTION).where('userId', 'in', ids).get()),
   )
+  // 한 사람이 같은 동아리에 두 줄로 세어지지 않게 사람마다 한 번씩
+  const byPerson = new Map()
   for (const snap of rows) {
-    // 한 사람이 같은 동아리에 두 줄로 세어지지 않게 사람마다 한 번씩
-    const theirs = new Set(
-      snap.docs.map((d) => d.data()).filter((r) => r.kind !== 'venue').map((r) => r.clubId),
-    )
+    for (const d of snap.docs) {
+      const r = d.data()
+      if (r.kind === 'venue' || !r.userId || !r.clubId) continue
+      if (!byPerson.has(r.userId)) byPerson.set(r.userId, new Set())
+      byPerson.get(r.userId).add(r.clubId)
+    }
+  }
+  for (const theirs of byPerson.values()) {
     for (const clubId of theirs) {
-      if (!clubId || myClubIds.has(clubId)) continue
+      if (myClubIds.has(clubId)) continue
       counts.set(clubId, (counts.get(clubId) || 0) + 1)
     }
   }

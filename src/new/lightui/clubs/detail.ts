@@ -194,18 +194,13 @@ function eventSub(e: ServerEvent, past: boolean): string {
  * 전에는 둘 다 빈 배열로 박혀 있었습니다. 공연을 올려도 동아리
  * 페이지에는 「아직 올라온 공연 기록이 없어요」 가 그대로 떴습니다.
  */
-async function loadEvents(clubId: string) {
-  const res = await fetch('/api/club-events', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'list', clubId, includePast: true, limit: 100 }),
-  })
-  const data = JSON.parse(await res.text()) as { ok?: boolean; events?: ServerEvent[] }
-  if (!data.ok || !Array.isArray(data.events))
-    return { upcoming: null, upcomingAll: [], past: [], pastCount: 0 }
-
+/*
+  전에는 동아리를 받은 뒤 공연 목록을 한 번 더 받았습니다. 동아리 응답에
+  같은 공연(초안 뺀 것)이 이미 들어 있어서 그것을 나눕니다.
+*/
+function splitEvents(events: ServerEvent[]) {
   const now = Date.now()
-  const sorted = [...data.events].sort((a, b) => (a.startsAt || 0) - (b.startsAt || 0))
+  const sorted = [...events].sort((a, b) => (a.startsAt || 0) - (b.startsAt || 0))
   const ahead = sorted.filter((e) => (e.startsAt || 0) >= now)
   const done = sorted.filter((e) => (e.startsAt || 0) < now).reverse()
 
@@ -268,8 +263,7 @@ export function clubIdParts(clubId: string, mySchool = ''): { school: string; na
   return { school: '', name: /^[a-z0-9-]+$/i.test(id) ? '' : unslug(id) }
 }
 
-/** @param reread 바뀌면 한 번 더 읽습니다 — 팔로우한 뒤 팔로워 수를 다시 받으려고 */
-export function useClubDetail(clubId: string, reread = 0): ClubLoad {
+export function useClubDetail(clubId: string): ClubLoad {
   const [load, setLoad] = useState<ClubLoad>({ state: 'loading' })
 
   useEffect(() => {
@@ -291,24 +285,21 @@ export function useClubDetail(clubId: string, reread = 0): ClubLoad {
           club?: ServerClub
           /** 수락된 교류 상대 — 서버가 같이 내줍니다 */
           connectedClubs?: (ServerClub & SharedHistory)[]
+          /** 이 동아리 공연 (초안 제외) */
+          events?: ServerEvent[]
         }
         if (!alive) return
         if (!data.ok || !data.club) {
           setLoad({ state: 'missing' })
           return
         }
-        // 동아리를 먼저 세웁니다. 공연을 기다리느라 이름까지 늦게 뜨면
-        // 멀쩡한 동아리가 한참 빈 화면으로 보입니다.
         setLoad({
           state: 'found',
-          club: toDetail(data.club, Array.isArray(data.connectedClubs) ? data.connectedClubs : []),
+          club: {
+            ...toDetail(data.club, Array.isArray(data.connectedClubs) ? data.connectedClubs : []),
+            ...splitEvents(Array.isArray(data.events) ? data.events : []),
+          },
         })
-
-        const shows = await loadEvents(clubId).catch(() => null)
-        if (!alive || !shows) return
-        setLoad((prev) =>
-          prev.state === 'found' ? { state: 'found', club: { ...prev.club, ...shows } } : prev
-        )
       } catch {
         if (alive) setLoad({ state: 'missing' })
       }
@@ -317,7 +308,7 @@ export function useClubDetail(clubId: string, reread = 0): ClubLoad {
     return () => {
       alive = false
     }
-  }, [clubId, reread])
+  }, [clubId])
 
   return load
 }

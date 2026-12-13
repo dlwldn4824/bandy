@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { callEvents } from '../auth/bandyApi.ts'
+import { callEvents, SHOWS_CHANGED } from '../auth/bandyApi.ts'
 
 /**
  * 누구나 읽는 공연 목록.
@@ -66,16 +66,51 @@ function toShow(e: ServerEvent): PublicShow {
   }
 }
 
+/*
+  홈 · 지도 · 달력 · 동아리 탭 · 검색 · 티켓이 같은 목록을 각자 받았고, 탭을
+  오갈 때마다 또 받았습니다. 한 번 받은 목록은 1분 동안 같이 쓰고, 받는
+  중이면 그 요청을 같이 기다립니다.
+*/
+const SHOWS_TTL = 60 * 1000
+const showsCache = new Map<number, { at: number; shows: PublicShow[] }>()
+const showsInFlight = new Map<number, Promise<PublicShow[]>>()
+if (typeof window !== 'undefined') {
+  window.addEventListener(SHOWS_CHANGED, () => showsCache.clear())
+}
+
+function fetchShows(limit: number): Promise<PublicShow[]> {
+  const going = showsInFlight.get(limit)
+  if (going) return going
+  const p = callEvents<{ events?: ServerEvent[] }>('list', { limit })
+    .then((data) => {
+      const shows = (data.events || []).map(toShow)
+      showsCache.set(limit, { at: Date.now(), shows })
+      return shows
+    })
+    .finally(() => showsInFlight.delete(limit))
+  showsInFlight.set(limit, p)
+  return p
+}
+
+function freshShows(limit: number): PublicShow[] | null {
+  const hit = showsCache.get(limit)
+  return hit && Date.now() - hit.at < SHOWS_TTL ? hit.shows : null
+}
+
 export function usePublicShows(limit = 60): ShowsLoad {
-  const [load, setLoad] = useState<ShowsLoad>({ state: 'loading', shows: [] })
+  const [load, setLoad] = useState<ShowsLoad>(() => {
+    const cached = freshShows(limit)
+    return cached ? { state: 'ready', shows: cached } : { state: 'loading', shows: [] }
+  })
 
   useEffect(() => {
+    if (freshShows(limit)) return
     let alive = true
     const run = async () => {
       try {
-        const data = await callEvents<{ events?: ServerEvent[] }>('list', { limit })
+        const shows = await fetchShows(limit)
         if (!alive) return
-        setLoad({ state: 'ready', shows: (data.events || []).map(toShow) })
+        setLoad({ state: 'ready', shows })
       } catch {
         // 못 읽었을 때 「공연이 없어요」 라고 하면 거짓말이 됩니다.
         // 화면이 상태를 보고 다르게 말할 수 있게 구분해 둡니다.

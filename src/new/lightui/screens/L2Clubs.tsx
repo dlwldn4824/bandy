@@ -60,6 +60,10 @@ function whenLine(ms: number): string {
   return `${d.getMonth() + 1}.${d.getDate()} (${WEEKDAY[d.getDay()]}) ${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
+/** 「우리 부원 N명이 활동」 수 — 이 기기에서 5분 동안 다시 쓰는 값 */
+const PEER_TTL = 5 * 60 * 1000
+let peerCache: { at: number; map: Map<string, number> } | null = null
+
 const L2Clubs = () => {
   const navigate = useNavigate()
   const { memberships, inClub, switchMembership } = useMembership()
@@ -203,14 +207,20 @@ const L2Clubs = () => {
     우리 동아리 부원들이 같이 하는 다른 동아리 — 서버가 수만 셉니다.
     추천 이유 「우리 부원 N명이 활동」 의 근거입니다.
   */
-  const [peers, setPeers] = useState<Map<string, number>>(new Map())
+  // 탭을 오갈 때마다 다시 세지 않게 5분 동안은 받은 것을 씁니다
+  const [peers, setPeers] = useState<Map<string, number>>(() =>
+    peerCache && Date.now() - peerCache.at < PEER_TTL ? peerCache.map : new Map(),
+  )
   const inSomeClub = myClubs.length > 0
   useEffect(() => {
     if (DEMO || !inSomeClub || !hasAuthToken()) return
+    if (peerCache && Date.now() - peerCache.at < PEER_TTL) return
     let alive = true
     callJoins<{ peers?: { clubId: string; members: number }[] }>('peer-clubs')
       .then((r) => {
-        if (alive) setPeers(new Map((r.peers ?? []).map((x) => [x.clubId, x.members])))
+        const map = new Map((r.peers ?? []).map((x) => [x.clubId, x.members]))
+        peerCache = { at: Date.now(), map }
+        if (alive) setPeers(map)
       })
       .catch(() => {})
     return () => {

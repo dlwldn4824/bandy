@@ -153,21 +153,36 @@ async function handleGet(db, body) {
   const club = serializeClub(snap.id, snap.data())
 
   /*
-    팔로워 수. 쌓이기만 하고 아무도 못 보던 값입니다.
+    팔로워 수 · 부원 수.
 
-    .count() 는 쓰지 않습니다 — 지수가 필요해서, 안 깔면 운영에서만
-    조용히 터집니다. 세는 윗값을 둡니다. 동아리 하나가 천 명을 넘으면
-    「999+」 로 적습니다. 그만큼 모았으면 정확한 수보다 그 사실이
-    중요합니다.
+    전에는 세려고 문서를 천 건까지 통째로 읽었습니다. 페이지를 한 번 열
+    때마다 팔로워 수 + 부원 수만큼 읽기가 나갔고, 팔로우를 누르면 또
+    그만큼이었습니다. 이제 count() 로 셉니다 — 천 건을 세도 읽기 한 번
+    값입니다. 등호 하나로 거르는 count 는 자동으로 깔린 단일 필드 지수로
+    돌아서 따로 지수를 배포할 일이 없습니다. 그래도 못 세면 예전처럼
+    읽어서 셉니다(윗값 1000).
   */
   const FOLLOW_CAP = 1000
-  const followSnap = await db
-    .collection(CLUB_FOLLOWS_COLLECTION)
-    .where('clubId', '==', id)
-    .limit(FOLLOW_CAP)
-    .get()
-  club.followers = followSnap.size
-  club.followersCapped = followSnap.size >= FOLLOW_CAP
+  const countOf = async (collection) => {
+    const q = db.collection(collection).where('clubId', '==', id)
+    try {
+      if (typeof q.count === 'function') {
+        const agg = await q.count().get()
+        const n = Number(agg.data()?.count)
+        if (Number.isFinite(n)) return { n, capped: false }
+      }
+    } catch {
+      // 아래에서 읽어서 셉니다
+    }
+    const snap = await q.limit(FOLLOW_CAP).get()
+    return { n: snap.size, capped: snap.size >= FOLLOW_CAP }
+  }
+  const [followCount, memberCount] = await Promise.all([
+    countOf(CLUB_FOLLOWS_COLLECTION),
+    countOf(CLUB_MEMBERS_COLLECTION),
+  ])
+  club.followers = followCount.n
+  club.followersCapped = followCount.capped
 
   /*
     부원 수는 명단을 셉니다 (운영진 포함).
@@ -176,11 +191,6 @@ async function handleGet(db, body) {
     들어와도 아무도 고치지 않았습니다. 「부원」 은 명단에 실제로 든 사람만
     셉니다 — 적은 값은 아래에서 규모(`declaredSize`)로 따로 나갑니다.
   */
-  const memberSnap = await db
-    .collection(CLUB_MEMBERS_COLLECTION)
-    .where('clubId', '==', id)
-    .limit(1000)
-    .get()
   /*
     만들 때 적은 「대략 몇 명」 은 규모로 따로 내보냅니다. 전에는 그 값이
     목록에서 「부원 26명」 으로 보였고, 페이지를 열면 명단 수(1명)로
@@ -192,14 +202,20 @@ async function handleGet(db, body) {
     !snap.data()?.category ? '갈래' : null,
     !club.declaredSize ? '규모' : null,
   ].filter(Boolean)
-  club.memberCount = memberSnap.size
+  club.memberCount = memberCount.n
 
   const eventsSnap = await db
     .collection(CLUB_EVENTS_COLLECTION)
     .where('clubId', '==', id)
     .get()
+  /*
+    초안은 빼고 내보냅니다. 이 응답은 로그인 없이 누구나 받는데, 전에는
+    「우리만 봅니다」 인 초안까지 같이 나갔습니다. 화면은 이 목록으로
+    동아리 공연을 그립니다(공연 목록을 따로 한 번 더 받지 않습니다).
+  */
   const events = eventsSnap.docs
     .map((d) => serializeClubEvent(d.id, d.data()))
+    .filter((e) => e.stage !== 'draft')
     .sort((a, b) => (a.startsAt || 0) - (b.startsAt || 0))
 
   // 수락된 교류만 공개 — 대기/거절 건은 동아리 콘솔에서만 보입니다.
@@ -242,12 +258,17 @@ async function handleGet(db, body) {
     const partnerDocs = await db.getAll(
       ...Array.from(partnerIds).map((pid) => db.collection(CLUBS_COLLECTION).doc(pid))
     )
+    /*
+      「이 동아리 부원 · 교류 링크로 들어온 예매」 는 상대가 누구든 같습니다.
+      전에는 교류 상대마다 이 두 질의를 다시 보냈습니다. 한 번만 읽어 나눠 씁니다.
+    */
+    const mine = partnerDocs.some((d) => d.exists) ? await myBookings(db, id) : null
     connectedClubs = await Promise.all(
       partnerDocs
         .filter((d) => d.exists)
         .map(async (d) => ({
           ...serializeClub(d.id, d.data()),
-          ...(await sharedHistory(db, id, d.id, eventsSnap.docs, recordedBy.get(d.id) || [])),
+          ...(await sharedHistory(db, id, d.id, eventsSnap.docs, recordedBy.get(d.id) || [], mine)),
         }))
     )
   }
@@ -266,7 +287,21 @@ async function handleGet(db, body) {
  *
  * 못 읽으면 빈 값입니다. 이것 때문에 동아리 페이지가 안 열리면 안 됩니다.
  */
-async function sharedHistory(db, clubId, partnerId, myEventDocs, recorded = []) {
+/** 이 동아리 부원이 한 예매와, 이 동아리 교류 링크로 들어온 예매 — 상대마다 같은 값 */
+async function myBookings(db, clubId) {
+  try {
+    const booked = (field, op, value) =>
+      db.collection(EVENT_RESERVATIONS_COLLECTION).where(field, op, value).get()
+    return await Promise.all([
+      booked('bookerClubIds', 'array-contains', clubId),
+      booked('sourceClubId', '==', clubId),
+    ])
+  } catch {
+    return null
+  }
+}
+
+async function sharedHistory(db, clubId, partnerId, myEventDocs, recorded = [], mine = null) {
   try {
     const coHosted = (data, other) =>
       Array.isArray(data?.coHosts) && data.coHosts.some((c) => c?.clubId === other)
@@ -285,11 +320,15 @@ async function sharedHistory(db, clubId, partnerId, myEventDocs, recorded = []) 
 
     const booked = (field, op, value) =>
       db.collection(EVENT_RESERVATIONS_COLLECTION).where(field, op, value).get()
-    const [theirMembers, theirLink, myMembers, myLink] = await Promise.all([
-      booked('bookerClubIds', 'array-contains', partnerId),
-      booked('sourceClubId', '==', partnerId),
-      booked('bookerClubIds', 'array-contains', clubId),
-      booked('sourceClubId', '==', clubId),
+    const [[theirMembers, theirLink], [myMembers, myLink]] = await Promise.all([
+      Promise.all([
+        booked('bookerClubIds', 'array-contains', partnerId),
+        booked('sourceClubId', '==', partnerId),
+      ]),
+      mine || myBookings(db, clubId).then((r) => {
+        if (!r) throw new Error('bookings_unreadable')
+        return r
+      }),
     ])
     // 한 예매가 두 길(부원 · 교류 링크)에 다 걸려도 한 번만 셉니다
     const countAt = (snaps, hostId) => {

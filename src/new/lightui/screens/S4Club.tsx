@@ -135,8 +135,12 @@ const S4Club = () => {
     팔로우한 뒤에도 「팔로워 0」 이었습니다. 서버는 페이지를 열 때 세어 주는데,
     누른 뒤에 다시 묻지 않았습니다. 누를 때마다 한 번 더 읽습니다.
   */
-  const [reread, setReread] = useState(0)
-  const load = useClubDetail(clubId, reread)
+  /*
+    전에는 팔로우를 누를 때마다 동아리 전체(부원 · 공연 · 교류 통계)를 다시
+    받았습니다. 바뀌는 것은 팔로워 수 하나라 화면에서 ±1 만 합니다.
+  */
+  const [followDelta, setFollowDelta] = useState(0)
+  const load = useClubDetail(clubId)
   const c = load.state === 'found' ? load.club : DEMO ? clubFor(clubId) : undefined
 
   // 아직 물어보는 중입니다. 여기서 「등록 전」 이라고 말하면, 맞는 동아리도
@@ -479,7 +483,11 @@ const S4Club = () => {
               ) : (
                 <div key={stat.k} className="s4__stat">
                   <span className="s4__stat-k">{stat.k}</span>
-                  <span className="s4__stat-v">{stat.v}</span>
+                  <span className="s4__stat-v">
+                    {stat.k === '팔로워' && followDelta && /^\d+$/.test(stat.v)
+                      ? String(Math.max(0, Number(stat.v) + followDelta))
+                      : stat.v}
+                  </span>
                 </div>
               ),
             )}
@@ -502,7 +510,7 @@ const S4Club = () => {
                   setUnfollowAsk(true)
                   return
                 }
-                void toggle(clubId, c.name).then((r) => r.ok && setReread((n) => n + 1))
+                void toggle(clubId, c.name).then((r) => r.ok && setFollowDelta((n) => n + (following ? -1 : 1)))
               }}
             >
               {following ? '팔로잉 ✓' : '팔로우'}
@@ -894,7 +902,7 @@ const S4Club = () => {
           className="s4-unfollow"
           onClick={() => {
             setUnfollowAsk(false)
-            void toggle(clubId, c.name).then((r) => r.ok && setReread((n) => n + 1))
+            void toggle(clubId, c.name).then((r) => r.ok && setFollowDelta((n) => n + (following ? -1 : 1)))
           }}
         >
           팔로우 끊기

@@ -143,8 +143,17 @@ export function callEvents<T extends ApiShape>(
   body: Record<string, unknown> = {},
 ): Promise<T> {
   // 예매·방명록 읽기는 로그인 없이도 됩니다
-  return post<T>('/api/club-events', action, body)
+  const done = post<T>('/api/club-events', action, body)
+  // 공연을 만들거나 고치거나 지우면, 화면들이 같이 쓰는 공연 목록을 비웁니다
+  if (SHOW_WRITES.has(action)) {
+    void done.then(() => window.dispatchEvent(new Event(SHOWS_CHANGED)), () => {})
+  }
+  return done
 }
+
+/** 공연 목록이 바뀌었다는 알림 — `shows/publicShows.ts` 가 듣습니다 */
+export const SHOWS_CHANGED = 'bandy:shows-changed'
+const SHOW_WRITES = new Set(['club-upsert-event', 'club-delete-event', 'club-set-stage', 'club-poster-upload'])
 
 /**
  * `/api/club-joins` 를 부릅니다.
