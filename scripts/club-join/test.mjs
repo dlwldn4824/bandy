@@ -48,6 +48,9 @@ const { handleClubConnectionsRequest } = await import(`${BASE}clubConnectionsApi
 const { handleClubsRequest } = await import(`${BASE}clubsApi.js`)
 const { handleClubRecruitsRequest } = await import(`${BASE}clubRecruitsApi.js`)
 const { handleSafetyRequest } = await import(`${BASE}safetyApi.js`)
+// 시험은 밖으로 나가지 않습니다 — 유튜브 채널을 읽는 길은 늘 「없음」 으로
+const NO_YOUTUBE = async () => new Response('', { status: 404 })
+;(await import(`${BASE}youtubeChannel.js`)).setYoutubeFetch(NO_YOUTUBE)
 const { issueSessionToken } = await import(`${BASE}sessionToken.js`)
 const { issueAdminToken } = await import(`${BASE}adminToken.js`)
 
@@ -218,6 +221,32 @@ const basicsBack = await call(tokenB, 'profile', { clubId })
 if (basics.data.club.category !== 'band' || basicsBack.data?.basics?.category !== 'band' || basicsBack.data?.basics?.size !== 24 || !basics.data.club.intro) {
   console.log('  ✗ 갈래 · 규모가 안 남았거나 다른 칸이 지워졌습니다:', JSON.stringify(basicsBack.data?.basics)); fails++
 } else console.log('  갈래 · 규모가 남고, 다른 칸은 그대로')
+{
+  // 유튜브만 적어도 페이지가 차게 — 진짜 유튜브 대신 가짜 응답을 끼웁니다
+  const yt = await import(`${BASE}youtubeChannel.js`)
+  const opened = []
+  yt.setYoutubeFetch(async (url) => {
+    opened.push(String(url))
+    if (String(url).startsWith('https://www.youtube.com/@noeulband')) {
+      return new Response('<link rel="canonical" href="https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv"><meta property="og:description" content="노원 밴드 &amp; 합주 기록"><meta property="og:image" content="https://evil.example.com/a.jpg">', { status: 200 })
+    }
+    if (String(url).includes('feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv')) {
+      return new Response('<feed><entry><yt:videoId>AAAAAAAAAAA</yt:videoId><title>정기공연 1부</title></entry><entry><yt:videoId>BBBBBBBBBBB</yt:videoId><title>합주</title></entry></feed>', { status: 200 })
+    }
+    return new Response('', { status: 404 })
+  })
+  await call(tokenB, 'profile-save', { clubId, videos: [], intro: '' })
+  const pulled = check('유튜브에서 빈 칸 채우기', await call(tokenB, 'profile-save', { clubId, autofill: true }), 200)
+  const pc = pulled.data?.club || {}
+  if (pc.videos?.[0]?.id !== 'AAAAAAAAAAA' || pc.intro !== '노원 밴드 & 합주 기록' || pc.logoUrl) {
+    console.log('  ✗ 영상 · 소개가 안 채워졌거나 남의 서버 사진을 받았습니다:', JSON.stringify({ v: pc.videos, intro: pc.intro, logo: pc.logoUrl })); fails++
+  } else console.log('  영상 · 소개가 채워지고, 유튜브 밖 사진은 안 받음')
+  if (opened.some((u) => !u.startsWith('https://www.youtube.com/'))) { console.log('  ✗ 유튜브 밖 주소를 열었습니다:', opened); fails++ }
+  const again = await call(tokenB, 'profile-save', { clubId, intro: '직접 쓴 소개', autofill: true })
+  if (again.data?.club?.intro !== '직접 쓴 소개') { console.log('  ✗ 운영진이 쓴 소개를 덮었습니다'); fails++ }
+  else console.log('  운영진이 쓴 칸은 덮지 않음')
+  yt.setYoutubeFetch(NO_YOUTUBE)
+}
 const blanked = check('빈 글자를 보내면 비워짐', await call(tokenB, 'profile-save', { clubId, tagline: '' }), 200)
 if (blanked.data.club.tagline !== '' || !blanked.data.club.intro) { console.log('  ✗ 비운 칸만 비워져야 합니다'); fails++ }
 else console.log('  비운 칸만 비워짐')

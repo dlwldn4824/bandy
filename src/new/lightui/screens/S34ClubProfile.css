@@ -157,3 +157,6 @@
 .s34__kinds { display: flex; flex-wrap: wrap; gap: 6px; }
 .s34__kind { height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--lui-line); background: transparent; font: inherit; font-size: 13px; color: var(--lui-ink); cursor: pointer; }
 .s34__kind--on { border-color: var(--lui-ink); background: var(--lui-ink); color: var(--lui-bg, #fff); font-weight: 700; }
+.s34__pull { align-self: flex-start; height: 34px; margin-top: -4px; padding: 0 12px; border: 1px solid var(--lui-line); border-radius: 999px; background: transparent; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--lui-ink); cursor: pointer; }
+.s34__pull:disabled { opacity: 0.5; }
+.s34__pulled { margin: 0; font-size: 12px; line-height: 1.6; color: var(--lui-sub); word-break: keep-all; }

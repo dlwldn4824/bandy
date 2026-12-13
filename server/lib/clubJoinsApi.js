@@ -26,6 +26,7 @@ import {
   FOLDERS,
   MAX_BYTES,
 } from './posterUpload.js'
+import { readChannel, readAvatar } from './youtubeChannel.js'
 import { getClientIp, checkRateLimit, recordRateLimitFailure } from './rateLimit.js'
 import { baseDomain, checkSchoolMail, isSchoolDomain } from './schoolDomains.js'
 import {
@@ -1689,10 +1690,46 @@ async function handleProfileSave(db, body, uid) {
       : {}),
     updatedAt: new Date(),
   }
+  /*
+    유튜브만 적어도 페이지가 차게 — 새 유튜브 주소를 저장하거나 「가져오기」
+    를 누르면 채널에서 최근 영상 · 소개 · 프로필 사진을 가져와 **빈 칸만**
+    채웁니다. 운영진이 적은 것은 덮지 않습니다. 못 읽으면 저장은 그대로.
+  */
+  const filled = []
+  const youtubeNow = patch.youtube !== undefined ? patch.youtube : before.youtube || ''
+  if (youtubeNow && (body.autofill === true || (patch.youtube && patch.youtube !== before.youtube))) {
+    const ch = await readChannel(youtubeNow).catch(() => null)
+    if (ch) {
+      const videosNow = patch.videos !== undefined ? patch.videos : before.videos || []
+      if (videosNow.length === 0 && ch.videos.length > 0) {
+        patch.videos = normalizeVideos(ch.videos)
+        filled.push(`영상 ${patch.videos.length}개`)
+      }
+      const introNow = patch.intro !== undefined ? patch.intro : before.intro || ''
+      if (!introNow && ch.about) {
+        patch.intro = normalizeText(ch.about, 1000)
+        filled.push('소개')
+      }
+      const logoNow = patch.logoUrl !== undefined ? patch.logoUrl : before.logoUrl || ''
+      if (!logoNow && ch.avatar) {
+        try {
+          const bytes = await readAvatar(ch.avatar)
+          const kind = bytes ? sniff(bytes) : null
+          if (bytes && kind) {
+            patch.logoUrl = await putPoster(clubId, bytes, kind, FOLDERS.club)
+            filled.push('로고')
+          }
+        } catch (error) {
+          console.warn('[profile-save] 유튜브 프로필 사진을 못 옮겼습니다', error?.message || error)
+        }
+      }
+    }
+  }
+
   await ref.update(patch)
 
   const after = await ref.get()
-  return { status: 200, json: { ok: true, club: serializeClub(clubId, after.data()) } }
+  return { status: 200, json: { ok: true, club: serializeClub(clubId, after.data()), filled } }
 }
 
 /**

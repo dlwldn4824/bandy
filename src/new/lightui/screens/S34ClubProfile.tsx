@@ -109,6 +109,8 @@ const S34ClubProfile = () => {
   const [tries, setTries] = useState(0)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  // 유튜브에서 가져온 것 — 보여 주고 머뭅니다. 바로 나가면 무엇이 들어갔는지 모릅니다
+  const [pulled, setPulled] = useState('')
   /**
    * 마지막으로 서버와 맞춘 값. 지금 적힌 것이 이것과 같으면 저장할 것이
    * 없으니 버튼을 닫아 둡니다 — 저장하고 나서도 버튼이 그대로 눌리면
@@ -211,12 +213,14 @@ const S34ClubProfile = () => {
   /** 고친 것이 있는가 */
   const dirty = loaded && now !== saved
 
-  const save = async () => {
-    if (busy || !dirty) return
+  const save = async (autofill = false) => {
+    if (busy || (!dirty && !autofill)) return
     setErr('')
+    setPulled('')
     setBusy(true)
     try {
-      await callJoins('profile-save', {
+      const res = await callJoins<{ club: Club; filled?: string[] }>('profile-save', {
+        ...(autofill ? { autofill: true } : {}),
         clubId,
         logoUrl: logo,
         coverUrl: cover,
@@ -229,6 +233,26 @@ const S34ClubProfile = () => {
         ...(kind ? { category: kind } : {}),
         memberCount: size ? Number(size) : null,
       })
+      const filled = res.filled ?? []
+      if (filled.length > 0) {
+        const c = res.club
+        const nextLogo = c.logoUrl ?? logo
+        const nextIntro = c.intro ?? intro
+        const nextVideos = Array.isArray(c.videos) ? c.videos : videos
+        setLogo(nextLogo)
+        setIntro(nextIntro)
+        setVideos(nextVideos)
+        setSaved(shapeOf({ logo: nextLogo, cover, tagline, intro: nextIntro, instagram, youtube, videos: nextVideos, year, unknownYear, kind, size }))
+        setPulled(`유튜브에서 가져와 저장했습니다: ${filled.join(' · ')}. 고칠 곳이 있으면 고친 뒤 다시 저장해 주세요.`)
+        setBusy(false)
+        return
+      }
+      if (autofill) {
+        setSaved(now)
+        setPulled('가져올 것이 없었습니다. 채널 주소가 맞는지, 이미 칸이 채워져 있지 않은지 확인해 주세요.')
+        setBusy(false)
+        return
+      }
       // 보낸 값이 이제 서버의 값입니다
       setSaved(now)
       // 공연을 고쳤을 때처럼, 저장하면 고친 것이 보이는 자리로 나갑니다
@@ -359,6 +383,13 @@ const S34ClubProfile = () => {
               autoCorrect="off"
             />
           </label>
+          {/* 채널만 적으면 최근 영상 · 소개 · 프로필 사진으로 빈 칸을 채웁니다 */}
+          {youtube.trim() && (
+            <button type="button" className="s34__pull" disabled={busy} onClick={() => void save(true)}>
+              {busy ? '가져오는 중…' : '유튜브에서 영상 · 소개 · 로고 가져오기'}
+            </button>
+          )}
+          {pulled && <p className="s34__pulled">{pulled}</p>}
 
           {/* 대표 영상. 유튜브를 끼워 넣지 않고 썸네일만 겁니다 — 끼워 넣으면
               동아리 페이지를 연 사람이 전부 유튜브에 기록됩니다. 맨 앞 영상은
@@ -511,7 +542,7 @@ const S34ClubProfile = () => {
           </p>
         )}
         {/* 고친 것이 있을 때만 열립니다. 저장하면 다음에 고칠 때까지 닫힙니다 */}
-        <Button block disabled={!dirty || busy} onClick={save}>
+        <Button block disabled={!dirty || busy} onClick={() => void save()}>
           {busy ? '저장하는 중…' : '저장'}
         </Button>
         <button type="button" className="s34__cancel" onClick={() => navigate(P.console)}>
