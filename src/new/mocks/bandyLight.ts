@@ -145,11 +145,9 @@ export const booking = {
   buyerRequired: '이름과 연락처를 적어 주세요. 입금 확인에 꼭 필요해요.',
   buyer: {
     nameLabel: '이름',
-    namePlaceholder: '이지우',
+    namePlaceholder: '실명',
     phoneLabel: '연락처',
     phonePlaceholder: '010-0000-0000',
-    depositorLabel: '입금자명 (다를 경우)',
-    depositorPlaceholder: '비워 두시면 이름과 같게 처리됩니다',
   },
 }
 

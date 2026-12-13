@@ -80,7 +80,6 @@ const D2Book = () => {
   const saved = getSession()
   const [name, setName] = useState(saved?.nickname ?? '')
   const [phone, setPhone] = useState(formatPhone(saved?.phone ?? ''))
-  const [depositor, setDepositor] = useState('')
   const [tried, setTried] = useState(false)
   /**
    * 보내는 중에는 버튼을 잠급니다. 돈이 걸린 자리라 두 번 눌러
@@ -230,21 +229,15 @@ const D2Book = () => {
                 autoComplete="tel"
               />
             </label>
-            {!free && (
-              <label className="lui-field">
-                <span className="lui-field__label">{booking.buyer.depositorLabel}</span>
-                <input
-                  className="lui-input"
-                  value={depositor}
-                  onChange={(e) => setDepositor(e.target.value)}
-                  placeholder={booking.buyer.depositorPlaceholder}
-                  autoComplete="off"
-                />
-              </label>
-            )}
+            {/*
+              「입금자명 (다를 경우)」 칸이 있었는데 적은 값이 서버로 가지 않았습니다.
+              운영진 명단과 자동 확인은 위 이름으로 돈을 찾습니다 — 다른 이름으로
+              보내도 된다고 말해 두면 그 입금은 아무도 못 찾습니다. 칸을 뺐습니다.
+            */}
+            {!free && <p className="d2__hint">입금하실 때 위 이름 그대로 보내 주세요.</p>}
             {tried && !ready && (
               <p className="d2__bad" role="alert">
-                {booking.buyerRequired}
+                {free ? '이름과 연락처를 적어 주세요. 입장 확인에 쓰입니다.' : booking.buyerRequired}
               </p>
             )}
           </div>

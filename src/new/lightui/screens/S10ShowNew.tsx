@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
-import Steps from '../components/Steps.tsx'
 import ListRow from '../components/ListRow.tsx'
 import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
@@ -51,6 +50,10 @@ const S10ShowNew = () => {
   const [place, setPlace] = useState('')
   /** 지난 공연에만 받습니다 — 앞으로 올 공연은 자리가 잡힌 뒤에 적습니다 */
   const [address, setAddress] = useState('')
+  // 비우면 무료 선착순 · 좌석 제한 없음 — 만든 뒤 「공연 정보 수정」에서도 고칠 수 있습니다
+  const [price, setPrice] = useState('')
+  const [capacity, setCapacity] = useState('')
+  const numberOf = (v: string) => Number(v.replace(/[^0-9]/g, '')) || 0
   const [setlist, setSetlist] = useState('')
   /** 올라간 포스터의 진짜 주소. 미리 보기(blob:)는 이 기기에서만 열립니다 */
   const [poster, setPoster] = useState('')
@@ -102,10 +105,9 @@ const S10ShowNew = () => {
               예매는 열리지 않고, 동아리 페이지의 「지난 공연」 에 남습니다. 앞으로 올 공연을
               올리려면 일시를 오늘 이후로 골라 주세요.
             </p>
-          ) : (
-            /* 이 화면의 단계는 정보 · 티켓 · 확인 입니다 */
-            <Steps current={1} labels={['정보', '티켓', '확인']} />
-          )}
+          ) : null}
+          {/* 「정보 · 티켓 · 확인」 세 단계를 그려 두었는데 다음 단계가 없었습니다 —
+              누르면 곧바로 만들어지고 공연 상태로 갑니다. 단계 표시를 뺐습니다 */}
 
           {showAll && (
             <>
@@ -153,11 +155,11 @@ const S10ShowNew = () => {
             <>
               <p className="s10__hint">
                 공연명과 일시만 입력하시면 만들어집니다. 포스터 · 공연장 · 가격 · 셋리스트는 만든 뒤
-                「공연 정보 수정」에서 입력할 수 있고, 빠진 것은 「공연 상태」에 표시됩니다.
+                「공연 정보 수정」에서 입력할 수 있고, 빠진 것은 「공연 상태」에 표시됩니다. 가격을 비워 두면 무료로 열립니다.
               </p>
               <div className="s10__gap-14" />
               <button type="button" className="s10-more" onClick={() => setMore(true)}>
-                더 적기 (선택) — 포스터 · 공연장 · 셋리스트 · 굿즈
+                더 적기 (선택) — 포스터 · 공연장 · 가격 · 셋리스트 · 굿즈
               </button>
             </>
           )}
@@ -214,6 +216,32 @@ const S10ShowNew = () => {
                 />
                 <p className="s10__hint">
                   정해지지 않았으면 비워 두고 예매 전에 입력해 주세요. 도로명 주소를 넣으면 지도에 표시됩니다.
+                </p>
+
+                <div className="s10__gap-14" />
+                <span className="s10__label">티켓 가격</span>
+                <input
+                  className="lui-input"
+                  type="text"
+                  inputMode="numeric"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value.replace(/[^0-9,]/g, ''))}
+                  placeholder="비워 두면 무료"
+                  maxLength={9}
+                />
+                <div className="s10__gap-14" />
+                <span className="s10__label">좌석</span>
+                <input
+                  className="lui-input"
+                  type="text"
+                  inputMode="numeric"
+                  value={capacity}
+                  onChange={(e) => setCapacity(e.target.value.replace(/[^0-9,]/g, ''))}
+                  placeholder="비워 두면 제한 없음"
+                  maxLength={7}
+                />
+                <p className="s10__hint">
+                  무료 공연은 입금 확인 없이 예매하는 순간 확정되고, 좌석 수가 차면 마감됩니다(선착순).
                 </p>
             </>
           )}
@@ -294,6 +322,7 @@ const S10ShowNew = () => {
               venueAddress: address.trim() || undefined,
               coHosts,
               setlist: setlist.trim(),
+              ...(past ? {} : { price: numberOf(price), capacity: numberOf(capacity) }),
               shop: past ? undefined : shop.filter((item) => item.name.trim() !== ''),
               // 올린 순간 이미 끝난 공연입니다. 초안으로 두면 우리만
               // 보여서 동아리 페이지의 「지난 공연」 에 안 뜹니다.

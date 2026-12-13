@@ -200,6 +200,9 @@ export async function createShow(draft: {
   venueAddress?: string
   description?: string
   setlist?: string
+  /** 한 장 값 · 좌석 수. 비우면 무료 · 제한 없음 (서버 기본값) */
+  price?: number
+  capacity?: number
   /** 함께 여는 동아리 (연합 공연). 없으면 보내지 않습니다 */
   coHosts?: { clubId: string; clubName: string }[]
   /** 굿즈 · 음료. 적은 것이 없으면 보내지 않습니다 */
@@ -225,6 +228,8 @@ export async function createShow(draft: {
     venueAddress: draft.venueAddress ?? '',
     description: draft.description ?? '',
     ...(draft.setlist ? { setlist: draft.setlist } : {}),
+    ...(draft.price ? { price: draft.price } : {}),
+    ...(draft.capacity ? { capacity: draft.capacity } : {}),
     ...(draft.coHosts?.length ? { coHosts: draft.coHosts } : {}),
     ...(draft.shop?.length ? { shop: draft.shop } : {}),
     poster: draft.poster ?? '',
