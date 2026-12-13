@@ -549,6 +549,8 @@ export type ClubDetail = Omit<typeof clubDetail, 'upcoming' | 'instagram' | 'pas
   tagline?: string
   /** 그 학교 메일로 인증한 동아리 — 학교 이름 옆에 딱지를 답니다 */
   verified?: boolean
+  /** 학교를 적었지만 아직 인증 전인 동아리 — 빈 딱지를 답니다 */
+  schoolUnverified?: string
   /**
    * 다가오는 공연 **전부**. 서버에서 받을 때만 찹니다.
    *

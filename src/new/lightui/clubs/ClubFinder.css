@@ -24,7 +24,7 @@
   background: var(--lui-ink); color: #fff; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
 }
 .cf-row__join:disabled { opacity: .5; }
-.cf-row__in { flex: none; font-size: 12px; color: var(--lui-sub-2); }
+.cf-row__in { flex: none; font-size: 11px; }
 .cf__none { padding: 10px 14px; font-size: 13px; color: var(--lui-sub); }
 .cf-act {
   display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 0; border-top: 1px solid var(--lui-line);

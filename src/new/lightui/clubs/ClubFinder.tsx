@@ -17,7 +17,7 @@ import './ClubFinder.css'
  * 이제 동아리 탭에서 이름을 적으면 그 자리에 동아리가 뜨고, 줄마다
  * 「가입 신청」 이 붙고, 없으면 만들기가 뜹니다.
  */
-export default function ClubFinder({ myIds }: { myIds: Set<string> }) {
+export default function ClubFinder({ myRoles }: { myRoles: Map<string, 'manager' | 'member'> }) {
   const navigate = useNavigate()
   const [q, setQ] = useState('')
   const typed = q.trim()
@@ -70,7 +70,7 @@ export default function ClubFinder({ myIds }: { myIds: Set<string> }) {
       {typed && (
         <div className="lui-card cf__list">
           {found.map((c) => {
-            const mine = myIds.has(c.id)
+            const mine = myRoles.get(c.id)
             return (
               <div key={c.id} className="cf-row">
                 <button type="button" className="cf-row__main" onClick={() => navigate(P.club(c.id))}>
@@ -83,7 +83,8 @@ export default function ClubFinder({ myIds }: { myIds: Set<string> }) {
                   </span>
                 </button>
                 {mine ? (
-                  <span className="cf-row__in">들어 있음</span>
+                  // 「들어 있음」 이라고만 적었습니다 — 운영진인지 부원인지 이 줄에서 보이게
+                  <span className="lui-pill lui-pill--ink cf-row__in">{mine === 'manager' ? '운영진' : '부원'}</span>
                 ) : (
                   <button
                     type="button"

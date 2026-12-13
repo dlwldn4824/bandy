@@ -3,6 +3,7 @@ import { verifyAdminToken, getBearerToken } from './adminToken.js'
 import { verifySessionToken } from './sessionToken.js'
 import { checkRateLimit, recordRateLimitFailure, getClientIp } from './rateLimit.js'
 import { normalizeText, normalizeCount, randomId, toMillis } from './bandyCore.js'
+import { contactInbox, mailConfigured, sendMail } from './mailer.js'
 
 /**
  * 신고.
@@ -29,10 +30,14 @@ const KINDS = ['message', 'guestbook', 'profile', 'club']
 /** 운영자가 보고 옮기는 칸 */
 const STATES = ['new', 'reviewing', 'done', 'dismissed']
 
-const USER_ACTIONS = new Set(['report'])
+const USER_ACTIONS = new Set(['report', 'contact'])
 const ADMIN_ACTIONS = new Set(['admin-reports', 'admin-set-state'])
 
 const REPORT_SCOPE = 'safety-report'
+const CONTACTS_COLLECTION = 'contacts'
+const CONTACT_SCOPE = 'contact-form'
+const CONTACT_KINDS = new Set(['bug', 'question', 'other'])
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function normalizeKind(value) {
   const v = normalizeText(value, 20)
@@ -129,6 +134,76 @@ async function handleReport(db, body, uid, req) {
   return { status: 200, json: { ok: true, report: serializeReport(id, saved.data()) } }
 }
 
+/**
+ * 마이 → 「오류 · 문의하기」.
+ *
+ * 받는 곳은 밴디 메일입니다(`CONTACT_EMAIL`, 없으면 보내는 데 쓰는
+ * `GMAIL_USER`). 운영자 전화번호를 화면에 적지 않으려고 만든 길입니다.
+ * 메일이 막혀도 문의가 사라지지 않게 먼저 `contacts` 에 남깁니다.
+ * 로그인 오류로 못 들어오는 사람도 보낼 수 있어야 해서 로그인은 묻지
+ * 않습니다. 대신 답장 받을 메일을 받고, 한 곳에서 시간당 다섯 번까지.
+ */
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch])
+}
+
+async function handleContact(db, body, uid, req) {
+  const message = normalizeText(body.message, 2000)
+  const replyTo = normalizeText(body.replyTo, 120)
+  const kind = CONTACT_KINDS.has(body.kind) ? body.kind : 'other'
+  const page = normalizeText(body.page, 200)
+  if (message.length < 5) return { status: 400, json: { ok: false, error: 'message_too_short' } }
+  if (replyTo && !EMAIL_RE.test(replyTo)) return { status: 400, json: { ok: false, error: 'invalid_email' } }
+  if (!uid && !replyTo) return { status: 400, json: { ok: false, error: 'reply_email_required' } }
+
+  const clientIp = getClientIp(req)
+  const limit = await checkRateLimit(CONTACT_SCOPE, clientIp, { maxFailures: 5, windowMs: 60 * 60 * 1000 })
+  if (!limit.allowed) {
+    return { status: 429, json: { ok: false, error: 'rate_limited', retryAfterMs: limit.retryAfterMs } }
+  }
+  await recordRateLimitFailure(CONTACT_SCOPE, clientIp, { windowMs: 60 * 60 * 1000 })
+
+  const id = randomId('contact')
+  await db.collection(CONTACTS_COLLECTION).doc(id).set({
+    kind,
+    message,
+    replyTo,
+    page,
+    byUserId: uid || '',
+    state: 'new',
+    createdAt: new Date(),
+  })
+
+  const to = contactInbox()
+  let mailed = false
+  if (to && mailConfigured()) {
+    const label = kind === 'bug' ? '오류' : kind === 'question' ? '문의' : '기타'
+    const lines = [
+      `종류: ${label}`,
+      `답장 받을 메일: ${replyTo || '(로그인한 사용자 — 메일 없음)'}`,
+      `사용자 id: ${uid || '(로그인 안 함)'}`,
+      `보낸 화면: ${page || '-'}`,
+      '',
+      message,
+    ]
+    try {
+      await sendMail({
+        to,
+        subject: `[밴디 ${label}] ${message.slice(0, 40)}`,
+        text: lines.join('\n'),
+        html: `<pre style="font:14px/1.6 sans-serif;white-space:pre-wrap">${escapeHtml(lines.join('\n'))}</pre>`,
+        ...(replyTo ? { replyTo } : {}),
+      })
+      mailed = true
+    } catch (error) {
+      // 메일이 막혀도 문의는 남아 있습니다 — 보낸 사람에게는 받았다고 말합니다
+      console.warn('[contact] 메일을 못 보냈습니다', error?.message || error)
+    }
+  }
+  await db.collection(CONTACTS_COLLECTION).doc(id).set({ mailed }, { merge: true })
+  return { status: 200, json: { ok: true } }
+}
+
 /** 운영자가 봅니다 — 안 본 것부터 */
 async function handleAdminReports(db, body) {
   const snap = await db.collection(REPORTS_COLLECTION).get()
@@ -197,6 +272,9 @@ export async function handleSafetyRequest(req, res) {
     switch (action) {
       case 'report':
         result = await handleReport(db, body, uid, req)
+        break
+      case 'contact':
+        result = await handleContact(db, body, uid, req)
         break
       case 'admin-reports':
         result = await handleAdminReports(db, body)

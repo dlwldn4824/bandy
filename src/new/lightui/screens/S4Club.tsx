@@ -402,7 +402,22 @@ const S4Club = () => {
             {/* 학교 이름은 등록할 때 적은 글자일 뿐입니다. 그 학교 메일로
                 확인된 동아리에만 딱지를 답니다 */}
             {c.verified && <span className="s4__verified">학교 인증</span>}
+            {/* 학교를 적었지만 인증 전 — 빈 딱지로 구별합니다 */}
+            {c.schoolUnverified && <span className="s4__verified s4__verified--off">학교 인증 전</span>}
           </p>
+          {/* 인증은 운영진만 할 수 있어서, 이 줄도 운영진에게만 보입니다 */}
+          {myClub && c.schoolUnverified && (
+            <button type="button" className="lui-card s4-verify" onClick={() => enterOps(P.schoolVerify)}>
+              <span className="s4-verify__main">
+                <b>학교 메일로 인증하기</b>
+                <span>
+                  {c.schoolUnverified} 메일로 인증하면 이름 옆에 「학교 인증」 딱지가 붙습니다. 부원과
+                  다른 동아리가 진짜 {c.schoolUnverified} 동아리인지 알아보고 찾기 쉬워집니다.
+                </span>
+              </span>
+              <Icon name="chevron-right" size={16} className="s4-door__chev" />
+            </button>
+          )}
           {/* 한 줄 소개 — 이 동아리가 뭘 하는 곳인지 이름 바로 아래에서 읽힙니다 */}
           {c.tagline && <p className="s4__tagline">{c.tagline}</p>}
           {/* 적어 둔 링크만 그립니다. 서버가 주소를 통째로 두므로 그대로

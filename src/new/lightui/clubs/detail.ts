@@ -100,6 +100,7 @@ function toDetail(c: ServerClub, connected: (ServerClub & SharedHistory)[] = [])
     initial: c.emblem || c.name.slice(0, 1),
     name: c.name,
     verified: c.verified === true && !!c.university,
+    ...(c.university && c.verified !== true ? { schoolUnverified: c.university } : {}),
     sub,
     instagram: c.instagram || '',
     youtube: c.youtube || '',

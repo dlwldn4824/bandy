@@ -2911,5 +2911,40 @@ console.log('\n── 메일은 발송 서비스로, 안 되면 Gmail 로 ──
   setEnv(saved)
 }
 
+console.log('\n── 오류 · 문의하기 — 밴디 메일로 ──')
+{
+  const says = (ok, good, bad) => { if (!ok) fails++; console.log(`${ok ? '✓' : '✗'} ${ok ? good : bad}`) }
+  const mailer = await import(`${BASE}mailer.js`)
+  const KEYS = ['RESEND_API_KEY', 'MAIL_FROM', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'CONTACT_EMAIL']
+  const saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]))
+  KEYS.forEach((k) => delete process.env[k])
+  process.env.GMAIL_USER = 'bandy-box@example.com'
+  process.env.GMAIL_APP_PASSWORD = 'x'
+  const sent = []
+  mailer.setMailSenders({ gmail: async (m) => { sent.push(m) } })
+
+  const r = await callSf(null, 'contact', { kind: 'bug', message: '예매 버튼이 안 눌립니다', replyTo: 'fan@example.com', page: '/ui/show/x' })
+  says(r.status === 200 && sent.length === 1 && sent[0].to === 'bandy-box@example.com' && sent[0].replyTo === 'fan@example.com',
+    '로그인 없이도 보내지고, 밴디 메일로 가며 답장은 보낸 사람에게',
+    `엉뚱하게 갔습니다: ${r.status} ${JSON.stringify(sent.map((m) => [m.to, m.replyTo]))}`)
+  const rows = (await stubDb().collection('contacts').get()).docs.map((d) => d.data())
+  says(rows.some((x) => x.message === '예매 버튼이 안 눌립니다' && x.mailed === true), '메일이 막혀도 남도록 문의를 먼저 적어 둠', '문의가 안 남았습니다')
+
+  const noMail = await callSf(null, 'contact', { kind: 'question', message: '로그인 없이 답장 메일도 없음' })
+  says(noMail.status === 400 && noMail.data?.error === 'reply_email_required', '로그인 안 한 사람은 답장 메일을 적어야 함', `받아 버렸습니다: ${noMail.status}`)
+  const short = await callSf(issueSessionToken('kakao_contact_me'), 'contact', { kind: 'bug', message: '짧' })
+  says(short.status === 400, '너무 짧은 글은 안 받음', `받아 버렸습니다: ${short.status}`)
+  const html = sent[0]?.html || ''
+  says(!/<script/i.test(html), '보낸 글이 메일 안에서 HTML 로 풀리지 않음', '글이 그대로 HTML 로 들어갑니다')
+
+  process.env.CONTACT_EMAIL = 'help@example.com'
+  sent.length = 0
+  await callSf(issueSessionToken('kakao_contact_me'), 'contact', { kind: 'other', message: '받는 곳을 따로 정했을 때 <script>' })
+  says(sent[0]?.to === 'help@example.com' && !/<script/.test(sent[0]?.html || ''), 'CONTACT_EMAIL 이 있으면 그쪽으로, 글은 이스케이프', `받는 곳: ${sent[0]?.to}`)
+
+  mailer.setMailSenders(null)
+  KEYS.forEach((k) => { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k] })
+}
+
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)

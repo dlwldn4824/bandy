@@ -12,6 +12,7 @@ import Icon from '../components/Icon.tsx'
 import Sheet from '../components/Sheet.tsx'
 import DirectionsSheet from '../components/DirectionsSheet.tsx'
 import { P } from '../paths.ts'
+import { DEMO } from '../demo.ts'
 import { ticketFor, ticketMissing, showLiveFor } from '../../mocks/bandyLight.ts'
 import { QR_LOCKED, useTicketState } from '../pay/ticketState.ts'
 import PayHere from '../pay/PayHere.tsx'
@@ -372,8 +373,9 @@ const D4Ticket = () => {
           {/* MOCK: 입구 단말이 QR 을 읽으면 서버가 알려 줄 자리입니다.
               붙기 전까지는 이 버튼으로 입장 완료(P3) 를 볼 수 있게 둡니다.
               입장할 수 없는 티켓에는 두지 않습니다 — 막아 둔 걸 옆에서 열어
-              주면 막은 적이 없는 것입니다. */}
-          {canEnter && (
+              주면 막은 적이 없는 것입니다. 진짜 티켓에도 떠 있어서, 관객이 눌러
+              입장 완료 화면을 입구에 내밀 수 있었습니다 — 데모에서만 둡니다. */}
+          {DEMO && canEnter && (
           <button
             type="button"
             className="d4__demo"

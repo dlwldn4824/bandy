@@ -12,6 +12,7 @@ import { useFollows } from '../clubs/follows.ts'
 import { clubPlace, findClubs } from '../../mocks/auth.ts'
 import { useGoBack } from '../useGoBack.ts'
 import Face from '../components/Face.tsx'
+import { useMembership } from '../auth/membership.ts'
 import { shortDate, upcoming, usePublicShows } from '../shows/publicShows.ts'
 import './S3Search.css'
 
@@ -78,6 +79,9 @@ const S3Search = () => {
   // 팔로우는 서버에 남습니다. 전에는 화면 안에만 있어서 나갔다 오면
   // 눌린 적이 없는 것처럼 보였습니다.
   const { isFollowing, toggle, busy, signedIn } = useFollows()
+  // 내가 든 동아리는 팔로우 단추 대신 운영진 · 부원 딱지를 답니다
+  const { memberships } = useMembership()
+  const roleOf = (id: string) => memberships.find((m) => m.clubId === id)?.role
 
   return (
     <Phone>
@@ -169,6 +173,11 @@ const S3Search = () => {
                 title={club.name}
                 sub={club.sub}
                 slot={
+                  roleOf(club.id) ? (
+                    <span className="lui-pill lui-pill--lg lui-pill--ink">
+                      {roleOf(club.id) === 'manager' ? '운영진' : '부원'}
+                    </span>
+                  ) : (
                   <button
                     type="button"
                     className={`lui-pill lui-pill--lg${
@@ -188,6 +197,7 @@ const S3Search = () => {
                   >
                     {isFollowing(club.id) ? '팔로잉' : '팔로우'}
                   </button>
+                  )
                 }
                 slotInteractive
                 onClick={() => navigate(P.club(club.id))}

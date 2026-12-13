@@ -265,7 +265,7 @@ const L2Clubs = () => {
           </div>
           <div className="l2__gap-12" />
           {/* 찾기 · 가입 신청 · 만들기가 이 칸 하나에서 됩니다 */}
-          <ClubFinder myIds={myIds} />
+          <ClubFinder myRoles={new Map(myClubs.map((m) => [m.clubId, m.role === 'manager' ? 'manager' : 'member']))} />
 
           {/* 내 학교에 아직 아무도 없을 때 — 비어 있다고 적는 대신 권유합니다.
               「첫 번째」 만 내밀면 떠안는 일처럼 들려서, 등록이 뭘 해 주는지

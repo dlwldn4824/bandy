@@ -181,6 +181,11 @@ export function callRecruits<T extends ApiShape>(
   return post<T>('/api/club-recruits', action, body)
 }
 
+/** 오류 · 문의 — 로그인을 못 하는 사람도 보낼 수 있게 쪽지를 묻지 않습니다 */
+export function sendContact(body: { kind: string; message: string; replyTo?: string; page?: string }) {
+  return post<{ ok?: boolean; error?: string }>('/api/safety', 'contact', body)
+}
+
 /** 신고. 남기는 것은 로그인한 사람만, 보는 것은 운영자 쪽지로 */
 export function callSafety<T extends ApiShape>(
   action: string,

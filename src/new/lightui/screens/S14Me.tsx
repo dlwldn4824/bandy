@@ -4,6 +4,7 @@ import Phone from '../components/Phone.tsx'
 import TabBar from '../components/TabBar.tsx'
 import SectionHeader from '../components/SectionHeader.tsx'
 import ListRow from '../components/ListRow.tsx'
+import ContactSheet from '../safety/ContactSheet.tsx'
 import Face from '../components/Face.tsx'
 import Icon from '../components/Icon.tsx'
 import MoreMenu from '../components/MoreMenu.tsx'
@@ -102,6 +103,7 @@ const S14Me = () => {
   const { membership, memberships, inClub, setMembership, switchMembership } = useMembership()
   const myClubs = memberships
   const [leaveOpen, setLeaveOpen] = useState(false)
+  const [contactOpen, setContactOpen] = useState(false)
   // 마지막 운영진이 그냥 나가면 공연도 못 올리고 정산도 못 받는 동아리가 남습니다
   const { members, alone, handOverAndLeave } = useMembers()
   const [heir, setHeir] = useState<string | null>(null)
@@ -475,6 +477,8 @@ const S14Me = () => {
               value={blockedCount > 0 ? `${blockedCount}명` : '없음'}
               onClick={() => navigate(P.blocked)}
             />
+            {/* 운영자 전화번호를 적는 대신 — 밴디 메일로 갑니다 */}
+            <MenuRow title="오류 · 문의하기" onClick={() => setContactOpen(true)} />
           </div>
 
           <div className="s14__gap-26" />
@@ -510,6 +514,7 @@ const S14Me = () => {
           <p className="s14__version">{me.version}</p>
         </div>
       </div>
+      <ContactSheet open={contactOpen} onClose={() => setContactOpen(false)} />
       <Sheet
         open={leaveOpen}
         title={

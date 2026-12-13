@@ -22,17 +22,20 @@ const env = () => process.env
 const resendReady = () => Boolean(env().RESEND_API_KEY && env().MAIL_FROM)
 const gmailReady = () => Boolean(env().GMAIL_USER && env().GMAIL_APP_PASSWORD)
 
+/** 문의가 도착할 밴디 메일 — 따로 정했으면 그쪽, 아니면 보내는 데 쓰는 Gmail */
+export const contactInbox = () => (env().CONTACT_EMAIL || env().GMAIL_USER || '').trim()
+
 /** 보낼 길이 하나라도 있는가 */
 export const mailConfigured = () => resendReady() || gmailReady()
 
-async function viaResend({ to, subject, html, text }) {
+async function viaResend({ to, subject, html, text, replyTo }) {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), 8000)
   try {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${env().RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: env().MAIL_FROM, to: [to], subject, html, text }),
+      body: JSON.stringify({ from: env().MAIL_FROM, to: [to], subject, html, text, ...(replyTo ? { reply_to: replyTo } : {}) }),
       signal: ctrl.signal,
     })
     if (!res.ok) {
@@ -47,7 +50,7 @@ async function viaResend({ to, subject, html, text }) {
 }
 
 let gmail = null
-async function viaGmail({ to, subject, html, text }) {
+async function viaGmail({ to, subject, html, text, replyTo }) {
   // 연결을 한 번만 만듭니다 — 보낼 때마다 새로 맺으면 몰릴 때 느려집니다
   if (!gmail) {
     gmail = nodemailer.createTransport({
@@ -55,7 +58,7 @@ async function viaGmail({ to, subject, html, text }) {
       auth: { user: env().GMAIL_USER, pass: env().GMAIL_APP_PASSWORD },
     })
   }
-  await gmail.sendMail({ from: `BANDY 밴디 <${env().GMAIL_USER}>`, to, subject, html, text })
+  await gmail.sendMail({ from: `BANDY 밴디 <${env().GMAIL_USER}>`, to, subject, html, text, ...(replyTo ? { replyTo } : {}) })
 }
 
 let senders = { resend: viaResend, gmail: viaGmail }
