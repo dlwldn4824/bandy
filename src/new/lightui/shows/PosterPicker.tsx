@@ -30,6 +30,7 @@ const PosterPicker = ({
   const [preview, setPreview] = useState('')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState('')
+  const [over, setOver] = useState(false)
   const shown = preview || poster
 
   const mark = (next: boolean) => {
@@ -37,8 +38,46 @@ const PosterPicker = ({
     onBusy?.(next)
   }
 
+  /** 눌러서 고른 것과 끌어다 놓은 것이 같은 길로 올라갑니다 */
+  const take = (file: File | undefined) => {
+    if (!file || busy) return
+    if (!file.type.startsWith('image/')) {
+      setFailed('그림 파일만 올릴 수 있습니다.')
+      return
+    }
+    setPreview(URL.createObjectURL(file))
+    setFailed('')
+    mark(true)
+    void uploadPoster(file)
+      .then((url) => {
+        setPreview('')
+        onChange(url)
+      })
+      .catch((err) => {
+        // 미리 보기도 지웁니다. 남겨 두면 올라간 줄 알고 저장을
+        // 누르는데, 공연에는 안 붙습니다.
+        setPreview('')
+        setFailed(posterFailMessage(err))
+      })
+      .finally(() => mark(false))
+  }
+
   return (
-    <div className="pposter">
+    <div
+      className={`pposter${over ? ' pposter--over' : ''}`}
+      // 컴퓨터에서는 파일을 끌어다 놓는 쪽이 빠릅니다
+      onDragOver={(e) => {
+        if (busy || !e.dataTransfer.types.includes('Files')) return
+        e.preventDefault()
+        setOver(true)
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault()
+        setOver(false)
+        take(e.dataTransfer.files?.[0])
+      }}
+    >
       <input
         ref={fileRef}
         type="file"
@@ -49,22 +88,7 @@ const PosterPicker = ({
           // 같은 사진을 다시 고를 수 있어야 합니다 — 값을 비워 두지 않으면
           // 실패한 뒤 같은 파일을 골라도 onChange 가 안 옵니다
           e.target.value = ''
-          if (!file) return
-          setPreview(URL.createObjectURL(file))
-          setFailed('')
-          mark(true)
-          void uploadPoster(file)
-            .then((url) => {
-              setPreview('')
-              onChange(url)
-            })
-            .catch((err) => {
-              // 미리 보기도 지웁니다. 남겨 두면 올라간 줄 알고 저장을
-              // 누르는데, 공연에는 안 붙습니다.
-              setPreview('')
-              setFailed(posterFailMessage(err))
-            })
-            .finally(() => mark(false))
+          take(file)
         }}
       />
 

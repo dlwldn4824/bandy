@@ -15,6 +15,8 @@ import ShopEditor from '../shows/ShopEditor.tsx'
 import ListRow from '../components/ListRow.tsx'
 import Toggle from '../components/Toggle.tsx'
 import { extrasFailMessage, saveExtras, type Encore } from '../shows/extras.ts'
+import NaverFind from '../shows/NaverFind.tsx'
+import SetlistTable from '../shows/SetlistTable.tsx'
 import './S10bShowEdit.css'
 
 /**
@@ -180,6 +182,7 @@ const S10bShowEdit = () => {
             placeholder="예) 복합문화공간 몽향"
             maxLength={80}
           />
+          <NaverFind query={draft.venueName} />
 
           <div className="s10b__gap-14" />
           <span className="s10b__label">공연장 주소</span>
@@ -235,16 +238,8 @@ const S10bShowEdit = () => {
           {/* 소개와 한 칸이었습니다. 소개 글이 1번 곡으로 세어지고, 셋리스트를
               적으면 공연 화면의 소개가 곡 목록이 됐습니다 */}
           <span className="s10b__label">셋리스트</span>
-          <textarea
-            className="lui-input s10b__area"
-            value={draft.setlist}
-            onChange={(e) => set({ setlist: e.target.value.slice(0, 3000) })}
-            placeholder={'1부\n페퍼톤스 — 행운을 빌어요\n나상현씨밴드 — 찬란\n2부\n…'}
-          />
-          <p className="s10b__hint">
-            {draft.setlist.length} / 3000자 · 한 줄에 한 곡 · 「1부」 「2부」 「앵콜」 만 적은 줄은
-            구분 줄로 표시됩니다 · 예매한 사람의 티켓과 공연진에게 표시됩니다
-          </p>
+          <SetlistTable value={draft.setlist} onChange={(setlist) => set({ setlist })} />
+          <p className="s10b__hint">예매한 사람의 티켓과 공연진에게 표시됩니다</p>
 
           {/*
             만들 때 적을 수 있는 것은 여기서도 다 고칠 수 있어야 합니다. 굿즈 ·
@@ -311,6 +306,15 @@ const S10bShowEdit = () => {
             )}
           </div>
 
+          <div className="s10b__gap-26" />
+          {/* 「공연 삭제」 를 찾는 사람은 수정 화면부터 엽니다 — 묻는 자리는 공연 단계 화면 하나 */}
+          <button
+            type="button"
+            className="s10b__remove"
+            onClick={() => navigate(`${P.showStage(showId)}?ask=remove`)}
+          >
+            공연 삭제
+          </button>
           <div className="s10b__gap-26" />
         </div>
       </div>

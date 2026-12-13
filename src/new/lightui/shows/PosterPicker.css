@@ -16,3 +16,4 @@
   line-height: 1.5;
   word-break: keep-all;
 }
+.pposter--over .lui-upload { outline: 2px dashed var(--lui-ink); outline-offset: 3px; }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
 import TabBar from '../components/TabBar.tsx'
@@ -45,7 +45,11 @@ const S28ShowStage = () => {
   const { stage, locked, move } = useStage(show?.id ?? showId, show?.at)
   // 계좌를 등록하고 돌아오면 체크리스트가 그 자리에서 바뀌어야 합니다
   useBankAccount()
-  const [ask, setAsk] = useState<'open' | 'close' | 'back' | 'remove' | null>(null)
+  // 공연 정보 수정 맨 아래 「공연 삭제」 에서 오면 바로 묻습니다
+  const [params] = useSearchParams()
+  const [ask, setAsk] = useState<'open' | 'close' | 'back' | 'remove' | null>(
+    params.get('ask') === 'remove' ? 'remove' : null,
+  )
   const [share, setShare] = useState(false)
   const [removing, setRemoving] = useState(false)
   /** 못 지운 까닭 — 예매가 걸려 있으면 몇 건인지 그 자리에서 */
@@ -112,11 +116,11 @@ const S28ShowStage = () => {
       .catch((e) => {
         if (e instanceof ShowHasReservations) {
           setRemoveFail(
-            `예매가 ${e.count}건 있어서 지울 수 없어요. ` +
-              '공연이 취소됐으면 아래 「마감」 으로 내려 주세요. 예매는 더 안 들어오고 이미 산 표는 그대로 남아요.',
+            `예매가 ${e.count}건 있어 삭제할 수 없습니다. ` +
+              '공연이 취소됐다면 「마감」으로 바꿔 주세요. 이미 판매된 표는 유지됩니다.',
           )
         } else {
-          setRemoveFail('지우지 못했어요. 잠시 뒤 다시 눌러 주세요.')
+          setRemoveFail('삭제하지 못했습니다. 잠시 뒤 다시 눌러 주세요.')
         }
       })
       .finally(() => setRemoving(false))
@@ -350,8 +354,8 @@ const S28ShowStage = () => {
                   onClick={() => setAsk('remove')}
                 >
                   <span className="s28-edit__main">
-                    <span className="s28-edit__k">공연 내리기</span>
-                    <span className="s28-edit__how">포스터와 방명록도 같이 사라집니다</span>
+                    <span className="s28-edit__k">공연 삭제</span>
+                    <span className="s28-edit__how">포스터와 방명록도 함께 삭제됩니다</span>
                   </span>
                   <Icon name="chevron-right" size={16} className="s28-edit__chev" />
                 </button>
@@ -397,7 +401,7 @@ const S28ShowStage = () => {
             : ask === 'close'
               ? t.closeAsk
               : ask === 'remove'
-                ? '이 공연을 내릴까요?'
+                ? '이 공연을 삭제할까요?'
                 : t.backAsk
         }
         onClose={close}
@@ -408,7 +412,7 @@ const S28ShowStage = () => {
             : ask === 'close'
               ? t.closeBody
               : ask === 'remove'
-                ? '둘러보기에서 사라지고 포스터와 방명록도 같이 지워져요. 되돌릴 수 없어요. 예매가 한 건이라도 있으면 못 지워요.'
+                ? '포스터와 방명록도 함께 삭제되며 되돌릴 수 없습니다. 예매가 있는 공연은 삭제할 수 없습니다.'
                 : t.backBody}
         </p>
         {removeFail && <p className="s28__removefail">{removeFail}</p>}
@@ -442,11 +446,11 @@ const S28ShowStage = () => {
                   setAsk('close')
                 }}
               >
-                마감으로 내리기
+                마감으로 바꾸기
               </Button>
             ) : (
               <Button variant="danger" disabled={removing} onClick={remove}>
-                {removing ? '내리는 중…' : '내리기'}
+                {removing ? '삭제하는 중…' : '삭제'}
               </Button>
             ))}
         </div>

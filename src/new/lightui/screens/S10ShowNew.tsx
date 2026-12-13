@@ -15,6 +15,8 @@ import PosterPicker from '../shows/PosterPicker.tsx'
 import { createShow } from '../shows/myShows.ts'
 import CoHosts from '../shows/CoHosts.tsx'
 import type { CoHost } from '../shows/hostLine.ts'
+import NaverFind from '../shows/NaverFind.tsx'
+import SetlistTable from '../shows/SetlistTable.tsx'
 import './S10ShowNew.css'
 
 /**
@@ -144,6 +146,7 @@ const S10ShowNew = () => {
                 placeholder="예) 복합문화공간 몽향"
                 maxLength={80}
               />
+              <NaverFind query={place} />
               <div className="s10__gap-14" />
               <span className="s10__label">공연장 주소</span>
               <input
@@ -165,6 +168,7 @@ const S10ShowNew = () => {
                   placeholder="예) 몽향 · 노원구 공릉동"
                   maxLength={40}
                 />
+                <NaverFind query={place} />
                 {/* 주소가 있어야 지도에 찍힙니다. 이름만으로는 같은 이름의
                     다른 가게에 꽂힐 수 있어 찾지 않습니다 */}
                 <div className="s10__gap-14" />
@@ -191,17 +195,9 @@ const S10ShowNew = () => {
             정해지니, 지금 비워 두고 나중에 고쳐도 된다고 적어 둡니다.
           */}
           <div className="s10__gap-14" />
-          <span className="s10__label">{past ? '셋리스트' : '공연 소개 · 셋리스트'}</span>
-          <textarea
-            className="lui-input s10__area"
-            value={setlist}
-            onChange={(e) => setSetlist(e.target.value.slice(0, 2000))}
-            placeholder={'예)\n입장료 무료\n\n1. 페퍼톤스 — 행운을 빌어요\n2. 나상현씨밴드 — 찬란'}
-          />
-          <p className="s10__hint">
-            {setlist.length} / 2000자 · 한 줄에 한 곡
-            {past ? '' : ' · 곡이 정해지면 「공연 정보 수정」 에서 채울 수 있어요'}
-          </p>
+          <span className="s10__label">셋리스트{past ? '' : ' (선택)'}</span>
+          <SetlistTable value={setlist} onChange={setSetlist} max={2000} />
+          {!past && <p className="s10__hint">곡이 정해지면 「공연 정보 수정」에서 입력할 수 있습니다</p>}
 
           {!past && (
             <>

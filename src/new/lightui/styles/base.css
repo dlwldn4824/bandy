@@ -532,6 +532,31 @@ html.lui-page[data-lui-theme='dark'],
 .lui-input::placeholder { color: var(--lui-placeholder); }
 .lui-input:focus { border-color: var(--lui-field-line); }
 textarea.lui-input { height: auto; padding: 14px; line-height: 1.5; resize: none; }
+/*
+  날짜 · 시간 칸은 브라우저가 높이를 제멋대로 잡습니다. 비어 있을 때와 날짜를
+  고른 뒤의 높이가 달라 아래 칸이 들썩였고(iOS 는 빈 칸이 납작해집니다),
+  다른 글자 칸과도 높이가 안 맞았습니다. 높이와 줄을 못 박습니다.
+*/
+.lui-input[type='datetime-local'],
+.lui-input[type='date'],
+.lui-input[type='time'] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  height: 46px;
+  min-height: 46px;
+  line-height: 20px;
+  padding-top: 0;
+  padding-bottom: 0;
+  color: var(--lui-ink);
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.lui-input[type='datetime-local']::-webkit-date-and-time-value,
+.lui-input[type='date']::-webkit-date-and-time-value,
+.lui-input[type='time']::-webkit-date-and-time-value { text-align: left; min-height: 20px; }
+.lui-input[type='datetime-local']::-webkit-datetime-edit,
+.lui-input[type='date']::-webkit-datetime-edit { padding: 0; line-height: 20px; }
 
 /* ── 작은 유틸 ───────────────────────────────────────── */
 .lui-pad { padding-left: 20px; padding-right: 20px; }

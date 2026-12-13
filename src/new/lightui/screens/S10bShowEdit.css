@@ -48,3 +48,4 @@
 .s10b__encore-text b { font-size: 14px; color: var(--lui-ink); }
 .s10b__encore-text span { font-size: 12px; line-height: 1.5; color: var(--lui-sub); }
 .s10b__encore .lui-row { padding: 12px 0; border-top: 1px solid var(--lui-hairline); }
+.s10b__remove { display: block; margin: 0 auto; padding: 8px 12px; border: 0; background: none; font: inherit; font-size: 13px; color: var(--lui-sub); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

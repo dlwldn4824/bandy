@@ -939,7 +939,7 @@ export const chat = {
 
 /* ── S10 공연 만들기 ────────────────────────────────── */
 export const showForm = {
-  upload: { title: '포스터 올리기', sub: '3:4 비율 · 최대 5MB' },
+  upload: { title: '포스터 올리기', sub: '3:4 비율 · 최대 5MB · 파일을 끌어다 놓아도 됩니다' },
   /** 미리 적어 두지 않습니다 — 그건 남의 공연 이름이었습니다 */
   titlePlaceholder: '예) 겨울 정기공연 〈첫눈〉',
   venueOptions: [
