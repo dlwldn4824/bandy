@@ -9,7 +9,7 @@ import { P } from '../paths.ts'
 import { getSession, saveProfile, pushProfile } from '../auth/kakao.ts'
 import { callJoins, NoServerError } from '../auth/bandyApi.ts'
 import { shrink, uploadFailMessage } from '../photos.ts'
-import { onboardingOptions } from '../../mocks/auth.ts'
+import { onboardingOptions, departmentOptions } from '../../mocks/auth.ts'
 import { WHO, type WhoKey } from './S1bOnboarding.tsx'
 import './S14bProfile.css'
 import { formatPhone } from '../phone.ts'
@@ -285,7 +285,7 @@ const S14bProfile = () => {
                 label="학과"
                 value={department}
                 onChange={setDepartment}
-                options={onboardingOptions.departments}
+                options={departmentOptions(school)}
                 placeholder="학과를 골라 주세요"
                 sheetTitle="학과 고르기"
               />

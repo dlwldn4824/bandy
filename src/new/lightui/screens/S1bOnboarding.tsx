@@ -6,7 +6,7 @@ import Button from '../components/Button.tsx'
 import PickerField from '../components/PickerField.tsx'
 import { P } from '../paths.ts'
 import { getSession, saveProfile, pushProfile } from '../auth/kakao.ts'
-import { onboardingOptions } from '../../mocks/auth.ts'
+import { onboardingOptions, departmentOptions } from '../../mocks/auth.ts'
 import { forgetSide, parseSide } from '../auth/side.ts'
 import { takeReturn } from '../auth/returnTo.ts'
 import { takePick } from '../auth/pendingPick.ts'
@@ -295,7 +295,7 @@ const S1bOnboarding = () => {
                 sheetTitle="학과 찾기"
                 value={department}
                 onChange={setDepartment}
-                options={onboardingOptions.departments}
+                options={departmentOptions(school)}
                 placeholder="학과 이름을 적어 주세요"
               />
             </>
