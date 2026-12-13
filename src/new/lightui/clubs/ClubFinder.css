@@ -1,0 +1,33 @@
+.cf { display: flex; flex-direction: column; gap: 10px; }
+.cf__box {
+  display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 14px;
+  border: 1px solid var(--lui-line); border-radius: 14px; background: var(--lui-bg, #fff); color: var(--lui-sub-2);
+}
+.cf__box:focus-within { border-color: var(--lui-ink); color: var(--lui-ink); }
+.cf__input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 15px; color: var(--lui-ink); }
+.cf__input::placeholder { color: var(--lui-sub-2); }
+.cf__clear { border: 0; background: transparent; font-size: 18px; color: var(--lui-sub-2); padding: 4px; cursor: pointer; }
+.cf__list { display: flex; flex-direction: column; padding: 4px 0; }
+.cf-row { display: flex; align-items: center; gap: 10px; padding: 8px 14px; }
+.cf-row__main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: transparent; padding: 0; text-align: left; cursor: pointer; }
+.cf__glass { flex: none; }
+.cf-row__avatar {
+  width: 36px; height: 36px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--lui-soft, #f5f5f6); color: var(--lui-ink); font-size: 14px; font-weight: 700; overflow: hidden;
+}
+.cf-row__avatar img { width: 100%; height: 100%; object-fit: cover; }
+.cf-row__who { display: flex; flex-direction: column; min-width: 0; }
+.cf-row__name { font-size: 14.5px; font-weight: 700; color: var(--lui-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-row__sub { font-size: 12px; color: var(--lui-sub); }
+.cf-row__join {
+  flex: none; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--lui-ink);
+  background: var(--lui-ink); color: #fff; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+}
+.cf-row__join:disabled { opacity: .5; }
+.cf-row__in { flex: none; font-size: 12px; color: var(--lui-sub-2); }
+.cf__none { padding: 10px 14px; font-size: 13px; color: var(--lui-sub); }
+.cf-act {
+  display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 0; border-top: 1px solid var(--lui-line);
+  background: transparent; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--lui-ink); text-align: left; cursor: pointer;
+}
+.cf-act__plus { width: 22px; text-align: center; font-weight: 700; }

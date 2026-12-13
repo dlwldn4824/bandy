@@ -19,6 +19,7 @@ import { usePublicShows, type PublicShow } from '../shows/publicShows.ts'
 import { getSession } from '../auth/kakao.ts'
 import { clubFacts, clubPlace, findClubs, myFacts } from '../../mocks/auth.ts'
 import { recommendClubs } from '../recommend.ts'
+import ClubFinder from '../clubs/ClubFinder.tsx'
 import './L2Clubs.css'
 
 /**
@@ -221,15 +222,10 @@ const L2Clubs = () => {
           <div className="l2__gap-14" />
           <div className="l2__head">
             <h1 className="l2__title">동아리</h1>
-            <button
-              type="button"
-              className="l2__more"
-              onClick={() => navigate(P.search)}
-              aria-label="동아리 찾기"
-            >
-              <Icon name="search" size={18} />
-            </button>
           </div>
+          <div className="l2__gap-12" />
+          {/* 찾기 · 가입 신청 · 만들기가 이 칸 하나에서 됩니다 */}
+          <ClubFinder mySchool={mySchool} myIds={myIds} />
 
           {/* 내 학교에 아직 아무도 없을 때 — 비어 있다고 적는 대신 권유합니다.
               「첫 번째」 만 내밀면 떠안는 일처럼 들려서, 등록이 뭘 해 주는지
@@ -253,9 +249,25 @@ const L2Clubs = () => {
           {/* 동아리에 든 사람에게만 — 관객에게는 운영 자리를 아예 안 그립니다.
               「운영진만 할 수 있어요」 를 띄우는 것보다 낫습니다. 가입 입구에서
               이미 고르고 들어온 사람들이라서요. */}
+          {/*
+            내 동아리 — 늘 보입니다. 비어 있으면 무엇을 하면 채워지는지 말합니다.
+            전에는 동아리에 안 든 사람에게 이 칸이 아예 없어서, 「내가 안 해서
+            안 뜨는 건지」 알 수 없었습니다.
+          */}
+          <div className="l2__gap-26" />
+          <SectionHeader title="내 동아리" aside={myClubs.length > 0 ? String(myClubs.length) : undefined} />
+          {!(inClub && myClubs.length > 0) && (
+            <div className="lui-card l2-empty">
+              <p className="l2-empty__title">아직 들어간 동아리가 없습니다</p>
+              <p className="l2-empty__body">
+                위 칸에 동아리 이름이나 받은 참여 코드를 적고 「가입 신청」 을 누르세요. 찾는
+                동아리가 없으면 그 자리에서 새로 만들 수 있습니다.
+              </p>
+            </div>
+          )}
           {inClub && myClubs.length > 0 && (
             <>
-              <div className="l2__gap-14" />
+              <div className="l2__gap-12" />
               {/*
                 동아리 **전부** 를 한 상자에 쌓습니다.
 
@@ -308,9 +320,17 @@ const L2Clubs = () => {
           {/* 우리 동아리와 찜한 동아리에서 무슨 일이 있었나 — 이 탭에서 제일
               자주 볼 것. 올라온 게 없으면 머리글째 안 그립니다. 빈 머리글은
               아래 블록을 밀어내기만 합니다 */}
+          <SectionHeader title="소식" aside={inClub ? '우리 · 팔로우한 동아리' : '팔로우한 동아리'} />
+          {newsCount === 0 && (
+            <div className="lui-card l2-empty">
+              <p className="l2-empty__title">아직 올라온 소식이 없습니다</p>
+              <p className="l2-empty__body">
+                내 동아리나 팔로우한 동아리가 동아리 페이지에 한마디를 올리면 여기에 보입니다.
+              </p>
+            </div>
+          )}
           {newsCount > 0 && (
             <>
-          <SectionHeader title="소식" aside={inClub ? '우리 · 팔로우한 동아리' : '팔로우한 동아리'} />
           <div className="l2__gap-12" />
           {/*
             한마디를 올리는 칸은 여기 있었습니다. 뺐습니다.
@@ -377,9 +397,19 @@ const L2Clubs = () => {
 
           {/* 추천은 적어 둔 동아리로 만듭니다 — 데모 밖에서는 빈 목록이라
               머리글과 설명만 남았습니다 */}
+          <div className="l2__gap-26" />
+          {suggestions.length === 0 && (
+            <>
+              <SectionHeader title={clubFeed.suggestTitle} />
+              <div className="lui-card l2-empty">
+                <p className="l2-empty__body">
+                  더 보여 드릴 동아리가 아직 없습니다. 밴디에 동아리가 늘면 여기에 먼저 보입니다.
+                </p>
+              </div>
+            </>
+          )}
           {suggestions.length > 0 && (
             <>
-          <div className="l2__gap-26" />
           <SectionHeader
             title={clubFeed.suggestTitle}
             aside="더보기"
