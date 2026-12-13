@@ -42,7 +42,8 @@
 .s4__stat-v { font-size: 18px; font-weight: 800; color: var(--lui-ink); }
 
 .s4__actions { display: flex; gap: 8px; }
-.s4__actions .lui-btn--primary { width: 77px; height: 50px; flex: none; }
+.s4__actions .lui-btn { flex: 1; min-width: 0; height: 50px; border-radius: 14px; }
+.s4__actions .lui-btn[aria-disabled='true'] { color: var(--lui-sub); cursor: default; }
 .s4__actions .lui-btn--ghost { flex: 1; min-width: 0; height: 50px; border-radius: 14px; }
 
 .s4__about { font-size: 13.5px; line-height: 24.3px; color: var(--lui-body); }
@@ -362,3 +363,4 @@
   border: 1px solid var(--lui-line); border-radius: var(--lui-r-pill);
   font-size: 11px; font-weight: 600; color: var(--lui-ink); vertical-align: 1px;
 }
+.s4-unfollow { display: block; width: 100%; text-align: center; margin-top: 6px; padding: 12px 0; border: 0; background: none; font-size: 13px; color: var(--lui-sub); text-decoration: underline; cursor: pointer; }

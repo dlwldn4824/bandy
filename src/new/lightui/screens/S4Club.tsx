@@ -24,6 +24,9 @@ import { useFollows } from '../clubs/follows.ts'
 import { agoText, useClubNews, WORD_MAX } from '../clubs/news.ts'
 import { standingWith, useExchange } from '../clubs/exchange.ts'
 import Face from '../components/Face.tsx'
+import Sheet from '../components/Sheet.tsx'
+import { hasAuthToken } from '../auth/bandyApi.ts'
+import { rememberClubJoin, useClubJoin } from '../auth/clubJoin.ts'
 import './S4Club.css'
 
 /** S4 동아리 상세 — Figma 207:2 */
@@ -89,6 +92,23 @@ const S4Club = () => {
 
   const { isFollowing, toggle, busy, signedIn } = useFollows()
   const following = isFollowing(clubId)
+  /*
+    팔로잉을 한 번 누르면 바로 끊겼습니다. 버튼이 화면 한가운데 있어 스치기만
+    해도 소식이 끊겼고, 끊긴 줄도 몰랐습니다. 이제 한 번 더 묻습니다.
+  */
+  const [unfollowAsk, setUnfollowAsk] = useState(false)
+
+  /*
+    부원 가입 — 팔로우 옆에 나란히 둡니다.
+
+    부원이면 버튼이 「부원」 이라는 표시로만 남고 눌러도 나가지지 않습니다.
+    나가기는 내 정보 → 「동아리에서 나가기」 한 곳에만 있고, 거기서
+    동아리가 같이 닫히는지까지 보여 준 뒤에 나갑니다.
+  */
+  const seat = memberships.find((m) => m.clubId === clubId)
+  const pendingJoin = useClubJoin()
+  const joinPending = pendingJoin?.state === 'pending' && pendingJoin.clubId === clubId
+  const [joining, setJoining] = useState(false)
 
   /*
     교류는 **동아리 대 동아리**입니다. 보내는 쪽은 지금 보고 있는 내
@@ -408,7 +428,6 @@ const S4Club = () => {
 
           <div className="s4__gap-14" />
           <div className="s4__actions">
-            {/* 규칙 1 — 이 화면의 기본 버튼은 팔로우 하나 */}
             <Button
               variant={following ? 'ghost' : 'primary'}
               aria-pressed={following}
@@ -420,11 +439,53 @@ const S4Club = () => {
                   navigate(P.start())
                   return
                 }
+                if (following) {
+                  setUnfollowAsk(true)
+                  return
+                }
                 void toggle(clubId, c.name)
               }}
             >
-              {following ? '팔로잉' : '팔로우'}
+              {following ? '팔로잉 ✓' : '팔로우'}
             </Button>
+            {/* 교류 신청 버튼이 서는 운영진 자리에는 세우지 않습니다 — 버튼이 셋이 됩니다 */}
+            {!(manages && !myClub && sender) && (
+              <Button
+                variant="ghost"
+                aria-disabled={Boolean(seat)}
+                disabled={joining}
+                onClick={async () => {
+                  if (seat) return
+                  if (joinPending) return navigate(P.clubJoinSent)
+                  if (!hasAuthToken()) return navigate(P.start())
+                  const me = getSession()
+                  // 운영진은 신청함에서 실명을 보고 받습니다
+                  if (!me?.nickname?.trim() || !me?.realName?.trim()) {
+                    return navigate(P.onboarding('club'))
+                  }
+                  setJoining(true)
+                  const result = await rememberClubJoin({
+                    kind: 'join',
+                    clubId,
+                    clubName: c.name,
+                    school: clubIdParts(clubId, me.school ?? '').school,
+                  })
+                  setJoining(false)
+                  if (result === 'need_name') return navigate(P.onboarding('club'))
+                  navigate(P.clubJoinSent)
+                }}
+              >
+                {seat
+                  ? seat.role === 'manager'
+                    ? '운영진'
+                    : '부원'
+                  : joinPending
+                    ? '신청 보냄'
+                    : joining
+                      ? '보내는 중…'
+                      : '부원 가입 신청'}
+              </Button>
+            )}
             {/*
               교류 신청 — 운영진 일이고, 우리 동아리에게 걸 일은 없습니다.
 
@@ -757,6 +818,22 @@ const S4Club = () => {
         openedFromOutside={reporting}
         onOutsideClose={() => setReporting(false)}
       />
+      <Sheet open={unfollowAsk} title={`${c.name} 팔로우를 끊을까요?`} onClose={() => setUnfollowAsk(false)}>
+        <p className="lui-menu__note">끊으면 새 공연과 소식 알림이 더 오지 않습니다.</p>
+        <Button block onClick={() => setUnfollowAsk(false)}>
+          계속 팔로우하기
+        </Button>
+        <button
+          type="button"
+          className="s4-unfollow"
+          onClick={() => {
+            setUnfollowAsk(false)
+            void toggle(clubId, c.name)
+          }}
+        >
+          팔로우 끊기
+        </button>
+      </Sheet>
       {sender && !myClub && (
         <ExchangeSheet
           open={asking}

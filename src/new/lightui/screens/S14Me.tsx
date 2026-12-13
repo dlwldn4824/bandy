@@ -285,6 +285,17 @@ const S14Me = () => {
                 onClick={() => navigate(P.clubJoinSent)}
               />
             )}
+            {/* 동아리는 여러 곳에 들 수 있습니다. 전에는 하나 들면 이 줄이 사라져 두 번째를 넣을 길이 없었습니다 */}
+            {(
+              <ListRow
+                avatar="+"
+                title={inClub ? '다른 동아리 만들기 · 참여하기' : '동아리 만들기 · 참여하기'}
+                sub="만들면 운영진, 코드로 찾아 신청하면 받아 준 뒤 부원이 됩니다"
+                chevron
+                onClick={() => navigate(P.clubPick())}
+              />
+            )}
+            {/* 나가기는 맨 아래에 둡니다 — 동아리 줄 사이에 있으면 들어가려다 잘못 누릅니다. 누르면 한 번 더 묻습니다 */}
             {inClub && (
               <ListRow
                 avatar="–"
@@ -298,16 +309,6 @@ const S14Me = () => {
                 }
                 chevron
                 onClick={() => setLeaveOpen(true)}
-              />
-            )}
-            {/* 동아리는 여러 곳에 들 수 있습니다. 전에는 하나 들면 이 줄이 사라져 두 번째를 넣을 길이 없었습니다 */}
-            {(
-              <ListRow
-                avatar="+"
-                title={inClub ? '다른 동아리 만들기 · 참여하기' : '동아리 만들기 · 참여하기'}
-                sub="만들면 운영진, 코드로 찾아 신청하면 받아 준 뒤 부원이 됩니다"
-                chevron
-                onClick={() => navigate(P.clubPick())}
               />
             )}
           </div>
