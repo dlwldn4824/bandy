@@ -77,7 +77,7 @@ const S28ShowStage = () => {
    * 길까지 막으면, 실수로 닫은 운영진이 공연을 다시 만들어야 합니다 —
    * 되돌릴 수 있어야 한다는 말이 그 뜻입니다.
    */
-  const ready = stage === 'closed' || need.every((n) => n.ok)
+  const ready = stage === 'closed' || need.every((n) => n.ok || n.soft)
   // 끝난 공연에는 예매 수가 없습니다 — 모양이 다른 목이라 갈라 읽습니다
   const sold = show && 'paid' in show ? show.paid : 0
   const total = show && 'total' in show ? show.total : sold
@@ -259,8 +259,9 @@ const S28ShowStage = () => {
                     key={n.k}
                     type="button"
                     className={`s28-need${n.ok ? ' s28-need--ok' : ''}`}
-                    disabled={n.ok || n.k !== '입금 계좌'}
-                    onClick={() => navigate(P.bankAccount)}
+                    disabled={n.ok}
+                    // 계좌는 계좌 화면, 나머지(날짜 · 공연장 · 포스터)는 공연 정보 수정에서 채웁니다
+                    onClick={() => navigate(n.k === '입금 계좌' || !show ? P.bankAccount : P.showEdit(show.id))}
                   >
                     {/* 빠진 것에는 아이콘 대신 빈 동그라미 — 체크 아이콘을
                         회색으로 쓰면 「됐다」 와 구분이 안 됩니다 */}
@@ -273,9 +274,7 @@ const S28ShowStage = () => {
                       <span className="s28-need__k">{n.k}</span>
                       {!n.ok && <span className="s28-need__how">{n.how}</span>}
                     </span>
-                    {!n.ok && n.k === '입금 계좌' && (
-                      <Icon name="chevron-right" size={16} className="s28-need__chev" />
-                    )}
+                    {!n.ok && <Icon name="chevron-right" size={16} className="s28-need__chev" />}
                   </button>
                 ))}
               </div>

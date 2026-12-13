@@ -81,6 +81,15 @@ const S10ShowNew = () => {
   // 예매를 열기 전에 채웁니다 (공연 상태 화면이 빠진 것으로 셉니다)
   const ready = title.trim() !== '' && at !== ''
 
+  /*
+    간편 생성 (2026-12-14). 처음에는 공연명 · 일시만 보입니다 — 두둥처럼
+    이름과 날짜로 먼저 만들고, 나머지는 「공연 상태」 의 체크리스트에서
+    채웁니다. 지금 다 적고 싶으면 「더 적기」 로 폅니다. 지난 공연을
+    올릴 때는 그 자리에서 다 적는 것이 전부라 처음부터 폅니다.
+  */
+  const [more, setMore] = useState(false)
+  const showAll = more || past
+
   return (
     <Phone>
       <TopBar fallback={P.console} title={past ? '지난 공연 올리기' : '공연 만들기'} />
@@ -98,8 +107,12 @@ const S10ShowNew = () => {
             <Steps current={1} labels={['정보', '티켓', '확인']} />
           )}
 
-          <div className="s10__gap-14" />
-          <PosterPicker poster={poster} onChange={setPoster} onBusy={setPosterBusy} />
+          {showAll && (
+            <>
+              <div className="s10__gap-14" />
+              <PosterPicker poster={poster} onChange={setPoster} onBusy={setPosterBusy} />
+            </>
+          )}
 
           <div className="s10__gap-14" />
           <span className="s10__label">공연명</span>
@@ -111,15 +124,19 @@ const S10ShowNew = () => {
             maxLength={40}
           />
 
-          <div className="s10__gap-14" />
-          <span className="s10__label">주최 동아리</span>
-          {/* 내 동아리는 고르는 값이 아닙니다. 연합 공연이면 함께 여는 곳을 더합니다 */}
-          <CoHosts
-            hostId={membership?.clubId ?? ''}
-            hostName={membership?.clubName ?? ''}
-            value={coHosts}
-            onChange={setCoHosts}
-          />
+          {showAll && (
+            <>
+              <div className="s10__gap-14" />
+              <span className="s10__label">주최 동아리</span>
+              {/* 내 동아리는 고르는 값이 아닙니다. 연합 공연이면 함께 여는 곳을 더합니다 */}
+              <CoHosts
+                hostId={membership?.clubId ?? ''}
+                hostName={membership?.clubName ?? ''}
+                value={coHosts}
+                onChange={setCoHosts}
+              />
+            </>
+          )}
 
           <div className="s10__gap-14" />
           <span className="s10__label">일시</span>
@@ -132,6 +149,21 @@ const S10ShowNew = () => {
             onChange={(e) => setAt(e.target.value)}
           />
 
+          {!showAll && (
+            <>
+              <p className="s10__hint">
+                공연명과 일시만 입력하시면 만들어집니다. 포스터 · 공연장 · 가격 · 셋리스트는 만든 뒤
+                「공연 정보 수정」에서 입력할 수 있고, 빠진 것은 「공연 상태」에 표시됩니다.
+              </p>
+              <div className="s10__gap-14" />
+              <button type="button" className="s10-more" onClick={() => setMore(true)}>
+                더 적기 (선택) — 포스터 · 공연장 · 셋리스트 · 굿즈
+              </button>
+            </>
+          )}
+
+          {showAll && (
+          <>
           <div className="s10__gap-14" />
           <span className="s10__label">공연장</span>
 
@@ -238,6 +270,8 @@ const S10ShowNew = () => {
               <div className="s10__gap-26" />
               <p className="s10__notice">{f.notice}</p>
             </>
+          )}
+          </>
           )}
 
           <div className="s10__gap-26" />

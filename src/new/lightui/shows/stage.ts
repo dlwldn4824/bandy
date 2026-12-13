@@ -137,7 +137,8 @@ export function openChecklist(show: {
   venue?: string
   price?: number
   clubId?: string
-}) {
+  poster?: string
+}): { k: string; ok: boolean; how: string; soft?: boolean }[] {
   const free = show.price === 0
   return [
     { k: '공연 날짜', ok: Boolean(show.at), how: '공연 정보에서 날짜를 정하세요.' },
@@ -150,6 +151,16 @@ export function openChecklist(show: {
       how: free
         ? '무료 공연이라 계좌가 없어도 됩니다.'
         : '동아리 계좌가 있어야 예매자가 돈을 보낼 수 있어요.',
+    },
+    /*
+      권장 — 없어도 예매는 열립니다(soft). 공연명 · 일시만으로 먼저 만들고
+      여기서 채우는 흐름이라, 포스터도 빠진 것으로 짚어 둡니다.
+    */
+    {
+      k: '포스터',
+      ok: Boolean(show.poster),
+      how: '없어도 열 수 있지만, 포스터가 있으면 둘러보기에서 눈에 띕니다.',
+      soft: true,
     },
   ]
 }
