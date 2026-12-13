@@ -12,6 +12,7 @@ import VenueMap from '../components/VenueMap.tsx'
 import { P } from '../paths.ts'
 import { useLikes } from '../likes.ts'
 import { useMembership } from '../auth/membership.ts'
+import { getSession } from '../auth/kakao.ts'
 import { useGoBack } from '../useGoBack.ts'
 import { showDetailFor, showMissing, mapShows } from '../../mocks/bandyLight.ts'
 import { useStage } from '../shows/stage.ts'
@@ -205,7 +206,8 @@ const D1Show = () => {
     : {
     draft: { label: '아직 열지 않았어요', on: false },
     gathering: { label: '함께 공연할 팀을 모으는 중', on: false },
-    selling: { label: '예매하기', on: true },
+    // 로그인 없이 보고 있으면 누르는 순간 로그인으로 간다는 것을 미리 적습니다
+    selling: { label: getSession() ? '예매하기' : '로그인하고 예매하기', on: true },
     closed: { label: '예매가 마감됐어요', on: false },
     today: { label: '오늘 공연이에요', on: true },
     settling: { label: '끝난 공연이에요', on: false },

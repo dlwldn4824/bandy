@@ -78,14 +78,14 @@ export const lightUiRoutes = [
   <Route key="ui-clubsent" path="/ui/start/club/sent" element={<S1dClubSent />} />,
   <Route key="ui-blocked" path="/ui/blocked" element={<S22Blocked />} />,
   <Route key="ui-home" path="/ui" element={<L1Home />} />,
-  // 공유받은 공연 주소를 로그인 안 된 창에서 열면 로그인이 먼저입니다.
-  // 마치면 열려던 공연으로 돌아옵니다. 입금 안내와 티켓은 감싸지 않습니다 —
-  // 로그인 없이 예매해 둔 사람이 자기 티켓을 못 열면 안 됩니다
-  <Route key="ui-show" path="/ui/show/:showId" element={
-      <SignedInOnly>
-        <D1Show />
-      </SignedInOnly>
-    } />,
+  /*
+    공연 상세는 로그인 없이 열립니다 (2026-12-14). 단톡에서 예매 링크를 누른
+    관객이 공연을 보기도 전에 로그인 화면에 막혔습니다. 로그인은 「예매하기」
+    를 누를 때 — 예매 화면(아래)이 로그인을 받고, 마치면 그 예매로 돌아옵니다.
+    입금 안내와 티켓도 감싸지 않습니다 — 로그인 없이 예매해 둔 사람이 자기
+    티켓을 못 열면 안 됩니다
+  */
+  <Route key="ui-show" path="/ui/show/:showId" element={<D1Show />} />,
   <Route key="ui-book" path="/ui/show/:showId/book" element={
       <SignedInOnly>
         <D2Book />
