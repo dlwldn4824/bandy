@@ -71,3 +71,5 @@
 .s1c-make__count { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border: 1px solid var(--lui-line); border-radius: 12px; font-size: 14px; color: var(--lui-sub); }
 .s1c-make__count:focus-within { border-color: var(--lui-ink); }
 .s1c-make__count input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 15px; color: var(--lui-ink); }
+.s1c-wait__acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-self: stretch; }
+.s1c-wait__done { font-size: 12px; line-height: 1.7; color: var(--lui-sub); word-break: break-all; }

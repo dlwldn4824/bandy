@@ -101,7 +101,7 @@ const S1dClubSent = () => {
           <span className="s1d__badge">기다리는 중</span>
 
           <h1 className="s1d__title">
-            <b>{req.clubName}</b> 에<br />
+            <b>{req.clubName}</b>에<br />
             참여를 신청했습니다
           </h1>
 

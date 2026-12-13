@@ -13,6 +13,7 @@ import { getSession } from '../auth/kakao.ts'
 import { callJoins, hasAuthToken, JoinApiError } from '../auth/bandyApi.ts'
 import { forgetPick, rememberPick } from '../auth/pendingPick.ts'
 import Face from '../components/Face.tsx'
+import { canShareHere, copyText, shareHere } from '../share/share.ts'
 import './S1cClubPick.css'
 
 /** 동아리 갈래 — 서버의 CLUB_CATEGORIES 와 같은 id */
@@ -221,6 +222,19 @@ const ClubPick = () => {
   const [headcount, setHeadcount] = useState('')
   const count = Number(headcount)
   const formReady = Boolean(category) && Number.isInteger(count) && count >= 1 && count <= 2000
+
+  /** 운영진에게 등록을 부탁하는 링크 — 이름 · 학교가 적힌 채로 「새로 만들기」 가 열립니다 */
+  const [asked, setAsked] = useState('')
+  const askManager = async () => {
+    const link = `${window.location.origin}${P.clubPick(school || undefined, typed)}`
+    const text = `밴디에 우리 동아리 「${typed}」 를 등록해 주세요. 링크를 열면 이름이 적혀 있어 바로 만들 수 있습니다. 등록하고 초대 링크를 보내 주세요.`
+    if (canShareHere()) {
+      const r = await shareHere('밴디 동아리 등록', text, link)
+      if (r === 'done') return setAsked('')
+    }
+    const ok = await copyText(`${text}\n${link}`)
+    setAsked(ok ? '보낼 글을 복사했습니다. 카카오톡 운영진 방에 붙여 넣어 보내세요.' : `복사가 막혀 있습니다. 이 주소를 운영진에게 보내 주세요: ${link}`)
+  }
 
   const createNew = async () => {
     if (!typed || busy) return
@@ -452,18 +466,31 @@ const ClubPick = () => {
               <div className="lui-card s1c-wait">
                 <p className="s1c-wait__title">운영진이 아니시면 기다려 주세요</p>
                 <p className="s1c-wait__body">
-                  동아리 운영진에게 밴디에 동아리를 등록해 달라고 전해 주세요. 운영진이
-                  등록한 뒤 초대 링크를 보내 주면, 그 링크로 참여 신청을 보내실 수 있습니다.
+                  「운영진에게 보내기」 를 누르면 <b>{typed}</b> 이름이 적힌 등록 링크를 보낼 수
+                  있습니다. 운영진이 등록한 뒤 초대 링크를 보내 주면, 그 링크로 참여 신청을
+                  보내실 수 있습니다.
                 </p>
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    forgetPick()
-                    navigate(P.home)
-                  }}
-                >
-                  동아리 없이 둘러보기
-                </Button>
+                <div className="s1c-wait__acts">
+                  <Button
+                    block
+                    variant="ghost"
+                    onClick={() => {
+                      forgetPick()
+                      navigate(P.home)
+                    }}
+                  >
+                    동아리 없이 둘러보기
+                  </Button>
+                  {/*
+                    운영진에게 「등록해 달라」 고 말로만 전하면, 운영진은 어디서
+                    무엇을 눌러야 하는지 다시 찾아야 했습니다. 이름과 학교가 적힌
+                    채로 열리는 등록 링크를 그대로 보냅니다.
+                  */}
+                  <Button block onClick={() => void askManager()}>
+                    운영진에게 보내기
+                  </Button>
+                </div>
+                {asked && <p className="s1c-wait__done">{asked}</p>}
               </div>
             </>
           )}
