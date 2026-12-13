@@ -263,7 +263,14 @@ export interface ClaimResult {
   taken?: { id: string; name: string; university: string; verified: boolean; sameSchool: boolean }
 }
 
-export async function claimClub(req: { clubName: string; school: string }): Promise<ClaimResult> {
+export async function claimClub(req: {
+  clubName: string
+  school: string
+  /** 갈래 id (band · dance …) */
+  category?: string
+  /** 대략의 부원 수 */
+  memberCount?: number
+}): Promise<ClaimResult> {
   const who = getSession()
   if (!hasAuthToken()) {
     // 서버가 없으면 이 기기에만. 다른 기기에서는 안 보입니다.
@@ -281,6 +288,8 @@ export async function claimClub(req: { clubName: string; school: string }): Prom
     const data = await callJoins<{ membership: Membership }>('claim', {
       clubName: req.clubName,
       school: req.school,
+      ...(req.category ? { category: req.category } : {}),
+      ...(req.memberCount ? { memberCount: req.memberCount } : {}),
       userName: who?.nickname ?? '',
       userInitial: who?.initial ?? '',
     })

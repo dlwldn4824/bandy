@@ -9,6 +9,7 @@ import {
   CLUB_EVENTS_COLLECTION,
   EVENT_RESERVATIONS_COLLECTION,
   normalizeCategory,
+  normalizeCount,
   normalizeBank,
   rememberUniversity,
   serializeClub,
@@ -435,12 +436,13 @@ async function handleClaim(db, body, uid) {
   await clubRef.set({
     name: clubName,
     university: school,
-    category: normalizeCategory(''),
+    // 만들 때 고른 갈래와 대략의 부원 수 — 다른 동아리가 찾고 고를 때 봅니다
+    category: normalizeCategory(body.category),
     tagline: '',
     intro: '',
     tags: [],
-    // 모르는 값은 비워 둡니다 — 부원 수도 창단 연도도 운영진이 채웁니다
-    memberCount: null,
+    // 안 적었으면 비워 둡니다. 창단 연도는 운영진이 나중에 채웁니다
+    memberCount: Number(body.memberCount) > 0 ? normalizeCount(body.memberCount, { min: 1, max: 2000, fallback: 0 }) || null : null,
     foundedYear: null,
     emblem: '',
     accent: '',

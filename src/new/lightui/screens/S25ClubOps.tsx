@@ -55,7 +55,13 @@ const S25ClubOps = () => {
   const { isManager } = useRole()
 
   const asked = params.get('tab') as TabKey | null
-  const allowed: TabKey[] = isManager ? ['recruit', 'received', 'sent'] : ['recruit', 'received']
+  /*
+    「받은 제안 · 보낸 제안」 은 데모에서만 채워졌습니다. 서버에 그런 것이
+    없어서, 실제로 쓰는 사람에게는 늘 빈 탭 두 개였습니다. 다른 동아리와
+    실제로 주고받는 것은 교류 신청이라, 밖에서는 탭을 빼고 교류 화면으로
+    가는 줄을 둡니다.
+  */
+  const allowed: TabKey[] = !DEMO ? ['recruit'] : isManager ? ['recruit', 'received', 'sent'] : ['recruit', 'received']
   const tab: TabKey = asked && allowed.includes(asked) ? asked : 'recruit'
 
   const goTab = (next: TabKey) => {
@@ -65,11 +71,13 @@ const S25ClubOps = () => {
     setParams(q)
   }
 
-  const tabs: { key: TabKey; label: string }[] = [
-    { key: 'recruit', label: '팀 구해요' },
-    { key: 'received', label: DEMO ? `받은 제안 ${myClub.received}` : '받은 제안' },
+  const tabs: { key: TabKey; label: string }[] = (
+    [
+    { key: 'recruit' as TabKey, label: '팀 구해요' },
+    { key: 'received' as TabKey, label: DEMO ? `받은 제안 ${myClub.received}` : '받은 제안' },
     ...(isManager ? [{ key: 'sent' as TabKey, label: '보낸 제안' }] : []),
-  ]
+    ] as { key: TabKey; label: string }[]
+  ).filter((t) => allowed.includes(t.key))
 
   return (
     <Phone>
@@ -77,6 +85,7 @@ const S25ClubOps = () => {
       <div className="lui-body">
         <div className="l2">
           <div className="l2__gap-14" />
+          {allowed.length > 1 && (
           <div className="lui-utabs" role="tablist">
             {tabs.map((t) => (
               <button
@@ -91,6 +100,7 @@ const S25ClubOps = () => {
               </button>
             ))}
           </div>
+          )}
 
           {tab === 'recruit' && <RecruitTab />}
           {tab === 'received' && <ReceivedTab />}
@@ -270,11 +280,23 @@ const RecruitTab = () => {
   const { clubs: everyClub } = useClubDirectoryLoad(undefined, DEMO || !isManager)
   const mySchoolName = everyClub.find((c) => c.id === myClubId)?.school ?? ''
   const exchange = useExchange(isManager ? myClubId : undefined)
+  /*
+    전에는 이미 교류를 맺었거나 신청이 오간 곳을 뺐습니다. 동아리가 몇 곳
+    없을 때는 그러면 목록이 텅 비어 「다른 동아리가 없다」 고 말했습니다 —
+    있는데 안 보이니 고장 난 줄 압니다. 다 보여 주고 사이를 적습니다.
+  */
+  const STANDING: Record<string, string> = {
+    connected: '교류 중',
+    sent: '신청 보냄',
+    incoming: '신청 받음',
+  }
   const realSuggest = everyClub
-    .filter((c) => c.id !== myClubId && standingWith(exchange, c.id).kind === 'none')
+    .filter((c) => c.id !== myClubId)
     .map((c) => {
       const same = !!mySchoolName && c.school === mySchoolName
+      const standing = isManager ? STANDING[standingWith(exchange, c.id).kind] ?? '' : ''
       return {
+        standing,
         id: c.id,
         name: c.name,
         initial: c.name.slice(0, 1),
@@ -288,9 +310,12 @@ const RecruitTab = () => {
         ] as [string, string],
       }
     })
-    // 같은 학교 먼저, 그다음 공연을 많이 올린 곳
-    .sort((a, b) => Number(b.same) - Number(a.same) || b.events - a.events)
-    .slice(0, 4)
+    // 아직 사이가 없는 곳 먼저, 같은 학교, 그다음 공연을 많이 올린 곳
+    .sort(
+      (a, b) =>
+        Number(!b.standing) - Number(!a.standing) || Number(b.same) - Number(a.same) || b.events - a.events,
+    )
+    .slice(0, 8)
   const suggest = DEMO ? suggestedClubs : realSuggest
 
   const reloadBoth = () => {
@@ -310,7 +335,11 @@ const RecruitTab = () => {
         <p className="l2__empty">서버에 연결이 안 돼서 모집 글을 못 불러왔어요.</p>
       )}
       {!loading && !offline && others.length === 0 && (
-        <p className="l2__empty">아직 다른 동아리가 올린 모집 글이 없어요.</p>
+        <p className="l2__empty">
+          {isManager
+            ? '다른 동아리가 「함께 공연할 팀 구해요」 글을 올리면 여기에 보입니다. 우리가 먼저 구하려면 아래 「모집 글 쓰기」 를 누르세요.'
+            : '다른 동아리가 「함께 공연할 팀 구해요」 글을 올리면 여기에 보입니다. 모집 글은 운영진이 씁니다.'}
+        </p>
       )}
 
       <div className="l2__posts">
@@ -344,8 +373,8 @@ const RecruitTab = () => {
       {suggest.length === 0 && (
         <p className="l2__empty">
           {isManager
-            ? '아직 교류를 걸 수 있는 다른 동아리가 없어요.'
-            : '아직 추천할 동아리가 없어요.'}
+            ? '밴디에 등록된 다른 동아리가 아직 없습니다. 동아리가 늘면 여기에 보입니다.'
+            : '밴디에 등록된 다른 동아리가 아직 없습니다.'}
         </p>
       )}
       {/* 동아리 탭의 추천과 같은 줄입니다 (옆으로 넘깁니다). 전에 쓰던 틀 이름이
@@ -362,6 +391,9 @@ const RecruitTab = () => {
               <br />
               {club.lines[1]}
             </span>
+            {'standing' in club && typeof club.standing === 'string' && club.standing ? (
+              <span className="lui-pill lui-pill--soft">{club.standing}</span>
+            ) : null}
             {/* 단추에 「제안」 이라고 적어 놓고 동아리 페이지로 보냈습니다.
                 제안을 보내는 길은 모집 글(S5)뿐이라, 하는 일에 이름을
                 맞춥니다. id 도 이름이 아니라 동아리 id 를 씁니다 */}
@@ -371,6 +403,17 @@ const RecruitTab = () => {
           </div>
         ))}
       </div>
+
+      {!DEMO && isManager && (
+        <>
+          <div className="l2__gap-28" />
+          <SectionHeader title="교류 신청" />
+          <button type="button" className="lui-card l2-door" onClick={() => navigate(P.connections)}>
+            <span className="l2-door__title">받은 신청 · 보낸 신청 · 교류 중인 동아리</span>
+            <span className="l2-door__sub">다른 동아리와 주고받은 교류 신청은 교류 화면에서 받고 보냅니다</span>
+          </button>
+        </>
+      )}
 
       <div className="l2__gap-18" />
       {isManager ? (

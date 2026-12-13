@@ -15,6 +15,19 @@ import { forgetPick, rememberPick } from '../auth/pendingPick.ts'
 import Face from '../components/Face.tsx'
 import './S1cClubPick.css'
 
+/** 동아리 갈래 — 서버의 CLUB_CATEGORIES 와 같은 id */
+const CLUB_KINDS = [
+  { id: 'band', label: '밴드' },
+  { id: 'dance', label: '댄스' },
+  { id: 'acappella', label: '아카펠라' },
+  { id: 'theater', label: '연극·뮤지컬' },
+  { id: 'film', label: '영화·영상' },
+  { id: 'art', label: '미술·디자인' },
+  { id: 'photo', label: '사진' },
+  { id: 'it', label: 'IT·개발' },
+  { id: 'etc', label: '기타' },
+]
+
 /**
  * 우리 동아리 찾기 — 가입에서 동아리를 고른 사람이 보는 화면.
  *
@@ -199,14 +212,25 @@ const ClubPick = () => {
   const [busy, setBusy] = useState(false)
   const [taken, setTaken] = useState<ClaimResult['taken']>(undefined)
   const [failed, setFailed] = useState(false)
+  /*
+    만들기 전에 갈래와 대략의 부원 수를 묻습니다. 전에는 이름만 받아서
+    다른 동아리가 찾을 때 무슨 동아리인지, 얼마나 큰지 알 수 없었습니다.
+  */
+  const [making, setMaking] = useState(false)
+  const [category, setCategory] = useState('')
+  const [headcount, setHeadcount] = useState('')
+  const count = Number(headcount)
+  const formReady = Boolean(category) && Number.isInteger(count) && count >= 1 && count <= 2000
 
   const createNew = async () => {
     if (!typed || busy) return
     if (needsName) return navigate(P.onboarding('club'))
+    if (!making) return setMaking(true)
+    if (!formReady) return
     setTaken(undefined)
     setFailed(false)
     setBusy(true)
-    const r = await claimClub({ clubName: typed, school })
+    const r = await claimClub({ clubName: typed, school, category, memberCount: count })
     setBusy(false)
     if (r.ok) return navigate(P.console)
     if (r.taken) return setTaken(r.taken)
@@ -381,21 +405,55 @@ const ClubPick = () => {
               <div className="s1c__gap" />
               <p className="s1c__label">찾는 동아리가 없나요</p>
               {/* 갈래는 둘입니다 — 내가 만들어 운영진이 되거나, 운영진이 만들 때까지 기다리거나 */}
-              <button type="button" className="lui-card s1c-new" onClick={createNew} disabled={busy}>
-                <span className="s1c-new__title">
-                  <b>{typed}</b> 새로 만들기
-                </span>
-                <span className="s1c-new__sub">
-                  {busy
-                    ? '만드는 중…'
-                    : `${school ? `${school} · ` : ''}만드신 분이 운영진이 됩니다`}
-                </span>
-              </button>
+              {!making ? (
+                <button type="button" className="lui-card s1c-new" onClick={createNew} disabled={busy}>
+                  <span className="s1c-new__title">
+                    <b>{typed}</b> 새로 만들기
+                  </span>
+                  <span className="s1c-new__sub">
+                    {`${school ? `${school} · ` : ''}만드신 분이 운영진이 됩니다`}
+                  </span>
+                </button>
+              ) : (
+                <div className="lui-card s1c-make">
+                  <p className="s1c-new__title">
+                    <b>{typed}</b> 만들기
+                  </p>
+                  <p className="s1c-make__label">어떤 동아리인가요</p>
+                  <div className="s1c-make__chips">
+                    {CLUB_KINDS.map((k) => (
+                      <button
+                        key={k.id}
+                        type="button"
+                        className={`s1c-chip${category === k.id ? ' s1c-chip--on' : ''}`}
+                        aria-pressed={category === k.id}
+                        onClick={() => setCategory(k.id)}
+                      >
+                        {k.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="s1c-make__label">부원은 대략 몇 명인가요</p>
+                  <label className="s1c-make__count">
+                    <input
+                      inputMode="numeric"
+                      value={headcount}
+                      onChange={(e) => setHeadcount(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                      placeholder="예: 25"
+                    />
+                    <span>명</span>
+                  </label>
+                  <Button block onClick={createNew} disabled={busy || !formReady}>
+                    {busy ? '만드는 중…' : '동아리 만들기'}
+                  </Button>
+                  <p className="s1c-new__sub">만드신 분이 운영진이 됩니다.</p>
+                </div>
+              )}
               <div className="lui-card s1c-wait">
                 <p className="s1c-wait__title">운영진이 아니시면 기다려 주세요</p>
                 <p className="s1c-wait__body">
                   동아리 운영진에게 밴디에 동아리를 등록해 달라고 전해 주세요. 운영진이
-                  등록한 뒤 초대 링크를 보내 주면, 그 링크로 바로 참여하실 수 있습니다.
+                  등록한 뒤 초대 링크를 보내 주면, 그 링크로 참여 신청을 보내실 수 있습니다.
                 </p>
                 <Button
                   variant="ghost"

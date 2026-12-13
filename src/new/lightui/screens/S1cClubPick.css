@@ -61,3 +61,13 @@
 /* 동아리 로고 — 올려 둔 것이 있으면 첫 글자 대신 */
 .s1c-row__avatar { overflow: hidden; }
 .s1c-row__avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+/* 만들기 — 갈래와 부원 수 */
+.s1c-make { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+.s1c-make__label { font-size: 12px; font-weight: 700; color: var(--lui-sub); padding-top: 4px; }
+.s1c-make__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.s1c-chip { height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--lui-line); background: transparent; font: inherit; font-size: 13px; color: var(--lui-ink); cursor: pointer; }
+.s1c-chip--on { border-color: var(--lui-ink); background: var(--lui-ink); color: var(--lui-bg, #fff); font-weight: 700; }
+.s1c-make__count { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border: 1px solid var(--lui-line); border-radius: 12px; font-size: 14px; color: var(--lui-sub); }
+.s1c-make__count:focus-within { border-color: var(--lui-ink); }
+.s1c-make__count input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 15px; color: var(--lui-ink); }

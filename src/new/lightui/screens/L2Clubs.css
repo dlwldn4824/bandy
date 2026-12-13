@@ -405,3 +405,7 @@
   white-space: pre-wrap;
   word-break: keep-all;
 }
+/* 함께 공연할 팀 — 교류 화면으로 가는 줄 */
+.l2-door { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 16px; border: 1px solid var(--lui-line); text-align: left; font: inherit; cursor: pointer; }
+.l2-door__title { font-size: 14px; font-weight: 700; color: var(--lui-ink); }
+.l2-door__sub { font-size: 12.5px; color: var(--lui-sub); line-height: 1.6; }

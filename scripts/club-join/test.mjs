@@ -2819,6 +2819,20 @@ console.log('\n── 예매가 몰릴 때 ──')
   says(leftover.docs.length === 0, '공연을 지우면 칸도 지워짐', `칸 ${leftover.docs.length}개가 남았습니다`)
 }
 
+console.log('\n── 동아리를 만들 때 갈래와 부원 수 ──')
+{
+  // 만들 때 고른 갈래와 대략의 부원 수가 동아리에 남습니다. 이상한 값은 버립니다
+  const kinded = await call(issueSessionToken('kakao_claim_kind'), 'claim', { clubName: '갈래시험동아리', school: '갈래대', category: 'dance', memberCount: 25 })
+  const cid = kinded.data.membership?.clubId
+  const doc = cid ? (await stubDb().collection('clubs').doc(cid).get()).data() : null
+  if (doc?.category !== 'dance' || doc?.memberCount !== 25) { console.log('  ✗ 갈래 · 부원 수가 안 남았습니다:', doc?.category, doc?.memberCount); fails++ }
+  else console.log('  만들 때 고른 갈래 · 부원 수가 남음')
+  const odd = await call(issueSessionToken('kakao_claim_odd'), 'claim', { clubName: '이상한값동아리', school: '갈래대', category: '해킹', memberCount: -3 })
+  const oddDoc = (await stubDb().collection('clubs').doc(odd.data.membership.clubId).get()).data()
+  if (oddDoc?.category !== 'etc' || oddDoc?.memberCount !== null) { console.log('  ✗ 이상한 갈래 · 부원 수를 그대로 받았습니다:', oddDoc?.category, oddDoc?.memberCount); fails++ }
+  else console.log('  모르는 갈래는 기타, 이상한 부원 수는 비움')
+}
+
 console.log('\n── 메일은 발송 서비스로, 안 되면 Gmail 로 ──')
 /**
  * 실제로는 한 통도 보내지 않습니다. 보내는 자리를 바꿔 끼우고, 마지막에는
