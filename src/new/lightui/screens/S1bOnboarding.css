@@ -74,3 +74,17 @@
 .ob-who__opt--on .ob-who__hint { color: var(--lui-accent); opacity: 0.75; }
 
 /* 고르는 칸(.ob-pick*) 은 components/PickerField.css 로 옮겼습니다 */
+
+/* 가입을 짧게 — 선택 정보 펼치기 */
+.ob-more {
+  align-self: flex-start;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--lui-sub);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

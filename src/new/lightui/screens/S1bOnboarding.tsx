@@ -154,12 +154,25 @@ const S1bOnboarding = () => {
   */
   const phoneDigits = phone.replace(/\D/g, '')
 
+  /*
+    가입은 닉네임과 동의만 받습니다 (2026-12-14).
+
+    전에는 실명 · 어떤 분 · 학교 · 학과 · 연락처를 다 채워야 「다음」 이
+    눌렸습니다. 두둥은 카카오 한 번이면 끝납니다. 이 값들은 쓰는 자리에서
+    받습니다 — 예매는 예매 화면이 이름 · 연락처를 받고, 동아리 참여는
+    실명이 없으면 여기로 `as=club` 을 들고 다시 옵니다(그때는 실명이 필수).
+    마이의 「추가 정보 입력」 에서도 채울 수 있습니다.
+  */
+  const quick = !editing && asked !== 'club'
+  const [more, setMore] = useState(
+    !quick || Boolean(draft.realName || draft.phone || draft.school || draft.email),
+  )
+  const phoneOk = phoneDigits.length === 0 || phoneDigits.length >= 10
   const ready =
     nickname.trim() &&
-    realName.trim() &&
-    who !== null &&
-    (!needsSchool || (school.trim() && department.trim())) &&
-    phoneDigits.length >= 10 &&
+    (quick || realName.trim()) &&
+    (quick || !needsSchool || (school.trim() && department.trim())) &&
+    phoneOk &&
     agreed
 
   // 적을 때마다 적어 둡니다. 약관을 보러 나갔다 와도 그대로 남습니다.
@@ -191,7 +204,7 @@ const S1bOnboarding = () => {
     pushProfile({
       nickname: nickname.trim(),
       realName: realName.trim(),
-      who: who,
+      who: who ?? '',
       school: needsSchool ? school : '',
       department: needsSchool ? department : '',
       email: email.trim(),
@@ -211,8 +224,10 @@ const S1bOnboarding = () => {
     // 공연이나 동아리 페이지를 열려다 가입한 사람은 그 화면으로 돌려보냅니다
     const back = asked === 'club' ? null : takeReturn()
     if (back) return navigate(back, { replace: true })
-    // 그 밖에는 「우리 동아리 찾기」 로 넘어갑니다. 내 학교로 좁히지 않습니다 —
-    // 연합 · 다른 학교 동아리가 안 보였습니다. 동아리가 없는 사람은 거기서 건너뜁니다.
+    // 둘러보러 온 사람은 홈으로 — 동아리는 동아리 탭에서 찾습니다
+    if (quick) return navigate(P.home, { replace: true })
+    // 동아리로 온 사람은 「우리 동아리 찾기」 로. 내 학교로 좁히지 않습니다 —
+    // 연합 · 다른 학교 동아리가 안 보였습니다.
     navigate(P.clubPick(), { replace: true })
   }
 
@@ -227,9 +242,13 @@ const S1bOnboarding = () => {
       <div className="lui-body">
         <div className="ob">
           <div className="ob__gap-14" />
-          <h1 className="ob__title">{editing ? '내 정보 고치기' : form.title}</h1>
+          <h1 className="ob__title">{editing ? '내 정보 고치기' : quick ? '닉네임을 정해 주세요' : form.title}</h1>
           <div className="ob__gap-14" />
-          <p className="ob__lead">{form.lead}</p>
+          <p className="ob__lead">
+            {quick
+              ? '닉네임과 동의만 하시면 바로 시작합니다. 실명과 연락처는 동아리에 들어가거나 예매할 때 받습니다.'
+              : form.lead}
+          </p>
 
           <div className="ob__gap-26" />
           <span className="ob__label">닉네임</span>
@@ -241,6 +260,16 @@ const S1bOnboarding = () => {
             maxLength={12}
           />
 
+          {quick && (
+            <>
+              <div className="ob__gap-16" />
+              <button type="button" className="ob-more" aria-expanded={more} onClick={() => setMore((v) => !v)}>
+                {more ? '선택 정보 접기' : '더 적기 (선택) — 실명 · 학교 · 연락처'}
+              </button>
+            </>
+          )}
+          {more && (
+          <>
           <div className="ob__gap-16" />
           <span className="ob__label">실명</span>
           <input
@@ -342,6 +371,8 @@ const S1bOnboarding = () => {
             maxLength={120}
           />
           <p className="ob__hint">예매 확인과 영수증을 받는 곳이에요.</p>
+          </>
+          )}
 
           <div className="ob__gap-26" />
           <label className="ob-agree">
