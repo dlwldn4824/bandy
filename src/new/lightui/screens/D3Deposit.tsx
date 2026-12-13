@@ -148,7 +148,7 @@ const D3Deposit = () => {
       setMsg(
         asked
           ? '그 이름과 번호로 예매한 기록이 없어요. 다른 이름으로 샀는지 보고, 아니면 공연 화면에서 새로 예매해 주세요.'
-          : '예매할 때 적은 이름과 연락처를 알려 주세요. 그걸로 예매를 찾아요.',
+          : '예매할 때 적은 이름과 연락처를 적어 주세요.',
       )
       return
     }
@@ -262,7 +262,7 @@ const D3Deposit = () => {
               <img src={glossSpec} alt="" />
             </span>
             <p className="lui-banner__title">
-              {reported ? '입금했다고 알렸습니다' : '아래 계좌로 입금해 주세요'}
+              {reported ? '입금 확인 중' : '아래 계좌로 입금해 주세요'}
             </p>
             <p className="lui-banner__body">
               {dueText(due)}
@@ -389,7 +389,7 @@ const D3Deposit = () => {
             disabled={!BANK_READY || reported || sending || booked.pending}
             onClick={() => void sendReport()}
           >
-            {reported ? '확인 기다리는 중' : sending ? '알리는 중' : '입금했어요'}
+            {reported ? '확인 중' : sending ? '보내는 중' : '입금했어요'}
           </Button>
         )}
       </div>
@@ -404,7 +404,7 @@ const D3Deposit = () => {
         <p className="lui-menu__note">
           {msg !== ''
             ? msg
-            : '예매할 때 적은 이름과 연락처로 예매를 찾아요. 다른 이름으로 샀으면 그 이름을 적어 주세요.'}
+            : '예매할 때 적은 이름과 연락처를 적어 주세요.'}
         </p>
         <label className="lui-field">
           <span className="lui-field__label">예매자 이름</span>

@@ -170,7 +170,7 @@ const D4Ticket = () => {
                 />
                 <div className="d4__gap-14" />
                 <Button disabled={telling} onClick={() => void tellPaid()}>
-                  {telling ? '알리는 중' : '입금했어요'}
+                  {telling ? '보내는 중' : '입금했어요'}
                 </Button>
                 {tellMsg !== '' && (
                   <>

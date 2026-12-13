@@ -21,7 +21,7 @@
 }
 
 .l1__heading {
-  padding: 26px 0 22px;
+  padding: 26px 0 0;
   font-size: 25px;
   font-weight: 800;
   line-height: 35px;
@@ -131,4 +131,4 @@
   margin: 0;
   word-break: keep-all;
 }
-.l1__search { display: flex; align-items: center; gap: 8px; width: 100%; height: 44px; margin: 14px 0 22px; padding: 0 14px; border: 1px solid var(--lui-line); border-radius: 12px; background: var(--lui-card, transparent); font: inherit; font-size: 14px; color: var(--lui-sub); text-align: left; cursor: pointer; }
+.l1__search { display: flex; align-items: center; gap: 8px; width: 100%; height: 44px; margin: 8px 0 22px; padding: 0 14px; border: 1px solid var(--lui-line); border-radius: 12px; background: var(--lui-card, transparent); font: inherit; font-size: 14px; color: var(--lui-sub); text-align: left; cursor: pointer; }

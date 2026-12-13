@@ -21,6 +21,7 @@ import { usePublicShows, thisWeek, upcoming, shortDate } from '../shows/publicSh
 import { DEMO } from '../demo.ts'
 import { useMembership } from '../auth/membership.ts'
 import OpsStrip from '../clubs/OpsStrip.tsx'
+import { useClubDirectoryLoad } from '../clubs/directory.ts'
 import './L1Home.css'
 
 /**
@@ -72,10 +73,20 @@ const L1Home = () => {
     그 공연을 여는 동아리를 셉니다 — 거리는 아직 못 재니 「주변」 이 아니라
     올라온 전부입니다.
   */
+  /*
+    밴드 수는 공연을 올린 동아리만 셌습니다. 갓 가입한 밴드는 공연이 없어서
+    빠졌습니다. 등록된 밴드 동아리(갈래를 안 적은 곳 포함)와 공연을 올린
+    동아리를 합쳐 셉니다.
+  */
+  const { clubs: directory, loading: dirLoading } = useClubDirectoryLoad(undefined, DEMO)
+  const bandIds = new Set([
+    ...directory.filter((c) => !c.category || c.category === 'band').map((c) => c.id),
+    ...feed.shows.map((s) => s.clubId).filter((id): id is string => Boolean(id)),
+  ])
   const near = DEMO
     ? nearby
     : {
-        bands: new Set(feed.shows.map((s) => s.clubId).filter(Boolean)).size,
+        bands: bandIds.size,
         shows: feed.shows.length,
         sub:
           feed.state === 'loading'
@@ -89,7 +100,7 @@ const L1Home = () => {
     기다렸다가 올려서, 이미 아는 숫자를 몇 초 뒤에야 보여 줬습니다. 레이더는
     그대로 돌고, 정보는 먼저 나옵니다.
   */
-  const counted = DEMO || feed.state !== 'loading'
+  const counted = DEMO || (feed.state !== 'loading' && !dirLoading)
   const { isLiked, toggleLike } = useLikes()
   const { unreadCount, newMembers } = useNoticeFeed()
   const runsAny = useMembership().memberships.some((m) => m.role === 'manager')

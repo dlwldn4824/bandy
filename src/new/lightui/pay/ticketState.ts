@@ -95,8 +95,8 @@ export function set(showId: string, next: PayState) {
  * 닫혀 있다는 것은 보면 아는 것이고, 궁금한 것은 어떻게 하면 열리느냐입니다.
  */
 export const QR_LOCKED: Record<PayState, string> = {
-  waiting: 'QR은 입금이 확인되면 열립니다',
-  reported: 'QR은 운영진이 확인하면 열립니다',
+  waiting: 'QR은 입금 확인 후 열립니다',
+  reported: 'QR은 입금 확인 후 열립니다',
   confirmed: '',
   entered: '',
   cancelled: '취소한 예매입니다',
@@ -106,14 +106,13 @@ export const QR_LOCKED: Record<PayState, string> = {
 export const COPY: Record<PayState, { pill: string; short: string; guide: string }> = {
   waiting: {
     pill: '입금 전',
-    short: '입금이 확인되면 열립니다',
-    guide: '입금하신 뒤 「입금했어요」 를 누르시면 운영진에게 알림이 갑니다.',
+    short: '입금 확인 후 열립니다',
+    guide: '입금한 뒤 「입금했어요」를 눌러 주세요.',
   },
   reported: {
     pill: '입금 확인 중',
-    short: '운영진이 확인하면 열립니다',
-    guide:
-      '입금했다고 알렸습니다. QR은 운영진이 확인하면 열립니다.',
+    short: '확인 중입니다',
+    guide: '확인되면 QR이 열립니다.',
   },
   confirmed: {
     pill: '입금 확인됨',
@@ -124,7 +123,7 @@ export const COPY: Record<PayState, { pill: string; short: string; guide: string
   cancelled: {
     pill: '취소함',
     short: '취소한 예매라 입장할 수 없습니다',
-    guide: '취소한 예매예요. 다시 가려면 공연 화면에서 새로 예매해 주세요.',
+    guide: '취소한 예매입니다.',
   },
   /**
    * 밴디가 돈을 보내지는 않습니다 — 계좌이체라서 운영진이 통장에서
@@ -195,19 +194,19 @@ export type TicketResult =
 /** 예매자가 한 말을 서버에 올리지 못한 까닭 */
 export function ticketFailMessage(error: unknown): string {
   if (error instanceof NoServerError) {
-    return '지금 연결이 안 돼서 아직 못 알렸어요. 연결되면 다시 눌러 주세요.'
+    return '연결이 끊겼습니다. 다시 눌러 주세요.'
   }
   const code = error instanceof JoinApiError ? error.code : ''
   if (code === 'reservation_not_found') {
-    return '그 이름과 번호로 예매한 기록이 없어요. 예매할 때 적은 이름과 번호가 맞는지 봐 주세요.'
+    return '이 이름과 번호로 된 예매가 없습니다.'
   }
   if (code.startsWith('already_confirmed') || code.startsWith('already_entered')) {
-    return '운영진이 이미 확인했어요. 티켓이 열렸는지 봐 주세요.'
+    return '이미 확인된 예매입니다.'
   }
   if (code.startsWith('already_cancelled') || code.startsWith('already_refunded')) {
-    return '취소한 예매예요. 공연 화면에서 새로 예매할 수 있어요.'
+    return '취소한 예매입니다.'
   }
-  return '아직 못 알렸어요. 잠시 뒤 다시 눌러 주세요.'
+  return '보내지 못했습니다. 다시 눌러 주세요.'
 }
 
 export function useTicketState(showId: string) {
