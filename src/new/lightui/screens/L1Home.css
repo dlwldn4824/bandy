@@ -133,3 +133,5 @@
 }
 .l1__search { display: flex; align-items: center; gap: 8px; width: 100%; height: 44px; margin: 8px 0 22px; padding: 0 14px; border: 1px solid var(--lui-line); border-radius: 12px; background: var(--lui-card, transparent); font: inherit; font-size: 14px; color: var(--lui-sub); text-align: left; cursor: pointer; }
 .l1__logo-btn { padding: 0; border: 0; background: none; cursor: pointer; display: block; }
+/* PC 에서는 사이드 탭 위에 로고가 있습니다 — 두 번 서지 않게 */
+@media (min-width: 1024px) { .l1__logo-btn { visibility: hidden; } }

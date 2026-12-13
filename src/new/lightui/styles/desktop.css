@@ -1,0 +1,87 @@
+/*
+  PC 화면 — 폭이 1024px 이상일 때만.
+
+  지금까지는 PC 로 열어도 420px 폰 프레임이 회색 바탕 가운데 떠 있었습니다.
+  PC 에서는:
+  - 하단 탭 → 왼쪽 사이드 탭 (로고 + 메뉴), 화면 왼쪽에 붙어 있습니다
+  - 본문은 760px 까지 넓어집니다 — 폰에 맞춘 화면이 너무 늘어나 읽기
+    어려워지지 않는 선입니다
+  - 탭이 없는 화면(공연 상세 · 예매 등)은 사이드 탭 없이 가운데 760px
+  - 아래에서 올라오던 시트는 가운데 대화상자로
+  모바일(1024px 미만)은 아무것도 안 바뀝니다.
+*/
+/* 사이드 탭 로고는 PC 에서만 */
+.lui-tabbar__brand { display: none; }
+
+@media (min-width: 1024px) {
+  html.lui-page,
+  body.lui-page,
+  body.lui-page #root { background: #ffffff; }
+  html.lui-page[data-lui-theme='dark'],
+  [data-lui-theme='dark'] body.lui-page,
+  [data-lui-theme='dark'] body.lui-page #root { background: #1c1d21; }
+
+  .lui {
+    max-width: 760px;
+    box-shadow: none;
+  }
+  /* 탭이 있는 화면 — 왼쪽에 사이드 탭 자리를 비웁니다 */
+  .lui:has(> .lui-tabbar) {
+    max-width: calc(760px + 240px);
+    padding-left: 240px;
+  }
+
+  .lui-tabbar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: max(0px, calc(50% - 500px));
+    width: 220px;
+    margin: 0;
+    padding: 28px 14px;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 4px;
+    border-top: 0;
+    border-right: 1px solid var(--lui-line-2);
+    background: var(--lui-bg);
+    z-index: 20;
+  }
+  .lui-tabbar__brand {
+    display: block;
+    padding: 0 12px 22px;
+  }
+  .lui-tabbar__brand img { width: 104px; height: 32px; object-fit: contain; object-position: left center; display: block; }
+  .lui-tabbar__item {
+    flex: none;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 11px 12px;
+    border-radius: 12px;
+  }
+  .lui-tabbar__item:hover { background: var(--lui-soft); }
+  .lui-tabbar__item--on { background: var(--lui-soft); }
+  .lui-tabbar__label { font-size: 15px; text-align: left; }
+
+  /* 탭이 있는 화면의 본문 위 여백 — 폰의 상태바 자리 대신 */
+  .lui:has(> .lui-tabbar) .lui-body { padding-top: 12px; }
+
+  /* 시트 → 가운데 대화상자 */
+  .lui-sheet__scrim { align-items: center; }
+  .lui-sheet {
+    max-width: 460px;
+    border-radius: 20px;
+    padding-bottom: 20px;
+    max-height: 86vh;
+    overflow-y: auto;
+  }
+  .lui-sheet__grip { display: none; }
+
+  /* 아래에 붙는 단추 줄은 본문 폭 안에서 */
+  .lui-bottombar { border-radius: 16px 16px 0 0; }
+
+  /* 가로로 넘기는 줄은 PC 에서 마우스로도 밀 수 있게 스크롤 막대를 얇게 보입니다 */
+  .lui ::-webkit-scrollbar { height: 6px; }
+}

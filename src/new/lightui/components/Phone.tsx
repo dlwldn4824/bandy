@@ -3,6 +3,7 @@ import { ReactNode, useEffect } from 'react'
 import { applyTheme, useTheme } from '../theme.ts'
 import { DEMO_IS_LOUD } from '../demo.ts'
 import '../styles/base.css'
+import '../styles/desktop.css'
 
 /**
  * Figma 프레임 한 장에 대응하는 셸 — 폭 420px.

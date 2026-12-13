@@ -20,6 +20,8 @@ import { getSession } from '../auth/kakao.ts'
 import { clubFacts, clubPlace, findClubs, myFacts } from '../../mocks/auth.ts'
 import { recommendClubs } from '../recommend.ts'
 import ClubFinder from '../clubs/ClubFinder.tsx'
+import Sheet from '../components/Sheet.tsx'
+import ListRow from '../components/ListRow.tsx'
 import { callJoins, hasAuthToken } from '../auth/bandyApi.ts'
 import './L2Clubs.css'
 
@@ -155,9 +157,21 @@ const L2Clubs = () => {
       ? real
       : clubFeed.following.map((c) => ({ ...c, logo: '' }))
 
-  /* 공연이 잡힌 곳과 아직 없는 곳 — 그리는 크기가 다릅니다 */
-  const withShow = following.filter((c) => c.next)
-  const noShow = following.filter((c) => !c.next)
+  /*
+    한 줄로 세웁니다. 공연이 있는 곳과 없는 곳을 두 줄로 나눴더니 포스터
+    아래에 이름표만 따로 굴러다녔습니다.
+
+    순서: 다음 공연이 가까운 곳 먼저, 그다음은 최근에 팔로우한 곳(서버가
+    그 순서로 줍니다). 줄에는 FAV_MAX 곳까지 — 나머지는 「전체 보기」.
+  */
+  const FAV_MAX = 12
+  const startOf = (id: string) => nextShowOf(id)?.startsAt ?? Infinity
+  const favOrdered = following
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => startOf(a.c.id) - startOf(b.c.id) || a.i - b.i)
+    .map((x) => x.c)
+  const favShown = favOrdered.slice(0, FAV_MAX)
+  const [allFollowsOpen, setAllFollowsOpen] = useState(false)
 
   /* 소식에 실제로 그릴 줄이 몇 개인가 — 0 이면 머리글도 안 그립니다 */
   const newsCount =
@@ -528,51 +542,62 @@ const L2Clubs = () => {
               것을 확인하는 데는 그것으로 충분합니다.
             */
             <>
-              {withShow.length > 0 && (
-                <div className="l2__fav">
-                  {withShow.map((club) => (
-                    <button
-                      key={club.id}
-                      type="button"
-                      className="l2-fav"
-                      /* 카드는 공연 포스터인데 누르면 동아리로 갔습니다.
-                         보이는 것이 공연이니 공연으로 갑니다 */
-                      onClick={() =>
-                        navigate(club.next?.id ? P.show(club.next.id) : P.club(club.id))
-                      }
-                    >
+              <div className="l2__fav">
+                {favShown.map((club) => (
+                  <button
+                    key={club.id}
+                    type="button"
+                    className="l2-fav"
+                    /* 포스터가 있으면 공연으로, 없으면 동아리로 */
+                    onClick={() => navigate(club.next?.id ? P.show(club.next.id) : P.club(club.id))}
+                  >
+                    {club.next ? (
                       <span className="l2-fav__poster">
-                        {club.next?.poster ? <img src={club.next.poster} alt="" /> : null}
+                        {club.next.poster ? <img src={club.next.poster} alt="" /> : null}
                         <span className="l2-fav__badge">
                           <Face initial={club.initial} src={club.logo} />
                         </span>
                       </span>
-                      <span className="l2-fav__name">{club.name}</span>
-                      <span className="l2-fav__when">
-                        {club.next ? `${club.next.when.split(' ')[0]} · ${club.next.venue}` : club.sub}
+                    ) : (
+                      /* 공연이 없는 곳은 같은 크기의 판에 로고를 크게 — 빈 칸에 「준비 중」 을 적지 않습니다 */
+                      <span className="l2-fav__poster l2-fav__poster--logo">
+                        <span className="l2-fav__mark">
+                          <Face initial={club.initial} src={club.logo} />
+                        </span>
                       </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {noShow.length > 0 && (
-                <div className="l2__favmini">
-                  {noShow.map((club) => (
-                    <button
+                    )}
+                    <span className="l2-fav__name">{club.name}</span>
+                    <span className="l2-fav__when">
+                      {club.next ? `${club.next.when.split(' ')[0]} · ${club.next.venue}` : '예정된 공연 없음'}
+                    </span>
+                  </button>
+                ))}
+                {favOrdered.length > FAV_MAX && (
+                  <button type="button" className="l2-fav l2-fav--more" onClick={() => setAllFollowsOpen(true)}>
+                    <span className="l2-fav__poster l2-fav__poster--more">
+                      <b>+{favOrdered.length - FAV_MAX}</b>
+                      <span>전체 보기</span>
+                    </span>
+                  </button>
+                )}
+              </div>
+              <Sheet open={allFollowsOpen} title={`팔로우한 동아리 ${favOrdered.length}곳`} onClose={() => setAllFollowsOpen(false)}>
+                <div className="l2-allfav">
+                  {favOrdered.map((club) => (
+                    <ListRow
                       key={club.id}
-                      type="button"
-                      className="l2-mini"
-                      onClick={() => navigate(P.club(club.id))}
-                    >
-                      <span className="l2-mini__avatar">
-                        <Face initial={club.initial} src={club.logo} />
-                      </span>
-                      <span className="l2-mini__name">{club.name}</span>
-                    </button>
+                      avatar={<Face initial={club.initial} src={club.logo} />}
+                      title={club.name}
+                      sub={club.next ? `${club.next.when.split(' ')[0]} · ${club.next.title}` : '예정된 공연 없음'}
+                      chevron
+                      onClick={() => {
+                        setAllFollowsOpen(false)
+                        navigate(P.club(club.id))
+                      }}
+                    />
                   ))}
                 </div>
-              )}
+              </Sheet>
             </>
           )}
 

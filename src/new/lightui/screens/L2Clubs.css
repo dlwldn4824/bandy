@@ -409,3 +409,11 @@
 .l2-door { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 16px; border: 1px solid var(--lui-line); text-align: left; font: inherit; cursor: pointer; }
 .l2-door__title { font-size: 14px; font-weight: 700; color: var(--lui-ink); }
 .l2-door__sub { font-size: 12.5px; color: var(--lui-sub); line-height: 1.6; }
+.l2-fav__poster--logo { display: flex; align-items: center; justify-content: center; border: 1px solid var(--lui-line); background: var(--lui-card); }
+.l2-fav__mark { width: 64px; height: 64px; border-radius: var(--lui-r-pill); overflow: hidden; display: flex; align-items: center; justify-content: center; background: var(--lui-inverse-bg); color: var(--lui-inverse-fg); font-size: 24px; font-weight: 800; }
+.l2-fav__mark img { width: 100%; height: 100%; object-fit: cover; }
+.l2-fav__mark > * { width: 100%; height: 100%; font-size: inherit; }
+.l2-fav__poster--more { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px solid var(--lui-line); background: transparent; }
+.l2-fav__poster--more b { font-size: 20px; color: var(--lui-ink); }
+.l2-fav__poster--more span { font-size: 12px; color: var(--lui-sub); }
+.l2-allfav { max-height: 60vh; overflow-y: auto; }

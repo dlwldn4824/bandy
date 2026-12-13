@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from './Icon.tsx'
+import Logo from './Logo.tsx'
 import { P } from '../paths.ts'
 import { useMembership } from '../auth/membership.ts'
 import { reloadIfStale, watchVersion } from '../version.ts'
@@ -50,6 +51,10 @@ const TabBar = ({ active }: { active: TabKey }) => {
 
   return (
     <nav className="lui-tabbar">
+      {/* PC 의 사이드 탭에서만 보입니다 — 폰에서는 홈 위에 로고가 따로 있습니다 */}
+      <Link to={P.home} className="lui-tabbar__brand" aria-label="홈으로">
+        <Logo alt="BANDY" />
+      </Link>
       {tabs.map((tab) => {
         const on = tab.key === lit
         return (
