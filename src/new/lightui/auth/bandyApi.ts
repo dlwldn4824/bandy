@@ -153,7 +153,7 @@ export function callEvents<T extends ApiShape>(
 
 /** 공연 목록이 바뀌었다는 알림 — `shows/publicShows.ts` 가 듣습니다 */
 export const SHOWS_CHANGED = 'bandy:shows-changed'
-const SHOW_WRITES = new Set(['club-upsert-event', 'club-delete-event', 'club-set-stage', 'club-poster-upload'])
+const SHOW_WRITES = new Set(['club-upsert-event', 'club-delete-event', 'club-set-stage', 'club-poster-upload', 'reserve', 'cancel'])
 
 /**
  * `/api/club-joins` 를 부릅니다.

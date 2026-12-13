@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { getBank } from '../pay/deposit.ts'
 import { callEvents, JoinApiError, NoServerError } from '../auth/bandyApi.ts'
+import { getEventShared } from './eventGet.ts'
 import { getMembership, useMembership } from '../auth/membership.ts'
 
 /**
@@ -191,9 +192,7 @@ export async function loadStage(showId: string): Promise<void> {
   if (!showId || loaded.has(showId)) return
   loaded.add(showId)
   try {
-    const data = await callEvents<{ event?: { id: string; stage?: string } }>('get', {
-      eventId: showId,
-    })
+    const data = await getEventShared<{ event?: { id: string; stage?: string } }>(showId)
     if (data.event) cacheStages([data.event])
   } catch (e) {
     // 못 받았으면 사본으로 돕니다. 다음에 다시 물어볼 수 있게 표를 떼어 둡니다.

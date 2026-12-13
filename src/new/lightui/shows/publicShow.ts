@@ -1,6 +1,6 @@
 import type { RunPlan } from './runPlan.ts'
 import { useEffect, useState } from 'react'
-import { callEvents } from '../auth/bandyApi.ts'
+import { getEventShared } from './eventGet.ts'
 import { putBankAccount, type BankAccount } from '../pay/bankAccount.ts'
 import type { MyShow } from './myShows.ts'
 import { shopFrom, encoreFrom, type ShopItem, type Encore } from './extras.ts'
@@ -108,9 +108,7 @@ export function usePublicShow(showId: string): ShowLoad {
     let alive = true
     const run = async () => {
       try {
-        const data = await callEvents<{ event?: ServerEvent; club?: ServerClub }>('get', {
-          eventId: showId,
-        })
+        const data = await getEventShared<{ event?: ServerEvent; club?: ServerClub }>(showId)
         if (!alive) return
         // 받아 둡니다 — 같은 동아리의 다른 화면도 다시 묻지 않게
         if (data.event?.clubId) putBankAccount(data.event.clubId, data.club?.bank ?? null)

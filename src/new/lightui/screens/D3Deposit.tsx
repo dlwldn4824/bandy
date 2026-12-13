@@ -199,11 +199,6 @@ const D3Deposit = () => {
   // 기한은 화면을 연 시각에서 계산하고, 남은 시간은 1초마다 다시 셉니다.
   // 적어 둔 「23:41:02」 는 어제 봐도 오늘 봐도 23:41:02 였습니다.
   const due = useMemo(() => deadlineFrom(), [])
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(id)
-  }, [])
 
   const copy = async (what: 'account' | 'name', text: string) => {
     if (!(await copyText(text))) return
@@ -268,7 +263,7 @@ const D3Deposit = () => {
               {dueText(due)}
               <br />
               남은 시간{' '}
-              <span className="lui-banner__strong">{remainText(due.getTime() - now)}</span>
+              <Remain due={due} />
             </p>
           </div>
 
@@ -447,3 +442,28 @@ const D3Deposit = () => {
 }
 
 export default D3Deposit
+
+/*
+  남은 시간만 1초마다 다시 그립니다. 전에는 1초마다 입금 화면 전체(계좌 ·
+  입금자 · 버튼)가 다시 그려졌고, 탭이 가려져도 계속 돌았습니다. 가려지면
+  멈추고 돌아오면 바로 맞춥니다.
+*/
+function Remain({ due }: { due: Date }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    let id = 0
+    const start = () => {
+      window.clearInterval(id)
+      setNow(Date.now())
+      id = window.setInterval(() => setNow(Date.now()), 1000)
+    }
+    const onVisible = () => (document.visibilityState === 'visible' ? start() : window.clearInterval(id))
+    start()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [])
+  return <span className="lui-banner__strong">{remainText(due.getTime() - now)}</span>
+}

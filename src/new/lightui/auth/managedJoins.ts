@@ -127,8 +127,14 @@ export function useManagedJoins(): WaitingJoin[] {
       .filter((m) => m.role === 'manager')
       .map((m) => ({ clubId: m.clubId, clubName: m.clubName }))
     if (key !== loadedKey || Date.now() - loadedAt > STALE) void load(latest)
+    /*
+      이 훅은 홈에서 두 군데가 씁니다. 둘 다 돌아올 때마다 불러서 운영
+      동아리마다 신청함이 두 번씩 나갔습니다. 방금(30초 안) 읽었으면
+      건너뜁니다 — 처음 부른 쪽이 loadedAt 을 바로 적어서 다른 쪽은 쉽니다.
+      받거나 거절한 뒤에는 refreshManagedJoins 가 따로 다시 읽습니다.
+    */
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void load(latest)
+      if (document.visibilityState === 'visible' && Date.now() - loadedAt > STALE) void load(latest)
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
