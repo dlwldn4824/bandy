@@ -152,9 +152,10 @@ const ClubPick = () => {
    * 지어내서 채울 수는 없으니 이름을 먼저 받습니다 — 적던 것은 남아 있어
    * 돌아오면 그대로 이어집니다.
    */
-  const needsName = !getSession()?.nickname?.trim()
+  // 실명도 같습니다 — 운영진은 신청함에서 실명을 보고 받습니다. 서버도 실명 없는 신청은 안 받습니다
+  const needsName = !getSession()?.nickname?.trim() || !getSession()?.realName?.trim()
 
-  /** 부원 코드로 찾았습니다 — 누르면 승인 없이 바로 부원이 됩니다 */
+  /** 부원 코드로 찾았습니다 — 누르면 신청이 가고, 운영진이 실명을 보고 받습니다 */
   const asInvitedMember = coded?.state === 'found' && coded.role === 'member'
   const [joining, setJoining] = useState(false)
 
@@ -176,7 +177,9 @@ const ClubPick = () => {
     */
     if (hasAuthToken()) {
       setJoining(true)
-      await sending
+      const result = await sending
+      setJoining(false)
+      if (result === 'need_name') return navigate(P.onboarding('club'))
     }
     try {
       sessionStorage.removeItem(CODE_KEY)
@@ -223,7 +226,7 @@ const ClubPick = () => {
               </>
             ) : invited ? (
               asInvitedMember ? (
-                '초대받은 동아리를 찾았습니다. 아래 동아리를 누르시면 바로 부원이 됩니다.'
+                '초대받은 동아리를 찾았습니다. 아래 동아리를 누르시면 참여 신청이 가고, 운영진이 받으면 부원이 됩니다.'
               ) : (
                 '초대받은 동아리를 찾았습니다. 아래 동아리를 누르시면 참여 신청이 전달됩니다.'
               )

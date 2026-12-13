@@ -1404,6 +1404,10 @@ export interface JoinRequest {
   why?: string
   /** 운영진 코드로 신청했는가 — 받는 화면이 이 사람만 운영진으로 골라 둡니다 */
   invitedRole?: 'manager' | 'member'
+  /** 초대 링크(부원 코드)로 왔는가 */
+  byLink?: boolean
+  /** 닉네임 — 이름 칸에 실명이 들어가면 닉네임은 따로 보입니다 */
+  nick?: string
 }
 
 /**

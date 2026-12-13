@@ -207,10 +207,24 @@ async function handleGet(db, body) {
   ])
 
   const partnerIds = new Set()
+  /*
+    교류를 맺으며 등록한 「같이 한 공연」 — 밴디에 올리지 않은 지난 공연입니다.
+    전에는 밴디에서 함께 연 공연만 세서, 교류 목록에는 「같이 한 공연 ·
+    26-1 연합공연」 이 보이는데 동아리 페이지는 「함께 한 공연은 아직
+    없습니다」 였습니다.
+  */
+  const recordedBy = new Map()
   for (const d of [...fromSnap.docs, ...toSnap.docs]) {
     const data = d.data() || {}
     const partnerId = data.fromClubId === id ? data.toClubId : data.fromClubId
-    if (partnerId) partnerIds.add(partnerId)
+    if (!partnerId) continue
+    partnerIds.add(partnerId)
+    const title = String(data.sharedShowTitle || '').trim()
+    if (title) {
+      const list = recordedBy.get(partnerId) || []
+      list.push({ id: `recorded:${d.id}`, title, startsAt: null, when: String(data.sharedShowWhen || '') })
+      recordedBy.set(partnerId, list)
+    }
   }
 
   let connectedClubs = []
@@ -223,7 +237,7 @@ async function handleGet(db, body) {
         .filter((d) => d.exists)
         .map(async (d) => ({
           ...serializeClub(d.id, d.data()),
-          ...(await sharedHistory(db, id, d.id, eventsSnap.docs)),
+          ...(await sharedHistory(db, id, d.id, eventsSnap.docs, recordedBy.get(d.id) || [])),
         }))
     )
   }
@@ -242,7 +256,7 @@ async function handleGet(db, body) {
  *
  * 못 읽으면 빈 값입니다. 이것 때문에 동아리 페이지가 안 열리면 안 됩니다.
  */
-async function sharedHistory(db, clubId, partnerId, myEventDocs) {
+async function sharedHistory(db, clubId, partnerId, myEventDocs, recorded = []) {
   try {
     const coHosted = (data, other) =>
       Array.isArray(data?.coHosts) && data.coHosts.some((c) => c?.clubId === other)
@@ -255,6 +269,9 @@ async function sharedHistory(db, clubId, partnerId, myEventDocs) {
       .filter((e) => e.stage !== 'draft')
       .sort((a, b) => (b.startsAt || 0) - (a.startsAt || 0))
       .map((e) => ({ id: e.id, title: e.title, startsAt: e.startsAt }))
+    // 교류에 등록한 지난 공연을 뒤에 붙입니다. 밴디에서 함께 연 공연과 이름이 같으면 한 번만
+    const named = new Set(together.map((e) => e.title))
+    for (const r of recorded) if (!named.has(r.title)) { named.add(r.title); together.push(r) }
 
     const booked = (field, op, value) =>
       db.collection(EVENT_RESERVATIONS_COLLECTION).where(field, op, value).get()
@@ -282,7 +299,7 @@ async function sharedHistory(db, clubId, partnerId, myEventDocs) {
     }
   } catch (error) {
     console.warn('[clubs] 교류 기록을 못 읽었습니다', error?.message || error)
-    return { together: [], togetherCount: 0, visits: 0, visitsBack: 0 }
+    return { together: recorded.slice(0, 5), togetherCount: recorded.length, visits: 0, visitsBack: 0 }
   }
 }
 

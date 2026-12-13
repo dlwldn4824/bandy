@@ -57,7 +57,20 @@ const tokenA = issueSessionToken(A)
 const tokenB = issueSessionToken(B)
 const admin = issueAdminToken()
 
+/*
+  신청(create join)은 이제 프로필에 실명이 있어야 받습니다. 시험의 사람들은
+  대부분 실명을 안 적었으니, 신청 직전에 비어 있으면 닉네임으로 채웁니다.
+  실명이 없을 때 막히는지는 따로 봅니다(noRealName).
+*/
 async function call(token, action, body = {}) {
+  if (action === 'create' && body.kind === 'join' && !body.noRealName) {
+    const me = await rawCall(token, 'me')
+    if (!me.data?.user?.realName) await rawCall(token, 'me-save', { realName: body.userName || '시험이름' })
+  }
+  return rawCall(token, action, body)
+}
+
+async function rawCall(token, action, body = {}) {
   const req = { method: 'POST', headers: { authorization: token ? `Bearer ${token}` : '' }, body: { action, ...body } }
   let out = {}
   const res = {
@@ -324,8 +337,11 @@ console.log('\n── 명단의 이름은 지금의 프로필에서, 실명은 �
   let a = roster.find((m) => m.userId === A)
   if (a?.name !== '새닉네임') { console.log('  ✗ 명단이 옛 닉네임을 보입니다:', a?.name); fails++ }
   else console.log('  명단이 바꾼 닉네임을 보임')
-  if (a?.realName !== '홍길동') { console.log('  ✗ 실명이 안 보입니다:', a?.realName); fails++ }
-  else console.log('  실명이 보임 (앞뒤 빈칸은 뗌)')
+  // 명단의 실명은 운영진이 보고 받은 때의 것입니다 — 들어온 뒤 프로필에서 바꾼 것은 안 따라옵니다
+  if (a?.realName !== '신청자') { console.log('  ✗ 받은 때의 실명이 아닙니다:', a?.realName); fails++ }
+  else console.log('  실명은 받은 때의 것')
+  if ((await call(tokenA, 'me')).data.user?.realName !== '홍길동') { console.log('  ✗ 프로필 실명이 안 저장됐습니다'); fails++ }
+  else console.log('  프로필 실명은 저장됨 (앞뒤 빈칸은 뗌)')
 
   // 본인이 안 적은 부원은 운영진이 명단에서 채웁니다
   check('부원이 남의 실명 적기', await call(tokenB, 'set-title', { clubId, userId: A, title: '', realName: '김철수' }), 403)
@@ -341,11 +357,11 @@ console.log('\n── 명단의 이름은 지금의 프로필에서, 실명은 �
   if (roster.find((m) => m.userId === B)?.realName !== '김부원') { console.log('  ✗ 직책을 고쳤더니 실명이 지워졌습니다'); fails++ }
   else console.log('  직책만 고치면 실명은 그대로')
 
-  // 본인이 프로필에 적은 실명이 먼저
-  check('B 가 실명 저장', await call(tokenB, 'me-save', { realName: '김진짜' }), 200)
+  // 들어온 뒤 본인이 프로필에서 실명을 바꿔도, 운영진이 고친 실명이 그대로입니다
+  check('B 가 실명 바꾸기', await call(tokenB, 'me-save', { realName: '김가짜' }), 200)
   roster = (await call(tokenA, 'members', { clubId })).data.members
-  if (roster.find((m) => m.userId === B)?.realName !== '김진짜') { console.log('  ✗ 본인이 적은 실명이 안 이깁니다'); fails++ }
-  else console.log('  본인이 적은 실명이 먼저')
+  if (roster.find((m) => m.userId === B)?.realName !== '김부원') { console.log('  ✗ 본인이 바꾼 실명이 운영진이 고친 것을 덮었습니다'); fails++ }
+  else console.log('  운영진이 고친 실명이 먼저')
   check('직책 되돌리기', await call(tokenA, 'set-title', { clubId, userId: B, title: '' }), 200)
 }
 
@@ -949,6 +965,10 @@ const tokenCalled = issueSessionToken(called)
 const inviteClub = (await call(tokenLead, 'claim', { clubName: '초대시험동아리', school: '초대대', userName: '부른사람', userInitial: '부' })).data.membership.clubId
 const joinAs = (token, name, code) => call(token, 'create', { kind: 'join', clubId: inviteClub, clubName: '초대시험동아리', school: '초대대', userName: name, userInitial: name.slice(0, 1), ...(code ? { code } : {}) })
 const pendingOf = async (userId) => (await call(tokenLead, 'inbox', { clubId: inviteClub })).data.requests.find((r) => r.userId === userId && r.state === 'pending')
+const approveByLead = async (userId) => {
+  const p = await pendingOf(userId)
+  return p ? call(tokenLead, 'decide', { requestId: p.id, state: 'approved' }) : { status: 0 }
+}
 
 check('clubId 없이 초대', await call(tokenLead, 'invite', {}), 400)
 check('남이 남의 동아리 운영진 코드 만들기', await call(tokenA, 'invite', { clubId: inviteClub, role: 'manager' }), 403)
@@ -1002,20 +1022,32 @@ const leadDevice = 'device-token-of-invite-lead-0001'
 await call(tokenLead, 'push-token', { token: leadDevice })
 for (const [who, name] of [[plain, '그냥부원'], [third, '세번째']]) {
   const r = await joinAs(issueSessionToken(who), name, memberCode)
-  // 코드가 맞으면 받아 주기를 기다리지 않습니다 — 답에 소속이 같이 옵니다
-  if (r.data.joined !== true || r.data.membership?.role !== 'member' || r.data.request?.state !== 'approved') { console.log('  ✗ 부원 코드로 왔는데 바로 안 들어갔습니다:', JSON.stringify(r.data)); fails++ }
-  if ((await readMemberRole(inviteClub, who)) !== 'member') { console.log('  ✗ 부원 문서가 없습니다:', who); fails++ }
-  if (await pendingOf(who)) { console.log('  ✗ 들어왔는데 신청함에 기다리는 줄이 남았습니다:', who); fails++ }
+  // 코드가 맞아도 바로 들이지 않습니다 — 실명을 보고 운영진이 받습니다
+  if (r.data.joined === true || (await readMemberRole(inviteClub, who)) !== null) { console.log('  ✗ 초대 링크로 왔다고 실명 확인 없이 들어갔습니다:', who); fails++ }
+  const p = await pendingOf(who)
+  if (!p || p.code !== memberCode || p.realName !== name) { console.log('  ✗ 신청함에 링크 표시나 실명이 없습니다:', JSON.stringify(p)); fails++ }
+  check(`운영진이 ${name} 받기`, await approveByLead(who), 200)
+  if ((await readMemberRole(inviteClub, who)) !== 'member') { console.log('  ✗ 받았는데 부원 문서가 없습니다:', who); fails++ }
 }
-console.log('  부원 코드는 두 사람이 써도 그대로, 둘 다 승인 없이 부원으로')
+console.log('  부원 코드는 두 사람이 써도 그대로, 둘 다 실명을 보고 받은 뒤 부원으로')
+{
+  // 받은 뒤 본인이 실명을 바꿔도 명단은 운영진이 보고 받은 실명입니다
+  await call(tokenPlain, 'me-save', { realName: '바꾼이름' })
+  const row = (await call(tokenLead, 'members', { clubId: inviteClub })).data.members.find((m) => m.userId === plain)
+  if (row?.realName !== '그냥부원') { console.log('  ✗ 들어온 뒤 바꾼 실명이 명단에 보입니다:', row?.realName); fails++ }
+  else console.log('  들어온 뒤 실명을 바꿔도 명단은 받은 때의 실명')
+  // 실명이 없으면 신청을 안 받습니다
+  const nameless = issueSessionToken('kakao_invite_nameless')
+  check('실명 없이 신청', await call(nameless, 'create', { kind: 'join', clubId: inviteClub, clubName: '초대시험동아리', school: '초대대', userName: '익명', userInitial: '익', code: memberCode, noRealName: true }), 400)
+}
 {
   // 운영진 화면의 「새로 들어온 부원」 은 받은 신청 줄을 읽습니다 — 코드로 온 사람도 거기에 있어야 합니다
   const seen = (await call(tokenLead, 'inbox', { clubId: inviteClub })).data.requests.find((r) => r.userId === plain)
   if (seen?.state !== 'approved' || !seen?.decidedAt || seen?.code !== memberCode) { console.log('  ✗ 코드로 온 사람이 받은 줄로 안 남았습니다:', JSON.stringify(seen)); fails++ }
   else console.log('  코드로 온 사람도 받은 줄로 남음')
   // 운영진 기기로 알립니다
-  const told = pushed.filter((x) => x.tokens.includes(leadDevice) && x.message.body.includes('초대 링크로 들어왔습니다'))
-  if (told.length !== 2 || told[0].message.link !== '/ui/console/members') { console.log('  ✗ 운영진 기기로 간 알림이 다릅니다:', JSON.stringify(told)); fails++ }
+  const told = pushed.filter((x) => x.tokens.includes(leadDevice) && x.message.body.includes('초대 링크로 참여를 신청했습니다'))
+  if (told.length !== 2 || told[0].message.link !== '/ui/console/joins' || !told[0].message.body.startsWith('그냥부원')) { console.log('  ✗ 운영진 기기로 간 알림이 다릅니다:', JSON.stringify(told)); fails++ }
   else console.log('  들어올 때마다 운영진 기기로 알림')
 }
 
@@ -1054,7 +1086,7 @@ if ((await pendingOf(late))?.invitedRole !== 'member') { console.log('  ✗ 지�
 else console.log('  지난 코드로 신청하면 그냥 신청')
 if ((await call(tokenLead, 'invite', { clubId: inviteClub })).data.managerCode !== '') { console.log('  ✗ 지난 코드가 살아 있는 것으로 읽힙니다'); fails++ }
 
-console.log('  ── 코드로 바로 부원 · 내보내기 · 부원 코드 바꾸기 ──')
+console.log('  ── 코드로 신청 · 내보내기 · 부원 코드 바꾸기 ──')
 {
   const says = (ok, good, bad) => { if (ok) console.log('  ' + good); else { console.log('  ✗ ' + bad); fails++ } }
   // 틀린 코드는 그냥 신청입니다
@@ -1109,7 +1141,9 @@ console.log('  ── 코드로 바로 부원 · 내보내기 · 부원 코드 �
   says(o.data.joined !== true && (await readMemberRole(inviteClub, oldLink)) === null, '옛 코드로는 바로 못 들어옴', '바꾼 뒤에도 옛 코드로 들어왔습니다')
   const newLink = 'kakao_invite_newlink'
   const n = await joinAs(issueSessionToken(newLink), '새링크', renewed)
-  says(n.data.joined === true && (await readMemberRole(inviteClub, newLink)) === 'member', '새 코드로는 바로 부원', '새 코드로 못 들어왔습니다')
+  says(n.data.joined !== true && (await pendingOf(newLink))?.code === renewed, '새 코드로 오면 링크 표시가 붙은 신청', '새 코드 신청에 표시가 없습니다')
+  await approveByLead(newLink)
+  says((await readMemberRole(inviteClub, newLink)) === 'member', '받으면 부원', '받았는데 부원이 아닙니다')
   // 이미 부원이면 다시 눌러도 소속만 돌아옵니다
   const twice = await joinAs(issueSessionToken(newLink), '새링크', renewed)
   says(twice.data.alreadyMember === true && twice.data.membership?.code === renewed, '이미 부원이면 소속을 돌려줌', '이미 부원인데 다르게 답합니다')
@@ -1131,8 +1165,8 @@ else console.log('  찾는 김에 칸을 채움')
   await stubDb().collection('clubs').doc(inviteClub).update({ joinCode: '' })
   const old = 'kakao_invite_legacy'
   const r = await joinAs(issueSessionToken(old), '옛동아리', legacyCode)
-  if (r.data.joined !== true) { console.log('  ✗ 코드 칸이 빈 동아리에서 옛 코드로 못 들어왔습니다:', JSON.stringify(r.data)); fails++ }
-  else console.log('  코드 칸이 빈 동아리도 옛 코드로 바로 부원')
+  if (r.data.joined === true || (await pendingOf(old))?.code !== legacyCode) { console.log('  ✗ 코드 칸이 빈 동아리에서 옛 코드가 안 맞습니다:', JSON.stringify(r.data)); fails++ }
+  else console.log('  코드 칸이 빈 동아리도 옛 코드가 맞는다고 표시')
 }
 
 console.log('\n── 16. 운영진 자리 넘기기 ──')
@@ -2625,6 +2659,18 @@ console.log('\n── 교류 동아리와 같이 한 일 ──')
   says(mine.togetherCount === base0.together + 1 && mine.together[0]?.title === '합동 시험', '같이 여는 공연이 올라옴', '안 올라왔습니다: ' + JSON.stringify(mine.together))
   const theirs = await peerOf(otherClub, clubId)
   says(theirs.togetherCount >= 1 && theirs.together.some((e) => e.id === tId), '상대 동아리 쪽에서도 보임', '상대 쪽에 없습니다: ' + JSON.stringify(theirs?.together))
+
+  // 교류를 맺으며 등록한 지난 공연도 같이 한 공연으로 셉니다 (밴디에 안 올린 공연)
+  {
+    const CONN_COLLECTION = 'clubConnections'
+    const conns = (await stubDb().collection(CONN_COLLECTION).where('status', '==', 'accepted').get()).docs
+      .filter((d) => { const x = d.data(); return (x.fromClubId === clubId && x.toClubId === otherClub) || (x.fromClubId === otherClub && x.toClubId === clubId) })
+    await stubDb().collection(CONN_COLLECTION).doc(conns[0].id).update({ sharedShowTitle: '26-1 연합공연 시험', sharedShowWhen: '2026.04' })
+    const both = [await peerOf(clubId, otherClub), await peerOf(otherClub, clubId)]
+    says(both[0].togetherCount === mine.togetherCount + 1 && both[1].togetherCount === theirs.togetherCount + 1 && both.every((x) => x.together.some((e) => e.title === '26-1 연합공연 시험')),
+      '교류에 등록한 지난 공연도 같이 한 공연으로 셈', '등록한 공연을 안 셉니다: ' + JSON.stringify(both.map((x) => x.together)))
+    await stubDb().collection(CONN_COLLECTION).doc(conns[0].id).update({ sharedShowTitle: '', sharedShowWhen: '' })
+  }
 
   // 상대 동아리 사람(D)이 로그인한 채 우리 공연을 예매
   await callEv(tokenD, 'reserve', { eventId: tId, name: '교류관객', phone: '01088880000' })

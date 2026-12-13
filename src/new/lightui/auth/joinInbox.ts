@@ -102,6 +102,10 @@ interface ServerRequest {
   school: string
   userName: string
   userInitial: string
+  /** 신청한 사람 프로필의 실명 — 운영진은 이것을 보고 받습니다 */
+  realName?: string
+  /** 초대 링크의 부원 코드가 맞았으면 그 코드 */
+  code?: string
   state: 'pending' | 'approved' | 'rejected'
   reason: string
   at: string
@@ -134,7 +138,10 @@ function fromServer(r: ServerRequest): JoinRequest {
   return {
     id: r.id,
     initial: r.userInitial || (r.userName ? r.userName.slice(0, 1) : '?'),
-    name: r.userName || '이름 없음',
+    // 실명이 이름 자리에 — 받을지 정하는 단서는 닉네임이 아니라 실명입니다
+    name: r.realName || r.userName || '이름 없음',
+    ...(r.realName && r.userName && r.userName !== r.realName ? { nick: r.userName } : {}),
+    ...(r.code ? { byLink: true } : {}),
     sub: r.school || '',
     school: r.school || '',
     ago: agoOf(r.at),

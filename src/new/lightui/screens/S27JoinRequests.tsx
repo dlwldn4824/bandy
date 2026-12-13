@@ -62,7 +62,10 @@ const S27JoinRequests = () => {
         <div className="s27-req__head">
           <span className="s27-req__avatar">{r.initial}</span>
           <span className="s27-req__who">
-            <span className="s27-req__name">{r.name}</span>
+            <span className="s27-req__name">
+              {r.name}
+              {r.nick && <span className="s27-req__nick"> · {r.nick}</span>}
+            </span>
             <span className="s27-req__sub">
               {r.school} · {r.sub}
             </span>
@@ -74,6 +77,9 @@ const S27JoinRequests = () => {
         {real && <p className="s27-req__real">{t.realNote}</p>}
         {/* 누가 운영진 코드로 왔는지는 받기 전에 보여야 합니다 */}
         {r.invitedRole === 'manager' && <p className="s27-req__real">운영진 코드로 신청했어요</p>}
+        {r.byLink && r.invitedRole !== 'manager' && (
+          <p className="s27-req__real">초대 링크로 신청했습니다. 실명이 맞는지 보고 받아 주세요.</p>
+        )}
 
         {outside && (
           <p className="s27-req__flag">

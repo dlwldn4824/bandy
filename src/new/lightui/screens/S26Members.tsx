@@ -341,8 +341,8 @@ const S26Members = () => {
         onClose={() => setRemoving(null)}
       >
         <p className="lui-menu__note">
-          부원 명단에서 빠집니다. 이분이 초대 링크로 다시 오시면 바로 부원이 되지 않고
-          「들어온 신청」 에 표시됩니다.
+          부원 명단에서 빠집니다. 이분이 초대 링크로 다시 신청하면 「들어온 신청」 에
+          표시됩니다.
         </p>
         <div className="s26__ask">
           <Button variant="ghost" onClick={() => setRemoving(null)}>

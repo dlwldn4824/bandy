@@ -299,6 +299,7 @@ function serializeJoin(id, data = {}) {
     userId: data.userId || '',
     userName: data.userName || '',
     userInitial: data.userInitial || '',
+    realName: data.realName || '',
     state: data.state || 'pending',
     reason: data.reason || '',
     code: data.code || '',
@@ -514,6 +515,18 @@ async function handleCreate(db, body, uid) {
     }
   }
 
+  /*
+    실명이 없으면 신청을 받지 않습니다.
+
+    운영진은 신청함에서 실명을 보고 받을지 정합니다. 닉네임만 보고 받으면
+    누가 들어오는지 모릅니다. 실명은 화면이 보낸 값이 아니라 그 사람 프로필에
+    저장된 값을 읽습니다 — 화면 값은 신청할 때마다 아무렇게나 바꿔 보낼 수
+    있습니다.
+  */
+  const meSnap = await db.collection(USERS_COLLECTION).doc(uid).get()
+  const realName = normalizeText(meSnap.exists ? meSnap.data()?.realName : '', 20)
+  if (!realName) return { status: 400, json: { ok: false, error: 'real_name_required' } }
+
   const id = joinDocId(clubId, uid)
   const joinRef = db.collection(CLUB_JOINS_COLLECTION).doc(id)
   const before = await joinRef.get()
@@ -542,72 +555,19 @@ async function handleCreate(db, body, uid) {
   }
 
   /*
-    부원 코드가 맞으면 **그 자리에서 부원입니다.**
+    부원 코드(초대 링크)가 맞아도 **바로 부원이 되지 않습니다.**
 
-    초대 링크는 운영진이 단톡에 직접 올린 것입니다. 그 링크로 온 사람을 한 명씩
-    다시 받아 주는 일은 운영진에게 같은 확인을 두 번 시킵니다. 명단 수십 명이
-    한꺼번에 들어오는 날에는 그 일이 운영진 한 사람에게 몰립니다.
+    전에는 링크로 오면 그 자리에서 부원이었습니다. 그랬더니 실명을 지어
+    적고 들어오는 사람이 생겼습니다. 실명을 확인할 길이 운영진 눈밖에 없어서,
+    링크로 온 사람도 신청함에 실명과 함께 올라가고 운영진이 받습니다.
+    코드가 맞았다는 표시(code)는 남겨서, 운영진이 「우리가 부른 사람」 인지
+    봅니다.
 
-    전에 거절했거나 내보낸 사람은 코드가 있어도 신청으로 남깁니다. 그러지 않으면
-    내보낸 사람이 같은 링크로 곧바로 돌아옵니다.
+    전에 거절했거나 내보낸 사람은 그 표시도 안 붙습니다.
   */
   const byMemberCode =
     clubSnap.exists && Boolean(entered) && !invitedRole && entered === memberCodeOf(clubId, club, clubName)
   const turnedAway = prev.noCode === true || prev.state === 'rejected' || prev.state === 'removed'
-  if (byMemberCode && !turnedAway) {
-    const now = Date.now()
-    const name = club.name || clubName
-    const joined = {
-      kind: 'join',
-      clubId,
-      clubName: name,
-      school: normalizeText(body.school, 60),
-      userId: uid,
-      userName: normalizeText(body.userName, 40),
-      userInitial: normalizeText(body.userInitial, 4),
-      state: 'approved',
-      reason: '',
-      code: entered,
-      invitedRole: '',
-      createdAt: now,
-      decidedAt: now,
-      // 사람이 받은 것이 아니라 코드로 들어왔다는 표시입니다
-      decidedBy: 'code',
-    }
-    const row = {
-      clubId,
-      clubName: name,
-      userId: uid,
-      name: joined.userName,
-      initial: joined.userInitial,
-      school: joined.school,
-      kind: 'club',
-      role: 'member',
-      joinedAt: now,
-    }
-    await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, uid)).set(row)
-    // 신청 문서도 남깁니다 — 운영진 화면의 「새로 들어온 부원」 이 이 문서를 읽습니다
-    await joinRef.set(joined)
-
-    const managers = (await listMembers(db, clubId).catch(() => []))
-      .filter((r) => r.role === 'manager')
-      .map((r) => r.userId)
-    await pushToUsers(db, managers, {
-      title: `${name} 새 부원`,
-      body: `${joined.userName || '새 부원'}님이 초대 링크로 들어왔습니다.`,
-      link: '/ui/console/members',
-      tag: `joined:${clubId}`,
-    })
-    return {
-      status: 200,
-      json: {
-        ok: true,
-        joined: true,
-        request: serializeJoin(id, joined),
-        membership: membershipOf(clubId, name, row, memberCodeOf(clubId, club, name)),
-      },
-    }
-  }
 
   const doc = {
     kind: 'join',
@@ -617,10 +577,11 @@ async function handleCreate(db, body, uid) {
     userId: uid,
     userName: normalizeText(body.userName, 40),
     userInitial: normalizeText(body.userInitial, 4),
+    realName,
     state: 'pending',
     reason: '',
     // 부원 코드로 찾아 들어왔으면 그렇다고 남깁니다 — 운영진이 「우리가 부른 사람」 인지 봅니다
-    code: byMemberCode ? entered : '',
+    code: byMemberCode && !turnedAway ? entered : '',
     // 거절했거나 내보낸 사람이라는 표시 — 다시 신청해도 따라갑니다
     noCode: turnedAway,
     invitedRole,
@@ -640,7 +601,7 @@ async function handleCreate(db, body, uid) {
     .map((r) => r.userId)
   await pushToUsers(db, managerIds, {
     title: `${club.name || clubName} 참여 신청`,
-    body: `${doc.userName || '새 부원'}님이 참여를 신청했습니다. 들어온 신청에서 받으실 수 있습니다.`,
+    body: `${realName}${doc.userName && doc.userName !== realName ? `(${doc.userName})` : ''}님이 ${doc.code ? '초대 링크로 ' : ''}참여를 신청했습니다. 들어온 신청에서 받으실 수 있습니다.`,
     link: '/ui/console/joins',
     tag: `join:${clubId}`,
   })
@@ -881,6 +842,8 @@ async function handleDecide(db, body, uid) {
       name: req.userName || '',
       initial: req.userInitial || '',
       school: req.school || '',
+      // 운영진이 보고 받은 실명입니다. 들어온 뒤 본인이 프로필에서 바꿔도 명단은 이것을 씁니다
+      realName: req.realName || '',
       kind: 'club',
       role,
       joinedAt: Date.now(),
@@ -923,8 +886,13 @@ async function handleMembers(db, body, uid) {
       return {
         ...serializeMember(r),
         name: String(who.nickname || '').trim() || r.name || '',
-        // 본인이 적은 실명이 먼저, 없으면 운영진이 명단에서 적어 둔 것
-        realName: String(who.realName || '').trim() || r.realName || '',
+        /*
+          운영진이 보고 받은 실명(또는 명단에서 고친 실명)이 먼저입니다.
+          전에는 본인이 프로필에 적은 것이 먼저라, 들어온 뒤에 실명을 바꾸면
+          운영진이 고쳐 둔 이름까지 덮였습니다. 명단 줄에 없을 때만(실명
+          받기 전에 들어온 부원) 프로필 것을 씁니다.
+        */
+        realName: String(r.realName || '').trim() || String(who.realName || '').trim(),
         me: r.userId === uid,
       }
     })
@@ -1051,8 +1019,9 @@ async function handleSetTitle(db, body, uid) {
   const title = normalizeText(body.title, TITLE_MAX)
   const patch = { title }
   /*
-    실명 — 본인이 아직 안 적은 부원을 운영진이 명단에서 채웁니다. 이 동아리
-    명단에만 남고, 본인이 프로필에 실명을 적으면 그쪽이 먼저 보입니다.
+    실명 — 운영진이 명단에서 고칩니다. 이 동아리 명단에만 남고, 본인이
+    프로필에서 바꿔도 이 값이 먼저 보입니다. 지어낸 이름을 운영진이 바로잡는
+    자리입니다.
   */
   if (body.realName !== undefined) patch.realName = normalizeText(body.realName, 20)
   await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, userId)).update(patch)

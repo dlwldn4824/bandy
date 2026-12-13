@@ -150,8 +150,11 @@ export async function hydrateClubJoin() {
 
 /* ─────────────────────── 신청 보내기 ─────────────────────── */
 
-/** 보낸 결과 — 부원 코드가 맞으면 그 자리에서 부원(`joined`), 아니면 신청(`sent`) */
-export type JoinSent = 'joined' | 'sent' | 'already'
+/**
+ * 보낸 결과 — 신청(`sent`), 이미 부원(`already`), 프로필에 실명이 없어 못 보냄(`need_name`).
+ * `joined` 는 예전 서버가 초대 링크로 바로 들였을 때의 답입니다.
+ */
+export type JoinSent = 'joined' | 'sent' | 'already' | 'need_name'
 
 export function rememberClubJoin(req: {
   kind: JoinKind
@@ -175,7 +178,7 @@ export function rememberClubJoin(req: {
 
   if (!hasAuthToken()) return Promise.resolve<JoinSent>('sent')
 
-  const send = async (): Promise<JoinSent> => {
+  const send = async (retried = false): Promise<JoinSent> => {
     try {
       const data = await callJoins<{
         request?: ServerRequest
@@ -219,6 +222,26 @@ export function rememberClubJoin(req: {
       return 'sent'
     } catch (e) {
       if (e instanceof NoServerError) return 'sent'
+      // 실명이 없으면 서버가 신청을 안 받습니다 — 기다리는 중으로 두면 영영 안 옵니다
+      if (e instanceof JoinApiError && e.code === 'real_name_required') {
+        /*
+          방금 온보딩에서 실명을 적었으면 그 저장이 아직 서버에 안 닿았을 수
+          있습니다(온보딩은 저장을 기다리지 않습니다). 기기에 있는 실명을
+          보내 놓고 한 번만 다시 보냅니다.
+        */
+        const typed = getSession()?.realName?.trim()
+        if (typed && !retried) {
+          try {
+            await callJoins('me-save', { realName: typed })
+            return send(true)
+          } catch {
+            /* 아래로 — 실명을 다시 받습니다 */
+          }
+        }
+        current = null
+        save()
+        return 'need_name'
+      }
       console.warn('[clubJoin] 신청을 서버에 보내지 못했습니다', e)
       return 'sent'
     }

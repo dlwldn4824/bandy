@@ -139,3 +139,4 @@
 
 /* 빈 신청함에서도 부를 수 있게 */
 .s27-empty .lui-btn { margin-top: 5px; height: 40px; padding: 0 14px; border-radius: 11px; font-size: 13px; align-self: flex-start; }
+.s27-req__nick { font-weight: 500; color: var(--lui-ink-3, #8a8f98); }
