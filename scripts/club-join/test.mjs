@@ -213,6 +213,11 @@ const partial = check('영상만 고쳐도', await call(tokenB, 'profile-save', 
 if (partial.data.club.tagline !== '노원에서 치는 밴드' || !partial.data.club.intro || !partial.data.club.instagram || !partial.data.club.youtube || partial.data.club.foundedYear !== 2019) {
   console.log('  ✗ 안 보낸 칸이 지워졌습니다:', JSON.stringify({ tagline: partial.data.club.tagline, intro: partial.data.club.intro, instagram: partial.data.club.instagram, foundedYear: partial.data.club.foundedYear })); fails++
 } else console.log('  소개·링크·창단은 그대로')
+const basics = check('갈래 · 규모를 나중에 채움', await call(tokenB, 'profile-save', { clubId, category: 'band', memberCount: 24 }), 200)
+const basicsBack = await call(tokenB, 'profile', { clubId })
+if (basics.data.club.category !== 'band' || basicsBack.data?.basics?.category !== 'band' || basicsBack.data?.basics?.size !== 24 || !basics.data.club.intro) {
+  console.log('  ✗ 갈래 · 규모가 안 남았거나 다른 칸이 지워졌습니다:', JSON.stringify(basicsBack.data?.basics)); fails++
+} else console.log('  갈래 · 규모가 남고, 다른 칸은 그대로')
 const blanked = check('빈 글자를 보내면 비워짐', await call(tokenB, 'profile-save', { clubId, tagline: '' }), 200)
 if (blanked.data.club.tagline !== '' || !blanked.data.club.intro) { console.log('  ✗ 비운 칸만 비워져야 합니다'); fails++ }
 else console.log('  비운 칸만 비워짐')

@@ -40,6 +40,8 @@ interface ServerClub {
   followers?: number
   /** 만들 때 적은 대략의 인원 — 「규모 약 N명」 으로만 씁니다 */
   declaredSize?: number | null
+  /** 만들 때 묻지 않아 비어 있는 항목 */
+  missing?: string[]
   followersCapped?: boolean
   connectionCount?: number
   eventCount?: number
@@ -105,6 +107,7 @@ function toDetail(c: ServerClub, connected: (ServerClub & SharedHistory)[] = [])
     name: c.name,
     verified: c.verified === true && !!c.university,
     ...(c.university && c.verified !== true ? { schoolUnverified: c.university } : {}),
+    ...(c.missing?.length ? { missing: c.missing } : {}),
     sub,
     instagram: c.instagram || '',
     youtube: c.youtube || '',

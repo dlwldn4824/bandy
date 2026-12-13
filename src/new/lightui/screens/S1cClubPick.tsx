@@ -5,6 +5,7 @@ import TopBar from '../components/TopBar'
 import Button from '../components/Button'
 import Icon from '../components/Icon'
 import { P } from '../paths'
+import { CLUB_KINDS } from '../clubs/kinds.ts'
 import { topicParticle } from '../korean.ts'
 import { findClubs, clubPlace, matchesCode, onboardingOptions, type KnownClub } from '../../mocks/auth'
 import { rememberClubJoin, claimClub, type ClaimResult } from '../auth/clubJoin'
@@ -16,18 +17,6 @@ import Face from '../components/Face.tsx'
 import { canShareHere, copyText, shareHere } from '../share/share.ts'
 import './S1cClubPick.css'
 
-/** 동아리 갈래 — 서버의 CLUB_CATEGORIES 와 같은 id */
-const CLUB_KINDS = [
-  { id: 'band', label: '밴드' },
-  { id: 'dance', label: '댄스' },
-  { id: 'acappella', label: '아카펠라' },
-  { id: 'theater', label: '연극·뮤지컬' },
-  { id: 'film', label: '영화·영상' },
-  { id: 'art', label: '미술·디자인' },
-  { id: 'photo', label: '사진' },
-  { id: 'it', label: 'IT·개발' },
-  { id: 'etc', label: '기타' },
-]
 
 /**
  * 우리 동아리 찾기 — 가입에서 동아리를 고른 사람이 보는 화면.

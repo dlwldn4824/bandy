@@ -135,7 +135,19 @@ const L1Home = () => {
 
   const head = (
     <div className="l1__top">
-      <Logo className="l1__logo" alt="BANDY" />
+      {/* 로고는 홈으로 — 지도·달력 보기에 있거나 아래로 내려왔을 때 처음으로 */}
+      <button
+        type="button"
+        className="l1__logo-btn"
+        aria-label="홈으로"
+        onClick={() => {
+          navigate(P.home, { replace: true })
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+          document.querySelector('.lui-body')?.scrollTo({ top: 0, behavior: 'smooth' })
+        }}
+      >
+        <Logo className="l1__logo" alt="BANDY" />
+      </button>
       {/* 규칙 3 — 사진 위가 아니라 원형 배경 없이 아이콘만 */}
       <button
         type="button"

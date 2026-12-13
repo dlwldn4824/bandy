@@ -64,3 +64,7 @@
   background: var(--lui-ink);
   box-shadow: inset 0 0 0 4px var(--lui-card);
 }
+.s14-gaps { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 10px; padding: 13px 14px; text-align: left; font: inherit; cursor: pointer; }
+.s14-gaps__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.s14-gaps__main b { font-size: 13.5px; color: var(--lui-ink); }
+.s14-gaps__main span { font-size: 12px; line-height: 1.6; color: var(--lui-sub); word-break: keep-all; }

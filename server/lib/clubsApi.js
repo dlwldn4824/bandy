@@ -187,6 +187,11 @@ async function handleGet(db, body) {
     바뀌어 같은 동아리가 두 숫자를 말했습니다.
   */
   club.declaredSize = normalizeCount(snap.data()?.memberCount) || null
+  // 만들 때 묻지 않던 항목 — 운영진에게 「채워 주세요」 를 띄웁니다
+  club.missing = [
+    !snap.data()?.category ? '갈래' : null,
+    !club.declaredSize ? '규모' : null,
+  ].filter(Boolean)
   club.memberCount = memberSnap.size
 
   const eventsSnap = await db

@@ -234,7 +234,7 @@ const C1Connections = () => {
                         key={club.id}
                         avatar={<Face initial={club.name.slice(0, 1)} src={club.logo} />}
                         title={club.name}
-                        sub={tie || [club.school, '같이 한 공연 등록 · 교류 신청'].filter(Boolean).join(' · ')}
+                        sub={tie || [club.school, '공동 공연 등록 · 교류 신청'].filter(Boolean).join(' · ')}
                         chevron
                         onClick={() =>
                           tie ? navigate(P.club(club.id)) : setAsking({ id: club.id, name: club.name })
@@ -277,7 +277,7 @@ const C1Connections = () => {
                     </button>
                     {ask.sharedShow && (
                       <p className="c1-ask__word">
-                        같이 한 공연 등록 요청 · {sharedShowLine(ask.sharedShow)}
+                        공동 공연 등록 요청 · {sharedShowLine(ask.sharedShow)}
                       </p>
                     )}
                     {ask.message && <p className="c1-ask__word">{ask.message}</p>}
@@ -409,7 +409,7 @@ const C1Connections = () => {
                         </span>
                         {peer.sharedShow && (
                           <span className="c1-row__sub">
-                            같이 한 공연 · {sharedShowLine(peer.sharedShow)}
+                            공동 공연 · {sharedShowLine(peer.sharedShow)}
                           </span>
                         )}
                       </span>
@@ -512,7 +512,7 @@ const C1Connections = () => {
                 title={peer.clubName}
                 sub={
                   peer.sharedShow
-                    ? `같이 한 공연 · ${sharedShowLine(peer.sharedShow)}`
+                    ? `공동 공연 · ${sharedShowLine(peer.sharedShow)}`
                     : peer.since
                       ? `${exchangeDate(peer.since)}부터 교류`
                       : '교류 중'

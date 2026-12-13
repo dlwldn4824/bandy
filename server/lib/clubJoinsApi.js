@@ -1582,7 +1582,17 @@ async function handleProfile(db, body, uid) {
    */
   return {
     status: 200,
-    json: { ok: true, club: serializeClub(clubId, snap.data()), bank: normalizeBank(snap.data()?.bank) },
+    json: {
+      ok: true,
+      club: serializeClub(clubId, snap.data()),
+      bank: normalizeBank(snap.data()?.bank),
+      // 갈래를 안 적은 동아리도 serializeClub 은 「기타」 로 줍니다. 꾸미기
+      // 화면은 안 적은 것과 기타를 골라 둔 것을 구별해야 해서 적힌 그대로
+      basics: {
+        category: snap.data()?.category || '',
+        size: normalizeCount(snap.data()?.memberCount) || null,
+      },
+    },
   }
 }
 
@@ -1672,6 +1682,11 @@ async function handleProfileSave(db, body, uid) {
       : {}),
     ...(body.foundedYear !== undefined ? { foundedYear: normalizeFoundedYear(body.foundedYear) } : {}),
     ...(body.videos !== undefined ? { videos: normalizeVideos(body.videos) } : {}),
+    // 만들 때 묻지 않던 항목 — 일찍 만든 동아리가 나중에 채웁니다
+    ...(body.category !== undefined && body.category ? { category: normalizeCategory(body.category) } : {}),
+    ...(body.memberCount !== undefined
+      ? { memberCount: normalizeCount(body.memberCount, { max: 2000, fallback: 0 }) || null }
+      : {}),
     updatedAt: new Date(),
   }
   await ref.update(patch)

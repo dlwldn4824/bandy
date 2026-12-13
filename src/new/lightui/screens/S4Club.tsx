@@ -250,7 +250,7 @@ const S4Club = () => {
                 onClick={() => navigate(P.showNew)}
               >
                 <span className="s4-door__main">
-                  <span className="s4-door__title">같이 한 공연을 우리 기록에 남기기</span>
+                  <span className="s4-door__title">공동 공연 기록하기</span>
                   <span className="s4-door__sub">
                     포스터와 날짜를 올리시면 우리 동아리 페이지에 기록됩니다.
                   </span>
@@ -405,6 +405,16 @@ const S4Club = () => {
             {/* 학교를 적었지만 인증 전 — 빈 딱지로 구별합니다 */}
             {c.schoolUnverified && <span className="s4__verified s4__verified--off">학교 인증 전</span>}
           </p>
+          {/* 가입 항목이 늘기 전에 만든 동아리 — 운영진에게만, 채울 곳으로 바로 */}
+          {myClub && c.missing && c.missing.length > 0 && (
+            <button type="button" className="lui-card s4-verify" onClick={() => enterOps(P.clubProfile)}>
+              <span className="s4-verify__main">
+                <b>동아리 정보 채우기</b>
+                <span>{c.missing.join(' · ')} 항목이 비어 있습니다. 동아리 꾸미기에서 입력할 수 있습니다.</span>
+              </span>
+              <Icon name="chevron-right" size={16} className="s4-door__chev" />
+            </button>
+          )}
           {/* 인증은 운영진만 할 수 있어서, 이 줄도 운영진에게만 보입니다 */}
           {myClub && c.schoolUnverified && (
             <button type="button" className="lui-card s4-verify" onClick={() => enterOps(P.schoolVerify)}>

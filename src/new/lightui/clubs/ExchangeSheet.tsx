@@ -76,13 +76,13 @@ const ExchangeSheet = ({
       것이라 「신청 보내기」 라고 하면 새로 무언가를 청하는 것처럼 읽힙니다. 상대
       동아리가 확인해야 올라가는 것은 같습니다.
     */
-    <Sheet open={open} title={title ? '같이 한 공연 등록' : '교류 신청'} onClose={onClose}>
+    <Sheet open={open} title={title ? '공동 공연 등록' : '교류 신청'} onClose={onClose}>
       {done ? (
         <>
           <p className="exs__who">
-            {title ? `${toClubName}에 확인을 요청했습니다` : `${toClubName}에 신청을 보냈어요`}
+            {title ? `${toClubName}에 확인을 요청했습니다` : `${toClubName}에 신청을 보냈습니다`}
             <span className="exs__when">
-              상대 동아리 운영진이 수락하면 두 동아리 모두에 교류 동아리로 떠요. 답이 오기 전까지는 「우리의 연결」 에서 취소할 수 있어요.
+              상대 운영진이 수락하면 두 동아리에 교류 동아리로 표시됩니다. 수락 전에는 「우리의 연결」에서 취소할 수 있습니다.
             </span>
           </p>
           <Button block onClick={onClose}>
@@ -112,7 +112,7 @@ const ExchangeSheet = ({
             </div>
           )}
 
-          <span className="exs__label">전에 같이 한 공연 (있으면)</span>
+          <span className="exs__label">공동 공연 이력 (선택)</span>
           <div className="exs__show">
             <input
               className="exs__field"
@@ -124,7 +124,7 @@ const ExchangeSheet = ({
               className="exs__field exs__field--when"
               value={showWhen}
               onChange={(e) => setShowWhen(e.target.value.slice(0, 20))}
-              placeholder="예) 2025.12"
+              placeholder="2025.12"
             />
           </div>
           {pastShows && pastShows.length > 0 && (
@@ -145,7 +145,7 @@ const ExchangeSheet = ({
             </div>
           )}
 
-          <span className="exs__label">한마디</span>
+          <span className="exs__label">메시지</span>
           <textarea
             className="exs__input"
             value={message}
@@ -153,8 +153,8 @@ const ExchangeSheet = ({
             rows={4}
             placeholder={
               title
-                ? '덧붙일 말이 있으면 적어 주세요 (비워 두셔도 됩니다)'
-                : '어떤 공연을 같이 하고 싶은지 한 줄로 적어 주세요'
+                ? '전할 내용 (선택)'
+                : '함께하고 싶은 공연을 한 줄로 적어 주세요'
             }
           />
           <p className="exs__count">
@@ -162,13 +162,13 @@ const ExchangeSheet = ({
               ? `${MESSAGE_MIN}자 이상`
               : message.trim().length >= MESSAGE_MIN
                 ? `${message.trim().length}자`
-                : '비워 두셔도 됩니다'}
+                : '선택'}
           </p>
 
           {error && <p className="exs__bad">{error}</p>}
 
           <Button block disabled={tooShort || sending} onClick={() => void send()}>
-            {sending ? '보내는 중…' : title ? '같이 한 공연 등록하기' : '신청 보내기'}
+            {sending ? '보내는 중…' : title ? '공동 공연 등록' : '신청 보내기'}
           </Button>
           <p className="exs__note">
             {title

@@ -8,6 +8,7 @@ import { P } from '../paths.ts'
 import { useMembership } from '../auth/membership.ts'
 import { callJoins, JoinApiError, NoServerError } from '../auth/bandyApi.ts'
 import { shrink, uploadFailMessage } from '../photos.ts'
+import { CLUB_KINDS } from '../clubs/kinds.ts'
 import './S34ClubProfile.css'
 
 /**
@@ -63,6 +64,8 @@ function shapeOf(v: {
   videos: { id: string; title?: string }[]
   year: string
   unknownYear: boolean
+  kind: string
+  size: string
 }): string {
   return JSON.stringify([
     v.logo,
@@ -73,6 +76,8 @@ function shapeOf(v: {
     v.youtube.trim(),
     v.videos.map((x) => [x.id, x.title ?? '']),
     v.unknownYear ? null : v.year.trim() || null,
+    v.kind,
+    v.size,
   ])
 }
 
@@ -94,6 +99,9 @@ const S34ClubProfile = () => {
   const [year, setYear] = useState('')
   /** 창단을 모른다고 해 두면 연도 칸을 닫습니다 */
   const [unknownYear, setUnknownYear] = useState(false)
+  // 만들 때 묻지 않던 항목 — 일찍 만든 동아리가 여기서 채웁니다
+  const [kind, setKind] = useState('')
+  const [size, setSize] = useState('')
 
   const [loaded, setLoaded] = useState(false)
   /** 저장된 값을 못 읽었는가. 못 읽은 채로 저장하면 빈 칸이 올라갑니다 */
@@ -113,7 +121,7 @@ const S34ClubProfile = () => {
     let alive = true
     void (async () => {
       try {
-        const data = await callJoins<{ club: Club }>('profile', { clubId })
+        const data = await callJoins<{ club: Club; basics?: { category: string; size: number | null } }>('profile', { clubId })
         if (!alive) return
         setLogo(data.club.logoUrl ?? '')
         setCover(data.club.coverUrl ?? '')
@@ -129,6 +137,10 @@ const S34ClubProfile = () => {
           「모른다고 골랐다」 로 읽었습니다. 켠 적 없는 체크는 켜 두지 않습니다.
         */
         setUnknownYear(false)
+        const k0 = data.basics?.category ?? ''
+        const n0 = data.basics?.size ? String(data.basics.size) : ''
+        setKind(k0)
+        setSize(n0)
         setSaved(
           shapeOf({
             logo: data.club.logoUrl ?? '',
@@ -140,6 +152,8 @@ const S34ClubProfile = () => {
             videos: Array.isArray(data.club.videos) ? data.club.videos : [],
             year: data.club.foundedYear ? String(data.club.foundedYear) : '',
             unknownYear: false,
+            kind: k0,
+            size: n0,
           }),
         )
         setLoadFailed(false)
@@ -193,7 +207,7 @@ const S34ClubProfile = () => {
     setUploading('')
   }
 
-  const now = shapeOf({ logo, cover, tagline, intro, instagram, youtube, videos, year, unknownYear })
+  const now = shapeOf({ logo, cover, tagline, intro, instagram, youtube, videos, year, unknownYear, kind, size })
   /** 고친 것이 있는가 */
   const dirty = loaded && now !== saved
 
@@ -212,6 +226,8 @@ const S34ClubProfile = () => {
         youtube: youtube.trim(),
         videos,
         foundedYear: unknownYear ? null : year.trim() || null,
+        ...(kind ? { category: kind } : {}),
+        memberCount: size ? Number(size) : null,
       })
       // 보낸 값이 이제 서버의 값입니다
       setSaved(now)
@@ -409,6 +425,34 @@ const S34ClubProfile = () => {
               </div>
             )}
           </div>
+
+          <div className="lui-field">
+            <span className="lui-field__label">갈래</span>
+            <div className="s34__kinds">
+              {CLUB_KINDS.map((k) => (
+                <button
+                  key={k.id}
+                  type="button"
+                  className={`s34__kind${kind === k.id ? ' s34__kind--on' : ''}`}
+                  aria-pressed={kind === k.id}
+                  onClick={() => setKind(k.id)}
+                >
+                  {k.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <label className="lui-field">
+            <span className="lui-field__label">규모 (대략)</span>
+            <input
+              className="lui-input"
+              inputMode="numeric"
+              value={size}
+              onChange={(e) => setSize(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              placeholder="25"
+            />
+          </label>
 
           <div className="lui-field">
             <span className="lui-field__label">창단</span>

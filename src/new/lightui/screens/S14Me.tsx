@@ -185,6 +185,16 @@ const S14Me = () => {
   const runsClub = getMemberships().some((m) => m.role === 'manager')
   const [verifying, setVerifying] = useState(false)
   const [verifyingPhone, setVerifyingPhone] = useState(false)
+  /*
+    가입할 때 묻는 항목은 계속 늘었습니다. 실명과 연락처를 묻기 전에 가입한
+    사람은 그 칸이 비어 있고, 다시 물어볼 자리가 없었습니다. 빈 것만 알려
+    프로필 수정으로 보냅니다. 항목이 늘면 여기에 한 줄 더 넣으면 됩니다.
+  */
+  const profileGaps = session
+    ? [!session.realName?.trim() ? '실명' : null, !session.phone?.trim() ? '연락처' : null].filter(
+        (x): x is string => x !== null,
+      )
+    : []
   const profileSub =
     [session?.school, session?.department].filter(Boolean).join(' · ') ||
     session?.email ||
@@ -225,6 +235,15 @@ const S14Me = () => {
               onClick={() => navigate(session ? P.profile : P.join)}
             />
           </div>
+          {profileGaps.length > 0 && (
+            <button type="button" className="lui-card s14-gaps" onClick={() => navigate(P.onboarding())}>
+              <span className="s14-gaps__main">
+                <b>추가 정보 입력</b>
+                <span>{profileGaps.join(' · ')} 항목이 비어 있습니다. 동아리 가입 신청과 예매 확인에 쓰입니다.</span>
+              </span>
+              <Icon name="chevron-right" size={16} className="s14-menu-row__chev" />
+            </button>
+          )}
 
           <div className="s14__gap-26" />
           {/* 적어 둔 목록의 길이가 아니라 실제 소속 수. 없으면 0 입니다 */}

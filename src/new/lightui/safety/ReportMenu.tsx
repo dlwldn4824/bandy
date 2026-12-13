@@ -176,7 +176,7 @@ const ReportMenu = ({
             </div>
             <textarea
               className="lui-input reportmenu__detail"
-              placeholder="더 적을 것이 있으면 적어 주세요 (선택)"
+              placeholder="추가 내용 (선택)"
               value={detail}
               onChange={(e) => setDetail(e.target.value)}
               maxLength={500}
