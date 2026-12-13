@@ -185,9 +185,9 @@ function checkSource() {
     /<ManagerOnly[^>]*>\s*<S25ClubOps/s.test(routes),
     '/ui/console/teams 만 열려 있으면 뒤로가기가 게이트로 갑니다')
 
-  // 로그인 안 된 창에서 공연을 열면 로그인이 먼저이고, 마치면 그 공연으로 돌아오는가
+  // 공연 상세는 로그인 없이 열리고(2026-12-14), 예매에서 로그인을 받은 뒤 그 예매로 돌아오는가
   check('FIX_SHOW_NEEDS_LOGIN',
-    /<SignedInOnly>\s*<D1Show/.test(routes) && /<SignedInOnly>\s*<D2Book/.test(routes) &&
+    !/<SignedInOnly>\s*<D1Show/.test(routes) && /<SignedInOnly>\s*<D2Book/.test(routes) &&
       // 로그인 뒤 갈 곳은 한데 모았습니다 (2026-12-12, `auth/afterSignIn.ts`)
       /afterSignIn\(user\)/.test(read('src/new/lightui/screens/S1cKakaoReturn.tsx')) &&
       /takeReturn\(\)/.test(read('src/new/lightui/auth/afterSignIn.ts')) &&
