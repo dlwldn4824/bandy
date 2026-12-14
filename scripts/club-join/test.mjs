@@ -1886,6 +1886,33 @@ console.log('\n── 23. 예매 알림 문자 ──')
   const beerPaid = await during(() => callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: wb.id }))
   says(beerPaid.sent[0]?.text?.includes('입금 확인'), '음료 값을 확인하면 「입금 확인」 문자', '문구: ' + JSON.stringify(beerPaid.sent[0]?.text))
 
+  // 위 무료 · 굿즈 묶음이 문자 한도를 썼습니다 — 뒤 묶음은 0부터
+  await freshLimits()
+
+  console.log('  ── 굿즈 재고 ──')
+  const stockShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '재고 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장', capacity: 100, shop: [{ name: '한정 키링', kind: 'goods', price: 3000, stock: 2 }, { name: '물', kind: 'drink', price: 1000 }] })).data.event
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: stockShow.id, stage: 'selling' })
+  const ring = stockShow.shop.find((x) => x.name === '한정 키링')
+  const water = stockShow.shop.find((x) => x.name === '물')
+  const stockOf = async (id) => ((await callEv(null, 'get', { eventId: stockShow.id })).data.event?.shop ?? []).find((x) => x.id === id)?.stock
+  const k1 = await callEv(null, 'reserve', { eventId: stockShow.id, name: '키링하나', phone: '01043000001', addons: [{ id: ring.id, qty: 2 }, { id: water.id, qty: 5 }] })
+  check('한정 키링 2개를 담아 예매', k1, 200)
+  says((await stockOf(ring.id)) === 0 && (await stockOf(water.id)) === null, '예매하면 재고가 줄고, 수량 없는 품목은 그대로', '재고: ' + (await stockOf(ring.id)) + ' / ' + (await stockOf(water.id)))
+  check('남은 것보다 많이 담으면', await callEv(null, 'reserve', { eventId: stockShow.id, name: '키링둘', phone: '01043000002', addons: [{ id: ring.id, qty: 1 }] }), 409)
+  const k1again = await callEv(null, 'reserve', { eventId: stockShow.id, name: '키링하나', phone: '01043000001', headcount: 2, addons: [{ id: ring.id, qty: 2 }] })
+  check('이미 쥔 만큼 그대로 두고 매수만 고침', k1again, 200)
+  says((await stockOf(ring.id)) === 0, '같은 개수면 재고를 또 가져가지 않음', '재고: ' + (await stockOf(ring.id)))
+  await callEv(null, 'reserve', { eventId: stockShow.id, name: '키링하나', phone: '01043000001', headcount: 2, addons: [{ id: ring.id, qty: 1 }] })
+  says((await stockOf(ring.id)) === 1, '덜 담으면 그만큼 돌려놓음', '재고: ' + (await stockOf(ring.id)))
+  await callEv(null, 'cancel', { eventId: stockShow.id, name: '키링하나', phone: '01043000001' })
+  says((await stockOf(ring.id)) === 2, '취소하면 담았던 것을 재고로 돌려놓음', '재고: ' + (await stockOf(ring.id)))
+  const smallShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '좁은 재고 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장', capacity: 1, shop: [{ name: '포스터', kind: 'goods', price: 2000, stock: 5 }] })).data.event
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: smallShow.id, stage: 'selling' })
+  await callEv(null, 'reserve', { eventId: smallShow.id, name: '먼저온', phone: '01043000003' })
+  check('자리가 없어 예매가 안 되면', await callEv(null, 'reserve', { eventId: smallShow.id, name: '늦게온', phone: '01043000004', addons: [{ id: smallShow.shop[0].id, qty: 3 }] }), 409)
+  says(((await callEv(null, 'get', { eventId: smallShow.id })).data.event?.shop ?? [])[0]?.stock === 5, '가져간 재고를 돌려놓음', '재고가 줄었습니다')
+  await freshLimits()
+
   // 좌석을 정한 무료 공연 — 선착순으로 자리를 셉니다
   const freeShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '무료 문자 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장', capacity: 50 })).data.event.id
   await callEv(tokenA, 'club-set-stage', { clubId, eventId: freeShow, stage: 'selling' })

@@ -8,7 +8,7 @@ import { normalizeName, normalizePhone } from './guestNormalize.js'
 import { checkRateLimit, recordRateLimitFailure, getClientIp } from './rateLimit.js'
 import { geocodeAddress, readCoords } from './geocode.js'
 import { cleanRunPlan } from './runPlan.js'
-import { cleanShop, cleanEncore, encoreOf, shopOf, tallyEncore } from './showExtras.js'
+import { cleanShop, cleanEncore, encoreOf, shopOf, tallyEncore, stockDelta, takeStock, negate } from './showExtras.js'
 import { readUser, readLikes, changeLikes, LIKES_MAX } from './userRecord.js'
 import { notifyReceipt, notifyPaid, notifyCancelled, notifyChanged } from './bookingSms.js'
 import { openInvoice, closeInvoice } from './autoDeposit.js'
@@ -49,6 +49,7 @@ import {
   verifyManageCode,
   toMillis,
   amountOf,
+  addonsOf,
 } from './bandyCore.js'
 
 /**
@@ -417,7 +418,7 @@ async function handleReserve(db, body, req) {
   /*
     굿즈 · 음료 — 공연의 판매 목록(shop)에 있는 것만, 값은 **서버의 값**으로.
     화면이 보낸 값을 믿으면 0원짜리 굿즈를 만들어 낼 수 있습니다.
-    다 나간 것(stock 0)은 받지 않습니다. 재고를 줄이지는 않습니다.
+    수량을 적은 품목은 아래 `moveStock` 이 예매할 때 줄이고, 모자라면 받지 않습니다.
   */
   const shop = shopOf(eventData.shop)
   const wanted = Array.isArray(body.addons) ? body.addons.slice(0, 30) : []
@@ -426,7 +427,6 @@ async function handleReserve(db, body, req) {
     const item = shop.find((s) => s.id === String(w?.id ?? ''))
     const qty = normalizeCount(w?.qty, { min: 0, max: 10, fallback: 0 })
     if (!item || qty === 0) continue
-    if (item.stock === 0) return { status: 409, json: { ok: false, error: 'addon_sold_out', seatsLeft: null } }
     if (addons.some((a) => a.id === item.id)) continue
     addons.push({ id: item.id, name: item.name, price: item.price, qty })
   }
@@ -529,8 +529,31 @@ async function handleReserve(db, body, req) {
     return payload
   }
 
+  /*
+    재고 — 수량을 적은 품목이 있는 공연에서만 공연 문서를 트랜잭션으로 엽니다.
+    매수를 고치는 재예매면 이미 쥔 것과의 차이만 움직입니다. 자리를 못 잡으면
+    가져간 재고를 돌려놓습니다.
+  */
+  let stockTaken = null
+  if (shop.some((item) => item.stock !== null)) {
+    const took = await db.runTransaction(async (tx) => {
+      const evSnap = await tx.get(eventRef)
+      const rSnap = await tx.get(resRef)
+      const cur = rSnap.exists ? rSnap.data() || {} : null
+      const had = cur && !startsOverFor(cur) ? addonsOf(cur.addons) : []
+      const delta = stockDelta(had, addons)
+      const moved = takeStock(shopOf(evSnap.data()?.shop), delta)
+      if (moved.short) return { short: moved.short }
+      if (moved.changed) tx.set(eventRef, { shop: moved.shop }, { merge: true })
+      return { delta: moved.changed ? delta : null }
+    })
+    if (took.short) return { status: 409, json: { ok: false, error: 'addon_sold_out', seatsLeft: null } }
+    stockTaken = took.delta
+  }
+
   const seated = await reserveSeats(db, { eventId, resRef, capacity, base, headcount, payloadFor })
   if (seated.error) {
+    if (stockTaken) await moveStock(db, eventRef, negate(stockTaken))
     return { status: 409, json: { ok: false, error: seated.error, seatsLeft: seated.seatsLeft ?? null } }
   }
   const previousHeadcount =
@@ -644,6 +667,19 @@ async function handleMyReservations(db, body, req) {
   return { status: 200, json: { ok: true, reservations } }
 }
 
+/** 재고를 움직이기만 합니다 — 돌려놓을 때(자리를 못 잡음) 씁니다. 모자라도 0 아래로 내리지 않습니다 */
+async function moveStock(db, eventRef, delta) {
+  try {
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(eventRef)
+      const moved = takeStock(shopOf(snap.data()?.shop), delta)
+      if (moved.changed) tx.set(eventRef, { shop: moved.shop }, { merge: true })
+    })
+  } catch (error) {
+    console.warn('[reserve] 재고를 되돌리지 못했습니다', error?.code || error?.message || error)
+  }
+}
+
 async function handleCancel(db, body, req) {
   const eventId = normalizeText(body.eventId, 120)
   const name = normalizeName(body.name)
@@ -664,7 +700,14 @@ async function handleCancel(db, body, req) {
 
     // 앉았던 칸에서 자리를 뺍니다. 옛 예매면 공연 문서의 수에서 뺍니다 (seats.js)
     const release = await readRelease(tx, db, eventId, data)
+    // 담았던 굿즈 · 음료는 재고로 돌려놓습니다 — 읽기는 쓰기보다 먼저 합니다
+    const had = addonsOf(data.addons)
+    const eventRef = db.collection(CLUB_EVENTS_COLLECTION).doc(eventId)
+    const restock = had.length
+      ? takeStock(shopOf((await tx.get(eventRef)).data()?.shop), negate(stockDelta([], had)))
+      : null
     applyRelease(tx, release)
+    if (restock?.changed) tx.set(eventRef, { shop: restock.shop }, { merge: true })
 
     // 두 칸을 같이 적습니다. 한쪽만 적으면 목록에는 취소인데 티켓
     // 화면에는 「입금 확인됨」 이 떠 있습니다.

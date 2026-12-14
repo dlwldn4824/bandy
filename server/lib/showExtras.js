@@ -70,6 +70,42 @@ export function shopOf(list) {
     }))
 }
 
+/**
+ * 재고를 얼마나 움직일지 — 품목 id → 개수. 양수면 가져가고, 음수면 돌려줍니다.
+ *
+ * `had` 는 이 예매가 이미 쥐고 있던 것, `want` 는 이번에 담은 것입니다.
+ * 매수만 고친 재예매에서 맥주 2잔을 3잔으로 바꾸면 1잔만 더 가져갑니다.
+ */
+export function stockDelta(had = [], want = []) {
+  const d = new Map()
+  for (const a of want) d.set(a.id, (d.get(a.id) || 0) + a.qty)
+  for (const a of had) d.set(a.id, (d.get(a.id) || 0) - a.qty)
+  return d
+}
+
+/** 가져간 만큼을 되돌릴 때 */
+export const negate = (delta) => new Map([...delta].map(([id, n]) => [id, -n]))
+
+/**
+ * 판매 목록의 재고를 움직입니다. 수량을 안 적은 품목(`stock: null`)은 세지
+ * 않습니다 — 「얼마든지」 입니다. 지운 품목은 건드리지 않습니다.
+ *
+ * 모자라면 `short` 에 그 품목이 옵니다. 그때는 아무것도 적지 않아야 합니다.
+ */
+export function takeStock(shop, delta) {
+  let changed = false
+  let short = null
+  const next = shop.map((item) => {
+    const d = delta.get(item.id) || 0
+    if (!d || item.stock === null) return item
+    const left = item.stock - d
+    if (left < 0 && d > 0) short = short || item
+    changed = true
+    return { ...item, stock: Math.max(0, left) }
+  })
+  return { shop: next, changed, short }
+}
+
 /** 「1부」 「앵콜」 같은 줄은 곡이 아니라 구분 줄입니다 (화면의 `setlistRows` 와 같은 규칙) */
 const PART = /^(\d+\s*부|앵콜|앙코르|encore|인터미션|intermission|오프닝|opening)$/i
 
