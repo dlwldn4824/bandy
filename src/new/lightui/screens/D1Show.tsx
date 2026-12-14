@@ -134,6 +134,12 @@ const D1Show = () => {
         price: !sale ? '가격 미정' : sale.price > 0 ? `${sale.price.toLocaleString()}원` : '무료',
         priceValue: sale?.price ?? 0,
         remain: sale?.seatsLeft == null ? '' : `${sale.seatsLeft}석 남음`,
+        /*
+          무료이고 좌석 수를 안 정한 공연은 **예매가 없습니다** — 그냥 오면 됩니다.
+          셀 자리가 없는데 이름 · 연락처를 받고 QR 을 내주면 관객만 번거롭습니다.
+          좌석을 정한 무료 공연은 선착순으로 자리를 세야 해서 예매를 받습니다.
+        */
+        walkIn: Boolean(sale && sale.price === 0 && sale.capacity === 0),
         thin,
       }
     : DEMO
@@ -207,7 +213,10 @@ const D1Show = () => {
     draft: { label: '아직 열지 않았어요', on: false },
     gathering: { label: '함께 공연할 팀을 모으는 중', on: false },
     // 로그인 없이 보고 있으면 누르는 순간 로그인으로 간다는 것을 미리 적습니다
-    selling: { label: getSession() ? '예매하기' : '로그인하고 예매하기', on: true },
+    selling:
+      'walkIn' in s && s.walkIn
+        ? { label: '예매 없이 자유 입장', on: false }
+        : { label: getSession() ? '예매하기' : '로그인하고 예매하기', on: true },
     closed: { label: '예매가 마감됐어요', on: false },
     today: { label: '오늘 공연이에요', on: true },
     settling: { label: '끝난 공연이에요', on: false },

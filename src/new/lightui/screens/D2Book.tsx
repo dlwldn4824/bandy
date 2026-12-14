@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
 import Steps from '../components/Steps.tsx'
@@ -127,6 +127,10 @@ const D2Book = () => {
     seatsLeft === null ? '' : seatsLeft > 0 ? `${seatsLeft}자리 남았어요` : '자리가 찼어요'
 
   if (stage !== 'selling') return <NotSelling showId={showId} stage={stage} />
+  // 자유 입장 공연(무료 · 좌석 제한 없음)에는 예매가 없습니다 — 주소로 바로 들어와도 공연으로 돌려보냅니다
+  if (load.state === 'found' && load.sale.price === 0 && load.sale.capacity === 0) {
+    return <Navigate to={P.show(showId)} replace />
+  }
 
   return (
     <Phone>

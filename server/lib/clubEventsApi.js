@@ -419,6 +419,8 @@ async function handleReserve(db, body, req) {
     입장 QR 이 나갔습니다. 자리는 위 정원(capacity)으로 막힙니다.
   */
   const free = normalizeCount(eventData.price, { fallback: 0 }) === 0
+  // 무료에 좌석 제한도 없으면 자유 입장 — 받을 예매가 없습니다 (공연 상세도 버튼을 닫습니다)
+  if (free && capacity === 0) return { status: 409, json: { ok: false, error: 'walk_in', seatsLeft: null } }
 
   // 교류 경유 여부 (읽기 전용)
   let viaConnection = false

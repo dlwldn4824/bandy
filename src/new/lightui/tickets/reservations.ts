@@ -397,6 +397,7 @@ export function cancelBlock(r: Reservation | null): string | null {
 export function reserveFailMessage(error: unknown): string {
   if (error instanceof BusyError) return '예매를 보내고 있어요. 잠시만 기다려 주세요.'
   const code = error instanceof JoinApiError ? error.code : ''
+  if (code === 'walk_in') return '예매 없이 자유 입장하는 공연이에요. 공연 시간에 맞춰 오시면 됩니다.'
   if (code === 'sold_out') return '자리가 다 찼어요. 매수를 줄이거나 다른 공연을 골라 주세요.'
   if (code === 'not_selling_draft') return '아직 예매를 열지 않은 공연이에요.'
   if (code === 'not_selling_gathering') return '아직 공연팀을 모으는 중이라 예매를 받지 않아요.'

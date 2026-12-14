@@ -425,7 +425,7 @@ check('없는 것을 언팔로우해도 성공', await call(tokenA, 'unfollow', 
 check('clubId 없이 팔로우', await call(tokenA, 'follow', {}), 400)
 
 console.log('\n── 10. 공연 올리기: 운영진만, 서버에 ──')
-const ev1 = check('운영진(A)이 공연을 올림', await callEv(tokenA, 'club-upsert-event', { clubId, title: '겨울의 소리', startsAt: Date.now() + 7 * 86400000, venueName: '학생회관' }), 200)
+const ev1 = check('운영진(A)이 공연을 올림', await callEv(tokenA, 'club-upsert-event', { clubId, title: '겨울의 소리', startsAt: Date.now() + 7 * 86400000, venueName: '학생회관', capacity: 100 }), 200)
 const showId = ev1.data.event?.id
 console.log('  id:', showId)
 
@@ -601,7 +601,7 @@ console.log('\n── 12.6 공연 당일 타임라인의 재료 ──')
  */
 {
   const says = (ok, good, bad) => { if (!ok) fails++; console.log(`${ok ? '✓' : '✗'} ${ok ? good : bad}`) }
-  const base = { clubId, title: '타임라인 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장' }
+  const base = { clubId, title: '타임라인 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장', capacity: 100 }
   const runId = (await callEv(tokenA, 'club-upsert-event', base)).data.event.id
   const options = { startAt: '18:30', minutesPerSong: 5, talkMinutes: 5, changeMinutes: 10, rehearsalMinutes: 20, doorsBefore: 30, breakEvery: 2, breakMinutes: 10, bufferPerTeam: 3 }
   const plan = { teams: [{ name: '테스트동아리', songs: 4, ours: true }, { name: '  ', songs: 3 }, { name: '옆 동아리', songs: 3 }], options }
@@ -665,7 +665,7 @@ console.log('\n── 12.7 어느 동아리에서 온 관객인지 ──')
  */
 {
   const says = (ok, good, bad) => { if (!ok) fails++; console.log(`${ok ? '✓' : '✗'} ${ok ? good : bad}`) }
-  const made = await callEv(tokenA, 'club-upsert-event', { clubId, title: '온 동아리 시험', startsAt: Date.now() + 8 * 86400000, venueName: '소극장' })
+  const made = await callEv(tokenA, 'club-upsert-event', { clubId, title: '온 동아리 시험', startsAt: Date.now() + 8 * 86400000, venueName: '소극장', capacity: 100 })
   const fromId = made.data.event.id
   await callEv(tokenA, 'club-set-stage', { clubId, eventId: fromId, stage: 'selling' })
   check('다른 동아리 부원이 예매', await callEv(null, 'reserve', { eventId: fromId, name: '옆동아리', phone: '01077770001', headcount: 2, sourceClubId: otherClub }), 200)
@@ -892,7 +892,7 @@ if (!inboxHadC) { console.log('  ✗ 지우기 전에 C 의 신청이 신청함�
   화면의 약관 문단이 그렇게 약속합니다. 같은 사람이 지난 공연과 다가올
   공연을 하나씩 예매해 두고, 지운 뒤에 **하나만** 사라지는지 봅니다.
 */
-const pastId = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '이미 끝난 공연', startsAt: Date.now() - 30 * 86400000, venueName: '소극장' })).data.event.id
+const pastId = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '이미 끝난 공연', startsAt: Date.now() - 30 * 86400000, venueName: '소극장', capacity: 100 })).data.event.id
 await callEv(tokenA, 'club-set-stage', { clubId, eventId: pastId, stage: 'selling' })
 await callEv(null, 'reserve', { eventId: pastId, name: '부원', phone: '01077778888' })
 
@@ -1866,7 +1866,13 @@ console.log('\n── 23. 예매 알림 문자 ──')
   check('매수만 고치기', more.result, 200)
   says(more.sent.length === 0, '매수만 고치면 안 나감', '매수만 고쳤는데 나갔습니다')
 
-  const freeShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '무료 문자 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장' })).data.event.id
+  const walkInShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '자유 입장 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장' })).data.event.id
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: walkInShow, stage: 'selling' })
+  const walkIn = await during(() => callEv(null, 'reserve', { eventId: walkInShow, name: '자유관객', phone: '01041000009' }))
+  says(walkIn.result.status === 409 && walkIn.result.data.error === 'walk_in' && walkIn.sent.length === 0, '무료 · 좌석 제한 없음은 예매 없이 자유 입장', '예매를 받았습니다: ' + walkIn.result.status)
+
+  // 좌석을 정한 무료 공연 — 선착순으로 자리를 셉니다
+  const freeShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '무료 문자 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장', capacity: 50 })).data.event.id
   await callEv(tokenA, 'club-set-stage', { clubId, eventId: freeShow, stage: 'selling' })
   const free = await during(() => callEv(null, 'reserve', { eventId: freeShow, name: '무료관객', phone: '01041000003' }))
   says(free.sent[0]?.text === '[밴디] 무료 문자 시험 예매 확정. 입장 QR이 발급되었습니다.\nhibandy.com/ui/tickets', '무료 공연은 예매하자마자 「예매 확정」 한 통', '문구가 다릅니다: ' + JSON.stringify(free.sent[0]?.text))
@@ -1962,7 +1968,7 @@ console.log('\n── 23. 예매 알림 문자 ──')
   await edit({ startsAt: movedTo + 3600000, venueName: '대강당' })
   const fourth = await during(() => edit({ startsAt: movedTo + 7200000, venueName: '대강당' }))
   says(fourth.result.status === 200 && fourth.sent.length === 0, '하루 세 번을 넘으면 고치기만 되고 문자는 멈춤', '네 번째에도 나갔습니다')
-  const pastShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '지난 공연', startsAt: Date.now() + 86400000, venueName: '소극장' })).data.event.id
+  const pastShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '지난 공연', startsAt: Date.now() + 86400000, venueName: '소극장', capacity: 100 })).data.event.id
   await callEv(tokenA, 'club-set-stage', { clubId, eventId: pastShow, stage: 'selling' })
   await callEv(null, 'reserve', { eventId: pastShow, name: '다녀온사람', phone: '01043000004' })
   const pastEdit = await during(() => callEv(tokenA, 'club-upsert-event', { clubId, eventId: pastShow, title: '지난 공연', startsAt: Date.now() - 86400000, venueName: '소극장' }))
@@ -1985,7 +1991,7 @@ console.log('\n── 23. 예매 알림 문자 ──')
   await callEv(null, 'reserve', { eventId: eveShow, name: '내일취소', phone: '01044000003' })
   await callEv(null, 'cancel', { eventId: eveShow, name: '내일취소', phone: '01044000003' })
   // 모레 공연 — 아직 보낼 때가 아닙니다
-  const laterShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '모레 공연', startsAt: tomorrow + 43 * 3600000, venueName: '소극장' })).data.event.id
+  const laterShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '모레 공연', startsAt: tomorrow + 43 * 3600000, venueName: '소극장', capacity: 100 })).data.event.id
   await callEv(tokenA, 'club-set-stage', { clubId, eventId: laterShow, stage: 'selling' })
   await callEv(null, 'reserve', { eventId: laterShow, name: '모레하나', phone: '01044000004' })
 
@@ -2324,7 +2330,7 @@ console.log('\n── 25. 입금 자동 확인 ──')
   await freshLimit()
   const longName = await callEv(null, 'reserve', { eventId: show, name: '이름이열여섯글자를넘는아주긴사람이름', phone: '01047000009' })
   says(longName.status === 200 && longName.data.reservation.autoPay === 'name_unfit', '이름이 16자를 넘으면 예매는 되고 자동 확인만 빠짐', '달라졌습니다: ' + JSON.stringify([longName.status, longName.data.reservation?.autoPay]))
-  const freeShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '무료 자동 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장' })).data.event.id
+  const freeShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '무료 자동 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장', capacity: 100 })).data.event.id
   await callEv(tokenA, 'club-set-stage', { clubId, eventId: freeShow, stage: 'selling' })
   const before = invoices.size
   const free = await callEv(null, 'reserve', { eventId: freeShow, name: '무료자동', phone: '01047000010' })
@@ -2543,7 +2549,7 @@ console.log('\n── 굿즈 · 음료 · 앵콜 곡 투표 ──')
   const says = (ok, good, bad) => { if (!ok) fails++; console.log(`${ok ? '✓' : '✗'} ${ok ? good : bad}`) }
   const mineImg = `https://${storageHost()}/storage/v1/object/public/bandy/posters/${clubFolder(clubId)}/tee.jpg`
   const theirImg = `https://${storageHost()}/storage/v1/object/public/bandy/posters/${clubFolder(otherClub)}/tee.jpg`
-  const base = { clubId, title: '굿즈 시험', startsAt: Date.now() + 15 * 86400000, venueName: '소극장' }
+  const base = { clubId, title: '굿즈 시험', startsAt: Date.now() + 15 * 86400000, venueName: '소극장', capacity: 100 }
 
   const made = check('만들 때 같이 적기', await callEv(tokenA, 'club-upsert-event', {
     ...base,
@@ -2635,7 +2641,7 @@ console.log('\n── 공연 소식을 폰 알림으로 ──')
   await call(tokenD, 'push-token', { token: deviceD })
   const sentTo = (from, device) => pushed.slice(from).filter((x) => x.tokens.includes(device)).map((x) => x.message)
 
-  const base = { clubId, title: '알림 시험', startsAt: Date.now() + 12 * 86400000, venueName: '소극장' }
+  const base = { clubId, title: '알림 시험', startsAt: Date.now() + 12 * 86400000, venueName: '소극장', capacity: 100 }
   const pId = (await callEv(tokenA, 'club-upsert-event', base)).data.event.id
 
   let mark = pushed.length
@@ -2694,7 +2700,7 @@ console.log('\n── 교류 동아리와 같이 한 일 ──')
 
   // 우리가 열고 상대가 함께 여는 공연. 초안일 때는 세지 않습니다
   const soon = Date.now() + 20 * 86400000
-  const tId = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '합동 시험', startsAt: soon, venueName: '소극장', coHosts: [{ clubId: otherClub }] })).data.event.id
+  const tId = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '합동 시험', startsAt: soon, venueName: '소극장', coHosts: [{ clubId: otherClub }], capacity: 100 })).data.event.id
   says((await peerOf(clubId, otherClub)).togetherCount === base0.together, '초안은 같이 한 공연에 안 셈', '초안을 셌습니다')
   await callEv(tokenA, 'club-set-stage', { clubId, eventId: tId, stage: 'selling' })
   const mine = await peerOf(clubId, otherClub)
