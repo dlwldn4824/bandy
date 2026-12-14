@@ -145,7 +145,7 @@ const S29ShowExtras = () => {
           <div className="s29__gap-14" />
           <SectionHeader title="굿즈 · 음료" aside={items.length > 0 ? `${items.length}개` : undefined} />
           <p className="s29__lead">
-            등록하시면 공연 화면에 사진 · 가격 · 수량이 표시됩니다. 판매와 결제는 공연장에서 직접 하시면 됩니다.
+            등록하시면 공연 화면에 사진 · 가격 · 수량이 표시되고, 관객이 예매할 때 함께 담을 수 있습니다. 담은 값은 티켓 값에 더해 동아리 계좌로 입금받습니다. 수량은 자동으로 줄지 않으니 다 팔리면 0으로 바꿔 주세요.
           </p>
           <div className="s29__gap-10" />
           {loaded ? (

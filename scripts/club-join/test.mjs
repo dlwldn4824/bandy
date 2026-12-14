@@ -1866,10 +1866,25 @@ console.log('\n── 23. 예매 알림 문자 ──')
   check('매수만 고치기', more.result, 200)
   says(more.sent.length === 0, '매수만 고치면 안 나감', '매수만 고쳤는데 나갔습니다')
 
-  const walkInShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '자유 입장 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장' })).data.event.id
-  await callEv(tokenA, 'club-set-stage', { clubId, eventId: walkInShow, stage: 'selling' })
-  const walkIn = await during(() => callEv(null, 'reserve', { eventId: walkInShow, name: '자유관객', phone: '01041000009' }))
-  says(walkIn.result.status === 409 && walkIn.result.data.error === 'walk_in' && walkIn.sent.length === 0, '무료 · 좌석 제한 없음은 예매 없이 자유 입장', '예매를 받았습니다: ' + walkIn.result.status)
+  // 무료에 좌석 제한도 없는 공연 — 예매는 받고, 보낼 돈이 없으니 바로 확정
+  const walkInShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '자유 입장 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장', shop: [{ name: '맥주', kind: 'drink', price: 4000 }, { name: '다 나간 티셔츠', kind: 'goods', price: 15000, stock: 0 }] })).data.event
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: walkInShow.id, stage: 'selling' })
+  const beer = walkInShow.shop.find((x) => x.name === '맥주')
+  const shirt = walkInShow.shop.find((x) => x.name === '다 나간 티셔츠')
+  const walkIn = await during(() => callEv(null, 'reserve', { eventId: walkInShow.id, name: '자유관객', phone: '01041000009' }))
+  says(walkIn.result.status === 200 && walkIn.result.data.reservation?.payState === 'confirmed', '무료 · 좌석 제한 없음도 예매되고 바로 확정', '예매가 안 됐습니다: ' + walkIn.result.status + ' ' + walkIn.result.data.reservation?.payState)
+
+  console.log('  ── 무료 티켓 + 굿즈 · 음료 ──')
+  // 화면이 값을 0 으로 보내도 서버의 값(4,000원)으로 셉니다
+  const withBeer = await during(() => callEv(null, 'reserve', { eventId: walkInShow.id, name: '맥주관객', phone: '01041000008', addons: [{ id: beer.id, qty: 2, price: 0 }, { id: 'nope', qty: 3 }] }))
+  const wb = withBeer.result.data.reservation
+  says(withBeer.result.status === 200 && wb?.payState === 'waiting' && wb?.addonTotal === 8000, '무료 티켓이어도 음료를 담으면 그 값만 입금 대기', '어긋남: ' + JSON.stringify({ s: withBeer.result.status, p: wb?.payState, t: wb?.addonTotal }))
+  says(wb?.addons?.length === 1 && wb.addons[0].qty === 2 && wb.addons[0].price === 4000, '없는 품목은 버리고, 값은 서버의 값', '담긴 것: ' + JSON.stringify(wb?.addons))
+  says(withBeer.sent[0]?.text?.includes('예매 접수'), '음료 값이 있으면 「확정」이 아니라 「접수」 문자', '문구: ' + JSON.stringify(withBeer.sent[0]?.text))
+  const soldOut = await callEv(null, 'reserve', { eventId: walkInShow.id, name: '셔츠관객', phone: '01041000007', addons: [{ id: shirt.id, qty: 1 }] })
+  check('다 나간 굿즈를 담아 예매', soldOut, 409)
+  const beerPaid = await during(() => callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: wb.id }))
+  says(beerPaid.sent[0]?.text?.includes('입금 확인'), '음료 값을 확인하면 「입금 확인」 문자', '문구: ' + JSON.stringify(beerPaid.sent[0]?.text))
 
   // 좌석을 정한 무료 공연 — 선착순으로 자리를 셉니다
   const freeShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '무료 문자 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장', capacity: 50 })).data.event.id

@@ -71,7 +71,9 @@ const S28ShowStage = () => {
   const price = remote.state === 'found' ? remote.sale?.price : undefined
   // 계좌는 그 공연을 연 동아리 것을 봅니다 — 운영진이 동아리 둘이면 서로 다릅니다
   const ownerClubId = mine?.clubId ?? (remote.state === 'found' ? remote.show.clubId : undefined)
-  const need = openChecklist({ ...(show ?? {}), price, clubId: ownerClubId })
+  // 무료 공연이어도 값이 있는 굿즈 · 음료를 팔면 계좌가 있어야 합니다
+  const shopPaid = remote.state === 'found' && remote.sale.shop.some((item) => item.price > 0)
+  const need = openChecklist({ ...(show ?? {}), price, clubId: ownerClubId, shopPaid })
   /**
    * 갖출 것은 **처음 열 때만** 봅니다. 한 번 연 공연을 닫았다가 다시 여는
    * 길까지 막으면, 실수로 닫은 운영진이 공연을 다시 만들어야 합니다 —

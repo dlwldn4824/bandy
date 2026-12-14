@@ -14,6 +14,7 @@ import {
   normalizePayState,
   normalizeStage,
   toMillis,
+  amountOf,
 } from './bandyCore.js'
 
 /**
@@ -298,20 +299,20 @@ export function notifyReceipt(db, req, { reservation, price }) {
       return { sent: 0, skipped: 'ip_limit' }
     }
 
-    const unit = normalizeCount(price, { max: 1000000, fallback: 0 })
-    const headcount = normalizeCount(reservation.headcount, { min: 1, max: 20, fallback: 1 })
+    // 티켓 값 × 매수 + 담은 굿즈 · 음료
+    const amount = amountOf(price, reservation)
 
     // 계좌는 그 공연을 연 동아리 것을 지금 읽습니다 — 예매 문서에 베껴
     // 두면 동아리가 계좌를 바꾼 뒤에도 옛 계좌가 나갑니다
     let bank = null
-    if (unit > 0 && reservation.clubId) {
+    if (amount > 0 && reservation.clubId) {
       const club = await db.collection(CLUBS_COLLECTION).doc(reservation.clubId).get()
       bank = club.exists ? normalizeBank(club.data()?.bank) : null
     }
 
-    // 무료 공연은 예매하는 순간 확정입니다 — 「접수」가 아니라 「확정」을 보냅니다
-    if (unit === 0) return sendOne(to, paidText({ title: reservation.eventTitle, free: true }))
-    return sendOne(to, receiptText({ title: reservation.eventTitle, bank, amount: unit * headcount }))
+    // 보낼 돈이 없으면 예매하는 순간 확정입니다 — 「접수」가 아니라 「확정」을 보냅니다
+    if (amount === 0) return sendOne(to, paidText({ title: reservation.eventTitle, free: true }))
+    return sendOne(to, receiptText({ title: reservation.eventTitle, bank, amount }))
   })
 }
 
@@ -339,7 +340,8 @@ export function notifyPaid(db, { ref, reservation }) {
       const event = await db.collection(CLUB_EVENTS_COLLECTION).doc(reservation.eventId).get()
       if (event.exists) {
         title = event.data()?.title || title
-        free = normalizeCount(event.data()?.price, { fallback: 0 }) === 0
+        // 무료 티켓이어도 굿즈 · 음료 값을 보냈으면 「입금 확인」 입니다
+        free = amountOf(event.data()?.price, reservation) === 0
       }
     }
 

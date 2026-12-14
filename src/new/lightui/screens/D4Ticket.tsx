@@ -92,6 +92,8 @@ const D4Ticket = () => {
    */
   const bank = publicShow.state === 'found' ? publicShow.bank : null
   const price = publicShow.state === 'found' ? publicShow.sale.price : 0
+  // 보낼 돈 — 티켓 값 × 매수 + 함께 산 굿즈 · 음료 (서버 amountOf 와 같은 셈)
+  const owe = reservation ? price * reservation.headcount + (reservation.addonTotal ?? 0) : 0
   const [telling, setTelling] = useState(false)
   const [tellMsg, setTellMsg] = useState('')
   const tellPaid = async () => {
@@ -158,13 +160,13 @@ const D4Ticket = () => {
               </>
             )}
 
-            {state === 'waiting' && !reservation.pending && price > 0 && bank && (
+            {state === 'waiting' && !reservation.pending && owe > 0 && bank && (
               <>
                 <div className="d4__gap-14" />
                 <SectionHeader title="입금할 곳" aside={reservation.clubName || undefined} />
                 <PayHere
                   bank={bank}
-                  amount={price * reservation.headcount}
+                  amount={owe}
                   payerName={reservation.name}
                   auto={reservation.autoPay === true}
                 />

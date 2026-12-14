@@ -36,6 +36,8 @@ interface ServerReservation {
   name?: string
   phone?: string
   headcount?: number
+  addons?: { id?: string; name?: string; price?: number; qty?: number }[]
+  addonTotal?: number
   payState?: string
   autoPay?: string
   startsAt?: number | null
@@ -60,6 +62,10 @@ export interface Reservation {
   name: string
   phone: string
   headcount: number
+  /** 함께 산 굿즈 · 음료 (예매할 때의 값) */
+  addons?: { id: string; name: string; price: number; qty: number }[]
+  /** 그 합계 — 티켓 값 × 매수에 더해 보낼 금액이 됩니다 */
+  addonTotal?: number
   payState: PayState
   /** 공연 시각 (밀리초). 모르면 0 */
   startsAt: number
@@ -111,6 +117,13 @@ function fromServer(r: ServerReservation): Reservation {
     name: r.name || '',
     phone: digits(r.phone || ''),
     headcount: r.headcount && r.headcount > 0 ? r.headcount : 1,
+    addons: (r.addons ?? []).map((a) => ({
+      id: a.id ?? '',
+      name: a.name ?? '',
+      price: Number(a.price) || 0,
+      qty: Number(a.qty) || 1,
+    })),
+    addonTotal: Number(r.addonTotal) || 0,
     payState: toPayState(r.payState),
     autoPay: r.autoPay === 'pending',
     startsAt: r.startsAt || 0,
@@ -212,6 +225,8 @@ interface ReserveInput {
   name: string
   phone: string
   headcount: number
+  /** 굿즈 · 음료 — 공연의 판매 목록 id 와 개수. 값은 서버가 정합니다 */
+  addons?: { id: string; qty: number }[]
   /** 관객이 속한 동아리 — 교류로 들어온 관객인지 세는 데 씁니다 */
   sourceClubId?: string
   /** 서버에 못 올렸을 때 사본에 적어 둘 것 */
@@ -232,6 +247,7 @@ async function sendReserve(input: ReserveInput): Promise<Reservation> {
       name,
       phone,
       headcount: input.headcount,
+      ...(input.addons?.length ? { addons: input.addons } : {}),
       ...(input.sourceClubId ? { sourceClubId: input.sourceClubId } : {}),
     })
     if (!data.reservation) throw new JoinApiError('no_reservation')
@@ -397,7 +413,7 @@ export function cancelBlock(r: Reservation | null): string | null {
 export function reserveFailMessage(error: unknown): string {
   if (error instanceof BusyError) return '예매를 보내고 있어요. 잠시만 기다려 주세요.'
   const code = error instanceof JoinApiError ? error.code : ''
-  if (code === 'walk_in') return '예매 없이 자유 입장하는 공연이에요. 공연 시간에 맞춰 오시면 됩니다.'
+  if (code === 'addon_sold_out') return '고른 굿즈 · 음료 중 다 팔린 것이 있어요. 빼고 다시 예매해 주세요.'
   if (code === 'sold_out') return '자리가 다 찼어요. 매수를 줄이거나 다른 공연을 골라 주세요.'
   if (code === 'not_selling_draft') return '아직 예매를 열지 않은 공연이에요.'
   if (code === 'not_selling_gathering') return '아직 공연팀을 모으는 중이라 예매를 받지 않아요.'

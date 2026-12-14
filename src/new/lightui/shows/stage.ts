@@ -138,17 +138,20 @@ export function openChecklist(show: {
   price?: number
   clubId?: string
   poster?: string
+  /** 값이 있는 굿즈 · 음료를 파는가 — 무료 공연이어도 그 값은 계좌로 받습니다 */
+  shopPaid?: boolean
 }): { k: string; ok: boolean; how: string; soft?: boolean }[] {
   const free = show.price === 0
+  const needsBank = !free || show.shopPaid === true
   return [
     { k: '공연 날짜', ok: Boolean(show.at), how: '공연 정보에서 날짜를 정하세요.' },
     { k: '공연장', ok: show.venue !== undefined ? Boolean(show.venue) : true, how: '공연장을 먼저 잡으세요.' },
     {
       k: '입금 계좌',
       // 모듈 상수로 읽으면 방금 등록하고 돌아와도 false 입니다
-      ok: free || getBank(show.clubId).ready,
+      ok: !needsBank || getBank(show.clubId).ready,
       // 계좌 없이 표를 팔면 돈 낼 길이 없는 공연을 파는 것입니다
-      how: free
+      how: !needsBank
         ? '무료 공연이라 계좌가 없어도 됩니다.'
         : '동아리 계좌가 있어야 예매자가 돈을 보낼 수 있어요.',
     },
@@ -159,7 +162,7 @@ export function openChecklist(show: {
     {
       k: '티켓 가격',
       ok: !free,
-      how: '가격이 비어 있어 무료로 열립니다(좌석도 비우면 예매 없이 자유 입장). 돈을 받으려면 가격을 입력하세요.',
+      how: '가격이 비어 있어 무료로 열립니다. 돈을 받으려면 가격을 입력하세요.',
       soft: true,
     },
     /*

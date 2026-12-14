@@ -50,6 +50,7 @@ import {
   normalizePayState,
   statusForPayState,
   toMillis,
+  amountOf,
 } from './bandyCore.js'
 import { notifyPaid } from './bookingSms.js'
 import { pushPaid } from './push.js'
@@ -134,10 +135,10 @@ async function billOf(db, reservation) {
     reservation.clubId ? db.collection(CLUBS_COLLECTION).doc(reservation.clubId).get() : null,
   ])
   const price = event?.exists ? normalizeCount(event.data()?.price, { max: 1000000, fallback: 0 }) : 0
-  const headcount = normalizeCount(reservation.headcount, { min: 1, max: 20, fallback: 1 })
   const bank = club?.exists ? normalizeBank(club.data()?.bank) : null
   return {
-    amount: price * headcount,
+    // 굿즈 · 음료를 담았으면 그 값까지 — 티켓 값만 기다리면 맞게 보낸 돈이 어긋납니다
+    amount: amountOf(price, reservation),
     account: bank ? digits(bank.account) : '',
     startsAt: toMillis(event?.exists ? event.data()?.startsAt : null),
   }

@@ -75,8 +75,11 @@ function toRow(
   return {
     id: row.id,
     name: row.name,
-    // 티켓값이 0원인 공연도 있습니다. 모르는 금액을 지어내지 않습니다.
-    amount: price > 0 ? won(price * row.headcount) : `${row.headcount}매`,
+    // 티켓값 × 매수 + 굿즈 · 음료. 0원이면 금액 대신 매수를 적습니다 — 모르는 금액을 지어내지 않습니다.
+    amount:
+      price * row.headcount + (row.addonTotal ?? 0) > 0
+        ? won(price * row.headcount + (row.addonTotal ?? 0))
+        : `${row.headcount}매`,
     sub: [`${row.headcount}매`, row.eventTitle, when].filter(Boolean).join(' · '),
     reported: row.payState === 'reported',
     state: COPY[row.payState].pill,

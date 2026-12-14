@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
 import Steps from '../components/Steps.tsx'
@@ -62,15 +62,24 @@ const D2Book = () => {
     무료 공연에도 그렇게 떴습니다. 돈을 받는 화면에 적힌 숫자가 공연과
     다르면 그건 그냥 틀린 것입니다.
 
-    옵션(굿즈·음료)은 아직 공연마다 받는 자리가 없어서 목에 있는
-    것을 그대로 씁니다. 그 자리가 생기면 여기도 같이 옮깁니다.
+    굿즈 · 음료도 그 공연의 판매 목록(운영진이 「굿즈 · 음료」 에 적은 것)을
+    씁니다. 다 나간 것(수량 0)은 빼고, 값은 서버가 다시 셉니다.
   */
   const load = usePublicShow(showId)
   const unitPrice = load.state === 'found' ? load.sale.price : 0
   const seatsLeft = load.state === 'found' ? load.sale.seatsLeft : null
 
-  // 공연을 만든 쪽이 연 것만 팝니다
-  const offered = booking.addons.filter((a) => a.open)
+  // 공연을 만든 쪽이 판매 목록에 올린 것만 팝니다
+  const offered = (load.state === 'found' ? load.sale.shop : [])
+    .filter((item) => item.stock !== 0)
+    .map((item) => ({
+      id: item.id,
+      name: item.name,
+      price: item.price,
+      sub: `${item.kind === 'drink' ? '음료' : '굿즈'} · ${item.price > 0 ? won(item.price) : '무료'}`,
+      // 한 번에 10개까지, 준비한 수량을 적었으면 그 안에서
+      max: Math.min(10, item.stock ?? 10),
+    }))
 
   const [tickets, setTickets] = useState(booking.initialTickets)
   // 아무것도 안 담긴 상태에서 시작합니다
@@ -127,10 +136,6 @@ const D2Book = () => {
     seatsLeft === null ? '' : seatsLeft > 0 ? `${seatsLeft}자리 남았어요` : '자리가 찼어요'
 
   if (stage !== 'selling') return <NotSelling showId={showId} stage={stage} />
-  // 자유 입장 공연(무료 · 좌석 제한 없음)에는 예매가 없습니다 — 주소로 바로 들어와도 공연으로 돌려보냅니다
-  if (load.state === 'found' && load.sale.price === 0 && load.sale.capacity === 0) {
-    return <Navigate to={P.show(showId)} replace />
-  }
 
   return (
     <Phone>
@@ -208,7 +213,7 @@ const D2Book = () => {
           )}
 
           <div className="d2__gap" />
-          <SectionHeader title="예매자 정보" aside={free ? '선착순으로 바로 확정돼요' : '입금자명으로 확인해요'} />
+          <SectionHeader title="예매자 정보" aside={free ? '예매하면 바로 확정돼요' : '입금자명으로 확인해요'} />
           <div className="d2__fields">
             <label className="lui-field">
               <span className="lui-field__label">{booking.buyer.nameLabel}</span>
@@ -315,6 +320,10 @@ const D2Book = () => {
               name: name.trim(),
               phone,
               headcount: tickets,
+              // 담은 굿즈 · 음료 — 값은 보내지 않습니다. 서버가 공연의 값으로 셉니다
+              addons: offered
+                .filter((o) => (addons[o.id] ?? 0) > 0)
+                .map((o) => ({ id: o.id, qty: addons[o.id] ?? 0 })),
               // 교류로 들어온 관객인지 세는 값입니다 (관객이 든 동아리)
               sourceClubId: getMembership()?.clubId ?? '',
               eventTitle: show?.title ?? '',

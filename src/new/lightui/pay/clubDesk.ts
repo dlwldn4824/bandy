@@ -36,6 +36,8 @@ export interface DeskRow {
   eventTitle: string
   name: string
   headcount: number
+  /** 함께 산 굿즈 · 음료 값의 합 — 받을 금액은 티켓 값 × 매수 + 이것입니다 */
+  addonTotal: number
   payState: PayState
   /** 운영진이 입금을 확인한 시각 — 환불할 돈이 있는지가 이걸로 갈립니다 */
   paidAt: number | null
@@ -73,6 +75,7 @@ interface ServerReservation {
   eventTitle?: string
   name?: string
   headcount?: number
+  addonTotal?: number
   payState?: string
   paidAt?: number | null
   paidBy?: string
@@ -158,6 +161,7 @@ function fromServer(r: ServerReservation): DeskRow {
     eventTitle: r.eventTitle || '',
     name: r.name || '',
     headcount: r.headcount ?? 1,
+    addonTotal: Number(r.addonTotal) || 0,
     payState: toPayState(r.payState),
     paidAt: r.paidAt ?? null,
     paidAuto: r.paidBy === 'auto',

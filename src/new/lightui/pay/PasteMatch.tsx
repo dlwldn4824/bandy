@@ -37,7 +37,7 @@ const PasteMatch = ({
   const [failed, setFailed] = useState('')
 
   const amountOf = (row: DeskRow) =>
-    (shows.find((s) => s.id === row.eventId)?.price ?? 0) * row.headcount
+    (shows.find((s) => s.id === row.eventId)?.price ?? 0) * row.headcount + (row.addonTotal ?? 0)
   const rowOf = (id: string) => rows.find((r) => r.id === id)
 
   const look = () => {

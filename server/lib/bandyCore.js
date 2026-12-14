@@ -429,6 +429,35 @@ const AUTO_PAY_STATES = [
   'paid_after_cancel',
 ]
 
+/**
+ * 예매에 담은 굿즈 · 음료 — 예매할 때 공연의 판매 목록에서 값을 베껴 둡니다.
+ * 나중에 운영진이 값을 바꿔도 이미 낸(낼) 금액은 그대로여야 합니다.
+ */
+export function addonsOf(list) {
+  if (!Array.isArray(list)) return []
+  return list
+    .filter((a) => a && typeof a === 'object' && typeof a.name === 'string')
+    .map((a) => ({
+      id: String(a.id || ''),
+      name: String(a.name).slice(0, 40),
+      price: normalizeCount(a.price, { max: 1000000, fallback: 0 }),
+      qty: normalizeCount(a.qty, { min: 1, max: 10, fallback: 1 }),
+    }))
+    .slice(0, 30)
+}
+
+/**
+ * 이 예매로 보낼 돈 — 티켓 값 × 매수 + 담은 굿즈 · 음료.
+ *
+ * 금액을 세는 자리(입금 안내 문자, 자동 확인, 정산)가 각자 「값 × 매수」 만
+ * 하면 굿즈를 담은 예매의 금액이 어긋납니다. 여기 한 군데서 셉니다.
+ */
+export function amountOf(price, reservation = {}) {
+  const unit = normalizeCount(price, { max: 1000000, fallback: 0 })
+  const headcount = normalizeCount(reservation.headcount, { min: 1, max: 20, fallback: 1 })
+  return unit * headcount + normalizeCount(reservation.addonTotal, { max: 100000000, fallback: 0 })
+}
+
 export function serializeReservation(id, data = {}, { includePhone = false } = {}) {
   return {
     id,
@@ -450,6 +479,9 @@ export function serializeReservation(id, data = {}, { includePhone = false } = {
     name: data.name || '',
     phone: includePhone ? data.phone || '' : maskPhone(data.phone),
     headcount: normalizeCount(data.headcount, { min: 1, max: 20, fallback: 1 }),
+    /** 함께 산 굿즈 · 음료와 그 합계 — 티켓 값과 더해 보낼 금액이 됩니다 */
+    addons: addonsOf(data.addons),
+    addonTotal: normalizeCount(data.addonTotal, { max: 100000000, fallback: 0 }),
     /** 교류로 발견한 행사인지 — "기존 인맥 밖 관객 유입" 검증 지표 */
     viaConnection: data.viaConnection === true,
     sourceClubId: data.sourceClubId || '',

@@ -48,6 +48,7 @@ import {
   randomId,
   verifyManageCode,
   toMillis,
+  amountOf,
 } from './bandyCore.js'
 
 /**
@@ -414,13 +415,29 @@ async function handleReserve(db, body, req) {
   const capacity = normalizeCount(eventData.capacity, { fallback: 0 })
   const base = seatBaseOf(eventData)
   /*
-    무료 공연은 **선착순 즉시 확정**입니다. 받을 돈이 없는데 「입금 대기」로
-    두면 관객은 0원 입금 화면을 보고, 운영진은 한 명씩 「확인」을 눌러야
-    입장 QR 이 나갔습니다. 자리는 위 정원(capacity)으로 막힙니다.
+    굿즈 · 음료 — 공연의 판매 목록(shop)에 있는 것만, 값은 **서버의 값**으로.
+    화면이 보낸 값을 믿으면 0원짜리 굿즈를 만들어 낼 수 있습니다.
+    다 나간 것(stock 0)은 받지 않습니다. 재고를 줄이지는 않습니다.
   */
-  const free = normalizeCount(eventData.price, { fallback: 0 }) === 0
-  // 무료에 좌석 제한도 없으면 자유 입장 — 받을 예매가 없습니다 (공연 상세도 버튼을 닫습니다)
-  if (free && capacity === 0) return { status: 409, json: { ok: false, error: 'walk_in', seatsLeft: null } }
+  const shop = shopOf(eventData.shop)
+  const wanted = Array.isArray(body.addons) ? body.addons.slice(0, 30) : []
+  const addons = []
+  for (const w of wanted) {
+    const item = shop.find((s) => s.id === String(w?.id ?? ''))
+    const qty = normalizeCount(w?.qty, { min: 0, max: 10, fallback: 0 })
+    if (!item || qty === 0) continue
+    if (item.stock === 0) return { status: 409, json: { ok: false, error: 'addon_sold_out', seatsLeft: null } }
+    if (addons.some((a) => a.id === item.id)) continue
+    addons.push({ id: item.id, name: item.name, price: item.price, qty })
+  }
+  const addonTotal = addons.reduce((sum, a) => sum + a.price * a.qty, 0)
+  /*
+    보낼 돈이 없으면 **예매 즉시 확정**입니다(무료 티켓 · 굿즈 없음).
+    받을 돈이 없는데 「입금 대기」로 두면 관객은 0원 입금 화면을 보고,
+    운영진은 한 명씩 「확인」을 눌러야 입장 QR 이 나갔습니다.
+    무료 티켓이어도 굿즈 · 음료를 담았으면 그 값은 입금을 받습니다.
+  */
+  const free = amountOf(eventData.price, { headcount, addonTotal }) === 0
 
   // 교류 경유 여부 (읽기 전용)
   let viaConnection = false
@@ -474,6 +491,8 @@ async function handleReserve(db, body, req) {
       name,
       phone,
       headcount,
+      addons,
+      addonTotal,
       // 어느 칸에 앉았는지 — 취소하면 그 칸에서 뺍니다 (seats.js)
       seatShards,
       viaConnection: viaConnection || existing?.viaConnection === true,
@@ -2036,7 +2055,7 @@ async function handleStats(db) {
   const grossValue = active.reduce((sum, r) => {
     const event = eventsSnap.docs.find((d) => d.id === r.eventId)
     const price = normalizeCount(event?.data()?.price, { fallback: 0 })
-    return sum + price * normalizeCount(r.headcount, { min: 1, max: 20, fallback: 1 })
+    return sum + amountOf(price, r)
   }, 0)
 
   return {

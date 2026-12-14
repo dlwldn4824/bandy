@@ -20,6 +20,9 @@ export interface Booked {
   clubName?: string
   name: string
   headcount: number
+  /** 함께 산 굿즈 · 음료와 그 합계 (서버 serializeReservation) */
+  addons?: { name: string; qty: number }[]
+  addonTotal?: number
   payState?: string
   startsAt?: number
 }
@@ -114,9 +117,9 @@ export function useThisReservation(showId: string, passed?: Booked): DepositView
   }
 
   const unit = load.state === 'found' ? load.sale.price : 0
-  // 티켓값만입니다. 티켓의 입금할 곳 · 입금 관리 · 자동 확인과 같은 금액이어야
-  // 보낸 돈이 「금액이 다름」 으로 빠지지 않습니다
-  const amountValue = found.headcount * unit
+  // 티켓값 × 매수 + 굿즈 · 음료. 티켓의 입금할 곳 · 입금 관리 · 자동 확인과
+  // 같은 금액이어야 보낸 돈이 「금액이 다름」 으로 빠지지 않습니다 (서버 amountOf)
+  const amountValue = found.headcount * unit + (found.addonTotal ?? 0)
   const title = found.eventTitle || (load.state === 'found' ? load.show.title : '')
 
   return {
@@ -129,6 +132,10 @@ export function useThisReservation(showId: string, passed?: Booked): DepositView
       { k: '공연', v: title },
       { k: '일시', v: whenText(found.startsAt) },
       { k: '티켓', v: `${found.headcount}매` },
+      {
+        k: '굿즈 · 음료',
+        v: (found.addons ?? []).map((a) => (a.qty > 1 ? `${a.name} ×${a.qty}` : a.name)).join(', '),
+      },
     ].filter((x) => x.v),
     pending: false,
   }
