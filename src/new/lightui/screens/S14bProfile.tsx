@@ -93,7 +93,8 @@ const S14bProfile = () => {
         const u = out.user
         if (u.nickname) setNickname(u.nickname)
         if (u.realName) setRealName(u.realName)
-        if (u.who) setWho(u.who as WhoKey)
+        // 지금은 없는 「직장인」 으로 저장된 분은 「그 외」 로 보입니다
+        if (u.who) setWho(WHO.find((w) => w.key === u.who)?.key ?? 'other')
         if (u.school !== undefined) setSchool(u.school)
         if (u.department !== undefined) setDepartment(u.department)
         if (u.email !== undefined) setEmail(u.email)

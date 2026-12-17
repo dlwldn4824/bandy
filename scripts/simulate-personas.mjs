@@ -87,7 +87,6 @@ const MANAGER_ONLY_ROUTES = [
 const WHO = [
   { key: 'student', needsSchool: true },
   { key: 'alumni', needsSchool: true },
-  { key: 'worker', needsSchool: false },
   { key: 'other', needsSchool: false },
 ]
 
@@ -428,7 +427,7 @@ function makePersona(r, i) {
   // 입구 — 공연 하나에 밴드 몇 팀 대 관객 수십 명이라 관객이 다수라고 봅니다
   const side = weighted(r, [['audience', 55], ['club', 30], ['browse', 10]])
 
-  const who = weighted(r, [['student', 60], ['alumni', 15], ['worker', 20], ['other', 5]])
+  const who = weighted(r, [['student', 60], ['alumni', 15], ['other', 25]])
   const needsSchool = WHO.find((w) => w.key === who)?.needsSchool ?? false
 
   const login = side === 'browse'

@@ -45,7 +45,6 @@ import { formatPhone } from '../phone.ts'
 export const WHO = [
   { key: 'student', label: '대학생', needsSchool: true },
   { key: 'alumni', label: '졸업생', needsSchool: true },
-  { key: 'worker', label: '직장인', needsSchool: false },
   { key: 'other', label: '그 외', needsSchool: false },
 ] as const
 
