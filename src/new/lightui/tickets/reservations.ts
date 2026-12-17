@@ -232,6 +232,12 @@ export function looksLikeRealName(name: string): boolean {
   return compact.replace(/[.·'-]/g, '').length >= 2
 }
 
+/** 닉네임 — 두 글자 이상, 카카오 기본값(「밴디 사용자」) · 자음만(「ㄹㅇㅇ」) 은 안 받습니다 */
+export function looksLikeNickname(name: string | undefined): boolean {
+  const compact = String(name || '').replace(/\s/g, '')
+  return compact.length >= 2 && compact !== '밴디사용자' && !/^[ㄱ-ㅎㅏ-ㅣ]+$/.test(compact)
+}
+
 /* 휴대폰 번호처럼 보이는가 — 010-0000-0000 · 010-1111-1111 · 010-1234-5678 같은 자리 채우기는 막습니다 (서버 bandyCore 와 같은 규칙) */
 export function looksLikeRealPhone(phone: string): boolean {
   const d = phone.replace(/\D/g, '')

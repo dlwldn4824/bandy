@@ -1,6 +1,23 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
-import { getSession } from './auth/kakao.ts'
+import { useNavigate } from 'react-router-dom'
+import { getSession, needsOnboarding, pullProfile } from './auth/kakao.ts'
+import { hasAuthToken } from './auth/bandyApi.ts'
+import { rememberReturn } from './auth/returnTo.ts'
+import { P } from './paths.ts'
+import { looksLikeNickname, looksLikeRealName, looksLikeRealPhone } from './tickets/reservations.ts'
+import type { BandyUser } from '../mocks/auth.ts'
+
+/** 가입 칸이 선택이던 때(~2026-12-17) 들어온 사람 — 빠진 칸이 있으면 다시 받습니다 */
+function profileMissing(u: BandyUser) {
+  return (
+    needsOnboarding(u) ||
+    !looksLikeNickname(u.nickname) ||
+    !looksLikeRealName(u.realName || '') ||
+    !looksLikeRealPhone(String(u.phone || '')) ||
+    !u.birthYear
+  )
+}
 
 /**
  * 사용 기록 — 어느 화면을 열고, 무엇을 누르고, 어디서 막히는지.
@@ -69,6 +86,33 @@ export function track(eventName: string, properties?: Props) {
   })
   if (queue.length >= BATCH) flush()
   else if (!timer) timer = setTimeout(flush, FLUSH_MS)
+}
+
+let pulled = false
+/**
+ * 로그인해 둔 사람이 앱을 열 때도 빠진 가입 정보를 받습니다.
+ * 전에는 로그인하는 순간에만 봐서, 가입 칸이 선택이던 때 들어온 사람은
+ * 실명 · 번호 없이 계속 썼습니다. 서버 값을 한 번 받아 온 뒤에 봅니다.
+ */
+export function useProfileGate() {
+  const { pathname, search } = useLocation()
+  const navigate = useNavigate()
+  useEffect(() => {
+    if (!pathname.startsWith('/ui') || /^\/ui\/(start|auth|legal)/.test(pathname) || !hasAuthToken()) return
+    const check = () => {
+      const me = getSession()
+      if (!me || !profileMissing(me)) return
+      rememberReturn(pathname + search)
+      navigate(P.onboarding(), { replace: true })
+    }
+    if (pulled) return check()
+    void pullProfile()
+      .catch(() => null)
+      .then(() => {
+        pulled = true
+        check()
+      })
+  }, [pathname, search, navigate])
 }
 
 let wired = false

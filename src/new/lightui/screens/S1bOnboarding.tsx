@@ -6,7 +6,7 @@ import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
 import Button from '../components/Button.tsx'
 import PickerField from '../components/PickerField.tsx'
-import { looksLikeRealName, looksLikeRealPhone } from '../tickets/reservations.ts'
+import { looksLikeRealName, looksLikeRealPhone, looksLikeNickname } from '../tickets/reservations.ts'
 import { P } from '../paths.ts'
 import { getSession, saveProfile, pushProfile, KAKAO_DEFAULT_NAME } from '../auth/kakao.ts'
 import { onboardingOptions, departmentOptions } from '../../mocks/auth.ts'
@@ -175,7 +175,7 @@ const S1bOnboarding = () => {
   // 적은 실명은 실명처럼 보여야 합니다 — 예매자 이름으로 그대로 쓰입니다
   const nameBad = realName.trim() !== '' && !looksLikeRealName(realName)
   const ready =
-    nickname.trim() &&
+    looksLikeNickname(nickname) &&
     looksLikeRealName(realName) &&
     who &&
     (!needsSchool || (school.trim() && department.trim())) &&
@@ -184,7 +184,7 @@ const S1bOnboarding = () => {
     birthYear > 0 &&
     agreed
   const missing = [
-    !nickname.trim() && 'nickname',
+    !looksLikeNickname(nickname) && 'nickname',
     !looksLikeRealName(realName) && 'realName',
     !birthYear && 'birthYear',
     !who && 'who',
@@ -219,6 +219,10 @@ const S1bOnboarding = () => {
       school: needsSchool ? school : '',
       department: needsSchool ? department : '',
       initial: nickname.trim()[0],
+      // 앱을 열 때 빠진 칸을 다시 묻는 검사(useProfileGate)가 이 기기 값을 봅니다
+      phone: phone.replace(/\D/g, ''),
+      email: email.trim(),
+      birthYear,
       onboarded: true,
     })
 
