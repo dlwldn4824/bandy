@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
@@ -8,7 +8,8 @@ import SectionHeader from '../components/SectionHeader.tsx'
 import SummaryBox from '../components/SummaryBox.tsx'
 import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
-import { getSession, saveSession } from '../auth/kakao.ts'
+import { bookingNameOf, getSession, pullProfile, saveSession } from '../auth/kakao.ts'
+import { hasAuthToken } from '../auth/bandyApi.ts'
 import { getMembership } from '../auth/membership.ts'
 import { reserve, reserveFailMessage } from '../tickets/reservations.ts'
 import { booking } from '../../mocks/bandyLight.ts'
@@ -87,7 +88,27 @@ const D2Book = () => {
 
   // 로그인해 두었으면 이름과 연락처를 채워 둡니다
   const saved = getSession()
-  const [name, setName] = useState(saved?.nickname ?? '')
+  const [name, setName] = useState(bookingNameOf(saved))
+  /*
+    실명은 서버에서 한 번 더 받아 옵니다. 이 기기에 로그인한 뒤 다른 기기나
+    홈의 「실명을 적어 주세요」 에서 적은 사람은 기기 안에 실명이 없어서
+    칸이 비거나 닉네임이 들어갔습니다. 사람이 이미 고쳐 적었으면 건드리지
+    않습니다.
+  */
+  const typedName = useRef(false)
+  useEffect(() => {
+    if (!hasAuthToken()) return
+    let alive = true
+    void pullProfile()
+      .then((u) => {
+        const real = bookingNameOf(u)
+        if (alive && real && !typedName.current) setName(real)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [])
   const [phone, setPhone] = useState(formatPhone(saved?.phone ?? ''))
   const [tried, setTried] = useState(false)
   /**
@@ -220,7 +241,10 @@ const D2Book = () => {
               <input
                 className={`lui-input${tried && !name.trim() ? ' lui-input--bad' : ''}`}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  typedName.current = true
+                  setName(e.target.value)
+                }}
                 placeholder={booking.buyer.namePlaceholder}
                 autoComplete="name"
               />

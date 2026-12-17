@@ -364,6 +364,13 @@ async function handleReserve(db, body, req) {
   if (!eventId || !name || phone.length < 9) {
     return { status: 400, json: { ok: false, error: 'invalid_payload' } }
   }
+  /*
+    카카오가 이름을 안 줄 때 붙는 기본 닉네임입니다. 사람 이름이 아니라서
+    운영진 명단에 「밴디 사용자 · 1매」 로 뜨고, 입금자와 맞출 수도 없습니다.
+  */
+  if (name.replace(/\s/g, '') === '밴디사용자') {
+    return { status: 400, json: { ok: false, error: 'invalid_name' } }
+  }
 
   /*
     누구를 세는지.

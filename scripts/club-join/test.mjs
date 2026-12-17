@@ -1949,6 +1949,7 @@ console.log('\n── 23. 예매 알림 문자 ──')
   const freeLock = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '무료 잠금 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장', capacity: 100 })).data.event.id
   await callEv(tokenA, 'club-set-stage', { clubId, eventId: freeLock, stage: 'selling' })
   await callEv(null, 'reserve', { eventId: freeLock, name: '무료주인', phone: '01044000002' })
+  check('카카오 기본 닉네임으로는 예매가 안 됨', await callEv(null, 'reserve', { eventId: freeLock, name: '밴디 사용자', phone: '01044000003' }), 400)
   const regrow = check('무료 확정 예매는 매수를 고칠 수 있음 (금액이 그대로)', await callEv(null, 'reserve', { eventId: freeLock, name: '무료주인', phone: '01044000002', headcount: 3 }), 200)
   says(regrow.data.reservation?.payState === 'confirmed', '고친 뒤에도 응답의 상태가 「확정」 — 화면이 입금 화면으로 보내지 않음', '응답 상태가 ' + regrow.data.reservation?.payState)
   await freshLimits()

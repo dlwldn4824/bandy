@@ -105,6 +105,23 @@ function mockOutcome(): KakaoFailure | 'ok' {
   return 'ok'
 }
 
+/** 카카오가 이름을 안 줄 때 붙는 기본 닉네임 — 사람 이름이 아닙니다 */
+export const KAKAO_DEFAULT_NAME = '밴디 사용자'
+
+/**
+ * 예매자 이름으로 쓸 값 — 실명이 먼저, 없으면 닉네임.
+ *
+ * 닉네임이 카카오 기본값(「밴디 사용자」)이면 비워 둡니다. 전에는 그대로
+ * 예매 칸에 채워져서 운영진 명단에 「밴디 사용자 · 1매」 가 떴고, 입금자
+ * 이름과도 맞출 수 없었습니다.
+ */
+export function bookingNameOf(user: BandyUser | null): string {
+  const real = (user?.realName ?? '').trim()
+  if (real) return real
+  const nick = (user?.nickname ?? '').trim()
+  return nick && nick !== KAKAO_DEFAULT_NAME ? nick : ''
+}
+
 /** 저장된 로그인 — 없으면 null */
 export function getSession(): BandyUser | null {
   try {

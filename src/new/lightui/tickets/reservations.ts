@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { callEvents, JoinApiError, NoServerError } from '../auth/bandyApi.ts'
-import { getSession } from '../auth/kakao.ts'
+import { bookingNameOf, getSession } from '../auth/kakao.ts'
 import { set as setTicketState, type PayState } from '../pay/ticketState.ts'
 
 /**
@@ -202,7 +202,8 @@ export function getBooker(): Booker | null {
    */
   const me = getSession()
   const phone = digits(me?.phone ?? '')
-  if (me?.nickname && phone.length >= 9) return { name: me.nickname.trim(), phone }
+  const name = bookingNameOf(me)
+  if (name && phone.length >= 9) return { name, phone }
   return null
 }
 
@@ -426,6 +427,7 @@ export function reserveFailMessage(error: unknown): string {
   if (code === 'event_not_found') return '그 공연을 찾지 못했어요. 주소가 바뀌었을 수 있어요.'
   if (code === 'rate_limited') return '예매를 너무 여러 번 눌렀어요. 10분 뒤에 다시 해 주세요.'
   if (code === 'invalid_payload') return '이름과 연락처를 다시 확인해 주세요.'
+  if (code === 'invalid_name') return '예매하시는 분의 이름을 적어 주세요. 입금하실 때 쓰는 이름이면 확인이 빠릅니다.'
   return '예매를 보내지 못했어요. 잠시 뒤 다시 눌러 주세요.'
 }
 
