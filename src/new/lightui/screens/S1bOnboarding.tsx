@@ -101,8 +101,6 @@ function clearDraft() {
  * 따로 두었는데, 묻는 것은 같았고 끝난 뒤 가는 곳만 달랐습니다.
  */
 const form = {
-  title: '어디서 오셨어요?',
-  lead: '가까운 공연을 찾고 동아리를 추천할 때 씁니다. 다음 화면에서 우리 동아리를 찾으실 수 있습니다.',
   /** 학교·학과를 받을지 */
   school: true,
 }
@@ -159,26 +157,24 @@ const S1bOnboarding = () => {
   const phoneDigits = phone.replace(/\D/g, '')
 
   /*
-    가입은 닉네임과 동의만 받습니다 (2026-12-14).
-
-    전에는 실명 · 어떤 분 · 학교 · 학과 · 연락처를 다 채워야 「다음」 이
-    눌렸습니다. 두둥은 카카오 한 번이면 끝납니다. 이 값들은 쓰는 자리에서
-    받습니다 — 예매는 예매 화면이 이름 · 연락처를 받고, 동아리 참여는
-    실명이 없으면 여기로 `as=club` 을 들고 다시 옵니다(그때는 실명이 필수).
-    마이의 「추가 정보 입력」 에서도 채울 수 있습니다.
+    가입에서 필요한 정보를 **전부** 받습니다(2026-12-17). 「더 적기 (선택)」 로
+    숨겨 두니 닉네임만 적고 넘어가, 예매 화면에서 이름 칸이 비어 막혔습니다.
+    quick 은 이제 다 적은 뒤 어디로 보낼지(홈 / 동아리 찾기)만 가릅니다.
   */
   const quick = !editing && asked !== 'club'
-  const [more, setMore] = useState(
-    !quick || Boolean(draft.realName || draft.phone || draft.school || draft.email),
-  )
-  const phoneOk = phoneDigits.length === 0 || looksLikeRealPhone(phoneDigits)
+  const phoneOk = looksLikeRealPhone(phoneDigits)
+  const phoneBad = phoneDigits.length > 0 && !phoneOk
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+  const emailBad = email.trim() !== '' && !emailOk
   // 적은 실명은 실명처럼 보여야 합니다 — 예매자 이름으로 그대로 쓰입니다
   const nameBad = realName.trim() !== '' && !looksLikeRealName(realName)
   const ready =
     nickname.trim() &&
     looksLikeRealName(realName) &&
-    (quick || !needsSchool || (school.trim() && department.trim())) &&
+    who &&
+    (!needsSchool || (school.trim() && department.trim())) &&
     phoneOk &&
+    emailOk &&
     agreed
 
   // 적을 때마다 적어 둡니다. 약관을 보러 나갔다 와도 그대로 남습니다.
@@ -248,12 +244,10 @@ const S1bOnboarding = () => {
       <div className="lui-body">
         <div className="ob">
           <div className="ob__gap-14" />
-          <h1 className="ob__title">{editing ? '내 정보 고치기' : quick ? '닉네임과 실명을 적어 주세요' : form.title}</h1>
+          <h1 className="ob__title">{editing ? '내 정보 고치기' : '가입 정보를 적어 주세요'}</h1>
           <div className="ob__gap-14" />
           <p className="ob__lead">
-            {quick
-              ? '닉네임과 실명, 동의만 하시면 바로 시작합니다. 실명은 예매자 이름으로 쓰입니다. 학교와 연락처는 나중에 적어도 됩니다.'
-              : form.lead}
+            예매와 동아리 활동에 쓰는 정보예요. 모두 적어야 시작할 수 있어요. 나중에 마이에서 바꿀 수 있어요.
           </p>
 
           <div className="ob__gap-26" />
@@ -283,16 +277,6 @@ const S1bOnboarding = () => {
               : '예매자 이름으로 쓰이고, 동아리 부원 명단에서 닉네임 옆에 표시됩니다.'}
           </p>
 
-          {quick && (
-            <>
-              <div className="ob__gap-16" />
-              <button type="button" className="ob-more" aria-expanded={more} onClick={() => setMore((v) => !v)}>
-                {more ? '선택 정보 접기' : '더 적기 (선택) — 학교 · 연락처'}
-              </button>
-            </>
-          )}
-          {more && (
-          <>
 
           <div className="ob__gap-26" />
           <span className="ob__label">어떤 분이세요?</span>
@@ -342,8 +326,12 @@ const S1bOnboarding = () => {
             </>
           )}
 
-          <div className="ob__gap-26" />
-          <p className="ob__notice">목록에 없으면 그대로 적어 주세요. 나중에 마이에서 바꿀 수 있어요.</p>
+          {needsSchool && (
+            <>
+              <div className="ob__gap-26" />
+              <p className="ob__notice">학교 · 학과가 목록에 없으면 그대로 적어 주세요.</p>
+            </>
+          )}
 
           {/*
             연락처.
@@ -360,7 +348,7 @@ const S1bOnboarding = () => {
           <div className="ob__gap-26" />
           <span className="ob__label">연락처</span>
           <input
-            className={`lui-input${phoneOk ? '' : ' lui-input--bad'}`}
+            className={`lui-input${phoneBad ? ' lui-input--bad' : ''}`}
             type="tel"
             inputMode="numeric"
             autoComplete="tel"
@@ -370,14 +358,14 @@ const S1bOnboarding = () => {
             maxLength={13}
           />
           <p className="ob__hint">
-            {phoneOk
+            {!phoneBad
               ? '공연이 미뤄지거나 취소될 때 알려 드릴 번호예요. 예매 확인도 이 번호로 해요.'
               : '실제 쓰는 휴대폰 번호를 적어 주세요. 010-0000-0000 같은 번호는 쓸 수 없어요.'}
           </p>
 
           <div className="ob__gap-16" />
           <input
-            className="lui-input"
+            className={`lui-input${emailBad ? ' lui-input--bad' : ''}`}
             type="email"
             inputMode="email"
             autoComplete="email"
@@ -386,9 +374,9 @@ const S1bOnboarding = () => {
             placeholder="이메일"
             maxLength={120}
           />
-          <p className="ob__hint">예매 확인과 영수증을 받는 곳이에요.</p>
-          </>
-          )}
+          <p className="ob__hint">
+            {emailBad ? '이메일 주소를 다시 확인해 주세요.' : '예매 확인과 영수증을 받는 곳이에요.'}
+          </p>
 
           <div className="ob__gap-26" />
           <label className="ob-agree">
@@ -415,12 +403,6 @@ const S1bOnboarding = () => {
         <Button block disabled={!ready} onClick={submit}>
           {editing ? '저장' : '다음'}
         </Button>
-        {/* 가입 중에만. 고치러 온 사람에게 「나중에」 는 할 말이 아닙니다 */}
-        {!editing && (
-          <button type="button" className="ob__later" onClick={() => navigate(takeReturn() ?? P.home)}>
-            나중에 할게요
-          </button>
-        )}
       </div>
     </Phone>
   )
