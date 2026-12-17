@@ -268,20 +268,33 @@ const S14Me = () => {
                 title={m.clubName}
                 sub={m.role === 'manager' ? '운영진' : '부원'}
                 slot={
-                  m.role === 'manager' ? (
+                  <span className="s14__club-acts">
+                    {m.role === 'manager' && (
+                      <button
+                        type="button"
+                        className="lui-pill lui-pill--lg lui-pill--outline"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setInviting(m.clubId)
+                        }}
+                      >
+                        부원 부르기
+                      </button>
+                    )}
+                    {/* 그 동아리를 보고 있는 동아리로 바꾼 뒤 「나갈까요?」 시트를 엽니다 */}
                     <button
                       type="button"
                       className="lui-pill lui-pill--lg lui-pill--outline"
                       onClick={(e) => {
                         e.stopPropagation()
-                        setInviting(m.clubId)
+                        switchMembership(m.clubId)
+                        setLeavePlan(null)
+                        setLeaveOpen(true)
                       }}
                     >
-                      부원 부르기
+                      나가기
                     </button>
-                  ) : (
-                    <span className="lui-pill lui-pill--lg">부원</span>
-                  )
+                  </span>
                 }
                 slotInteractive
                 onClick={() => {
@@ -318,22 +331,6 @@ const S14Me = () => {
                 sub="만들면 운영진, 코드로 찾아 신청하면 받아 준 뒤 부원이 됩니다"
                 chevron
                 onClick={() => navigate(P.clubPick())}
-              />
-            )}
-            {/* 나가기는 맨 아래에 둡니다 — 동아리 줄 사이에 있으면 들어가려다 잘못 누릅니다. 누르면 한 번 더 묻습니다 */}
-            {inClub && (
-              <ListRow
-                avatar="–"
-                title="동아리에서 나가기"
-                sub={
-                  mustHandOver
-                    ? '마지막 운영진이라 넘길 사람을 먼저 골라야 합니다'
-                    : closesClub
-                      ? '부원이 나 하나라 동아리도 같이 닫힙니다'
-                      : '나가면 운영 화면이 닫히고 관객으로 돌아갑니다'
-                }
-                chevron
-                onClick={() => setLeaveOpen(true)}
               />
             )}
           </div>

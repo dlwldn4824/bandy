@@ -12,6 +12,7 @@
 
 .s14__group { padding: 4px 16px; }
 .s14__group .lui-row { padding: 12px 0; }
+.s14__club-acts { display: flex; gap: 6px; flex: none; }
 .s14__group .lui-row + .lui-row { border-top: 1px solid var(--lui-hairline); }
 .s14__group .lui-row__avatar { width: 40px; height: 40px; background: var(--lui-chip); color: var(--lui-ink); }
 
