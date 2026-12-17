@@ -265,8 +265,8 @@ const P1ShowLive = () => {
           {sale && sale.shop.length > 0 && (
             <>
               <div className="p1__gap-26" />
-              <SectionHeader title="굿즈 · 음료" aside="공연장에서 판매" />
-              <ShopList items={sale.shop} />
+              <SectionHeader title="굿즈 · 음료" />
+              <ShopList items={sale.shop} limit={4} />
             </>
           )}
 

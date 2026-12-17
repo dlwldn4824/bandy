@@ -515,6 +515,13 @@ html.lui-page[data-lui-theme='dark'],
   background: var(--lui-track-2); margin: 0 auto 14px;
 }
 .lui-sheet__title { font-size: 16px; font-weight: 700; margin-bottom: 14px; }
+/* 화면 가운데에 뜨는 팝업 */
+.lui-sheet__scrim--popup { align-items: center; padding: 20px; background: rgba(0, 0, 0, 0.6); }
+.lui-sheet__scrim--popup .lui-sheet {
+  max-width: 380px; max-height: 100%; overflow-y: auto;
+  border: 1px solid var(--lui-line); border-radius: 20px; padding: 20px;
+}
+.lui-sheet__close { margin-top: 16px; }
 
 /* ── 입력 ───────────────────────────────────────────── */
 .lui-field { display: flex; flex-direction: column; gap: 8px; }
@@ -1062,27 +1069,18 @@ textarea.lui-input {
 }
 .lui-dirs__addr { margin-top: 4px; font-size: 12.5px; line-height: 19px; color: var(--lui-sub); }
 
-.lui-dirs__apps {
-  margin-top: 16px;
-  background: var(--lui-card);
+.lui-dirs__apps { margin-top: 18px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.lui-dirs__app {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  color: var(--lui-ink); text-decoration: none;
+}
+.lui-dirs__tile {
+  width: 54px; height: 54px; border-radius: 13px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--lui-chip); color: var(--lui-ink);
   border: 1px solid var(--lui-line);
-  border-radius: var(--lui-r-card);
-  padding: 0 16px;
 }
-.lui-dirs__row {
-  display: flex; align-items: center; gap: 12px;
-  width: 100%; padding: 13px 0;
-  text-align: left; color: inherit; text-decoration: none;
-}
-.lui-dirs__row + .lui-dirs__row { border-top: 1px solid var(--lui-hairline); }
-.lui-dirs__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.lui-dirs__label { font-size: 14px; font-weight: 600; color: var(--lui-ink); }
-.lui-dirs__sub {
-  font-size: 11.5px; color: var(--lui-sub-2);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.lui-dirs__chev { color: var(--lui-icon-faint); flex: none; }
-.lui-dirs__done { color: var(--lui-accent); flex: none; }
+.lui-dirs__label { font-size: 11.5px; font-weight: 600; text-align: center; }
 
 /* 클립보드가 막혔을 때 — 주소를 드러내 길게 눌러 복사하게 */
 .lui-dirs__fallback { margin-top: 12px; font-size: 11.5px; line-height: 19px; color: var(--lui-sub-2); }

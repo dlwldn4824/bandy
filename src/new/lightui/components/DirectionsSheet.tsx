@@ -2,10 +2,13 @@ import { useEffect, useState } from 'react'
 import Sheet from './Sheet.tsx'
 import Icon from './Icon.tsx'
 import { copyLink } from '../share/share.ts'
+import kakaoIcon from '../assets/map-app-kakao.webp'
+import naverIcon from '../assets/map-app-naver.webp'
+import googleIcon from '../assets/map-app-google.webp'
 import type { VenuePlace } from '../../mocks/bandyLight.ts'
 
 /**
- * 「공연장 길찾기」 — 앱 안의 지도 탭으로 보내지 않고 시트를 엽니다.
+ * 「공연장 길찾기」 — 앱 안의 지도 탭으로 보내지 않고 팝업을 엽니다.
  *
  * 지도 탭은 공연을 둘러보는 곳이지 길을 알려 주는 곳이 아닙니다. 길은 쓰던 지도 앱이
  * 제일 잘 안내하니, 여기서는 어디로 넘길지만 고르게 합니다.
@@ -17,7 +20,7 @@ import type { VenuePlace } from '../../mocks/bandyLight.ts'
 interface App {
   key: string
   label: string
-  sub: string
+  icon: string
   href: (v: VenuePlace) => string
 }
 
@@ -33,7 +36,7 @@ const APPS: App[] = [
   {
     key: 'kakao',
     label: '카카오맵',
-    sub: '길찾기 열기',
+    icon: kakaoIcon,
     href: (v) =>
       located(v)
         ? `https://map.kakao.com/link/to/${encodeURIComponent(v.name)},${v.lat},${v.lng}`
@@ -42,13 +45,13 @@ const APPS: App[] = [
   {
     key: 'naver',
     label: '네이버 지도',
-    sub: '주소로 찾기',
+    icon: naverIcon,
     href: (v) => `https://map.naver.com/p/search/${encodeURIComponent(v.address || v.name)}`,
   },
   {
     key: 'google',
     label: '구글 지도',
-    sub: '길찾기 열기',
+    icon: googleIcon,
     href: (v) =>
       located(v)
         ? `https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}`
@@ -87,7 +90,7 @@ const DirectionsSheet = ({
   }
 
   return (
-    <Sheet open={open} title="공연장 길찾기" onClose={onClose}>
+    <Sheet open={open} title="공연장 길찾기" onClose={onClose} popup>
       <div className="lui-dirs">
         <p className="lui-dirs__name">{venue.name}</p>
         <p className="lui-dirs__addr">{venue.address}</p>
@@ -96,28 +99,24 @@ const DirectionsSheet = ({
           {APPS.map((app) => (
             <a
               key={app.key}
-              className="lui-dirs__row"
+              className="lui-dirs__app"
               href={app.href(venue)}
               target="_blank"
               rel="noopener noreferrer"
               onClick={onClose}
             >
-              <span className="lui-dirs__main">
-                <span className="lui-dirs__label">{app.label}</span>
-                <span className="lui-dirs__sub">{app.sub}</span>
-              </span>
-              <Icon name="chevron-right" size={18} className="lui-dirs__chev" />
+              <img className="lui-dirs__tile" src={app.icon} alt="" />
+              <span className="lui-dirs__label">{app.label}</span>
             </a>
           ))}
 
-          <button type="button" className="lui-dirs__row" onClick={copy}>
-            <span className="lui-dirs__main">
-              <span className="lui-dirs__label">주소 복사</span>
-              <span className="lui-dirs__sub">
-                {copied ? '복사했습니다' : copyFailed ? '복사가 막혀 있습니다' : venue.address}
-              </span>
+          <button type="button" className="lui-dirs__app" onClick={copy}>
+            <span className="lui-dirs__tile">
+              <Icon name={copied ? 'check' : 'share-link'} size={24} />
             </span>
-            {copied && <Icon name="check" size={16} className="lui-dirs__done" />}
+            <span className="lui-dirs__label" aria-live="polite">
+              {copied ? '복사됨' : '주소 복사'}
+            </span>
           </button>
         </div>
 

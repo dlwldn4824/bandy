@@ -172,5 +172,6 @@
     overflow: hidden;
   }
   .lui:has(.d1__hero) > .lui-body > .d1__body { padding: 0 0 32px; }
-  .lui:has(.d1__hero) > .lui-bottombar { padding-left: 32px; padding-right: 32px; }
+  .lui:has(.d1__hero) > .lui-bottombar { padding-left: 32px; padding-right: 32px; justify-content: flex-end; }
+  .lui:has(.d1__hero) > .lui-bottombar .lui-btn { max-width: 520px; }
 }

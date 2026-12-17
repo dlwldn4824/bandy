@@ -222,8 +222,20 @@ const D1Show = () => {
     settling: { label: '끝난 공연입니다', on: false },
       }[stage]
 
+  // 끝난 공연에 「가격 미정」 은 아직 정하는 중으로 읽혀서, 끝났으면 값을 말하지 않습니다
+  const priceRows = stage === 'settling' ? [] : [
+    { k: '가격', v: s.price },
+    ...(s.remain ? [{ k: '좌석', v: s.remain }] : []),
+  ]
+
   return (
     <Phone>
+      {/* 포스터를 크게 확대해 화면 뒤에 깝니다 — 공연마다 배경이 달라집니다 */}
+      {s.hero && (
+        <div className="d1__backdrop" aria-hidden>
+          <img src={s.hero} alt="" />
+        </div>
+      )}
       <div className="lui-body">
         <div className={`d1__hero${s.hero ? '' : ' d1__hero--none'}`}>
           {s.hero ? (
@@ -294,7 +306,7 @@ const D1Show = () => {
 
           <div className="d1__gap-26" />
           <div className="d1__info">
-            {s.info.map((row) => (
+            {[...s.info, ...priceRows].map((row) => (
               <div key={row.k} className="d1__info-row">
                 <span className="d1__info-k">{row.k}</span>
                 <span className="d1__info-v">{row.v}</span>
@@ -374,18 +386,22 @@ const D1Show = () => {
               <div className="d1__gap-26" />
               <SectionHeader
                 title="셋리스트"
-                aside={longSetlist ? (allSongs ? '접기' : `${songCount(setlist)}곡 모두 보기`) : `${songCount(setlist)}곡`}
-                onAside={longSetlist ? () => setAllSongs((v) => !v) : undefined}
+                aside={`${songCount(setlist)}곡`}
               />
               <Setlist rows={longSetlist && !allSongs ? setlist.slice(0, SONGS_SHOWN) : setlist} card />
+              {longSetlist && (
+                <Button block size="sm" variant="ghost" className="d1__more" onClick={() => setAllSongs((v) => !v)}>
+                  {allSongs ? '접기' : '셋리스트 전체 보기'}
+                </Button>
+              )}
             </>
           )}
 
           {sale && sale.shop.length > 0 && (
             <>
               <div className="d1__gap-26" />
-              <SectionHeader title="굿즈 · 음료" aside="공연장에서 판매" />
-              <ShopList items={sale.shop} />
+              <SectionHeader title="굿즈 · 음료" />
+              <ShopList items={sale.shop} limit={4} />
             </>
           )}
 
@@ -450,14 +466,6 @@ const D1Show = () => {
         </p>
       )}
       <div className="lui-bottombar">
-        <div className="lui-bottombar__info">
-          {/* 끝난 공연에 「가격 미정」 은 아직 정하는 중으로 읽힙니다.
-              이미 끝났으면 값을 말하지 않는 쪽이 맞습니다. */}
-          <span className="lui-bottombar__value">
-            {stage === 'settling' ? '지난 공연' : s.price}
-          </span>
-          <span className="lui-bottombar__label">{stage === 'settling' ? '' : s.remain}</span>
-        </div>
         {booked && stage === 'selling' ? (
           <Button onClick={() => navigate(P.ticket(s.id))}>내 티켓 보기</Button>
         ) : (

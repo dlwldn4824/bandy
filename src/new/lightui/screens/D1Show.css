@@ -197,3 +197,53 @@
 }
 .d1__booked-more { flex: none; font-size: 12.5px; font-weight: 700; color: var(--lui-accent); text-decoration: underline; }
 .d1__gap-10 { height: 10px; }
+
+/* 셋리스트 아래 「전체 보기」 */
+.d1__more { margin-top: 10px; }
+
+/*
+  포스터 배경 — 흐리게 뭉개지 않고 크게 확대해서, 포스터의 사진 입자와 글자 조각이
+  그대로 보입니다. 바탕색을 한 겹 덮고, 글은 덜 비치는 카드 위에 둡니다.
+  카드에 backdrop-filter 는 쓰지 않습니다 — 배경이 움직이는 동안 매번 다시 흐려야 해서
+  휴대폰이 버벅입니다. color-mix 를 모르는 브라우저에서는 카드가 전처럼 불투명합니다.
+*/
+.lui:has(> .d1__backdrop) { isolation: isolate; }
+.d1__backdrop {
+  position: fixed; z-index: -1;
+  top: 0; bottom: 0; left: 50%; transform: translateX(-50%);
+  width: 100%; max-width: 420px;
+  overflow: hidden; pointer-events: none;
+}
+.d1__backdrop img {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+  transform: scale(1.9) translate(6%, 5%);
+  animation: d1-drift 24s ease-in-out infinite alternate;
+}
+@keyframes d1-drift { to { transform: scale(2.15) translate(-9%, -7%); } }
+@media (prefers-reduced-motion: reduce) { .d1__backdrop img { animation: none; } }
+.d1__backdrop::after { content: ''; position: absolute; inset: 0; background: var(--lui-bg); opacity: 0.6; }
+
+.d1__backdrop ~ .lui-body .lui-card,
+.d1__backdrop ~ .lui-body .d1__info,
+.d1__backdrop ~ .lui-body .d1__about,
+.d1__backdrop ~ .lui-body .d1__more {
+  background: color-mix(in srgb, var(--lui-card) 84%, transparent);
+  border: 1px solid color-mix(in srgb, var(--lui-ink) 12%, transparent);
+}
+.d1__backdrop ~ .lui-body .d1__about { padding: 14px 16px; border-radius: 16px; }
+/* 포스터 위에 바로 놓이는 글 — 진하게, 바탕색으로 둘러서 */
+.d1__backdrop ~ .lui-body .d1__title,
+.d1__backdrop ~ .lui-body .d1__host,
+.d1__backdrop ~ .lui-body .d1__notice,
+.d1__backdrop ~ .lui-body .lui-sec > * {
+  color: var(--lui-ink);
+  text-shadow: 0 0 3px var(--lui-bg), 0 0 10px var(--lui-bg), 0 0 18px var(--lui-bg);
+}
+@media (max-width: 1023px) {
+  /* 포스터 아래쪽이 배경으로 스며듭니다 */
+  .d1__backdrop ~ .lui-body .d1__hero-open img {
+    -webkit-mask-image: linear-gradient(#000 62%, transparent);
+    mask-image: linear-gradient(#000 62%, transparent);
+  }
+}
+@media (min-width: 1024px) { .d1__backdrop { max-width: none; } }
