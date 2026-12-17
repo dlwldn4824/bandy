@@ -291,7 +291,7 @@ const LOCK_SAYS: Record<Exclude<AdminGateResult, 'ok'>, string> = {
   unreachable: '서버에 닿지 못했습니다. 잠시 뒤에 다시 해 주세요.',
 }
 
-const AdminLock = ({ verify }: { verify: (code: string) => Promise<AdminGateResult> }) => {
+export const AdminLock = ({ verify }: { verify: (code: string) => Promise<AdminGateResult> }) => {
   const [code, setCode] = useState('')
   const [says, setSays] = useState<string | null>(null)
   const [asking, setAsking] = useState(false)

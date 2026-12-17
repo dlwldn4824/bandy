@@ -332,6 +332,11 @@ const done = check('맞는 코드', await call(tokenV, 'verify-school-check', { 
 console.log('  →', JSON.stringify(done.data))
 check('두 번 인증', await call(tokenV, 'verify-school-send', { clubId: kwId, email: 'a@kw.ac.kr' }), 409)
 const adminView = check('밴디가 보는 인증 기록', await call(admin, 'admin-verifications'), 200)
+{
+  const signups = check('밴디 가입자 수 · 명단 (운영자 쪽지)', await call(admin, 'admin-users'), 200)
+  if (!(signups.data.total > 0 && signups.data.users?.length > 0)) { console.log('  ✗ 가입자가 비었습니다'); fails++ }
+  check('가입자 명단은 일반 로그인으로 못 봄', await call(tokenA, 'admin-users'), 401)
+}
 console.log('  기록:', JSON.stringify(adminView.data.verifications))
 
 // 학교가 내준 하위 주소도 같은 학교입니다
