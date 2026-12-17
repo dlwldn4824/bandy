@@ -338,6 +338,32 @@ async function handleGet(db, body, uid) {
  * sourceClubId 가 있고 두 동아리가 수락된 교류 관계면 viaConnection 으로 표시해
  * "교류를 통해 유입된 관객" 지표로 집계합니다.
  */
+/**
+ * 새 예매가 들어오면 그 동아리 운영진 폰으로 알립니다.
+ *
+ * 운영진은 예매가 늘었는지 앱을 열어 세어 봐야 알았습니다. 처음 예매했거나
+ * 취소한 뒤 다시 한 경우에만 보냅니다 — 매수만 고친 것까지 울리면 같은
+ * 사람이 단추 하나로 운영진 폰을 계속 울릴 수 있습니다. 같은 공연의 알림은
+ * 한 묶음(tag)으로 겹쳐서, 많이 들어와도 알림 창이 넘치지 않습니다.
+ * 못 보내도 예매는 된 것입니다.
+ */
+async function pushNewBooking(db, reservation) {
+  const clubId = reservation?.clubId
+  if (!clubId) return
+  try {
+    const members = await db.collection(CLUB_MEMBERS_COLLECTION).where('clubId', '==', clubId).get()
+    const managers = members.docs.map((d) => d.data()).filter((m) => m.role === 'manager').map((m) => m.userId)
+    await pushToUsers(db, managers, {
+      title: `${reservation.eventTitle || '공연'} 새 예매`,
+      body: `${reservation.name}님이 ${reservation.headcount || 1}매 예매했습니다.`,
+      link: `/ui/show/${encodeURIComponent(reservation.eventId)}/guests`,
+      tag: `booking:${reservation.eventId}`,
+    })
+  } catch (error) {
+    console.warn('[push] 새 예매 알림을 못 보냈습니다', error?.message || error)
+  }
+}
+
 async function handleReserve(db, body, req) {
   const eventId = normalizeText(body.eventId, 120)
   const name = normalizeName(body.name)
@@ -624,6 +650,7 @@ async function handleReserve(db, body, req) {
    */
   if (outcome.startsOver && !outcome.updated) {
     await notifyReceipt(db, req, { reservation: outcome.reservation, price: outcome.price })
+    await pushNewBooking(db, outcome.reservation)
   }
 
   /**

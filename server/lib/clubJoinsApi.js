@@ -96,6 +96,36 @@ import {
 
 export const MANAGER_LIMIT = 10
 
+/*
+  읽은 알림 — **계정에** 남깁니다.
+
+  알림은 기기에서 예매 · 신청을 보고 만들고, 읽었는지는 그 기기에만 적고
+  있었습니다. 그래서 폰에서 다 읽고 노트북으로 들어오면 같은 알림이 전부
+  새 알림으로 떴고, 기기를 바꿀 때마다 그랬습니다.
+
+  알림 열쇠(`join:…`, `bk:…`, `ok:…`)만 적습니다. 알림 내용은 적지 않습니다.
+  오래된 것부터 버려 300개까지만 둡니다.
+*/
+const NOTICE_READS_COLLECTION = 'noticeReads'
+const NOTICE_READ_MAX = 300
+
+async function handleNoticeRead(db, body, uid) {
+  const add = (Array.isArray(body.add) ? body.add : [])
+    .map((k) => normalizeText(k, 160))
+    .filter(Boolean)
+    .slice(0, 100)
+  const ref = db.collection(NOTICE_READS_COLLECTION).doc(uid)
+  const keys = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref)
+    const had = Array.isArray(snap.data()?.keys) ? snap.data().keys : []
+    if (add.length === 0) return had
+    const next = [...had.filter((k) => !add.includes(k)), ...add].slice(-NOTICE_READ_MAX)
+    tx.set(ref, { keys: next, updatedAt: new Date() })
+    return next
+  })
+  return { status: 200, json: { ok: true, read: keys } }
+}
+
 const USER_ACTIONS = new Set([
   // 내 프로필 — 전에는 브라우저 안에만 있어서 기록을 지우면 사라졌습니다
   'me',
@@ -129,6 +159,8 @@ const USER_ACTIONS = new Set([
   'set-title',
   // 폰 알림을 받을 기기 — 켜면 적고 끄면 지웁니다
   'push-token',
+  // 읽은 알림 — 기기마다가 아니라 계정에 남깁니다
+  'notice-read',
   // 부원·운영진 초대 — 부원 코드는 여러 번, 운영진 코드는 한 번
   'invite',
   // 받은 코드가 어느 동아리 것인지 찾습니다
@@ -1526,6 +1558,8 @@ async function handleDeleteAccount(db, body, uid) {
     if (eventId && row.data.status === 'reserved') await syncSeatCount(db, eventId, { force: true })
   }
 
+  await db.collection(NOTICE_READS_COLLECTION).doc(uid).delete()
+
   // 사람 줄은 마지막에. 이것부터 지우면 중간에 끊겼을 때 「계정은 없는데
   // 소속은 남은」 상태가 되고, 그 줄은 아무도 찾지 못합니다.
   await db.collection(USERS_COLLECTION).doc(uid).delete()
@@ -2321,6 +2355,9 @@ export async function handleClubJoinsRequest(req, res) {
         break
       case 'push-token':
         result = await handlePushToken(db, body, uid)
+        break
+      case 'notice-read':
+        result = await handleNoticeRead(db, body, uid)
         break
       case 'set-title':
         result = await handleSetTitle(db, body, uid)

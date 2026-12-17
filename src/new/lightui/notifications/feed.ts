@@ -6,6 +6,9 @@ import { getSession } from '../auth/kakao.ts'
 import { notifications as n } from '../../mocks/bandyLight.ts'
 import { DEMO } from '../demo.ts'
 import { P } from '../paths.ts'
+import { useEffect } from 'react'
+import { callJoins, hasAuthToken } from '../auth/bandyApi.ts'
+import { useNewBookings } from './bookings.ts'
 
 /**
  * 알림 목록 — 알림 화면과 홈의 종 아이콘이 같이 씁니다.
@@ -15,7 +18,10 @@ import { P } from '../paths.ts'
  * (예매가 확정됐는지, 공연이 내일인지, 오늘인지)과 **내가 운영하는 동아리에
  * 들어온 참여 신청**을 알림으로 만듭니다. 지어낸 소식은 없습니다.
  *
- * 읽었는지는 기기에 남습니다. 알림 화면을 열었다 나가면 읽은 것으로 칩니다.
+ * 읽었는지는 **계정에** 남깁니다(서버 `notice-read`). 전에는 기기에만 적어서,
+ * 한 기기에서 읽고 다른 기기로 들어오면 같은 알림이 다시 새것으로 떴습니다.
+ * 기기에도 사본을 두어 서버가 안 될 때도 읽은 것은 읽은 것으로 보입니다.
+ * 알림 화면을 열었다 나가면 읽은 것으로 칩니다.
  */
 
 export interface Notice {
@@ -104,10 +110,39 @@ const DEMO_TO: Record<string, string> = {
 
 const NONE: string[] = []
 
+/*
+  서버의 읽음 목록은 한 번 불러오면 다시 묻지 않습니다 — 홈의 종과 알림 화면이
+  같이 이 훅을 씁니다. 읽음을 적을 때 서버도 새 목록을 돌려줍니다.
+*/
+let serverRead: Promise<string[]> | null = null
+function loadServerRead(): Promise<string[]> {
+  if (!hasAuthToken()) return Promise.resolve([])
+  serverRead ??= callJoins<{ read?: string[] }>('notice-read', { add: [] })
+    .then((d) => d.read ?? [])
+    .catch(() => {
+      serverRead = null
+      return []
+    })
+  return serverRead
+}
+
 export function useNoticeFeed() {
   const { isManager } = useRole()
   const { items } = useMyReservations()
   const [read, setRead] = useRemembered<string[]>('notiRead', NONE)
+  // 다른 기기에서 읽은 것을 합칩니다
+  useEffect(() => {
+    let alive = true
+    void loadServerRead().then((keys) => {
+      if (!alive || keys.length === 0) return
+      setRead([...new Set([...read, ...keys])].slice(-300))
+    })
+    return () => {
+      alive = false
+    }
+    // 처음 한 번만 — 읽음이 바뀔 때마다 서버에 다시 묻지 않습니다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   /*
     적어 둔 알림은 데모에서만 섭니다. 「입금이 확인됐어요」 「공연이
@@ -143,7 +178,9 @@ export function useNoticeFeed() {
     clubId: w.clubId,
   }))
 
-  const today = mark(DEMO ? demo(n.today) : [...joins, ...noticesFrom(items, Date.now())], true)
+  // 새 예매 — 운영하는 동아리 공연에 최근 들어온 것 (bookings.ts)
+  const bookings = useNewBookings()
+  const today = mark(DEMO ? demo(n.today) : [...joins, ...bookings, ...noticesFrom(items, Date.now())], true)
   /*
     지난 알림 — 받아 준 부원. 신청을 받고 나면 알림에서 사라져서, 누가 언제
     들어왔는지 다시 볼 곳이 없었습니다. 받은 신청은 서버에 남아 있어 그것을 읽습니다.
@@ -181,10 +218,18 @@ export function useNoticeFeed() {
     /** 안 읽은 알림 수 — 홈의 종 아이콘에 붙습니다 */
     unreadCount: unread.length,
     unreadKeys: unread,
-    /** 읽은 것으로 적습니다. 오래된 것부터 버려 200개까지만 둡니다 */
+    /** 읽은 것으로 적습니다 — 기기와 계정 둘 다. 오래된 것부터 버려 300개까지만 둡니다 */
     markRead: (keys: string[]) => {
       if (keys.length === 0) return
-      setRead([...new Set([...read, ...keys])].slice(-200))
+      setRead([...new Set([...read, ...keys])].slice(-300))
+      if (hasAuthToken()) {
+        serverRead = callJoins<{ read?: string[] }>('notice-read', { add: keys })
+          .then((d) => d.read ?? [])
+          .catch(() => {
+            serverRead = null
+            return []
+          })
+      }
     },
   }
 }

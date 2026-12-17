@@ -1940,7 +1940,17 @@ console.log('\n── 23. 예매 알림 문자 ──')
   console.log('  ── 남의 예매 가로채기 · 확인된 예매 늘리기 ──')
   const lockShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '잠금 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장', capacity: 100, price: 5000 })).data.event.id
   await callEv(tokenA, 'club-set-stage', { clubId, eventId: lockShow, stage: 'selling' })
+  // 앞 시험에서 운영진 A 가 알림을 껐습니다 — 다시 켭니다
+  await call(tokenA, 'push-token', { token: deviceA })
+  const pushedBefore = pushed.length
   const owner = (await callEv(null, 'reserve', { eventId: lockShow, name: '진짜주인', phone: '01044000001' })).data.reservation
+  {
+    const got = pushed.slice(pushedBefore).find((x) => x.message.tag === `booking:${lockShow}`)
+    says(!!got && got.tokens.includes(deviceA) && got.message.body.includes('진짜주인님이 1매') && got.message.link.endsWith('/guests'), '새 예매 → 운영진 폰 알림 (예매자 명단으로)', '새 예매 알림이 안 갔습니다: ' + JSON.stringify(pushed.slice(pushedBefore)))
+    const n = pushed.length
+    await callEv(null, 'reserve', { eventId: lockShow, name: '진짜주인', phone: '01044000001', headcount: 2 })
+    says(!pushed.slice(n).some((x) => x.message.tag === `booking:${lockShow}`), '매수만 고친 것은 다시 울리지 않음', '매수 고침에도 알림이 갔습니다')
+  }
   await callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: owner.id })
   const hijack = await callEv(null, 'reserve', { eventId: lockShow, name: '가로채기', phone: '01044000001' })
   says(hijack.status === 409 && hijack.data.error === 'reservation_exists' && !hijack.data.reservation, '남의 번호로 다른 이름을 넣으면 거절 · 입장 코드도 안 나감', '가로챘습니다: ' + JSON.stringify(hijack.data))
@@ -3065,6 +3075,19 @@ console.log('\n── 오류 · 문의하기 — 밴디 메일로 ──')
 
   mailer.setMailSenders(null)
   KEYS.forEach((k) => { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k] })
+}
+
+console.log('\n── 읽은 알림은 계정에 ──')
+{
+  check('로그인 없이는 못 씀', await call(null, 'notice-read', { add: ['x'] }), 401)
+  check('한 기기에서 읽음', await call(tokenA, 'notice-read', { add: ['join:1', 'bk:2'] }), 200)
+  const other = await call(tokenA, 'notice-read', { add: [] })
+  const keys = other.data.read ?? []
+  if (!keys.includes('join:1') || !keys.includes('bk:2')) { console.log('  ✗ 다른 기기에서 읽은 것이 안 보입니다:', keys); fails++ }
+  else console.log('  다른 기기에서도 읽은 것으로 보임')
+  const stranger = await call(tokenB, 'notice-read', { add: [] })
+  if ((stranger.data.read ?? []).includes('join:1')) { console.log('  ✗ 남의 읽음이 섞였습니다'); fails++ }
+  else console.log('  남의 계정과 섞이지 않음')
 }
 
 console.log('\n── 옛 축제 앱 API 닫힘 ──')
