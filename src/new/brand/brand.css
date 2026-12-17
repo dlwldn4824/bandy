@@ -83,7 +83,7 @@
 .b-nav__links { display: flex; gap: 28px; font-size: 13px; color: var(--mute); }
 .b-nav__links a { transition: color 220ms var(--ease); }
 .b-nav__links a:hover { color: var(--ink); }
-.b-nav__right { margin-left: auto; display: flex; align-items: center; gap: 20px; font-size: 13px; }
+.b-nav__right { margin-left: auto; display: flex; align-items: center; gap: 20px; font-size: 13px; white-space: nowrap; }
 .b-nav__right > a:first-child { color: var(--mute); transition: color 220ms var(--ease); }
 .b-nav__right > a:first-child:hover { color: var(--ink); }
 
@@ -634,6 +634,11 @@
 .b-foot__mark img { height: 26px; width: auto; opacity: 0.9; filter: invert(1); }
 
 /* ── 좁은 화면 ────────────────────────────── */
+
+/* 로고 · 내 티켓 · 시작하기가 한 줄에 안 들어가는 폭 — 내 티켓은 맨 아래에도 있습니다 */
+@media (max-width: 300px) {
+  .b-nav__right > a:first-child { display: none; }
+}
 
 @media (max-width: 860px) {
   .b-nav__links { display: none; }
