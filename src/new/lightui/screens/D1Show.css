@@ -196,3 +196,4 @@
   font-size: 12.5px; font-weight: 600; color: var(--lui-ink);
 }
 .d1__booked-more { flex: none; font-size: 12.5px; font-weight: 700; color: var(--lui-accent); text-decoration: underline; }
+.d1__gap-10 { height: 10px; }

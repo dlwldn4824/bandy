@@ -311,6 +311,13 @@ const D1Show = () => {
           {canEdit && (
             <>
               <div className="d1__gap-26" />
+              {/* 운영진이 이 화면에서 제일 먼저 궁금한 것은 예매자 수입니다 — 수정 버튼보다 위에 */}
+              <BookerBar
+                count={bookers.state === 'ready' ? bookers.summary : null}
+                failed={bookers.state === 'error'}
+                onOpen={() => navigate(P.showGuests(showId))}
+              />
+              <div className="d1__gap-10" />
               <button
                 type="button"
                 className="lui-card d1-edit"
@@ -439,14 +446,6 @@ const D1Show = () => {
             추가로 예매하기
           </button>
         </p>
-      )}
-      {canEdit && (
-        <BookerBar
-          strip
-          count={bookers.state === 'ready' ? bookers.summary : null}
-          failed={bookers.state === 'error'}
-          onOpen={() => navigate(P.showGuests(showId))}
-        />
       )}
       <div className="lui-bottombar">
         <div className="lui-bottombar__info">
