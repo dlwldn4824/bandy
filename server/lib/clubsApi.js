@@ -21,11 +21,13 @@ import {
   rememberUniversity,
   generateManageCode,
   hashManageCode,
+  isDefaultName,
 } from './bandyCore.js'
+import { USERS_COLLECTION } from './userRecord.js'
 import { SEED_CLUBS, SEED_EVENTS, SEED_CONNECTIONS } from './bandySeedData.js'
 import { CLUB_FOLLOWS_COLLECTION, CLUB_MEMBERS_COLLECTION } from './clubJoinsApi.js'
 
-const PUBLIC_ACTIONS = new Set(['list', 'get', 'categories'])
+const PUBLIC_ACTIONS = new Set(['list', 'get', 'categories', 'people'])
 const CLUB_ACTIONS = new Set(['verify-code', 'update-profile'])
 const ADMIN_ACTIONS = new Set(['upsert', 'delete', 'seed-demo', 'reset-manage-code'])
 
@@ -596,6 +598,38 @@ async function handleSeedDemo(db, body) {
   }
 }
 
+/*
+  동아리 페이지의 「부원」 · 「팔로워」 를 누르면 보이는 명단 — 로그인 없이 누구나 봅니다.
+  닉네임 · 사진 · 운영진 여부만 내보냅니다. 실명 · 연락처 · 학교는 내보내지 않습니다.
+*/
+const PEOPLE_MAX = 200
+
+async function handlePeople(db, body) {
+  const id = normalizeText(body.clubId, 80)
+  if (!id) return { status: 400, json: { ok: false, error: 'club_id_required' } }
+  const followers = body.kind === 'followers'
+  const snap = await db
+    .collection(followers ? CLUB_FOLLOWS_COLLECTION : CLUB_MEMBERS_COLLECTION)
+    .where('clubId', '==', id)
+    .limit(PEOPLE_MAX)
+    .get()
+  const rows = snap.docs.map((d) => d.data() || {}).filter((r) => r.userId && r.kind !== 'venue')
+  const users = rows.length ? await db.getAll(...rows.map((r) => db.collection(USERS_COLLECTION).doc(r.userId))) : []
+  const people = rows
+    .map((r, i) => {
+      const u = users[i]?.exists ? users[i].data() || {} : {}
+      const nick = String(u.nickname || '').trim()
+      return {
+        // 프로필 닉네임이 없으면 들어올 때 적어 둔 닉네임(r.name) — 실명은 쓰지 않습니다
+        name: [nick, String(r.name || '').trim()].find((x) => x && !isDefaultName(x)) || '이름 미입력',
+        image: String(u.profileImage || ''),
+        manager: !followers && r.role === 'manager',
+      }
+    })
+    .sort((a, b) => (a.manager === b.manager ? a.name.localeCompare(b.name, 'ko') : a.manager ? -1 : 1))
+  return { status: 200, json: { ok: true, people } }
+}
+
 export async function handleClubsRequest(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ ok: false })
 
@@ -632,6 +666,9 @@ export async function handleClubsRequest(req, res) {
         break
       case 'get':
         result = await handleGet(db, body)
+        break
+      case 'people':
+        result = await handlePeople(db, body)
         break
       case 'verify-code':
         result = await handleVerifyCode(db, body)

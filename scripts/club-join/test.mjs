@@ -433,6 +433,16 @@ const f1 = check('목록에 뜸', await call(tokenA, 'following', {}), 200)
 if (f1.data.clubs?.length !== 1) { console.log('  ✗ 1곳이어야 하는데', f1.data.clubs?.length); fails++ }
 else console.log('  1곳:', f1.data.clubs[0].clubName)
 check('두 번 눌러도 하나', await call(tokenA, 'follow', { clubId: 'other-club', clubName: '남의동아리' }), 200)
+{
+  // 동아리 페이지의 팔로워 · 부원 명단 — 로그인 없이 보되 실명 · 연락처는 안 나감
+  const says = (ok, good, bad) => { if (ok) console.log('  ' + good); else { console.log('  ✗ ' + bad); fails++ } }
+  const fol = check('팔로워 명단 (로그인 없이)', await callClubs(null, 'people', { clubId: 'other-club', kind: 'followers' }), 200)
+  says(fol.data.people?.length === 1, '팔로워 1명', '팔로워 수: ' + fol.data.people?.length)
+  const mem = check('부원 명단 (로그인 없이)', await callClubs(null, 'people', { clubId, kind: 'members' }), 200)
+  const raw = JSON.stringify(mem.data)
+  says(mem.data.people?.length > 0 && mem.data.people[0].manager === true, '부원 명단 · 운영진이 맨 위', '부원 명단: ' + raw)
+  says(!/realName|phone|school|userId/.test(raw), '명단에 실명 · 연락처 · 학교 · 계정 id 가 없음', '새 나감: ' + raw)
+}
 const f2 = await call(tokenA, 'following', {})
 if (f2.data.clubs?.length !== 1) { console.log('  ✗ 두 번 담겼습니다:', f2.data.clubs?.length); fails++ }
 else console.log('  두 번 눌러도 1곳')

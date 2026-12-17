@@ -25,6 +25,7 @@ import { agoText, useClubNews, WORD_MAX } from '../clubs/news.ts'
 import { standingWith, useExchange } from '../clubs/exchange.ts'
 import Face from '../components/Face.tsx'
 import Sheet from '../components/Sheet.tsx'
+import PeopleSheet from '../clubs/PeopleSheet.tsx'
 import { hasAuthToken } from '../auth/bandyApi.ts'
 import { rememberClubJoin, useClubJoin } from '../auth/clubJoin.ts'
 import './S4Club.css'
@@ -140,6 +141,7 @@ const S4Club = () => {
     받았습니다. 바뀌는 것은 팔로워 수 하나라 화면에서 ±1 만 합니다.
   */
   const [followDelta, setFollowDelta] = useState(0)
+  const [peopleOf, setPeopleOf] = useState<'members' | 'followers' | null>(null)
   const load = useClubDetail(clubId)
   const c = load.state === 'found' ? load.club : DEMO ? clubFor(clubId) : undefined
 
@@ -470,7 +472,26 @@ const S4Club = () => {
                 동아리 페이지에서는 누르는 길을 두지 않습니다 — C1 은 우리
                 동아리의 받은함이라, 눌러도 저 동아리 것이 안 나옵니다.
               */
-              stat.k === '교류 동아리' && myClub ? (
+              stat.k === '부원' || stat.k === '팔로워' || stat.k === '공연' ? (
+                /* 누구나 눌러 봅니다 — 부원 · 팔로워는 명단, 공연은 공연 목록으로 */
+                <button
+                  key={stat.k}
+                  type="button"
+                  className="s4__stat s4__stat--link"
+                  onClick={() =>
+                    stat.k === '공연'
+                      ? document.getElementById('s4-shows')?.scrollIntoView({ behavior: 'smooth' })
+                      : setPeopleOf(stat.k === '팔로워' ? 'followers' : 'members')
+                  }
+                >
+                  <span className="s4__stat-k">{stat.k}</span>
+                  <span className="s4__stat-v">
+                    {stat.k === '팔로워' && followDelta && /^\d+$/.test(stat.v)
+                      ? String(Math.max(0, Number(stat.v) + followDelta))
+                      : stat.v}
+                  </span>
+                </button>
+              ) : stat.k === '교류 동아리' && myClub ? (
                 <button
                   key={stat.k}
                   type="button"
@@ -483,11 +504,7 @@ const S4Club = () => {
               ) : (
                 <div key={stat.k} className="s4__stat">
                   <span className="s4__stat-k">{stat.k}</span>
-                  <span className="s4__stat-v">
-                    {stat.k === '팔로워' && followDelta && /^\d+$/.test(stat.v)
-                      ? String(Math.max(0, Number(stat.v) + followDelta))
-                      : stat.v}
-                  </span>
+                  <span className="s4__stat-v">{stat.v}</span>
                 </div>
               ),
             )}
@@ -748,7 +765,7 @@ const S4Club = () => {
             id 가 없는 줄은 누르지 않습니다 — 적어 둔 공연에는 id 가 없고,
             전에는 그 자리에서 `glow` 로 떨어져 남의 공연이 열렸습니다.
           */}
-          <div className="s4__gap-26" />
+          <div className="s4__gap-26" id="s4-shows" />
           {/*
             이 동아리 운영진에게는 머리글 오른쪽이 「+ 공연 만들기」 입니다. 공연을
             만들려면 운영 탭으로 가서 맨 아래 버튼을 찾아야 했는데, 공연이 보이는
@@ -933,6 +950,7 @@ const S4Club = () => {
           onClose={() => setInviting(false)}
         />
       )}
+      <PeopleSheet clubId={clubId} kind={peopleOf} onClose={() => setPeopleOf(null)} />
     </Phone>
   )
 }
