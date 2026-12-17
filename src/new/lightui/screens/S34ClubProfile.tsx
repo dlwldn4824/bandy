@@ -5,6 +5,7 @@ import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
 import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
+import { useGoBack } from '../useGoBack.ts'
 import { useMembership } from '../auth/membership.ts'
 import { callJoins, JoinApiError, NoServerError } from '../auth/bandyApi.ts'
 import { shrink, uploadFailMessage } from '../photos.ts'
@@ -83,6 +84,7 @@ function shapeOf(v: {
 
 const S34ClubProfile = () => {
   const navigate = useNavigate()
+  const goBack = useGoBack()
   const { membership, isManager } = useMembership()
   const clubId = membership?.clubId ?? ''
 
@@ -256,7 +258,7 @@ const S34ClubProfile = () => {
       // 보낸 값이 이제 서버의 값입니다
       setSaved(now)
       // 공연을 고쳤을 때처럼, 저장하면 고친 것이 보이는 자리로 나갑니다
-      navigate(P.club(clubId), { replace: true })
+      goBack(P.club(clubId))
       return
     } catch (e) {
       if (e instanceof NoServerError) setErr('서버에 연결하지 못했습니다.')

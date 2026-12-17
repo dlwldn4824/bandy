@@ -8,6 +8,7 @@ import Button from '../components/Button.tsx'
 import Sheet from '../components/Sheet.tsx'
 import Icon from '../components/Icon.tsx'
 import { P } from '../paths.ts'
+import { useGoBack } from '../useGoBack.ts'
 import { STAGES, openChecklist, useStage, type SetStage } from '../shows/stage.ts'
 import { useBankAccount } from '../pay/bankAccount.ts'
 import { getMyShow, deleteShow, ShowHasReservations } from '../shows/myShows.ts'
@@ -29,6 +30,7 @@ import './S28ShowStage.css'
  */
 const S28ShowStage = () => {
   const navigate = useNavigate()
+  const goBack = useGoBack()
   /*
     주소에 공연이 없을 때 데모 공연으로 떨어지고 있었습니다. 길이
     바뀌거나 주소가 모자라면 조용히 남의(적어 둔) 공연이 열립니다.
@@ -113,7 +115,7 @@ const S28ShowStage = () => {
     void deleteShow(show?.id ?? showId)
       .then(() => {
         close()
-        navigate(P.console)
+        goBack(P.console)
       })
       .catch((e) => {
         if (e instanceof ShowHasReservations) {

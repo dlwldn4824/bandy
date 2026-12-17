@@ -8,6 +8,7 @@ import Button from '../components/Button.tsx'
 import PickerField from '../components/PickerField.tsx'
 import { looksLikeRealName, looksLikeRealPhone, looksLikeNickname } from '../tickets/reservations.ts'
 import { P } from '../paths.ts'
+import { useGoBack } from '../useGoBack.ts'
 import { hasAuthToken } from '../auth/bandyApi.ts'
 import { getSession, saveProfile, pushProfile, KAKAO_DEFAULT_NAME } from '../auth/kakao.ts'
 import { onboardingOptions, departmentOptions } from '../../mocks/auth.ts'
@@ -112,6 +113,7 @@ const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()
 
 const S1bOnboarding = () => {
   const navigate = useNavigate()
+  const goBack = useGoBack()
   const [params] = useSearchParams()
   const session = getSession()
   const asked = parseSide(params.get('as'))
@@ -280,21 +282,21 @@ const S1bOnboarding = () => {
     forgetSide()
     clearDraft()
     // 빠진 칸을 채우러 온 사람은 열려던 화면으로 보냅니다
-    if (gated) return navigate(takeReturn() ?? P.home, { replace: true })
+    if (gated) return goBack(takeReturn() ?? P.home)
     // 고치러 온 사람은 왔던 자리로 돌려보냅니다
-    if (editing) return navigate(P.me)
+    if (editing) return goBack(P.me)
     // 초대 링크로 온 사람은 코드가 적힌 동아리 찾기로 갑니다
     const pick = takePick()
     // 뒤로 눌렀을 때 방금 적은 양식이 다시 나오지 않게 덮어씁니다
-    if (pick) return navigate(pick, { replace: true })
+    if (pick) return goBack(pick)
     // 공연이나 동아리 페이지를 열려다 가입한 사람은 그 화면으로 돌려보냅니다
     const back = asked === 'club' ? null : takeReturn()
-    if (back) return navigate(back, { replace: true })
+    if (back) return goBack(back)
     // 둘러보러 온 사람은 홈으로 — 동아리는 동아리 탭에서 찾습니다
-    if (quick) return navigate(P.home, { replace: true })
+    if (quick) return goBack(P.home)
     // 동아리로 온 사람은 「우리 동아리 찾기」 로. 내 학교로 좁히지 않습니다 —
     // 연합 · 다른 학교 동아리가 안 보였습니다.
-    navigate(P.clubPick(), { replace: true })
+    goBack(P.clubPick())
   }
 
   return (

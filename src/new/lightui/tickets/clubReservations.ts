@@ -24,6 +24,8 @@ export interface ClubReservation {
   /** 예매할 때 그 사람이 든 동아리. 우리 동아리 부원이거나 동아리가 없으면 이름이 빈 글자 */
   sourceClubId?: string
   sourceClubName?: string
+  /** 예매할 때 함께 산 굿즈 · 음료 */
+  addons?: { id: string; name: string; price: number; qty: number }[]
   startsAt: number
   createdAt: number
 }

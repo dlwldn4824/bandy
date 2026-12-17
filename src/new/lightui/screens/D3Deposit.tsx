@@ -8,6 +8,7 @@ import SummaryBox from '../components/SummaryBox.tsx'
 import Button from '../components/Button.tsx'
 import Sheet from '../components/Sheet.tsx'
 import { P } from '../paths.ts'
+import { useGoBack } from '../useGoBack.ts'
 import { depositGuide as d } from '../../mocks/bandyLight.ts'
 import CardPay from '../pay/CardPay.tsx'
 import { PAY_CONFIGURED } from '../pay/portone.ts'
@@ -36,6 +37,7 @@ import { formatPhone } from '../phone.ts'
  */
 const D3Deposit = () => {
   const navigate = useNavigate()
+  const goBack = useGoBack()
   /*
     주소에 공연이 없을 때 데모 공연으로 떨어지고 있었습니다. 길이
     바뀌거나 주소가 모자라면 조용히 남의(적어 둔) 공연이 열립니다.
@@ -179,7 +181,7 @@ const D3Deposit = () => {
     setSending(true)
     setMsg('')
     try {
-      after(await report(payer ?? payerNow()), 'report', asked, () => navigate(P.ticket(showId)))
+      after(await report(payer ?? payerNow()), 'report', asked, () => goBack(P.ticket(showId)))
     } finally {
       setSending(false)
     }
@@ -190,7 +192,7 @@ const D3Deposit = () => {
     setSending(true)
     setMsg('')
     try {
-      after(await cancel(payer ?? payerNow()), 'cancel', asked, () => navigate(P.show(showId)))
+      after(await cancel(payer ?? payerNow()), 'cancel', asked, () => goBack(P.show(showId)))
     } finally {
       setSending(false)
     }
@@ -343,7 +345,7 @@ const D3Deposit = () => {
               <CardPay
                 amount={booked.amountValue}
                 orderName={booked.title}
-                onPaid={() => navigate(P.ticket(showId))}
+                onPaid={() => goBack(P.ticket(showId))}
               />
             </>
           )}
@@ -392,7 +394,7 @@ const D3Deposit = () => {
         reservation={reservation}
         open={cancelling}
         onClose={() => setCancelling(false)}
-        onCancelled={() => navigate(P.show(showId))}
+        onCancelled={() => goBack(P.show(showId))}
       />
       {/* 서버가 예매를 못 찾았을 때 — 막지 않고 그 자리에서 묻습니다 */}
       <Sheet open={ask !== null} title="누구 이름으로 예매했나요?" onClose={() => setAsk(null)}>

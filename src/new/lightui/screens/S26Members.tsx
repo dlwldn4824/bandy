@@ -11,6 +11,7 @@ import Icon from '../components/Icon.tsx'
 import Sheet from '../components/Sheet.tsx'
 import InviteSheet from '../clubs/InviteSheet.tsx'
 import { P } from '../paths.ts'
+import { useGoBack } from '../useGoBack.ts'
 import { useJoinInbox } from '../auth/joinInbox.ts'
 import { useMembers } from '../auth/members.ts'
 import { useMembership, type ClubRole } from '../auth/membership.ts'
@@ -34,6 +35,7 @@ import './S26Members.css'
  */
 const S26Members = () => {
   const navigate = useNavigate()
+  const goBack = useGoBack()
   const { members, managers, alone, promote, demote, remove, handOverSeat, setTitle } = useMembers()
   /** 내보낼지 묻는 중인 부원 */
   const [removing, setRemoving] = useState<ClubMember | null>(null)
@@ -418,7 +420,7 @@ const S26Members = () => {
                 if (mine) demote(mine.id)
                 if (membership) setMembership({ ...membership, role: 'member' })
                 closeHandOver()
-                navigate(P.me)
+                goBack(P.me)
               }}
             >
               물러나기
@@ -444,7 +446,7 @@ const S26Members = () => {
                 }
                 closeHandOver()
                 // 운영 화면이 닫힙니다 — 권한이 없는 화면에 남겨 두지 않습니다
-                navigate(P.me)
+                goBack(P.me)
               }}
             >
               넘기기

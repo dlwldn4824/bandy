@@ -1,9 +1,10 @@
-import { ReactNode, useEffect } from 'react'
+import { ReactNode } from 'react'
+import { useDismiss } from './useDismiss.ts'
 
 /**
  * 아래에서 올라오는 시트.
  *
- * 닫는 길은 세 가지입니다 — 뒷배경 누르기, Esc, 시트 안의 닫기 버튼.
+ * 닫는 길은 넷입니다 — 뒷배경 누르기, Esc, 안드로이드 뒤로가기, 시트 안의 닫기 버튼.
  * 손잡이(grip)는 장식이 아니라 「끌어내릴 수 있는 것」 이라는 표시입니다.
  */
 const Sheet = ({
@@ -17,14 +18,7 @@ const Sheet = ({
   onClose: () => void
   children: ReactNode
 }) => {
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  useDismiss(open, onClose)
 
   if (!open) return null
   return (

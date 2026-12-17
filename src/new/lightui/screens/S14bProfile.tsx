@@ -7,6 +7,7 @@ import Face from '../components/Face.tsx'
 import PickerField from '../components/PickerField.tsx'
 import { looksLikeRealName, looksLikeRealPhone } from '../tickets/reservations.ts'
 import { P } from '../paths.ts'
+import { useGoBack } from '../useGoBack.ts'
 import { getSession, saveProfile, pushProfile, KAKAO_DEFAULT_NAME } from '../auth/kakao.ts'
 import { callJoins, NoServerError } from '../auth/bandyApi.ts'
 import { shrink, uploadFailMessage } from '../photos.ts'
@@ -52,6 +53,7 @@ const prettyPhone = formatPhone
 
 const S14bProfile = () => {
   const navigate = useNavigate()
+  const goBack = useGoBack()
   const session = getSession()
 
   // 카카오 기본 닉네임(「밴디 사용자」)은 채워 두지 않습니다 — 빈 칸이어야 고쳐 적습니다
@@ -187,7 +189,7 @@ const S14bProfile = () => {
       birthDate,
     })
 
-    navigate(P.me)
+    goBack(P.me)
   }
 
   if (!session) {

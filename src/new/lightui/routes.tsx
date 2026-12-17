@@ -4,6 +4,7 @@ import { P } from './paths.ts'
 import BackToLive from './people/BackToLive.tsx'
 import ManagerOnly from './components/ManagerOnly.tsx'
 import SignedInOnly from './components/SignedInOnly.tsx'
+import SignedOutOnly from './components/SignedOutOnly.tsx'
 import { getSession } from './auth/kakao.ts'
 import { rememberEntry } from './auth/returnTo.ts'
 import L1Home from './screens/L1Home.tsx'
@@ -76,7 +77,7 @@ export const lightUiRoutes = [
   // 약관 · 개인정보 · 환불, 이메일 로그인, 차단 목록 — 스토어 심사에 필요한 것들
   <Route key="ui-legal" path="/ui/legal/:doc" element={<S20Legal />} />,
   <Route key="ui-legal-i" path="/ui/legal" element={<S20Legal />} />,
-  <Route key="ui-email" path="/ui/start/email" element={<S21Email />} />,
+  <Route key="ui-email" path="/ui/start/email" element={<SignedOutOnly><S21Email /></SignedOutOnly>} />,
   // 동아리로 들어온 사람은 온보딩 뒤 여기서 우리 동아리를 찾습니다
   <Route key="ui-clubpick" path="/ui/start/club" element={<S1cClubPick />} />,
   <Route key="ui-clubsent" path="/ui/start/club/sent" element={<S1dClubSent />} />,
@@ -202,7 +203,7 @@ export const lightUiRoutes = [
     } />,
   // 「동아리 운영진 / 일반 사용자」 를 고르던 화면이 있던 자리. 이제 묻지 않고 로그인부터 합니다
   <Route key="ui-join" path="/ui/join" element={<Navigate to="/ui/start" replace />} />,
-  <Route key="ui-start" path="/ui/start" element={<S1Start />} />,
+  <Route key="ui-start" path="/ui/start" element={<SignedOutOnly><S1Start /></SignedOutOnly>} />,
   <Route key="ui-onboarding" path="/ui/start/profile" element={<S1bOnboarding />} />,
   <Route key="ui-profile" path="/ui/me/profile" element={<S14bProfile />} />,
   <Route key="ui-kakao-return" path="/ui/auth/kakao" element={<S1cKakaoReturn />} />,

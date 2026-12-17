@@ -4,6 +4,7 @@ import ErrorBoundary from './old/components/ErrorBoundary.tsx'
 import BrandLanding from './new/brand/BrandLanding.tsx'
 import { lightUiRoutes } from './new/lightui/routes.tsx'
 import { useAnalytics, useProfileGate } from './new/lightui/analytics.ts'
+import { useTrail } from './new/lightui/useGoBack.ts'
 
 /*
   옛 앱은 /old 주소를 열 때만 받아 옵니다. 새 앱을 여는 사람은 옛 앱 코드도,
@@ -292,6 +293,7 @@ function App() {
   useAppHeight()
   useAnalytics()
   useProfileGate()
+  useTrail()
   return (
     <ErrorBoundary>
       {/* 옛 앱을 받아 오는 동안 — 새 앱 화면은 이걸 거치지 않습니다 */}

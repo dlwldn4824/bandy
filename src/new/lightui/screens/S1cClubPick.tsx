@@ -5,6 +5,7 @@ import TopBar from '../components/TopBar'
 import Button from '../components/Button'
 import Icon from '../components/Icon'
 import { P } from '../paths'
+import { useGoBack } from '../useGoBack.ts'
 import { CLUB_KINDS } from '../clubs/kinds.ts'
 import { topicParticle } from '../korean.ts'
 import { findClubs, clubPlace, matchesCode, onboardingOptions, type KnownClub } from '../../mocks/auth'
@@ -53,6 +54,7 @@ const S1cClubPick = () => {
 
 const ClubPick = () => {
   const navigate = useNavigate()
+  const goBack = useGoBack()
   const [params] = useSearchParams()
   /*
     소속은 미리 채우지 않습니다. 전에는 내 프로필의 학교가 말없이 들어가서,
@@ -253,7 +255,7 @@ const ClubPick = () => {
     setBusy(true)
     const r = await claimClub({ clubName: typed, school: clubSchool, category, memberCount: count })
     setBusy(false)
-    if (r.ok) return navigate(P.console)
+    if (r.ok) return goBack(P.console)
     if (r.taken) return setTaken(r.taken)
     setFailed(true)
   }

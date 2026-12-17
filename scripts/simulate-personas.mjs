@@ -151,7 +151,7 @@ function checkSource() {
     소속은 만드는 사람이 적습니다.)
   */
   check('FIX_CLUBPICK_NO_SCHOOL_DEFAULT',
-    /navigate\(P\.clubPick\(\), \{ replace: true \}\)/.test(onboarding) &&
+    /goBack\(P\.clubPick\(\)\)/.test(onboarding) &&
       /findClubs\('', query, directory\)/.test(clubPick),
     '온보딩이 내 학교를 동아리 찾기로 넘기거나, 찾기가 학교로 좁혀집니다')
 

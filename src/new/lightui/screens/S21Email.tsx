@@ -4,6 +4,7 @@ import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
 import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
+import { useGoBack } from '../useGoBack.ts'
 import { EmailSignInError, isEmail, sendEmailCode, verifyEmailCode } from '../auth/email.ts'
 import { track } from '../analytics.ts'
 import { saveSession } from '../auth/kakao.ts'
@@ -22,6 +23,7 @@ import './S21Email.css'
  */
 const S21Email = () => {
   const navigate = useNavigate()
+  const goBack = useGoBack()
 
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
@@ -53,7 +55,7 @@ const S21Email = () => {
       const user = await verifyEmailCode(sentTo, code)
       saveSession(user)
       track('login_done', { provider: 'email', firstTime: !user.onboarded })
-      navigate(afterSignIn(user))
+      goBack(afterSignIn(user))
     } catch (e) {
       track('login_failed', { provider: 'email', reason: String((e as Error)?.message || 'error').slice(0, 80) })
       setError(e instanceof EmailSignInError ? e.message : '확인하지 못했습니다.')

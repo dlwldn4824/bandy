@@ -65,6 +65,23 @@ const S35Guests = () => {
     }
     return [...by.entries()].map(([name, c]) => ({ name, ...c })).sort((a, b) => b.people - a.people)
   })()
+  /** 예매하면서 산 굿즈 · 음료 — 품목별 개수와 산 사람. 취소한 예매는 세지 않습니다 */
+  const goods = (() => {
+    if (load.state !== 'ready') return []
+    const by = new Map<string, { name: string; qty: number; won: number; who: string[] }>()
+    for (const r of load.rows) {
+      if (r.payState === 'cancelled') continue
+      for (const a of r.addons ?? []) {
+        const g = by.get(a.id) ?? { name: a.name, qty: 0, won: 0, who: [] }
+        g.qty += a.qty
+        g.won += a.price * a.qty
+        g.who.push(`${r.name} · ${a.qty}개${needsPay(r.payState) ? ' · 입금 확인 전' : ''}`)
+        by.set(a.id, g)
+      }
+    }
+    return [...by.values()].sort((a, b) => b.qty - a.qty)
+  })()
+  const goodsWon = goods.reduce((sum, g) => sum + g.won, 0)
 
   return (
     <Phone>
@@ -165,6 +182,36 @@ const S35Guests = () => {
 
               <div className="s35__gap-26" />
               <SectionHeader
+                title="굿즈 · 음료"
+                aside={goods.length > 0 ? `${goodsWon.toLocaleString('ko-KR')}원` : undefined}
+              />
+              <div className="lui-card" style={{ padding: 16 }}>
+                {goods.length === 0 ? (
+                  <p className="s35__from-none">
+                    아직 구매한 사람이 없습니다. 예매할 때 함께 구매하면 품목별 개수와 구매한 사람이
+                    표시됩니다.
+                  </p>
+                ) : (
+                  <ul className="s35__from">
+                    {goods.map((g) => (
+                      <li key={g.name}>
+                        <details>
+                          <summary>
+                            <span>{g.name}</span>
+                            <span className="s35__from-n">{g.qty}개 ›</span>
+                          </summary>
+                          <ul className="s35__from-who">
+                            {g.who.map((w, i) => <li key={i}>{w}</li>)}
+                          </ul>
+                        </details>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div className="s35__gap-26" />
+              <SectionHeader
                 title="예매자"
                 aside={load.rows.length > 0 ? `${load.rows.length}명` : undefined}
               />
@@ -186,6 +233,11 @@ const S35Guests = () => {
                           {phoneText(row.phone)}
                           {row.createdAt ? ` · ${bookedAt(row.createdAt)}` : ''}
                         </span>
+                        {(row.addons ?? []).length > 0 && (
+                          <span className="s35-row__sub">
+                            {row.addons?.map((a) => `${a.name} ${a.qty}개`).join(', ')}
+                          </span>
+                        )}
                       </span>
                       <span className="lui-pill lui-pill--outline">{COPY[row.payState].pill}</span>
                     </>

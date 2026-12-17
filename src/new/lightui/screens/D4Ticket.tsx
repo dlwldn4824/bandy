@@ -12,6 +12,7 @@ import Icon from '../components/Icon.tsx'
 import Sheet from '../components/Sheet.tsx'
 import DirectionsSheet from '../components/DirectionsSheet.tsx'
 import { P } from '../paths.ts'
+import { useGoBack } from '../useGoBack.ts'
 import { DEMO } from '../demo.ts'
 import { ticketFor, ticketMissing, showLiveFor } from '../../mocks/bandyLight.ts'
 import { QR_LOCKED, useTicketState } from '../pay/ticketState.ts'
@@ -47,6 +48,7 @@ const whenText = (ms: number) => {
 
 const D4Ticket = () => {
   const navigate = useNavigate()
+  const goBack = useGoBack()
   /*
     주소에 공연이 없을 때 데모 공연으로 떨어지고 있었습니다. 길이
     바뀌거나 주소가 모자라면 조용히 남의(적어 둔) 공연이 열립니다.
@@ -310,7 +312,7 @@ const D4Ticket = () => {
           reservation={reservation}
           open={cancelling}
           onClose={() => setCancelling(false)}
-          onCancelled={() => navigate(P.tickets)}
+          onCancelled={() => goBack(P.tickets)}
         />
         <TabBar active="ticket" />
       </Phone>
@@ -505,7 +507,7 @@ const D4Ticket = () => {
         reservation={reservation}
         open={cancelling}
         onClose={() => setCancelling(false)}
-        onCancelled={() => navigate(P.tickets)}
+        onCancelled={() => goBack(P.tickets)}
       />
 
       <div className="lui-bottombar">

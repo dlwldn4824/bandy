@@ -6,6 +6,7 @@ import TopBar from '../components/TopBar.tsx'
 import SectionHeader from '../components/SectionHeader.tsx'
 import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
+import { useGoBack } from '../useGoBack.ts'
 import ReportMenu from '../safety/ReportMenu.tsx'
 import { withoutBlocked } from '../safety/report.ts'
 import {
@@ -31,6 +32,7 @@ const WHO = ['이름 공개', '익명'] as const
  */
 const P6Guestbook = () => {
   const navigate = useNavigate()
+  const goBack = useGoBack()
   /*
     주소에 공연이 없을 때 데모 공연으로 떨어지고 있었습니다. 길이
     바뀌거나 주소가 모자라면 조용히 남의(적어 둔) 공연이 열립니다.
@@ -56,7 +58,7 @@ const P6Guestbook = () => {
         setText('')
         return reload()
       })
-      .then(() => navigate(P.live(showId)))
+      .then(() => goBack(P.live(showId)))
       .catch((e) => setFailed(guestbookFailMessage(e)))
       .finally(() => setSending(false))
   }

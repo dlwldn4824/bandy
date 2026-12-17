@@ -8,6 +8,7 @@ import SectionHeader from '../components/SectionHeader.tsx'
 import SummaryBox from '../components/SummaryBox.tsx'
 import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
+import { useGoBack } from '../useGoBack.ts'
 import { getSession, pullProfile, saveSession } from '../auth/kakao.ts'
 import { callJoins, hasAuthToken } from '../auth/bandyApi.ts'
 import { getMembership } from '../auth/membership.ts'
@@ -41,6 +42,7 @@ function whenFrom(at: string): string {
 /** D2 예매 · 매수와 옵션 — Figma 184:2 */
 const D2Book = () => {
   const navigate = useNavigate()
+  const goBack = useGoBack()
   /*
     주소에 공연이 없을 때 데모 공연으로 떨어지고 있었습니다. 길이
     바뀌거나 주소가 모자라면 조용히 남의(적어 둔) 공연이 열립니다.
@@ -375,8 +377,8 @@ const D2Book = () => {
                 */
                 // 무료 공연은 서버가 바로 확정합니다 — 입금 화면 없이 티켓으로
                 track('book_done', { showId })
-                if (reservation.payState === 'confirmed') navigate(P.ticket(showId))
-                else navigate(P.deposit(showId), { state: { reservation } })
+                if (reservation.payState === 'confirmed') goBack(P.ticket(showId))
+                else navigate(P.deposit(showId), { replace: true, state: { reservation } })
               })
               .catch((e) => {
                 track('book_failed', { showId, code: e instanceof JoinApiError ? e.code : String(e?.name || 'error') })

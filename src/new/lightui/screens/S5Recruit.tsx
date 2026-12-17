@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
 import Stepper from '../components/Stepper.tsx'
@@ -58,7 +58,6 @@ function dropDraft() {
  * 다시 적어야 합니다.
  */
 const S5Recruit = () => {
-  const navigate = useNavigate()
   const goBack = useGoBack(P.clubOps)
   const [params] = useSearchParams()
   /** 고치기 — 교류 탭의 내 글에서 들어옵니다 */
@@ -114,7 +113,7 @@ const S5Recruit = () => {
       .then(() => {
         // 올라간 뒤에만 지웁니다
         dropDraft()
-        navigate(P.clubOps)
+        goBack(P.clubOps)
       })
       .catch((e) => {
         if (e instanceof NoServerError) {

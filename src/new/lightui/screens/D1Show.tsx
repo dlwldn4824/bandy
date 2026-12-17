@@ -14,6 +14,7 @@ import { useLikes } from '../likes.ts'
 import { useMembership } from '../auth/membership.ts'
 import { getSession } from '../auth/kakao.ts'
 import { useGoBack } from '../useGoBack.ts'
+import { useDismiss } from '../components/useDismiss.ts'
 import { showDetailFor, showMissing, mapShows } from '../../mocks/bandyLight.ts'
 import { useStage } from '../shows/stage.ts'
 import { getMyShow } from '../shows/myShows.ts'
@@ -77,6 +78,7 @@ const D1Show = () => {
   const [share, setShare] = useState(false)
   // 포스터를 크게 보기 — 공연 정보가 포스터에만 적혀 있는 경우가 많습니다
   const [zoom, setZoom] = useState(false)
+  useDismiss(zoom, () => setZoom(false))
   // 셋리스트가 길면 앞의 몇 곡만 보여 주고 펼치게 합니다
   const [allSongs, setAllSongs] = useState(false)
   /**

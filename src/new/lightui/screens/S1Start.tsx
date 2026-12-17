@@ -4,6 +4,7 @@ import Phone from '../components/Phone.tsx'
 import Button from '../components/Button.tsx'
 import Logo from '../components/Logo.tsx'
 import { P } from '../paths.ts'
+import { useGoBack } from '../useGoBack.ts'
 import { KakaoSignInError, signInWithKakao } from '../auth/kakao.ts'
 import { peekReturn } from '../auth/returnTo.ts'
 import { afterSignIn } from '../auth/afterSignIn.ts'
@@ -13,6 +14,7 @@ import './S1Start.css'
 /** S1 시작 · 로그인 — Figma 204:2 */
 const S1Start = () => {
   const navigate = useNavigate()
+  const goBack = useGoBack()
   /*
     전에는 이 앞에서 「동아리 운영진 / 일반 사용자」 를 먼저 고르게 했습니다.
     부원은 어느 쪽인지 몰랐고, 초대 링크를 받은 사람도 같은 것을 물어 왔습니다.
@@ -31,7 +33,7 @@ const S1Start = () => {
     setBusy(true)
     try {
       const user = await signInWithKakao()
-      navigate(afterSignIn(user))
+      goBack(afterSignIn(user))
     } catch (e) {
       setError(e instanceof KakaoSignInError ? e.message : '로그인 중 문제가 생겼습니다.')
     } finally {
