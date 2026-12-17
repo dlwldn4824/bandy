@@ -8,8 +8,8 @@ import SectionHeader from '../components/SectionHeader.tsx'
 import SummaryBox from '../components/SummaryBox.tsx'
 import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
-import { bookingNameOf, getSession, pullProfile, saveSession } from '../auth/kakao.ts'
-import { hasAuthToken } from '../auth/bandyApi.ts'
+import { getSession, pullProfile, saveSession } from '../auth/kakao.ts'
+import { callJoins, hasAuthToken } from '../auth/bandyApi.ts'
 import { getMembership } from '../auth/membership.ts'
 import { looksLikeRealName, looksLikeRealPhone, reserve, reserveFailMessage } from '../tickets/reservations.ts'
 import { booking } from '../../mocks/bandyLight.ts'
@@ -88,17 +88,23 @@ const D2Book = () => {
 
   // 로그인해 두었으면 이름과 연락처를 채워 둡니다
   const saved = getSession()
-  const [name, setName] = useState(bookingNameOf(saved))
+  const [name, setName] = useState(String(saved?.realName || '').trim())
   /*
     예매자 이름은 계정의 실명입니다(서버도 그 값만 씁니다). 이 기기에 없을 수
-    있어 서버에서 한 번 더 받아 옵니다. 여기서는 고칠 수 없고, 프로필에서 고칩니다.
+    있어 서버에서 한 번 더 받아 옵니다. 계정에 실명이 있으면 잠그고(프로필에서
+    고침), 없으면 여기서 적게 하고 예매 전에 계정에 저장합니다.
   */
+  const [accountName, setAccountName] = useState(String(saved?.realName || '').trim())
+  const locked = looksLikeRealName(accountName)
   useEffect(() => {
     if (!hasAuthToken()) return
     let alive = true
     void pullProfile()
       .then((u) => {
-        if (alive) setName(String(u?.realName || '').trim())
+        const real = String(u?.realName || '').trim()
+        if (!alive || !real) return
+        setAccountName(real)
+        setName(real)
       })
       .catch(() => {})
     return () => {
@@ -240,14 +246,15 @@ const D2Book = () => {
               <input
                 className={`lui-input${tried && !nameOk ? ' lui-input--bad' : ''}`}
                 value={name}
-                readOnly
+                readOnly={locked}
+                onChange={(e) => setName(e.target.value)}
                 placeholder="실명을 입력해주세요"
+                autoComplete="name"
+                maxLength={20}
               />
-              {!nameOk && (
-                <button type="button" className="d2__anon-link" onClick={() => navigate(P.profile)}>
-                  실명 적으러 가기
-                </button>
-              )}
+              <span className="d2__hint">
+                {locked ? '계정의 실명이에요. 마이 › 프로필에서 바꿀 수 있어요.' : '처음 한 번만 적으면 계정에 저장돼요.'}
+              </span>
             </label>
             <label className="lui-field">
               <span className="lui-field__label">{booking.buyer.phoneLabel}</span>
@@ -271,7 +278,7 @@ const D2Book = () => {
             {tried && !ready && (
               <p className="d2__bad" role="alert">
                 {!nameOk
-                  ? '예매는 실명으로만 받습니다. 「실명 적으러 가기」 에서 실명을 적어 주세요.'
+                  ? '실명을 적어 주세요. 한 글자나 「이름 없음」 같은 이름으로는 예매할 수 없어요.'
                   : !phoneOk && digits.length >= 10
                   ? '실제 쓰는 휴대폰 번호를 적어 주세요. 010-0000-0000 같은 번호는 쓸 수 없어요.'
                   : free
@@ -329,7 +336,15 @@ const D2Book = () => {
              * 서버에 못 걸었을 때 기기 사본을 만들고(그리고 **올라간 척하지
              * 않고**), 같은 예매를 두 번 보내지 않게 막는 자리입니다.
              */
-            void reserve({
+            // 계정에 실명이 없었으면 적은 실명을 먼저 계정에 저장합니다 — 서버는 계정 실명으로 예매합니다
+            const realName = name.trim()
+            const nameSaved = locked
+              ? Promise.resolve()
+              : callJoins('me-save', { realName }).then(() => {
+                  if (saved) saveSession({ ...saved, realName })
+                  setAccountName(realName)
+                })
+            void nameSaved.then(() => reserve({
               eventId: showId,
               name: name.trim(),
               phone,
@@ -342,7 +357,7 @@ const D2Book = () => {
               sourceClubId: getMembership()?.clubId ?? '',
               eventTitle: show?.title ?? '',
               startsAt: at ? new Date(at).getTime() : 0,
-            })
+            }))
               .then(({ reservation }) => {
                 // 다음 예매에서 다시 적지 않도록 연락처를 남겨 둡니다
                 if (saved) saveSession({ ...saved, phone })

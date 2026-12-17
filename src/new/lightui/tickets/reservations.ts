@@ -461,6 +461,7 @@ export function reserveFailMessage(error: unknown): string {
   if (code === 'rate_limited') return '예매를 너무 여러 번 눌렀어요. 10분 뒤에 다시 해 주세요.'
   if (code === 'invalid_payload') return '이름과 연락처를 다시 확인해 주세요.'
   if (code === 'invalid_name') return '예매하시는 분의 실명을 적어 주세요. 한 글자나 「이름 없음」 같은 이름으로는 예매할 수 없어요.'
+  if (code === 'invalid_real_name') return '실명을 적어 주세요. 한 글자나 「이름 없음」 같은 이름으로는 예매할 수 없어요.'
   if (code === 'invalid_phone') return '연락처를 정확히 적어 주세요. 입장 확인과 안내 문자에 쓰입니다.'
   if (code === 'login_required') return '로그인한 뒤에 예매할 수 있어요. 다시 로그인해 주세요.'
   if (code === 'real_name_required') return '예매는 실명으로만 받습니다. 마이 › 프로필에서 실명을 적어 주세요.'

@@ -176,8 +176,7 @@ const S1bOnboarding = () => {
   const nameBad = realName.trim() !== '' && !looksLikeRealName(realName)
   const ready =
     nickname.trim() &&
-    (quick || realName.trim()) &&
-    !nameBad &&
+    looksLikeRealName(realName) &&
     (quick || !needsSchool || (school.trim() && department.trim())) &&
     phoneOk &&
     agreed
@@ -249,11 +248,11 @@ const S1bOnboarding = () => {
       <div className="lui-body">
         <div className="ob">
           <div className="ob__gap-14" />
-          <h1 className="ob__title">{editing ? '내 정보 고치기' : quick ? '닉네임을 정해 주세요' : form.title}</h1>
+          <h1 className="ob__title">{editing ? '내 정보 고치기' : quick ? '닉네임과 실명을 적어 주세요' : form.title}</h1>
           <div className="ob__gap-14" />
           <p className="ob__lead">
             {quick
-              ? '닉네임과 동의만 하시면 바로 시작합니다. 실명과 연락처는 동아리에 들어가거나 예매할 때 받습니다.'
+              ? '닉네임과 실명, 동의만 하시면 바로 시작합니다. 실명은 예매자 이름으로 쓰입니다. 학교와 연락처는 나중에 적어도 됩니다.'
               : form.lead}
           </p>
 
@@ -267,16 +266,7 @@ const S1bOnboarding = () => {
             maxLength={12}
           />
 
-          {quick && (
-            <>
-              <div className="ob__gap-16" />
-              <button type="button" className="ob-more" aria-expanded={more} onClick={() => setMore((v) => !v)}>
-                {more ? '선택 정보 접기' : '더 적기 (선택) — 실명 · 학교 · 연락처'}
-              </button>
-            </>
-          )}
-          {more && (
-          <>
+          {/* 실명은 처음부터 받습니다 — 예매자 이름이 계정 실명이라, 넘기면 예매 화면에서 막힙니다 */}
           <div className="ob__gap-16" />
           <span className="ob__label">실명</span>
           <input
@@ -292,6 +282,17 @@ const S1bOnboarding = () => {
               ? '실명을 적어 주세요. 한 글자나 「이름 없음」 같은 이름은 쓸 수 없어요.'
               : '예매자 이름으로 쓰이고, 동아리 부원 명단에서 닉네임 옆에 표시됩니다.'}
           </p>
+
+          {quick && (
+            <>
+              <div className="ob__gap-16" />
+              <button type="button" className="ob-more" aria-expanded={more} onClick={() => setMore((v) => !v)}>
+                {more ? '선택 정보 접기' : '더 적기 (선택) — 학교 · 연락처'}
+              </button>
+            </>
+          )}
+          {more && (
+          <>
 
           <div className="ob__gap-26" />
           <span className="ob__label">어떤 분이세요?</span>
