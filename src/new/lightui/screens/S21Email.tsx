@@ -5,6 +5,7 @@ import TopBar from '../components/TopBar.tsx'
 import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
 import { EmailSignInError, isEmail, sendEmailCode, verifyEmailCode } from '../auth/email.ts'
+import { track } from '../analytics.ts'
 import { saveSession } from '../auth/kakao.ts'
 import { afterSignIn } from '../auth/afterSignIn.ts'
 import './S21Email.css'
@@ -51,8 +52,10 @@ const S21Email = () => {
     try {
       const user = await verifyEmailCode(sentTo, code)
       saveSession(user)
+      track('login_done', { provider: 'email', firstTime: !user.onboarded })
       navigate(afterSignIn(user))
     } catch (e) {
+      track('login_failed', { provider: 'email', reason: String((e as Error)?.message || 'error').slice(0, 80) })
       setError(e instanceof EmailSignInError ? e.message : '확인하지 못했어요.')
     } finally {
       setBusy(false)

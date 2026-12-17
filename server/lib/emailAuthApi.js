@@ -4,6 +4,7 @@ import { getAdminDb } from './firebaseAdmin.js'
 import { getClientIp, checkRateLimit, recordRateLimitFailure, resetRateLimit } from './rateLimit.js'
 import { issueSessionToken } from './sessionToken.js'
 import { canRevealCode } from './schoolMail.js'
+import { USERS_COLLECTION } from './userRecord.js'
 
 /**
  * 이메일 로그인 — 인증 코드 보내기 · 맞춰 보기.
@@ -186,6 +187,15 @@ async function verifyCode(req, res) {
   if (!out.ok) return res.status(out.status).json({ success: false, error: out.error })
 
   await resetRateLimit('emailAuthSendIp', getClientIp(req))
+
+  // 로그인 횟수 — 가입을 끝낸(줄이 있는) 사람만 셉니다. 못 세도 로그인은 됩니다
+  try {
+    const user = db.collection(USERS_COLLECTION).doc(`email:${out.email}`)
+    const snap = await user.get()
+    if (snap.exists) await user.update({ loginCount: (Number(snap.data()?.loginCount) || 0) + 1, lastLoginAt: new Date() })
+  } catch {
+    /* 세는 것보다 로그인이 먼저입니다 */
+  }
 
   // 클라이언트가 쓰는 id 와 같은 값으로 서명합니다 (`email:<주소>`) — 다르면
   // 로그인한 사람과 신청한 사람이 서버에서 다른 사람이 됩니다.

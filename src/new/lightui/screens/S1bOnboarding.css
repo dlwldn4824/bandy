@@ -67,3 +67,6 @@
 
 /* 고르는 칸(.ob-pick*) 은 components/PickerField.css 로 옮겼습니다 */
 
+
+/* 「다음」 을 눌렀는데 빠진 칸이 있을 때 */
+.ob__failed { margin: 0 0 10px; font-size: 13px; line-height: 1.7; color: var(--lui-red, #e4483d); text-align: center; }

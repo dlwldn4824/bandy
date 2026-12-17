@@ -14,6 +14,7 @@ import { onboardingOptions, departmentOptions } from '../../mocks/auth.ts'
 import { WHO, type WhoKey } from './S1bOnboarding.tsx'
 import './S14bProfile.css'
 import { formatPhone } from '../phone.ts'
+import { BIRTH_YEARS } from '../birthYear.ts'
 
 /**
  * 프로필 고치기.
@@ -42,6 +43,7 @@ interface ServerMe {
   department?: string
   email?: string
   phone?: string
+  birthYear?: number
   profileImage?: string
 }
 
@@ -69,6 +71,7 @@ const S14bProfile = () => {
   const [email, setEmail] = useState(session?.email ?? '')
   const [phone, setPhone] = useState(prettyPhone(session?.phone ?? ''))
   const [photo, setPhoto] = useState(session?.profileImage ?? '')
+  const [birthYear, setBirthYear] = useState(session?.birthYear ?? 0)
 
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
@@ -95,6 +98,7 @@ const S14bProfile = () => {
         if (u.department !== undefined) setDepartment(u.department)
         if (u.email !== undefined) setEmail(u.email)
         if (u.phone) setPhone(prettyPhone(u.phone))
+        if (u.birthYear) setBirthYear(u.birthYear)
         if (u.profileImage) setPhoto(u.profileImage)
       } catch {
         // 서버가 없으면 기기 안의 값 그대로 — 고치고 저장하는 길은 열어 둡니다
@@ -118,6 +122,7 @@ const S14bProfile = () => {
     !nameBad &&
     phoneDigits.length >= 10 &&
     !phoneBad &&
+    birthYear > 0 &&
     (!needsSchool || (school.trim() && department.trim()))
 
   /**
@@ -158,6 +163,7 @@ const S14bProfile = () => {
       department: needsSchool ? department.trim() : '',
       email: email.trim(),
       phone: phoneDigits,
+      birthYear,
       profileImage: photo,
     })
 
@@ -174,6 +180,7 @@ const S14bProfile = () => {
       department: needsSchool ? department.trim() : '',
       email: email.trim(),
       phone: phoneDigits,
+      birthYear,
     })
 
     navigate(P.me)
@@ -262,6 +269,21 @@ const S14bProfile = () => {
               ? '실명을 적어 주세요. 한 글자나 「이름 없음」 같은 이름은 쓸 수 없어요.'
               : '예매자 이름으로 쓰이고, 동아리 부원 명단에서 닉네임 옆에 표시됩니다.'}
           </p>
+
+          <div className="ob__gap-26" />
+          <span className="ob__label">출생연도</span>
+          <select
+            className="lui-input"
+            value={birthYear || ''}
+            onChange={(e) => setBirthYear(Number(e.target.value))}
+          >
+            <option value="">태어난 해를 골라 주세요</option>
+            {BIRTH_YEARS.map((y) => (
+              <option key={y} value={y}>
+                {y}년
+              </option>
+            ))}
+          </select>
 
           <div className="ob__gap-26" />
           <span className="ob__label">어떤 분이세요?</span>

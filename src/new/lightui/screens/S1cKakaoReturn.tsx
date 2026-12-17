@@ -5,6 +5,7 @@ import TopBar from '../components/TopBar.tsx'
 import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
 import { KakaoSignInError, completeKakaoSignIn } from '../auth/kakao.ts'
+import { track } from '../analytics.ts'
 import { afterSignIn } from '../auth/afterSignIn.ts'
 import './S1cKakaoReturn.css'
 
@@ -44,10 +45,12 @@ const S1cKakaoReturn = () => {
 
     completeKakaoSignIn(code, params.get('state'))
       .then((user) => {
+        track('login_done', { provider: 'kakao', firstTime: !user.onboarded })
         // 처음이면 내 정보부터, 초대 링크로 왔으면 동아리 찾기로, 공연을 열려던 사람은 그 공연으로
         navigate(afterSignIn(user), { replace: true })
       })
       .catch((e) => {
+        track('login_failed', { provider: 'kakao', reason: String(e?.message || 'error').slice(0, 80) })
         setError(e instanceof KakaoSignInError ? e.message : '카카오 로그인에 실패했어요.')
       })
   }, [navigate, params])

@@ -21,6 +21,8 @@ import { usePublicShow } from '../shows/publicShow.ts'
 import { showFacts } from '../shows/showFacts.ts'
 import NotSelling from '../shows/NotSelling.tsx'
 import './D2Book.css'
+import { track } from '../analytics.ts'
+import { JoinApiError } from '../auth/bandyApi.ts'
 import { formatPhone } from '../phone.ts'
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
@@ -128,6 +130,9 @@ const D2Book = () => {
   const nameOk = looksLikeRealName(name)
   const phoneOk = looksLikeRealPhone(digits)
   const ready = nameOk && phoneOk
+  useEffect(() => {
+    track('book_view', { showId })
+  }, [showId])
 
   const ticketTotal = tickets * unitPrice
   const addonTotal = offered.reduce((sum, a) => sum + a.price * (addons[a.id] ?? 0), 0)
@@ -318,8 +323,10 @@ const D2Book = () => {
           onClick={() => {
             if (!ready) {
               setTried(true)
+              track('book_blocked', { showId, missing: [!nameOk && 'name', !phoneOk && 'phone'].filter(Boolean) as string[] })
               return
             }
+            track('book_try', { showId })
             setFailed('')
             setSending(true)
             /**
@@ -367,10 +374,14 @@ const D2Book = () => {
                   남의 이름을 보고 돈을 보내게 됩니다.
                 */
                 // 무료 공연은 서버가 바로 확정합니다 — 입금 화면 없이 티켓으로
+                track('book_done', { showId })
                 if (reservation.payState === 'confirmed') navigate(P.ticket(showId))
                 else navigate(P.deposit(showId), { state: { reservation } })
               })
-              .catch((e) => setFailed(reserveFailMessage(e)))
+              .catch((e) => {
+                track('book_failed', { showId, code: e instanceof JoinApiError ? e.code : String(e?.name || 'error') })
+                setFailed(reserveFailMessage(e))
+              })
               .finally(() => setSending(false))
           }}
         >

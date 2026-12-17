@@ -255,7 +255,7 @@ html.lui-page[data-lui-theme='dark'],
   background: var(--lui-tint);
   color: var(--lui-accent-soft);
 }
-.lui-btn:disabled { opacity: 0.4; box-shadow: none; cursor: default; }
+.lui-btn:disabled, .lui-btn--dim { opacity: 0.4; box-shadow: none; cursor: default; }
 
 .lui-link {
   font-size: 13.5px;

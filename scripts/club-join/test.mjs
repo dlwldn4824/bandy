@@ -1759,6 +1759,15 @@ const fake = await readUser(udb, 'kakao_test_fake')
 if (kk2.realName !== '김고침' || fake.realName || fake.phone) { console.log('  ✗ 적은 실명을 덮었거나 가짜 값을 받았습니다:', kk2.realName, fake.realName, fake.phone); fails++ }
 else console.log('  적은 실명은 그대로, 가짜 이름 · 번호는 안 받음')
 
+// 로그인 횟수는 로그인마다 하나씩, 출생연도는 말이 되는 해만
+const kk3 = await readUser(udb, KK)
+if (kk3.loginCount !== 2 || !kk3.lastLoginAt) { console.log('  ✗ 로그인 횟수가 이상합니다:', kk3.loginCount); fails++ }
+else console.log('  로그인 횟수 · 마지막 로그인이 쌓임')
+await saveUser(udb, KK, { birthYear: 2003 })
+await saveUser(udb, KK, { birthYear: '99999' })
+if ((await readUser(udb, KK)).birthYear !== 2003) { console.log('  ✗ 출생연도가 이상합니다'); fails++ }
+else console.log('  출생연도는 말이 되는 해만 저장')
+
 console.log('\n── 22. 공연진 — 서는 사람은 보고, 운영은 못 한다 ──')
 /**
  * 부원으로 들어온 사람이 자기가 서는 공연을 볼 길이 없었습니다. 공연

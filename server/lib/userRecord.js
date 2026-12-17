@@ -77,6 +77,9 @@ export async function touchUser(db, { id, nickname, profileImage, kakao }) {
       onboarded: false,
       createdAt: now,
       updatedAt: now,
+      // 로그인 횟수 · 마지막 로그인 — 대시보드(npm run dashboard)에서 봅니다
+      loginCount: 1,
+      lastLoginAt: now,
       // 카카오가 준 실명 · 이메일 · 휴대폰이 있으면 가입 화면에 미리 채워집니다
       ...given,
     }
@@ -90,7 +93,7 @@ export async function touchUser(db, { id, nickname, profileImage, kakao }) {
     사진만 따라갑니다. 카카오에서 사진을 바꾸면 여기도 바뀌는 게 맞고,
     이름과 달리 사람이 이 앱에서 따로 적는 칸이 아닙니다.
   */
-  const patch = { updatedAt: now }
+  const patch = { updatedAt: now, loginCount: (Number(saved.loginCount) || 0) + 1, lastLoginAt: now }
   /*
     사진은 **사람이 고른 것이 이깁니다.**
 
@@ -113,7 +116,7 @@ export async function touchUser(db, { id, nickname, profileImage, kakao }) {
   // 비어 있는 칸만 카카오 값으로 채웁니다 — 사람이 적은 것은 덮지 않습니다
   for (const [k, v] of Object.entries(given)) if (!saved[k]) patch[k] = v
 
-  if (Object.keys(patch).length > 1) await ref.update(patch)
+  await ref.update(patch)
   return { ...saved, ...patch }
 }
 
@@ -145,6 +148,11 @@ export async function saveUser(db, uid, body) {
   if (body.onboarded !== undefined) patch.onboarded = !!body.onboarded
   if (body.email !== undefined) patch.email = text(body.email, 120).toLowerCase()
   if (body.phone !== undefined) patch.phone = digits(body.phone, 11)
+  // 출생연도 — 숫자이고 말이 되는 해만 받습니다
+  if (body.birthYear !== undefined) {
+    const y = Number(body.birthYear)
+    if (Number.isInteger(y) && y >= 1900 && y <= now.getFullYear()) patch.birthYear = y
+  }
   /*
     사진은 주소만 받습니다 — 바이트는 `me-image` 가 저장소에 올리고 여기로는
     그 주소가 옵니다. 빈 글자는 「카카오 사진으로 돌아가기」 라, 사람이 고른

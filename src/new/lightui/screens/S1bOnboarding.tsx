@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { track } from '../analytics.ts'
+import { BIRTH_YEARS } from '../birthYear.ts'
 import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
 import Button from '../components/Button.tsx'
@@ -69,6 +71,7 @@ interface Draft {
   department: string
   email?: string
   phone?: string
+  birthYear?: number
   agreed: boolean
 }
 
@@ -146,6 +149,9 @@ const S1bOnboarding = () => {
   const [email, setEmail] = useState(draft.email ?? session?.email ?? '')
   const [phone, setPhone] = useState(formatPhone(draft.phone ?? session?.phone ?? ''))
   const [agreed, setAgreed] = useState(draft.agreed ?? false)
+  const [birthYear, setBirthYear] = useState(draft.birthYear ?? session?.birthYear ?? 0)
+  // 「다음」 을 눌렀는데 빠진 칸이 있으면 빨갛게 — 무엇이 빠졌는지 보이게
+  const [tried, setTried] = useState(false)
 
   /*
     연락처는 **반드시 받습니다.**
@@ -175,15 +181,35 @@ const S1bOnboarding = () => {
     (!needsSchool || (school.trim() && department.trim())) &&
     phoneOk &&
     emailOk &&
+    birthYear > 0 &&
     agreed
+  const missing = [
+    !nickname.trim() && 'nickname',
+    !looksLikeRealName(realName) && 'realName',
+    !birthYear && 'birthYear',
+    !who && 'who',
+    needsSchool && !(school.trim() && department.trim()) && 'school',
+    !phoneOk && 'phone',
+    !emailOk && 'email',
+    !agreed && 'agreed',
+  ].filter(Boolean) as string[]
+  useEffect(() => {
+    if (!editing) track('signup_view')
+  }, [editing])
 
   // 적을 때마다 적어 둡니다. 약관을 보러 나갔다 와도 그대로 남습니다.
   useEffect(() => {
-    writeDraft({ nickname, realName, who, school, department, email, phone, agreed })
-  }, [nickname, realName, who, school, department, email, phone, agreed])
+    writeDraft({ nickname, realName, who, school, department, email, phone, birthYear, agreed })
+  }, [nickname, realName, who, school, department, email, phone, birthYear, agreed])
 
   const submit = () => {
-    if (!ready || !session) return navigate(P.home)
+    if (!session) return navigate(P.home)
+    if (!ready) {
+      setTried(true)
+      track('signup_blocked', { missing })
+      return
+    }
+    if (!editing) track('signup_done')
     saveProfile({
       ...session,
       nickname: nickname.trim(),
@@ -211,6 +237,7 @@ const S1bOnboarding = () => {
       department: needsSchool ? department : '',
       email: email.trim(),
       phone: phone.trim(),
+      birthYear,
       // 동의한 때는 서버 시계로 적힙니다 — 기기 시계는 바꿀 수 있습니다
       agreed,
       onboarded: true,
@@ -277,6 +304,21 @@ const S1bOnboarding = () => {
               : '예매자 이름으로 쓰이고, 동아리 부원 명단에서 닉네임 옆에 표시됩니다.'}
           </p>
 
+
+          <div className="ob__gap-26" />
+          <span className="ob__label">출생연도</span>
+          <select
+            className="lui-input"
+            value={birthYear || ''}
+            onChange={(e) => setBirthYear(Number(e.target.value))}
+          >
+            <option value="">태어난 해를 골라 주세요</option>
+            {BIRTH_YEARS.map((y) => (
+              <option key={y} value={y}>
+                {y}년
+              </option>
+            ))}
+          </select>
 
           <div className="ob__gap-26" />
           <span className="ob__label">어떤 분이세요?</span>
@@ -400,7 +442,12 @@ const S1bOnboarding = () => {
       </div>
 
       <div className="lui-bottombar lui-bottombar--stack">
-        <Button block disabled={!ready} onClick={submit}>
+        {tried && !ready && (
+          <p className="ob__failed" role="alert">
+            빈 칸이나 빨간 칸을 채워 주세요.
+          </p>
+        )}
+        <Button block className={ready ? '' : 'lui-btn--dim'} onClick={submit}>
           {editing ? '저장' : '다음'}
         </Button>
       </div>
