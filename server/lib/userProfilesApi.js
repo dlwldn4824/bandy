@@ -167,6 +167,14 @@ export async function handleUserProfilesRequest(req, res) {
     return res.status(400).json({ ok: false, error: 'unknown_action' })
   }
 
+  /*
+    옛 앱의 「관리자」 는 전화번호 칸에 적힌 'admin' 글자였습니다.
+    누구나 그렇게 보내면 남의 것을 읽고 쓸 수 있었습니다. 관리자 쪽지가 있어야 받습니다.
+  */
+  if ((body.phone === 'admin' || body.isAdmin === true) && !verifyAdminToken(getBearerToken(req))) {
+    return res.status(401).json({ ok: false, error: 'unauthorized' })
+  }
+
   if (ADMIN_ACTIONS.has(action)) {
     const token = getBearerToken(req)
     if (!verifyAdminToken(token)) {
