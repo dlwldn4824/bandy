@@ -31,7 +31,7 @@ const S24Likes = () => {
         <div className="s24">
           {likes.length === 0 ? (
             <div className="lui-card s24-empty">
-              <p className="s24-empty__title">아직 찜한 공연이 없어요</p>
+              <p className="s24-empty__title">아직 찜한 공연이 없습니다</p>
               <p className="s24-empty__body">
                 공연 포스터의 하트를 누르시면 이 목록에 저장됩니다. 예매가 열렸을 때 다시
                 찾기 쉽습니다.
@@ -79,7 +79,7 @@ const S24Likes = () => {
               */}
               {load.missing > 0 && (
                 <p className="s24__note">
-                  {load.missing}개는 지금 불러오지 못했어요. 공연이 내려갔거나 잠시 연결이
+                  {load.missing}개는 지금 불러오지 못했습니다. 공연이 내려갔거나 잠시 연결이
                   안 되는 중입니다.
                 </p>
               )}

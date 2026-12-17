@@ -30,9 +30,9 @@ const when = (ms: number | null) => {
 }
 
 function messageFor(e: unknown): string {
-  if (e instanceof NoServerError) return '서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.'
-  if (e instanceof JoinApiError && e.code === 'not_a_manager') return '운영진만 할 수 있어요.'
-  return '하지 못했어요. 잠시 뒤 다시 해 주세요.'
+  if (e instanceof NoServerError) return '서버에 연결하지 못했습니다. 잠시 뒤 다시 해 주세요.'
+  if (e instanceof JoinApiError && e.code === 'not_a_manager') return '운영진만 할 수 있습니다.'
+  return '하지 못했습니다. 잠시 뒤 다시 해 주세요.'
 }
 
 /**
@@ -104,7 +104,7 @@ const DepositHook = ({ clubId }: { clubId: string }) => {
         <div className="lui-card dh__url">
           <p className="dh__url-text">{url}</p>
           <Button size="sm" variant="ghost" onClick={() => void copy()}>
-            {copied === 'yes' ? '복사했어요' : '주소 복사'}
+            {copied === 'yes' ? '복사했습니다' : '주소 복사'}
           </Button>
           {copied === 'blocked' && (
             <p className="dh__note">복사가 막혔습니다. 주소를 길게 눌러 복사해 주세요.</p>

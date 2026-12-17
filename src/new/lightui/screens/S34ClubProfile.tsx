@@ -48,9 +48,9 @@ interface Club {
 }
 
 const MESSAGES: Record<string, string> = {
-  not_manager: '운영진만 고칠 수 있어요.',
-  club_not_found: '동아리를 찾지 못했어요.',
-  too_many_requests: '너무 자주 눌렀어요. 잠깐 뒤에 다시 눌러 주세요.',
+  not_manager: '운영진만 고칠 수 있습니다.',
+  club_not_found: '동아리를 찾지 못했습니다.',
+  too_many_requests: '너무 자주 눌렀습니다. 잠깐 뒤에 다시 눌러 주세요.',
 }
 
 /** 견줄 수 있게 한 줄로 — 저장할 때 보내는 모양과 같습니다 (앞뒤 공백은 뺍니다) */
@@ -181,7 +181,7 @@ const S34ClubProfile = () => {
       <Phone>
         <TopBar title="동아리 소개" fallback={P.console} />
         <div className="lui-body">
-          <p className="s34__none">동아리 운영진만 고칠 수 있어요.</p>
+          <p className="s34__none">동아리 운영진만 고칠 수 있습니다.</p>
         </div>
       </Phone>
     )
@@ -203,7 +203,7 @@ const S34ClubProfile = () => {
       if (which === 'logo') setLogo(data.url)
       else setCover(data.url)
     } catch (e) {
-      if (e instanceof NoServerError) setErr('서버에 연결하지 못했어요.')
+      if (e instanceof NoServerError) setErr('서버에 연결하지 못했습니다.')
       else setErr(uploadFailMessage(e, which === 'logo' ? '로고' : '표지'))
     }
     setUploading('')
@@ -259,9 +259,9 @@ const S34ClubProfile = () => {
       navigate(P.club(clubId), { replace: true })
       return
     } catch (e) {
-      if (e instanceof NoServerError) setErr('서버에 연결하지 못했어요.')
-      else if (e instanceof JoinApiError) setErr(MESSAGES[e.code] ?? '저장하지 못했어요.')
-      else setErr('저장하지 못했어요.')
+      if (e instanceof NoServerError) setErr('서버에 연결하지 못했습니다.')
+      else if (e instanceof JoinApiError) setErr(MESSAGES[e.code] ?? '저장하지 못했습니다.')
+      else setErr('저장하지 못했습니다.')
     }
     setBusy(false)
   }
@@ -290,8 +290,8 @@ const S34ClubProfile = () => {
               </span>
               <span className="s34__school-sub">
                 {membership.verified
-                  ? `${membership.verifiedDomain ? `@${membership.verifiedDomain} 메일로 확인했어요. ` : ''}동아리 페이지의 학교 이름 옆에 딱지가 보여요.`
-                  : '동아리에 적은 학교의 메일로 확인하면, 동아리 페이지의 학교 이름 옆에 「학교 인증」 딱지가 붙어요.'}
+                  ? `${membership.verifiedDomain ? `@${membership.verifiedDomain} 메일로 확인했습니다. ` : ''}동아리 페이지의 학교 이름 옆에 딱지가 보입니다.`
+                  : '동아리에 적은 학교의 메일로 확인하면, 동아리 페이지의 학교 이름 옆에 「학교 인증」 딱지가 붙습니다.'}
               </span>
             </span>
             <Icon name="chevron-right" size={16} />
@@ -397,7 +397,7 @@ const S34ClubProfile = () => {
           <div className="s34__videos">
             <span className="lui-field__label">대표 영상</span>
             <p className="s34__hint">
-              유튜브 주소를 붙여 넣으세요. 여섯 개까지 등록할 수 있고, 맨 앞 영상이 표지가 돼요.
+              유튜브 주소를 붙여 넣으세요. 여섯 개까지 등록할 수 있고, 맨 앞 영상이 표지가 됩니다.
             </p>
             {videos.length > 0 && (
               <div className="s34__vlist">
@@ -502,7 +502,7 @@ const S34ClubProfile = () => {
               onClick={() => setUnknownYear((v) => !v)}
             >
               <span className="s34__box">{unknownYear ? '✓' : ''}</span>
-              모르겠어요
+              모르겠습니다
             </button>
           </div>
 
@@ -516,7 +516,7 @@ const S34ClubProfile = () => {
       <div className="lui-bottombar lui-bottombar--stack">
         {loadFailed && (
           <p className="s34__loadfail" role="alert">
-            저장된 소개를 못 읽었어요. 다시 읽기 전에는 저장할 수 없어요.{' '}
+            저장된 소개를 못 읽었습니다. 다시 읽기 전에는 저장할 수 없습니다.{' '}
             <button
               type="button"
               className="s34__retry"

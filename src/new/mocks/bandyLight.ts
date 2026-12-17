@@ -138,11 +138,11 @@ export const booking = {
   */
   addons: [] as { id: string; name: string; price: number; sub: string; open: boolean; max: number }[],
   /** 공연자가 사전 구매를 하나도 안 열었을 때 */
-  addonsNone: '이번 공연은 사전 구매를 열지 않았어요. 현장에서 살 수 있어요.',
+  addonsNone: '이번 공연은 사전 구매를 열지 않았습니다. 현장에서 살 수 있습니다.',
   // 예매 수수료(장당 500원)는 뺐습니다. 화면에서만 더하면 서버가 기다리는
   // 금액과 어긋납니다 — 받게 되면 서버의 공연 · 예매에 칸을 먼저 만듭니다.
   /** 이름·연락처가 비면 다음으로 못 갑니다 — 입금자를 못 찾으면 자리를 확정할 수 없습니다 */
-  buyerRequired: '이름과 연락처를 적어 주세요. 입금 확인에 꼭 필요해요.',
+  buyerRequired: '이름과 연락처를 적어 주세요. 입금 확인에 꼭 필요합니다.',
   buyer: {
     nameLabel: '이름',
     namePlaceholder: '실명',
@@ -290,8 +290,8 @@ export function showDetailFor(id: string): ShowDetail | null {
 }
 
 export const showMissing = {
-  title: '그 공연을 찾을 수 없어요',
-  body: '사라졌거나 주소가 잘못됐을 수 있어요. 둘러보기에서 다시 찾아보세요.',
+  title: '그 공연을 찾을 수 없습니다',
+  body: '사라졌거나 주소가 잘못됐을 수 있습니다. 둘러보기에서 다시 찾아보세요.',
   cta: '둘러보기',
 }
 
@@ -351,8 +351,8 @@ export const ticketsByShow: Record<string, MyTicket> = {
 export const ticketFor = (id: string): MyTicket | null => ticketsByShow[id] ?? null
 
 export const ticketMissing = {
-  title: '이 공연의 티켓이 없어요',
-  body: '예매한 적이 없거나 주소가 잘못됐을 수 있어요. 내 티켓에서 다시 찾아보세요.',
+  title: '이 공연의 티켓이 없습니다',
+  body: '예매한 적이 없거나 주소가 잘못됐을 수 있습니다. 내 티켓에서 다시 찾아보세요.',
   cta: '내 티켓 보기',
 }
 
@@ -471,7 +471,7 @@ export const recruitPosts: RecruitPost[] = [
     clubSub: '밴드 · 부원 24명',
     badge: '모집중',
     badgeAccent: true,
-    titleLines: ['연합 공연 같이 할 팀', '2팀 구해요'],
+    titleLines: ['연합 공연 같이 할 팀', '2팀 구합니다'],
     info: [
       { k: '공연 예정일', v: '2026.03 중 (협의)' },
       { k: '공연장', v: '밴디 빈 날에서 연결' },
@@ -722,14 +722,14 @@ export function clubFor(key: string): ClubDetail | undefined {
  * 둡니다 — 등록하기, 등록 링크 보내기, 공연 기록 남기기.
  */
 export const clubNotFound = {
-  title: '아직 밴디에 없는 동아리예요',
+  title: '아직 밴디에 없는 동아리입니다',
   body: '등록하시면 공연과 교류 기록이 이 페이지에 남습니다.',
   cta: '다른 동아리 찾아보기',
 }
 
 /* ── S5 모집 글 쓰기 ────────────────────────────────── */
 export const recruitForm = {
-  title: '연합 공연 같이 할 팀 2팀 구해요',
+  title: '연합 공연 같이 할 팀 2팀 구합니다',
   datePlaceholder: '2026. 03 중 (협의 가능)',
   venueOptions: [
     {
@@ -744,7 +744,7 @@ export const recruitForm = {
   /** 밴디 참가비는 팀당 5만 원 고정 — 사업 구조라 화면에서 바꾸지 않습니다 */
   feePerTeam: 50000,
   aboutPlaceholder: '어떤 공연인지, 어떤 팀을 찾는지 적어 주세요',
-  notice: '올리면 교류 탭의 ‘팀 구해요’에 바로 보입니다.',
+  notice: '올리면 교류 탭의 ‘팀 구합니다’에 바로 보입니다.',
 }
 
 /* ── S6 받은 제안 상세 ──────────────────────────────── */
@@ -848,7 +848,7 @@ export const sentProposals = {
       club: '렉사 · 한양대',
       clubSub: '보낸 날 11.17 · 2일째 대기',
       badge: '대기',
-      title: '연합 공연 같이 할 팀 2팀 구해요',
+      title: '연합 공연 같이 할 팀 2팀 구합니다',
       terms: [
         { k: '공연 예정일', v: '2026.03 중 (협의)' },
         { k: '맡을 곡', v: '3곡 · 약 20분' },
@@ -884,7 +884,7 @@ export const sentProposals = {
     거리로 추천받을 수도 없습니다. 하는 일에 맞춰 적습니다.
   */
   more: { title: '다른 동아리 찾아보기', sub: '등록된 동아리를 이름으로 찾습니다' },
-  notice: '제안은 운영진만 보낼 수 있어요. 부원에게는 이 탭이 안 보여요.',
+  notice: '제안은 운영진만 보낼 수 있습니다. 부원에게는 이 탭이 보이지 않습니다.',
 }
 
 export const proposal = {
@@ -948,7 +948,7 @@ export const showForm = {
       // 일이니 장소를 비워 두고, 잡히기 전에는 예매를 못 엽니다.
       title: '밴디가 빈 날을 찾아 연결',
       // 대관료 대신 티켓 매출의 협의 비율(예시 20%)을 공연장이 가져갑니다
-      sub: '대관료 0원 · 티켓 매출의 20% · 자리가 잡히면 예매를 열 수 있어요',
+      sub: '대관료 0원 · 티켓 매출의 20% · 자리가 잡히면 예매를 열 수 있습니다',
     },
     { id: 'own', title: '직접 잡은 공연장', sub: '장소를 적어 주세요' },
   ],
@@ -1044,21 +1044,21 @@ export const clubConsole = {
     reopen: '다시 열기',
     openAsk: '예매를 열까요?',
     openBody:
-      '둘러보기와 지도에 뜨고 누구나 예매할 수 있어요. 언제든 다시 닫을 수 있어요.',
+      '둘러보기와 지도에 뜨고 누구나 예매할 수 있습니다. 언제든 다시 닫을 수 있습니다.',
     closeAsk: '예매를 닫을까요?',
     closeBody:
-      '새 예매를 안 받아요. 이미 산 표는 그대로고, 다시 열 수 있어요.',
+      '새 예매를 받지 않습니다. 이미 산 표는 그대로고, 다시 열 수 있습니다.',
     need: '열기 전에 갖춰야 할 것',
-    needNote: '하나라도 비면 예매를 열 수 없어요.',
-    lockedToday: '오늘이 공연 날이라 단계를 바꿀 수 없어요.',
-    lockedDone: '끝난 공연이라 단계를 바꿀 수 없어요. 정산만 남았어요.',
+    needNote: '하나라도 비면 예매를 열 수 없습니다.',
+    lockedToday: '오늘이 공연 날이라 단계를 바꿀 수 없습니다.',
+    lockedDone: '끝난 공연이라 단계를 바꿀 수 없습니다. 정산만 남았습니다.',
     back: '초안으로 되돌리기',
     backAsk: '초안으로 되돌릴까요?',
-    backBody: '둘러보기에서 사라지고 우리만 봐요. 이미 산 표가 있으면 되돌릴 수 없어요.',
+    backBody: '둘러보기에서 사라지고 우리 동아리에만 보입니다. 이미 산 표가 있으면 되돌릴 수 없습니다.',
     /** 산 사람은 total, 그중 돈이 들어온 것이 paid 입니다 — 뒤집으면 숫자가 거짓말을 합니다 */
     sold: (paid: number, total: number) => `${total}명이 샀습니다 · 입금 확인 ${paid}/${total}`,
   },
-  note: '공연 만들기와 입금·정산은 운영진만 할 수 있어요. 부원에게 맡기려면 위의 「부원」 에서 운영진으로 올려 주세요.',
+  note: '공연 만들기와 입금·정산은 운영진만 할 수 있습니다. 부원에게 맡기려면 위의 「부원」 에서 운영진으로 올려 주세요.',
 }
 
 export const deposits = {
@@ -1091,9 +1091,9 @@ export const deposits = {
     { name: '서다인', amount: '16,000원', sub: '1매 · 11.17 환불', state: '환불 완료' },
   ] as DepositRow[],
   empty: {
-    need: '확인할 입금이 없어요.',
-    paid: '아직 입금이 끝난 예매가 없어요.',
-    refund: '환불한 예매가 없어요.',
+    need: '확인할 입금이 없습니다.',
+    paid: '아직 입금이 끝난 예매가 없습니다.',
+    refund: '환불한 예매가 없습니다.',
   },
 }
 
@@ -1199,11 +1199,11 @@ export const adminCopy = {
   approveAsk: (club: string) => `${club}을(를) 승인할까요?`,
   approveBody: '신청한 사람이 이 동아리의 첫 운영진이 됩니다. 공연을 올리고 돈을 다루게 되니 코드를 확인한 뒤에 누르세요.',
   rejectAsk: (club: string) => `${club} 신청을 거절할까요?`,
-  rejectBody: '까닭을 골라 주세요. 신청자에게 그대로 보여요.',
+  rejectBody: '까닭을 골라 주세요. 신청자에게 그대로 보입니다.',
   reasons: [
-    '공식 계정에서 코드가 오지 않았어요',
-    '이미 등록된 동아리예요',
-    '동아리로 보기 어려워요',
+    '공식 계정에서 코드가 오지 않았습니다',
+    '이미 등록된 동아리입니다',
+    '동아리로 보기 어렵습니다',
   ],
   reasonOwn: '직접 쓰기',
   empty: '확인할 신청이 없습니다.',
@@ -1249,7 +1249,7 @@ export const openDays: OpenDay[] = [
 export const openDaysCopy = {
   title: '공연장 찾기',
   lead: '공연장이 비워 둔 날입니다. 대관료 대신 티켓 매출의 일부를 가져갑니다.',
-  empty: '지금 공개된 날이 없어요.',
+  empty: '지금 공개된 날이 없습니다.',
   // 「며칠 뒤에 다시 봐 주세요」 라고 적혀 있었습니다. 공연장이 아직 밴디에
   // 들어올 수 없어서(a33cbb9) 며칠 뒤에도 비어 있습니다 — 지킬 수 없는 말입니다.
   emptyBody: '아직 날을 등록한 공연장이 없습니다. 등록되면 이 화면에 표시됩니다.',
@@ -1258,9 +1258,9 @@ export const openDaysCopy = {
   applied: '지원함',
   applyAsk: (venue: string) => `${venue}에 지원할까요?`,
   /** 어느 공연으로 설 것인지가 있어야 공연장이 판단합니다 */
-  pick: '어느 공연으로 설까요',
-  noShow: '아직 만든 공연이 없어요',
-  noShowBody: '공연장은 어떤 공연인지 보고 정해요. 먼저 공연을 만들어 주세요.',
+  pick: '어느 공연으로 지원할까요',
+  noShow: '아직 만든 공연이 없습니다',
+  noShowBody: '공연장은 어떤 공연인지 보고 정합니다. 먼저 공연을 만들어 주세요.',
   noShowCta: '공연 만들기',
   /* 알림을 보내는 길이 아직 없습니다 — 「알림이 와요」 는 지키지 못하는 말입니다 */
   sent: '공연장이 답하면 수락 또는 거절로 표시됩니다. 그 전에도 다른 날에 지원하실 수 있습니다.',
@@ -1296,9 +1296,9 @@ export const myTickets = {
   ],
   /** 탭에 아무것도 없을 때 */
   empty: {
-    upcoming: '예정된 공연이 없어요. 지도에서 가까운 공연을 찾아보세요.',
-    past: '아직 다녀온 공연이 없어요.',
-    cancelled: '취소하거나 환불한 예매가 없어요.',
+    upcoming: '예정된 공연이 없습니다. 지도에서 가까운 공연을 찾아보세요.',
+    past: '아직 다녀온 공연이 없습니다.',
+    cancelled: '취소하거나 환불한 예매가 없습니다.',
   },
   items: [
     {
@@ -1454,7 +1454,7 @@ export const ourSchool = '광운대학교'
 export const joinInboxCopy = {
   title: '들어온 신청',
   /** 한 명이라도 기다리고 있으면 제일 위에 적습니다 */
-  waiting: (n: number) => `${n}명이 기다리고 있어요`,
+  waiting: (n: number) => `${n}명이 기다리고 있습니다`,
   empty: '기다리는 신청이 없습니다.',
   emptyBody: '초대 링크로 온 사람도, 동아리를 검색해 신청한 사람도 여기에 실명과 함께 표시됩니다.',
   /** 빈 신청함에서 바로 부를 수 있게 — 기다리는 것 말고 할 일이 있어야 합니다 */
@@ -1467,7 +1467,7 @@ export const joinInboxCopy = {
   realNote:
     '이 기기에서 실제로 보낸 신청입니다. 한 기기로 보내고 받는 중이라, 받으면 이 기기의 소속이 신청한 쪽으로 바뀝니다.',
   other: '다른 학교',
-  otherNote: '우리 학교가 아니에요. 아는 사람인지 확인하고 받아 주세요.',
+  otherNote: '우리 학교가 아닙니다. 아는 사람인지 확인하고 받아 주세요.',
   accept: '받기',
   reject: '거절',
   // 받을 때 역할을 고르게 된 뒤로 「부원으로 받을까요」 는 맞지 않습니다 —
@@ -1476,36 +1476,36 @@ export const joinInboxCopy = {
   acceptBody:
     '부원으로 받을지 운영진으로 받을지 아래에서 고릅니다. 부원은 우리 공연과 자기 순서를 보고, 운영진은 공연을 올리고 정산까지 합니다.',
   rejectAsk: (name: string) => `${name} 님의 신청을 거절할까요?`,
-  rejectBody: '까닭을 골라 주세요. 신청자에게 그대로 보여요.',
+  rejectBody: '까닭을 골라 주세요. 신청자에게 그대로 보입니다.',
   /** 고르는 까닭. 마지막은 직접 씁니다 */
   reasons: [
-    '우리 동아리 부원이 아닌 것 같아요',
+    '우리 동아리 부원이 아닌 것 같습니다',
     '올해는 더 받지 않습니다',
-    '오디션을 먼저 봐야 해요',
+    '오디션을 먼저 봐야 합니다',
   ],
   reasonOwn: '직접 쓰기',
   reasonPlaceholder: '한 줄이면 됩니다',
   told: '결과를 알렸습니다',
   doneTitle: '처리함',
-  note: '받을 때 부원인지 운영진인지 골라요. 받은 뒤에도 「부원」 화면에서 바꿀 수 있어요.',
+  note: '받을 때 부원인지 운영진인지 고릅니다. 받은 뒤에도 「부원」 화면에서 바꿀 수 있습니다.',
 }
 
 export const membersCopy = {
   title: '부원',
   /** 운영진이 하나뿐일 때 — 그 사람이 졸업하면 동아리가 잠깁니다 */
-  aloneTitle: '운영진이 한 명이에요',
+  aloneTitle: '운영진이 한 명입니다',
   /** 이름을 적어 두면 진짜 계정으로 들어온 사람이 남의 이름을 봅니다 */
   aloneBody: (name: string) =>
-    `지금은 ${name} 님만 공연을 올리고 정산을 받을 수 있어요. 졸업하거나 계정을 잃으면 동아리가 잠겨요. 한 명 더 올려 두세요.`,
+    `지금은 ${name} 님만 공연을 올리고 정산을 받을 수 있습니다. 졸업하거나 계정을 잃으면 동아리를 관리할 수 없습니다. 한 명 더 올려 두세요.`,
   promote: '운영진으로 올리기',
   demote: '운영진에서 빼기',
   promoteAsk: (name: string) => `${name} 님을 운영진으로 올릴까요?`,
   promoteBody:
-    '공연 올리기, 입금 확인, 입장, 정산을 할 수 있게 돼요. 돈이 오가니 아는 사람에게만 주세요.',
+    '공연 올리기, 입금 확인, 입장, 정산을 할 수 있게 됩니다. 돈이 오가니 아는 사람에게만 주세요.',
   demoteAsk: (name: string) => `${name} 님을 운영진에서 뺄까요?`,
   demoteBody:
     '부원으로 남고, 운영 화면은 닫힙니다. 운영진은 모두 같은 권한이라 누구나 서로 넣고 뺄 수 있으며, 마지막 한 명은 뺄 수 없습니다.',
-  lastManager: '마지막 운영진이라 내릴 수 없어요. 다른 사람을 먼저 올려 주세요.',
+  lastManager: '마지막 운영진이라 내릴 수 없습니다. 다른 사람을 먼저 올려 주세요.',
   note: '권한은 동아리마다 따로입니다. 다른 동아리에서의 자격과 섞이지 않습니다.',
   /**
    * 마지막 운영진이 나가려 할 때.
@@ -1519,7 +1519,7 @@ export const membersCopy = {
    */
   handover: {
     title: '나가기 전에 넘겨 주세요',
-    body: '마지막 운영진이에요. 그냥 나가면 이 동아리를 아무도 못 다뤄요. 넘길 사람을 고르세요.',
+    body: '마지막 운영진입니다. 그냥 나가면 이 동아리를 아무도 관리할 수 없습니다. 넘길 사람을 고르세요.',
     cta: '넘기고 나가기',
   },
   /** 부원이 나 하나일 때 — 나가면 동아리도 닫힙니다 */
@@ -1546,27 +1546,27 @@ export const notifications = {
    * 기본값에서 겪은 것과 같은 문제입니다.
    */
   today: [
-    { initial: '윤', title: '윤도현 님이 참여를 신청했어요', sub: '멜로딕 · 2시간 전', unread: true, to: 'joins', who: 'manager' as const },
-    { initial: '렉', title: '렉사가 교류를 신청했어요', sub: '연합 공연 · 2시간 전', unread: true, to: 'proposal', who: 'manager' as const },
-    { initial: '멜', title: '입금이 확인됐어요', sub: '멜로딕 단독 공연 · 4시간 전', unread: true, to: 'ticket', who: 'ticket' as const },
+    { initial: '윤', title: '윤도현 님이 참여를 신청했습니다', sub: '멜로딕 · 2시간 전', unread: true, to: 'joins', who: 'manager' as const },
+    { initial: '렉', title: '렉사가 교류를 신청했습니다', sub: '연합 공연 · 2시간 전', unread: true, to: 'proposal', who: 'manager' as const },
+    { initial: '멜', title: '입금이 확인됐습니다', sub: '멜로딕 단독 공연 · 4시간 전', unread: true, to: 'ticket', who: 'ticket' as const },
     // 공연장이 빈 날을 열었다는 소식입니다. 관객이 할 일은 없고 — 자리를
     // 잡아야 하는 쪽은 공연을 올리는 운영진입니다. 전에는 who: 'all' 에
     // to: 'venue' 라서, 관객이 이 한 줄로 남의 공연장 운영 화면을 열었습니다.
     //
     // 갈 곳은 아직 비워 둡니다. 운영진이 봐야 하는 건 그 공연장의 **빈 날
     // 목록**인데 그 화면이 아직 없습니다. 없는 곳으로 보내느니 안 보냅니다.
-    { initial: '라', title: '라디오가가가 3월 14일을 공개했어요', sub: '공연장 · 7시간 전', who: 'manager' as const },
+    { initial: '라', title: '라디오가가가 3월 14일을 공개했습니다', sub: '공연장 · 7시간 전', who: 'manager' as const },
   ],
   thisWeek: [
-    { initial: '손', title: '손아름이 새 공연을 열었어요', sub: '12.06 홍대 · 2일 전', to: 'show', who: 'all' as const },
-    { initial: '아', title: '아카펠라 겨울 정기가 매진됐어요', sub: '12.06 · 3일 전', to: 'show', who: 'all' as const },
-    { initial: '하', title: '하모닉이 제안을 수락했어요', sub: '연합 공연 · 4일 전', to: 'proposal', who: 'manager' as const },
+    { initial: '손', title: '손아름이 새 공연을 열었습니다', sub: '12.06 홍대 · 2일 전', to: 'show', who: 'all' as const },
+    { initial: '아', title: '아카펠라 겨울 정기가 매진됐습니다', sub: '12.06 · 3일 전', to: 'show', who: 'all' as const },
+    { initial: '하', title: '하모닉이 제안을 수락했습니다', sub: '연합 공연 · 4일 전', to: 'proposal', who: 'manager' as const },
   ],
   /** 받을 게 없을 때 — 제목만 덩그러니 남지 않게 */
   empty: {
-    today: '오늘 온 알림이 없어요.',
-    week: '이번 주에 온 알림이 없어요.',
-    all: '아직 받은 알림이 없어요.',
+    today: '오늘 온 알림이 없습니다.',
+    week: '이번 주에 온 알림이 없습니다.',
+    all: '아직 받은 알림이 없습니다.',
     allBody: '공연을 예매하거나 동아리를 팔로우하시면 소식이 전달됩니다.',
   },
   settings: [
@@ -1585,7 +1585,7 @@ export const me = {
   clubs: [
     { initial: '멜', name: '멜로딕', sub: '운영진 · 부원 18명', badge: '운영진' },
   ],
-  joinClub: { initial: '+', title: '동아리 만들기 · 참여하기', sub: '코드로 참여할 수 있어요' },
+  joinClub: { initial: '+', title: '동아리 만들기 · 참여하기', sub: '코드로 참여할 수 있습니다' },
   /*
     「예매 내역 12건 · 찜한 공연 5 · 팔로우한 동아리 8」 이 여기 있었습니다.
     마이 화면이 그 셋을 그대로 보여 줘서, 팔로우한 동아리가 둘인 사람에게도
@@ -1628,7 +1628,7 @@ export const invite = {
     { k: '링크를 연 사람', v: '8명' },
     { k: '예매까지 간 사람', v: '3명', accent: true },
   ],
-  notice: '초대 링크로 들어온 사람은 로그인 없이 티켓부터 볼 수 있어요.',
+  notice: '초대 링크로 들어온 사람은 로그인 없이 티켓부터 볼 수 있습니다.',
 }
 
 /* ── S16 문자로 받은 모습 ───────────────────────────── */
@@ -1648,7 +1648,7 @@ export const inviteSms = {
 
 /* ── S17 초대장 (링크 열면) ─────────────────────────── */
 export const inviteCard = {
-  headline: ['이지우님이', '공연에 초대했어요'],
+  headline: ['이지우님이', '공연에 초대했습니다'],
   host: '멜로딕 · 광운대학교 밴드 동아리',
   facts: [
     { k: '공연', v: '멜로딕 단독 공연 〈겨울의 소리〉' },
@@ -1659,8 +1659,8 @@ export const inviteCard = {
   ],
   sender: { initial: '이', name: '이지우', role: '멜로딕 · 보컬' },
   message: '“이번 주 토요일에 우리 공연해. 자리 하나 맡아 뒀으니까 와 줘!”',
-  social: '이 초대로 벌써 8명이 왔어요',
-  notice: '로그인 없이 먼저 둘러볼 수 있어요.',
+  social: '이 초대로 벌써 8명이 왔습니다',
+  notice: '로그인 없이 먼저 둘러볼 수 있습니다.',
 }
 
 /* ── C1 우리가 만난 밴드 (연결 지도) ────────────────
@@ -1700,8 +1700,8 @@ export const connections = {
     { id: 'bluenote', initial: '블', name: '블루노트', sub: '응원 1회', ratio: 49.984 / 277.766, warm: false },
     { id: 'soriul', initial: '소', name: '소리울', sub: '교류 수락만', ratio: 22.219 / 277.766, warm: false },
   ],
-  archive: { initial: '年', title: '올해 만난 밴드 모아보기', sub: '이미지로 저장해 공유할 수 있어요' },
-  notice: '연결선의 굵기는 함께한 횟수입니다. 활동이 없다고 가늘어지지는 않아요.',
+  archive: { initial: '年', title: '올해 만난 밴드 모아보기', sub: '이미지로 저장해 공유할 수 있습니다' },
+  notice: '연결선의 굵기는 함께한 횟수입니다. 활동이 없다고 가늘어지지는 않습니다.',
 }
 
 /* ── C2 우리 사이 (관계 상세) ───────────────────────
@@ -1713,7 +1713,7 @@ export const relation = {
     left: { initial: '멜', name: '멜로딕', school: '광운대' },
     right: { initial: '렉', name: '렉사', school: '한양대' },
   },
-  caption: '함께한 순간이 쌓이고 있어요',
+  caption: '함께한 순간이 쌓이고 있습니다',
   stats: [
     { v: '2회', k: '합동 공연', accent: true },
     { v: '3회', k: '공연 응원' },
@@ -1730,7 +1730,7 @@ export const relation = {
     title: '3월 연합 공연 함께 하기',
     sub: '렉사가 올린 모집 글 · 4팀 중 3팀',
   },
-  notice: '응원 방문은 같은 공연이면 밴드 간 1회로 셉니다. 방문 인원은 따로 표시해요.',
+  notice: '응원 방문은 같은 공연이면 밴드 간 1회로 셉니다. 방문 인원은 따로 표시합니다.',
 }
 
 export type Relation = typeof relation
@@ -1751,7 +1751,7 @@ export const relationsByClub: Record<string, Relation> = {
       left: { initial: '멜', name: '멜로딕', school: '광운대' },
       right: { initial: '하', name: '하모닉', school: '삼육대' },
     },
-    caption: '함께한 순간이 쌓이고 있어요',
+    caption: '함께한 순간이 쌓이고 있습니다',
     stats: [
       { v: '1회', k: '합동 공연', accent: true },
       { v: '2회', k: '공연 응원' },
@@ -1772,7 +1772,7 @@ export const relationsByClub: Record<string, Relation> = {
       left: { initial: '멜', name: '멜로딕', school: '광운대' },
       right: { initial: '아', name: '아카펠라', school: '서울여대' },
     },
-    caption: '한 번 같이 공연했어요',
+    caption: '한 번 같이 공연했습니다',
     stats: [
       { v: '1회', k: '합동 공연', accent: true },
       { v: '0회', k: '공연 응원' },
@@ -1790,7 +1790,7 @@ export const relationsByClub: Record<string, Relation> = {
       left: { initial: '멜', name: '멜로딕', school: '광운대' },
       right: { initial: '손', name: '손아름', school: '서울과기대' },
     },
-    caption: '아직 같이 공연한 적은 없어요',
+    caption: '아직 같이 공연한 적은 없습니다',
     stats: [
       { v: '0회', k: '합동 공연' },
       { v: '2회', k: '공연 응원', accent: true },
@@ -1809,7 +1809,7 @@ export const relationsByClub: Record<string, Relation> = {
       left: { initial: '멜', name: '멜로딕', school: '광운대' },
       right: { initial: '블', name: '블루노트', school: '서울여대' },
     },
-    caption: '한 번 보러 와 줬어요',
+    caption: '한 번 보러 와 줬습니다',
     stats: [
       { v: '0회', k: '합동 공연' },
       { v: '1회', k: '공연 응원', accent: true },
@@ -1827,7 +1827,7 @@ export const relationsByClub: Record<string, Relation> = {
       left: { initial: '멜', name: '멜로딕', school: '광운대' },
       right: { initial: '소', name: '소리울', school: '인덕대' },
     },
-    caption: '이제 막 연결되었어요',
+    caption: '이제 막 연결되었습니다',
     stats: [
       { v: '0회', k: '합동 공연' },
       { v: '0회', k: '공연 응원' },
@@ -1848,8 +1848,8 @@ export const relationFor = (id: string): Relation => relationsByClub[id] ?? rela
 /* ── C4 연결되었어요 (성사 순간) ────────────────────── */
 export const connected = {
   badge: '새로운 연결',
-  headline: ['멜로딕과 렉사가', '연결되었어요'],
-  lines: ['이제 두 밴드의 공연이 서로에게 먼저 보입니다.', '함께 공연한 횟수가 쌓일수록 선이 굵어져요.'],
+  headline: ['멜로딕과 렉사가', '연결되었습니다'],
+  lines: ['이제 두 밴드의 공연이 서로에게 먼저 보입니다.', '함께 공연한 횟수가 쌓일수록 선이 굵어집니다.'],
   pair: ['멜', '렉'],
 }
 
@@ -1893,12 +1893,12 @@ export const showLive: ShowLive = {
     { no: '03', title: '다시 만나자', who: '전원' },
   ],
   canDo: [
-    { initial: '현', title: '현장에서 사람 만나기', sub: '취향이 겹치는 관객을 알려드려요', to: 'people' },
+    { initial: '현', title: '현장에서 사람 만나기', sub: '취향이 겹치는 관객을 알려드립니다', to: 'people' },
     { initial: '굿', title: '사전 구매한 것 받기', sub: '음료 1잔 · 바에서 교환', to: 'store' },
     /** 공연이 끝나기 전에는 눌리지 않습니다 */
-    { initial: '방', title: '방명록 남기기', sub: '공연이 끝나면 열려요', to: 'guestbook', lock: '끝나고' },
+    { initial: '방', title: '방명록 남기기', sub: '공연이 끝나면 열립니다', to: 'guestbook', lock: '끝나고' },
   ],
-  notice: '공연 30분 전부터 입장할 수 있어요. 늦으면 곡과 곡 사이에 들어갑니다.',
+  notice: '공연 30분 전부터 입장할 수 있습니다. 늦으면 곡과 곡 사이에 들어갑니다.',
 }
 
 /**
@@ -1980,12 +1980,12 @@ export const showRun = {
       body: '조명·음향에 넘겨야 해서 금요일 자정까지 곡 순서와 편성 보내 주세요.',
     },
   ],
-  empty: '아직 올라온 공지가 없어요.',
+  empty: '아직 올라온 공지가 없습니다.',
 }
 
 /* ── P2 사전 구매 (굿즈·음료) ───────────────────────── */
 export const preorder = {
-  lead: '공연 당일 현장에서 받습니다. 줄 안 서도 돼요.',
+  lead: '공연 당일 현장에서 받습니다. 줄 안 서도 됩니다.',
   filters: ['전체', '음료', '굿즈', '한정'],
   drinksNote: '현장 바에서 교환',
   drinks: [
@@ -2000,7 +2000,7 @@ export const preorder = {
     { id: 'keyring', name: '헤드셋 키링', sub: '한정 50개', price: 7000, priceLabel: '7,000원', photo: goodsKeyring, limited: true },
     { id: 'magnet', name: '기타 자석 4종', sub: '세트', price: 9000, priceLabel: '9,000원', photo: goodsMagnet },
   ],
-  notice: '공연 2일 전까지 바꿀 수 있어요. 당일 취소는 어렵습니다.',
+  notice: '공연 2일 전까지 바꿀 수 있습니다. 당일 취소는 어렵습니다.',
 }
 
 /* ── P3 입장 완료 ───────────────────────────────────── */
@@ -2032,7 +2032,7 @@ export const entered = {
     {
       id: 'guestbook',
       title: '방명록 남기기',
-      sub: '공연이 끝나면 열려요',
+      sub: '공연이 끝나면 열립니다',
       lock: '끝나고',
     },
   ],
@@ -2044,8 +2044,8 @@ export const entered = {
 
 /* ── P4 현장 네트워킹 ───────────────────────────────── */
 export const nearbyPeople = {
-  headline: ['취향이 겹치는', '세 명이 와 있어요'],
-  lead: '관심사와 좋아하는 밴드를 비교해 골랐어요.',
+  headline: ['취향이 겹치는', '세 명이 와 있습니다'],
+  lead: '관심사와 좋아하는 밴드를 비교해 골랐습니다.',
   people: [
     {
       id: 'yujin',
@@ -2101,7 +2101,7 @@ export const guestbook = {
   title: '오늘 어땠어요?',
   lead: '남긴 말은 공연 페이지에 그대로 남습니다.',
   placeholder: '기억에 남는 순간을 적어 주세요',
-  notice: '적은 말은 이 공연을 보는 사람 모두에게 보여요. 이름을 숨기려면 「익명」 을 골라 주세요.',
+  notice: '적은 말은 이 공연을 보는 사람 모두에게 보입니다. 이름을 숨기려면 「익명」 을 골라 주세요.',
 }
 
 /* ── L2 동아리 탭 — 관객이 보는 것 ─────────────────── */
@@ -2151,7 +2151,7 @@ export const clubFeed = {
       id: 'n1',
       initial: '멜',
       club: '멜로딕',
-      text: '겨울의 소리 셋리스트를 올렸어요',
+      text: '겨울의 소리 셋리스트를 올렸습니다',
       at: '2시간 전',
       to: 'show' as const,
       source: 'mine' as const,
@@ -2160,7 +2160,7 @@ export const clubFeed = {
       id: 'n2',
       initial: '렉',
       club: '렉사',
-      text: '하모닉과 합동 공연이 잡혔어요',
+      text: '하모닉과 합동 공연이 잡혔습니다',
       at: '어제',
       to: 'club' as const,
       source: 'following' as const,
@@ -2169,7 +2169,7 @@ export const clubFeed = {
       id: 'n3',
       initial: '하',
       club: '하모닉',
-      text: '신입 부원을 모집하고 있어요',
+      text: '신입 부원을 모집하고 있습니다',
       at: '3일 전',
       to: 'club' as const,
       source: 'following' as const,
@@ -2180,6 +2180,6 @@ export const clubFeed = {
   noNext: '다음 공연 준비 중',
 
   /** 추천 — 팔로우한 동아리와 함께 공연한 적 있는 곳부터 */
-  suggestTitle: '이런 동아리는 어때요',
+  suggestTitle: '이런 동아리도 있습니다',
   suggestNote: '팔로우한 동아리와 함께 공연한 곳입니다',
 }

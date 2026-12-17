@@ -114,7 +114,7 @@ const DirectionsSheet = ({
             <span className="lui-dirs__main">
               <span className="lui-dirs__label">주소 복사</span>
               <span className="lui-dirs__sub">
-                {copied ? '복사했어요' : copyFailed ? '복사가 막혀 있어요' : venue.address}
+                {copied ? '복사했습니다' : copyFailed ? '복사가 막혀 있습니다' : venue.address}
               </span>
             </span>
             {copied && <Icon name="check" size={16} className="lui-dirs__done" />}

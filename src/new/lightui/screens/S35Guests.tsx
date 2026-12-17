@@ -78,7 +78,7 @@ const S35Guests = () => {
           {load.state === 'loading' && (
             <>
               <div className="s35__gap-26" />
-              <p className="s35__empty">예매자를 불러오고 있어요.</p>
+              <p className="s35__empty">예매자를 불러오고 있습니다.</p>
             </>
           )}
 

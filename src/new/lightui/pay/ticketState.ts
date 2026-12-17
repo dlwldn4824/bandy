@@ -107,7 +107,7 @@ export const COPY: Record<PayState, { pill: string; short: string; guide: string
   waiting: {
     pill: '입금 전',
     short: '입금 확인 후 열립니다',
-    guide: '입금한 뒤 「입금했어요」를 눌러 주세요.',
+    guide: '입금한 뒤 「입금했습니다」를 눌러 주세요.',
   },
   reported: {
     pill: '입금 확인 중',
@@ -135,7 +135,7 @@ export const COPY: Record<PayState, { pill: string; short: string; guide: string
     pill: '환불 완료',
     short: '돌려준 돈이 통장에 들어왔는지 확인해 주세요',
     guide:
-      '운영진이 돈을 돌려줬다고 표시했어요. 보낸 계좌로 들어왔는지 확인해 주세요.',
+      '운영진이 돈을 돌려줬다고 표시했습니다. 보낸 계좌로 들어왔는지 확인해 주세요.',
   },
 }
 

@@ -51,13 +51,13 @@ const EMPTY_SUMMARY: ClubSummary = {
 
 function failMessage(error: unknown): string {
   if (error instanceof NoServerError) {
-    return '서버에 연결하지 못했어요. 인터넷을 확인하고 다시 불러오세요.'
+    return '서버에 연결하지 못했습니다. 인터넷을 확인하고 다시 불러오세요.'
   }
   const code = error instanceof JoinApiError ? error.code : ''
-  if (code === 'not_a_manager') return '이 동아리 운영진만 예매자를 볼 수 있어요.'
-  if (code === 'club_not_found') return '그 동아리를 찾지 못했어요.'
-  if (code === 'invalid_club_id') return '어느 동아리의 공연인지 알 수 없어요.'
-  return '예매자를 불러오지 못했어요. 잠시 뒤 다시 불러오세요.'
+  if (code === 'not_a_manager') return '이 동아리 운영진만 예매자를 볼 수 있습니다.'
+  if (code === 'club_not_found') return '그 동아리를 찾지 못했습니다.'
+  if (code === 'invalid_club_id') return '어느 동아리의 공연인지 알 수 없습니다.'
+  return '예매자를 불러오지 못했습니다. 잠시 뒤 다시 불러오세요.'
 }
 
 /*
@@ -88,7 +88,7 @@ export function useClubReservations(clubId: string, eventId = '') {
 
   useEffect(() => {
     if (!clubId) {
-      setLoad({ state: 'error', message: '어느 동아리의 공연인지 알 수 없어요.' })
+      setLoad({ state: 'error', message: '어느 동아리의 공연인지 알 수 없습니다.' })
       return
     }
     let alive = true

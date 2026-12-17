@@ -435,18 +435,18 @@ export function useVenueDays() {
 
 /** 왜 안 됐는지 — 화면이 그대로 보여 줄 수 있는 말로 */
 export const DAY_ERRORS: Record<string, string> = {
-  offline: '지금은 서버에 연결이 안 돼요. 잠시 뒤에 다시 눌러 주세요.',
-  not_manager: '운영진만 할 수 있어요.',
-  not_a_venue: '공연장으로 등록한 계정만 날을 올릴 수 있어요.',
-  day_not_found: '그 날이 사라졌어요. 목록을 다시 받아 주세요.',
-  day_closed: '공연장이 이 날의 공개를 내렸어요.',
-  day_passed: '이미 지난 날이에요.',
-  already_accepted: '이미 수락된 지원이라 거둘 수 없어요.',
-  already_withdrawn: '상대가 지원을 거뒀어요.',
-  not_our_show: '우리 동아리 공연만 적을 수 있어요.',
+  offline: '지금은 서버에 연결이 안 됩니다. 잠시 뒤에 다시 눌러 주세요.',
+  not_manager: '운영진만 할 수 있습니다.',
+  not_a_venue: '공연장으로 등록한 계정만 날을 올릴 수 있습니다.',
+  day_not_found: '그 날이 사라졌습니다. 목록을 다시 받아 주세요.',
+  day_closed: '공연장이 이 날의 공개를 내렸습니다.',
+  day_passed: '이미 지난 날입니다.',
+  already_accepted: '이미 수락된 지원이라 거둘 수 없습니다.',
+  already_withdrawn: '상대가 지원을 거뒀습니다.',
+  not_our_show: '우리 동아리 공연만 적을 수 있습니다.',
   invalid_show: '어느 공연으로 설지 골라 주세요.',
   invalid_at: '날짜와 시각을 적어 주세요.',
-  failed: '보내지 못했어요. 다시 눌러 주세요.',
+  failed: '보내지 못했습니다. 다시 눌러 주세요.',
 }
 
 export function dayErrorText(reason: string | undefined): string {

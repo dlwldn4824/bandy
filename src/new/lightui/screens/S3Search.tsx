@@ -162,8 +162,8 @@ const S3Search = () => {
             {clubs.length === 0 && (
               <p className="s3__none">
                 {query.trim()
-                  ? `‘${query.trim()}’ 으로 찾은 동아리가 없어요.`
-                  : '아직 등록된 동아리가 없어요.'}
+                  ? `‘${query.trim()}’ 으로 찾은 동아리가 없습니다.`
+                  : '아직 등록된 동아리가 없습니다.'}
               </p>
             )}
             {clubs.map((club) => (

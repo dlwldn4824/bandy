@@ -39,7 +39,7 @@ const S21Email = () => {
       // 메일이 실제로 갔으면 코드를 화면에 띄우지 않습니다 — 받은 사람만 알아야 합니다
       setMockCode(res.delivered ? null : (res.code ?? null))
     } catch (e) {
-      setError(e instanceof EmailSignInError ? e.message : '코드를 보내지 못했어요.')
+      setError(e instanceof EmailSignInError ? e.message : '코드를 보내지 못했습니다.')
     } finally {
       setBusy(false)
     }
@@ -56,7 +56,7 @@ const S21Email = () => {
       navigate(afterSignIn(user))
     } catch (e) {
       track('login_failed', { provider: 'email', reason: String((e as Error)?.message || 'error').slice(0, 80) })
-      setError(e instanceof EmailSignInError ? e.message : '확인하지 못했어요.')
+      setError(e instanceof EmailSignInError ? e.message : '확인하지 못했습니다.')
     } finally {
       setBusy(false)
     }
@@ -70,10 +70,10 @@ const S21Email = () => {
           <p className="s21__lead">
             {sentTo ? (
               <>
-                <b>{sentTo}</b> 로 6자리 코드를 보냈어요. 메일함을 확인해 주세요.
+                <b>{sentTo}</b> 로 6자리 코드를 보냈습니다. 메일함을 확인해 주세요.
               </>
             ) : (
-              '쓰시는 이메일 주소를 넣어 주세요. 6자리 코드를 보내 드려요.'
+              '쓰시는 이메일 주소를 넣어 주세요. 6자리 코드를 보내 드립니다.'
             )}
           </p>
 

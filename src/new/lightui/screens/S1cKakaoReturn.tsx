@@ -33,13 +33,13 @@ const S1cKakaoReturn = () => {
     if (kakaoError) {
       setError(
         kakaoError === 'access_denied'
-          ? '카카오 로그인을 취소했어요.'
-          : (params.get('error_description') ?? '카카오 로그인에 실패했어요.'),
+          ? '카카오 로그인을 취소했습니다.'
+          : (params.get('error_description') ?? '카카오 로그인에 실패했습니다.'),
       )
       return
     }
     if (!code) {
-      setError('카카오에서 받은 정보가 없어요.')
+      setError('카카오에서 받은 정보가 없습니다.')
       return
     }
 
@@ -51,7 +51,7 @@ const S1cKakaoReturn = () => {
       })
       .catch((e) => {
         track('login_failed', { provider: 'kakao', reason: String(e?.message || 'error').slice(0, 80) })
-        setError(e instanceof KakaoSignInError ? e.message : '카카오 로그인에 실패했어요.')
+        setError(e instanceof KakaoSignInError ? e.message : '카카오 로그인에 실패했습니다.')
       })
   }, [navigate, params])
 
@@ -62,7 +62,7 @@ const S1cKakaoReturn = () => {
         <div className="kret">
           {error ? (
             <>
-              <p className="kret__title">로그인하지 못했어요</p>
+              <p className="kret__title">로그인하지 못했습니다</p>
               <p className="kret__sub">{error}</p>
             </>
           ) : (

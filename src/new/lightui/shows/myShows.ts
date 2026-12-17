@@ -162,12 +162,12 @@ export async function uploadPoster(file: File): Promise<string> {
 export function posterFailMessage(error: unknown): string {
   const code = error instanceof JoinApiError ? error.code : ''
   if (code === 'storage_not_configured') {
-    return '포스터 보관함이 아직 준비되지 않았어요. 포스터 없이 먼저 만들 수 있어요.'
+    return '포스터 보관함이 아직 준비되지 않았습니다. 포스터 없이 먼저 만들 수 있습니다.'
   }
-  if (code === 'image_too_large') return '사진이 너무 커요. 다른 사진으로 골라 주세요.'
-  if (code === 'not_an_image') return '사진 파일이 아니에요. 사진으로 골라 주세요.'
-  if (code === 'not_a_manager') return '운영진만 포스터를 올릴 수 있어요.'
-  return '포스터를 올리지 못했어요. 잠시 뒤 다시 골라 주세요.'
+  if (code === 'image_too_large') return '사진이 너무 큽니다. 다른 사진으로 골라 주세요.'
+  if (code === 'not_an_image') return '사진 파일이 아닙니다. 사진으로 골라 주세요.'
+  if (code === 'not_a_manager') return '운영진만 포스터를 올릴 수 있습니다.'
+  return '포스터를 올리지 못했습니다. 잠시 뒤 다시 골라 주세요.'
 }
 
 

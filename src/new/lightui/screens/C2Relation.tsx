@@ -156,13 +156,13 @@ const RealRelation = () => {
     const steps = [
       {
         strong: false,
-        title: `${asker}${subjectParticle(asker)} 교류를 신청했어요`,
+        title: `${asker}${subjectParticle(asker)} 교류를 신청했습니다`,
         sub: doc.message,
         at: exchangeDate(doc.createdAt),
       },
       {
         strong: true,
-        title: `${answerer}${subjectParticle(answerer)} 수락했어요`,
+        title: `${answerer}${subjectParticle(answerer)} 수락했습니다`,
         sub: '두 동아리 페이지의 교류 동아리에 서로 표시됩니다',
         at: exchangeDate(doc.respondedAt),
       },
@@ -192,7 +192,7 @@ const RealRelation = () => {
                 </span>
               </div>
               <p className="c2__caption">
-                {partner.since ? `${exchangeDate(partner.since)}부터 교류하고 있어요` : '교류하고 있어요'}
+                {partner.since ? `${exchangeDate(partner.since)}부터 교류하고 있습니다` : '교류하고 있습니다'}
               </p>
             </div>
 
@@ -242,10 +242,10 @@ const RealRelation = () => {
             <p className="c2__empty">교류 동아리를 받아오는 중…</p>
           ) : unread && myClub ? (
             <div className="lui-card c2__none">
-              <p className="c2__none-title">교류 기록을 불러오지 못했어요</p>
+              <p className="c2__none-title">교류 기록을 불러오지 못했습니다</p>
               <p className="c2__none-body">
                 맺어 둔 교류는 그대로 있습니다. 수락된 교류는 {myClub.name} 동아리 페이지에서도 볼
-                수 있어요.
+                수 있습니다.
               </p>
               <Button block variant="ghost" onClick={() => void exchange.reload()}>
                 다시 불러오기
@@ -256,9 +256,9 @@ const RealRelation = () => {
             </div>
           ) : seat ? (
             <div className="lui-card c2__none">
-              <p className="c2__none-title">교류 중인 동아리가 아니에요</p>
+              <p className="c2__none-title">교류 중인 동아리가 아닙니다</p>
               <p className="c2__none-body">
-                이 주소의 동아리와는 맺은 교류가 없어요. 교류 중인 동아리와 주고받은 신청은
+                이 주소의 동아리와는 맺은 교류가 없습니다. 교류 중인 동아리와 주고받은 신청은
                 「우리의 연결」 에 모여 있습니다.
               </p>
               <Button block variant="ghost" onClick={() => navigate(P.connections)}>
@@ -267,10 +267,10 @@ const RealRelation = () => {
             </div>
           ) : myClub ? (
             <div className="lui-card c2__none">
-              <p className="c2__none-title">운영진에게 열리는 화면이에요</p>
+              <p className="c2__none-title">운영진에게 열리는 화면입니다</p>
               <p className="c2__none-body">
                 교류는 동아리 운영진이 맺습니다. {myClub.name}의 교류 동아리는 동아리 페이지에서 볼
-                수 있어요.
+                수 있습니다.
               </p>
               <Button block variant="ghost" onClick={() => navigate(P.club(myClub.id))}>
                 {myClub.name} 페이지 보기
@@ -278,9 +278,9 @@ const RealRelation = () => {
             </div>
           ) : (
             <div className="lui-card c2__none">
-              <p className="c2__none-title">교류 기록이 없어요</p>
+              <p className="c2__none-title">교류 기록이 없습니다</p>
               <p className="c2__none-body">
-                교류는 동아리끼리 맺습니다. 지금은 들어가 있는 동아리가 없어요.
+                교류는 동아리끼리 맺습니다. 지금은 들어가 있는 동아리가 없습니다.
               </p>
               <Button block variant="ghost" onClick={() => navigate(P.clubs)}>
                 동아리 둘러보기

@@ -62,7 +62,7 @@ const ShareShowSheet = ({
       {notOpen ? (
         <>
           <p className="lui-menu__note">
-            예매를 열기 전이라 받은 사람에게는 안 보여요. 먼저 예매를 열어 주세요.
+            예매를 열기 전이라 받은 사람에게는 보이지 않습니다. 먼저 예매를 열어 주세요.
           </p>
           <div className="shr__pair">
             <Button variant="ghost" onClick={onClose}>
@@ -90,7 +90,7 @@ const ShareShowSheet = ({
             className="shr__link"
             onClick={async () => {
               const r = await copyLink(s.fullLink)
-              say(r === 'copied' ? '링크를 복사했어요' : '복사가 막혀 있어요. 주소를 길게 눌러 복사해 주세요')
+              say(r === 'copied' ? '링크를 복사했습니다' : '복사가 막혀 있습니다. 주소를 길게 눌러 복사해 주세요')
             }}
           >
             <span className="shr__link-url">{s.link}</span>
@@ -108,7 +108,7 @@ const ShareShowSheet = ({
                 className="lui-share__item"
                 onClick={async () => {
                   const r = await shareHere(s.title, s.text, s.fullLink)
-                  if (r === 'failed') say('공유를 열지 못했어요')
+                  if (r === 'failed') say('공유를 열지 못했습니다')
                 }}
               >
                 <span className="lui-share__circle">
@@ -131,7 +131,7 @@ const ShareShowSheet = ({
               type="button"
               className="lui-share__item"
               onClick={async () => {
-                say('이미지를 만들고 있어요…')
+                say('이미지를 만들고 있습니다…')
                 const r = await downloadStoryImage({
                   title: s.title,
                   when: s.when,
@@ -144,8 +144,8 @@ const ShareShowSheet = ({
                   r === 'done'
                     ? '인스타 스토리에 올리고 링크 스티커를 붙여 주세요'
                     : r === 'downloaded'
-                      ? '이미지를 저장했어요. 인스타 스토리에 올리고 링크 스티커를 붙여 주세요'
-                      : '이미지를 만들지 못했어요',
+                      ? '이미지를 저장했습니다. 인스타 스토리에 올리고 링크 스티커를 붙여 주세요'
+                      : '이미지를 만들지 못했습니다',
                 )
               }}
             >
@@ -159,7 +159,7 @@ const ShareShowSheet = ({
           {!canShareHere() && (
             <p className="shr__note">
               카카오톡으로 보내려면 링크를 복사해 붙여 넣어 주세요. 휴대폰에서는 「공유」 가
-              떠서 카카오톡을 바로 고를 수 있어요.
+              떠서 카카오톡을 바로 고를 수 있습니다.
             </p>
           )}
         </>

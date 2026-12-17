@@ -119,7 +119,7 @@ const S29BankAccount = () => {
             <>
               <div className="s29__gap-26" />
               <div className="lui-card s29__none">
-                <p className="s29__none-title">계좌를 적을 동아리가 없어요</p>
+                <p className="s29__none-title">계좌를 적을 동아리가 없습니다</p>
                 <p className="s29__none-body">
                   계좌는 동아리마다 둡니다. 동아리를 등록하거나 운영진이 되시면 이 화면에서
                   등록하실 수 있습니다.
@@ -230,9 +230,8 @@ const S29BankAccount = () => {
 
               <div className="s29__gap-26" />
               <p className="s29__notice">
-                계좌가 없으면 예매를 열 수 없습니다. 돈을 받을 곳이 없는 공연을 팔 수는
-                없으니까요. 적은 계좌는 서버에 남아, 다른 기기에서도 예매자에게 그대로
-                보입니다.
+                계좌가 없으면 예매를 열 수 없습니다. 저장한 계좌는
+                다른 기기에서도 예매자에게 그대로 표시됩니다.
               </p>
 
               {ready && (
@@ -281,14 +280,14 @@ const ClubBankTag = ({ clubId }: { clubId: string }) => {
 /** 서버가 거절한 까닭을 사람 말로 */
 function messageFor(e: unknown): string {
   if (e instanceof NoServerError) {
-    return '서버에 연결하지 못했어요. 잠시 뒤 다시 저장해 주세요.'
+    return '서버에 연결하지 못했습니다. 잠시 뒤 다시 저장해 주세요.'
   }
   if (e instanceof JoinApiError) {
-    if (e.code === 'not_manager') return '이 동아리 운영진만 계좌를 바꿀 수 있어요.'
-    if (e.code === 'invalid_bank') return '적은 값으로는 돈을 보낼 수 없어요. 다시 봐 주세요.'
-    if (e.code === 'too_many_requests') return '너무 자주 바꿨어요. 잠시 뒤 다시 해 주세요.'
+    if (e.code === 'not_manager') return '이 동아리 운영진만 계좌를 바꿀 수 있습니다.'
+    if (e.code === 'invalid_bank') return '적은 값으로는 돈을 보낼 수 없습니다. 다시 봐 주세요.'
+    if (e.code === 'too_many_requests') return '너무 자주 바꿨습니다. 잠시 뒤 다시 해 주세요.'
   }
-  return '저장하지 못했어요. 잠시 뒤 다시 해 주세요.'
+  return '저장하지 못했습니다. 잠시 뒤 다시 해 주세요.'
 }
 
 export default S29BankAccount

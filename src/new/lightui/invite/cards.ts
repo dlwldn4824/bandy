@@ -27,10 +27,10 @@ export interface InviteCard {
 }
 
 const CARDS: Record<string, InviteCard> = {
-  glow: { ...inviteCard, showId: 'glow', headline: ['이지우님이', '공연에 초대했어요'] },
+  glow: { ...inviteCard, showId: 'glow', headline: ['이지우님이', '공연에 초대했습니다'] },
   union: {
     showId: 'union',
-    headline: ['한소은님이', '공연에 초대했어요'],
+    headline: ['한소은님이', '공연에 초대했습니다'],
     host: '렉사 · 한양대학교 밴드 동아리',
     facts: [
       { k: '공연', v: '렉사 X 멜로딕 연합' },
@@ -41,8 +41,8 @@ const CARDS: Record<string, InviteCard> = {
     ],
     sender: { initial: '한', name: '한소은', role: '렉사 · 보컬' },
     message: '“이번엔 멜로딕이랑 같이 공연해. 앞자리 맡아 둘게!”',
-    social: '이 초대로 벌써 3명이 왔어요',
-    notice: '로그인 없이 먼저 둘러볼 수 있어요.',
+    social: '이 초대로 벌써 3명이 왔습니다',
+    notice: '로그인 없이 먼저 둘러볼 수 있습니다.',
   },
 }
 

@@ -36,16 +36,16 @@ interface SendResult {
 
 const MESSAGES: Record<string, string> = {
   invalid_email: '이메일 주소를 다시 확인해 주세요.',
-  too_many_requests: '요청이 너무 잦아요. 잠시 뒤에 다시 해 주세요.',
-  send_failed: '메일을 보내지 못했어요. 잠시 뒤에 다시 해 주세요.',
+  too_many_requests: '요청이 너무 잦습니다. 잠시 뒤에 다시 해 주세요.',
+  send_failed: '메일을 보내지 못했습니다. 잠시 뒤에 다시 해 주세요.',
   no_pending_code: '코드를 먼저 받아 주세요.',
-  expired: '코드가 만료됐어요. 다시 받아 주세요.',
-  too_many_attempts: '여러 번 틀렸어요. 코드를 다시 받아 주세요.',
-  wrong_code: '코드가 맞지 않아요.',
+  expired: '코드가 만료됐습니다. 다시 받아 주세요.',
+  too_many_attempts: '여러 번 틀렸습니다. 코드를 다시 받아 주세요.',
+  wrong_code: '코드가 맞지 않습니다.',
   invalid_input: '6자리 숫자를 넣어 주세요.',
   // 서버에 메일 설정이 아직 없습니다. 「다시 해 주세요」 라고 하면
   // 몇 번을 다시 해도 같은 자리에 섭니다.
-  email_not_configured: '이메일 로그인은 아직 준비 중이에요. 카카오로 시작해 주세요.',
+  email_not_configured: '이메일 로그인은 아직 준비 중입니다. 카카오로 시작해 주세요.',
 }
 
 async function callApi(path: string, body: unknown) {
@@ -106,9 +106,9 @@ export async function sendEmailCode(email: string): Promise<SendResult> {
       if (key === 'server_not_configured') return fallbackSend(addr)
       if (key === 'cooldown') {
         const sec = Number(data.retryAfterSec ?? 60)
-        throw new EmailSignInError(`${sec}초 뒤에 다시 받을 수 있어요.`)
+        throw new EmailSignInError(`${sec}초 뒤에 다시 받을 수 있습니다.`)
       }
-      throw new EmailSignInError(MESSAGES[key] ?? '코드를 보내지 못했어요.')
+      throw new EmailSignInError(MESSAGES[key] ?? '코드를 보내지 못했습니다.')
     }
     return {
       delivered: Boolean(data.delivered),
@@ -132,7 +132,7 @@ export async function verifyEmailCode(email: string, code: string): Promise<Band
       if (key === 'server_not_configured') {
         fallbackVerify(addr, entered)
       } else {
-        throw new EmailSignInError(MESSAGES[key] ?? '확인하지 못했어요.')
+        throw new EmailSignInError(MESSAGES[key] ?? '확인하지 못했습니다.')
       }
     } else {
       // 서버가 서명해 준 신원 쪽지 — 없으면 기기 안에서만 돕니다 (bandyApi.ts)

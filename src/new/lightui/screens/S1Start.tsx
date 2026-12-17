@@ -33,7 +33,7 @@ const S1Start = () => {
       const user = await signInWithKakao()
       navigate(afterSignIn(user))
     } catch (e) {
-      setError(e instanceof KakaoSignInError ? e.message : '로그인 중 문제가 생겼어요.')
+      setError(e instanceof KakaoSignInError ? e.message : '로그인 중 문제가 생겼습니다.')
     } finally {
       setBusy(false)
     }

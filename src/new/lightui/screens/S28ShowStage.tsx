@@ -251,7 +251,7 @@ const S28ShowStage = () => {
           {!locked && (stage === 'draft' || stage === 'gathering') && (
             <>
               <div className="s28__gap-26" />
-              <SectionHeader title={t.need} aside={ready ? '다 됐어요' : '빠진 것 있음'} />
+              <SectionHeader title={t.need} aside={ready ? '다 됐습니다' : '빠진 것 있음'} />
               <div className="lui-card s28__need">
                 {need.map((n) => (
                   /* 빠진 것을 짚었으면 그 자리에서 메울 수 있어야 합니다 —

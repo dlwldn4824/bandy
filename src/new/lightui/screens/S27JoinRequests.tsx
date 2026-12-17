@@ -76,7 +76,7 @@ const S27JoinRequests = () => {
         {/* 규칙 7 — 다른 학교는 틀린 게 아니라 확인할 것이라, 빨강 대신 테두리 */}
         {real && <p className="s27-req__real">{t.realNote}</p>}
         {/* 누가 운영진 코드로 왔는지는 받기 전에 보여야 합니다 */}
-        {r.invitedRole === 'manager' && <p className="s27-req__real">운영진 코드로 신청했어요</p>}
+        {r.invitedRole === 'manager' && <p className="s27-req__real">운영진 코드로 신청했습니다</p>}
         {r.byLink && r.invitedRole !== 'manager' && (
           <p className="s27-req__real">초대 링크로 신청했습니다. 실명이 맞는지 보고 받아 주세요.</p>
         )}
@@ -165,7 +165,7 @@ const S27JoinRequests = () => {
         {/* 운영진이 눌린 채로 열린 까닭을 적습니다 — 모르고 누르면 돈이 오가는
             권한이 그냥 넘어갑니다 */}
         {ask?.to === 'accept' && ask.r.invitedRole === 'manager' && (
-          <p className="s27__held">운영진 코드로 신청한 사람이에요. 아니면 「부원으로」 를 눌러 주세요.</p>
+          <p className="s27__held">운영진 코드로 신청한 사람입니다. 아니면 「부원으로」 를 눌러 주세요.</p>
         )}
 
         {/* 다음 집행부를 받는 것과 신입을 받는 것이 똑같이 생겼었습니다.

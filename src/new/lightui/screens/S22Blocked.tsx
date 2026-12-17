@@ -25,13 +25,13 @@ const S22Blocked = () => {
             <p className="s22__empty">
               차단한 사람이 없습니다.
               <br />
-              불쾌한 글을 보면 글 옆 ⋯ 에서 신고하거나 차단할 수 있어요.
+              불쾌한 글을 보면 글 옆 ⋯ 에서 신고하거나 차단할 수 있습니다.
             </p>
           ) : (
             <>
               <p className="s22__lead">
                 차단한 사람의 글과 프로필은 보이지 않습니다. 상대에게는 차단했다는 사실이
-                알려지지 않아요.
+                알려지지 않습니다.
               </p>
               <div className="lui-card s22__list">
                 {blocked.map((b) => (

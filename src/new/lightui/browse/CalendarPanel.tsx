@@ -209,8 +209,8 @@ const CalendarPanel = () => {
           {shown.length === 0 ? (
             <p className="lui-note cal__empty">
               {monthShows.length === 0
-                ? '이 달에는 아직 올라온 공연이 없어요. 다른 달을 넘겨 보세요.'
-                : '이 날에는 공연이 없어요.'}
+                ? '이 달에는 아직 올라온 공연이 없습니다. 다른 달을 넘겨 보세요.'
+                : '이 날에는 공연이 없습니다.'}
             </p>
           ) : (
             <div className="cal__list">

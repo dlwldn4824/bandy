@@ -153,27 +153,27 @@ const S12Entry = () => {
       return other
         ? {
             tone: live ? 'bad' : 'ok',
-            title: live ? '오늘 공연 티켓이 아니에요' : '읽혔어요 · 입장 처리는 공연 당일에',
+            title: live ? '오늘 공연 티켓이 아닙니다' : '읽혔습니다 · 입장 처리는 공연 당일에',
             body: `${other.name} · 일반 ${other.headcount}매 · ${other.eventTitle || '다른 공연'} 예매입니다.`,
           }
         : {
             tone: 'bad',
-            title: '우리 명단에 없는 QR 이에요',
-            body: '방금 예매한 사람이면 명단을 새로 받아야 해요. 이름으로도 찾을 수 있어요.',
+            title: '우리 명단에 없는 QR 입니다',
+            body: '방금 예매한 사람이면 명단을 새로 받아야 합니다. 이름으로도 찾을 수 있습니다.',
           }
     }
     const who = `${row.name} · 일반 ${row.headcount}매`
     if (row.payState === 'cancelled' || row.payState === 'refunded') {
-      return { tone: 'bad', title: '취소한 예매예요', body: who }
+      return { tone: 'bad', title: '취소한 예매입니다', body: who }
     }
     if (row.payState === 'entered') {
-      return { tone: 'warn', title: '이미 입장한 티켓이에요', body: who }
+      return { tone: 'warn', title: '이미 입장한 티켓입니다', body: who }
     }
     if (row.payState !== 'confirmed') {
       return {
         tone: 'bad',
-        title: '입금 확인 전이에요',
-        body: `${who}. 입금 관리에서 확인하면 들여보낼 수 있어요.`,
+        title: '입금 확인 전입니다',
+        body: `${who}. 입금 관리에서 확인하면 들여보낼 수 있습니다.`,
       }
     }
     markAttended(row.id, true)
@@ -207,7 +207,7 @@ const S12Entry = () => {
               { label: '입금 관리', to: P.deposits },
               {
                 label: '입장 안내',
-                note: 'QR 이 안 읽히면 이름으로 찾아 들여보내세요. 잘못 들여보냈으면 그 줄의 「입장 취소」 를 누르세요. 인터넷이 끊겨도 입장은 되고, 연결되면 저절로 올라가요.',
+                note: 'QR 이 안 읽히면 이름으로 찾아 들여보내세요. 잘못 들여보냈으면 그 줄의 「입장 취소」 를 누르세요. 인터넷이 끊겨도 입장은 되고, 연결되면 저절로 올라갑니다.',
               },
             ]}
           />
@@ -221,8 +221,8 @@ const S12Entry = () => {
               live
                 ? e.scanHint
                 : next
-                  ? `미리 시험해 볼 수 있어요. 입장 처리는 공연 당일(${nextDay})에 됩니다.`
-                  : '미리 시험해 볼 수 있어요. 입장 처리는 공연 당일에 됩니다.'
+                  ? `미리 시험해 볼 수 있습니다. 입장 처리는 공연 당일(${nextDay})에 됩니다.`
+                  : '미리 시험해 볼 수 있습니다. 입장 처리는 공연 당일에 됩니다.'
             }
             onCode={onScan}
           />
@@ -261,7 +261,7 @@ const S12Entry = () => {
               <div className="lui-card s12__queued">
                 <p className="s12__queued-title">아직 못 올린 입장 {waiting.length}건</p>
                 <p className="s12__queued-body">
-                  기기에는 적혔어요. 연결되면 저절로 올라가요. 공연이 끝나기 전에 한 번은 올라가야 정산에 들어가요.
+                  기기에는 적혔습니다. 연결되면 저절로 올라갑니다. 공연이 끝나기 전에 한 번은 올라가야 정산에 들어갑니다.
                 </p>
                 <Button variant="ghost" size="sm" onClick={reload}>
                   지금 올려 보기
@@ -278,7 +278,7 @@ const S12Entry = () => {
                   ? (rows.find((r) => r.id === p.body.reservationId)?.name ?? '예매 한 건')
                   : '예매 한 건'}
                 {' — '}
-                올리지 못했어요
+                올리지 못했습니다
               </p>
               <p className="s12__refused-body">{deskFailMessage(p.error)}</p>
               <div className="s12__refused-acts">
@@ -297,7 +297,7 @@ const S12Entry = () => {
             <>
               <div className="s12__gap-14" />
               <p className="s12__offline">
-                지금 연결이 안 돼서 마지막으로 받아 둔 명단을 보고 있어요. 입장 처리는 그대로
+                지금 연결이 안 돼서 마지막으로 받아 둔 명단을 보고 있습니다. 입장 처리는 그대로
                 됩니다.
               </p>
             </>
@@ -378,7 +378,7 @@ const S12Entry = () => {
           </p>
         ) : found.length === 0 ? (
           <p className="lui-menu__note">
-            「{q.trim()}」 으로 예매한 사람이 없습니다. 다른 이름으로 샀을 수 있어요.
+            「{q.trim()}」 으로 예매한 사람이 없습니다. 다른 이름으로 샀을 수 있습니다.
           </p>
         ) : (
           <div className="lui-card s12__found">

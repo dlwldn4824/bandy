@@ -83,23 +83,23 @@ function partnerOf(conn: ClubConnection, myClubId: string): Partner {
 export function exchangeErrorText(code: string): string {
   switch (code) {
     case 'invalid_manage_code':
-      return '이 동아리의 운영진만 교류를 걸 수 있어요.'
+      return '이 동아리의 운영진만 교류를 걸 수 있습니다.'
     case 'already_connected':
-      return '이미 교류 중인 동아리예요.'
+      return '이미 교류 중인 동아리입니다.'
     case 'already_requested':
-      return '이미 신청이 응답을 기다리고 있어요.'
+      return '이미 신청이 응답을 기다리고 있습니다.'
     case 'not_open_to_exchange':
-      return '이 동아리는 지금 교류 신청을 받지 않아요.'
+      return '이 동아리는 지금 교류 신청을 받지 않습니다.'
     case 'message_too_short':
       return `한마디를 ${MESSAGE_MIN}자 이상 적어 주세요.`
     case 'same_club':
-      return '우리 동아리에는 신청할 수 없어요.'
+      return '우리 동아리에는 신청할 수 없습니다.'
     case 'club_not_found':
-      return '아직 밴디에 등록하지 않은 동아리예요.'
+      return '아직 밴디에 등록하지 않은 동아리입니다.'
     case 'rate_limited':
-      return '신청이 너무 잦아요. 조금 뒤에 다시 눌러 주세요.'
+      return '신청이 너무 잦습니다. 조금 뒤에 다시 눌러 주세요.'
     default:
-      return '보내지 못했어요. 조금 뒤에 다시 눌러 주세요.'
+      return '보내지 못했습니다. 조금 뒤에 다시 눌러 주세요.'
   }
 }
 
@@ -183,7 +183,7 @@ export function useExchange(clubId: string | undefined) {
       } catch (e) {
         if (e instanceof JoinApiError) setError(exchangeErrorText(e.code))
         else if (e instanceof NoServerError)
-          setError('서버에 연결하지 못했어요. 잠시 뒤에 다시 눌러 주세요.')
+          setError('서버에 연결하지 못했습니다. 잠시 뒤에 다시 눌러 주세요.')
         else setError(exchangeErrorText('server_error'))
         return false
       } finally {

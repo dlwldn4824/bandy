@@ -31,10 +31,10 @@ const BookerBar = ({
   onOpen: () => void
 }) => {
   const value = failed
-    ? '예매자 수를 못 불러왔어요'
+    ? '예매자 수를 못 불러왔습니다'
     : count
       ? `예매자 ${count.headcount}명 · ${count.total}건`
-      : '예매자를 세고 있어요'
+      : '예매자를 세고 있습니다'
   return (
     <div className="lui-card booker-bar">
       <span className="booker-bar__main">

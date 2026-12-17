@@ -121,7 +121,7 @@ const S13Settlement = () => {
             <div className="s13__account-row">
               <span className="s13__account-main">
                 <span className="s13__account-title">
-                  {BANK_READY ? `${bank?.name} ${bank?.account}` : '등록된 계좌가 없어요'}
+                  {BANK_READY ? `${bank?.name} ${bank?.account}` : '등록된 계좌가 없습니다'}
                 </span>
                 <span className="s13__account-sub">
                   {BANK_READY ? bank?.holder : '정산을 받으려면 계좌를 먼저 등록해 주세요.'}
@@ -146,7 +146,7 @@ const S13Settlement = () => {
       <div className="lui-bottombar lui-bottombar--stack">
         {requested && at && (
           <p className="s13__asked">
-            {whenText(at)}에 요청했어요 · 확인되면 알림으로 알려 드려요
+            {whenText(at)}에 요청했습니다 · 확인되면 알림으로 알려 드립니다
           </p>
         )}
         {/* 거두는 길이 없었습니다. 한 번 누르면 「요청했어요」 가 영원히
@@ -190,7 +190,7 @@ const S13Settlement = () => {
 
       <Sheet open={taking} title="정산 요청을 거둘까요?" onClose={() => setTaking(false)}>
         <p className="lui-menu__note">
-          요청을 거두면 정산이 멈춰요. 계좌를 고치고 다시 요청할 수 있어요. 이미 들어온 돈은 거둬도 그대로 있어요.
+          요청을 거두면 정산이 멈춥니다. 계좌를 고치고 다시 요청할 수 있습니다. 이미 들어온 돈은 거둬도 그대로 있습니다.
         </p>
         <div className="s13__pair">
           <Button variant="ghost" onClick={() => setTaking(false)}>

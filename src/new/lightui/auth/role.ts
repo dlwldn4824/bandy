@@ -19,4 +19,4 @@ export function useRole() {
 }
 
 /** 권한이 없을 때 버튼 자리에 대신 두는 문구 */
-export const MANAGER_ONLY = '운영진만 할 수 있어요'
+export const MANAGER_ONLY = '운영진만 할 수 있습니다'

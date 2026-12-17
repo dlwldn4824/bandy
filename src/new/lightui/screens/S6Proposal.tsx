@@ -42,7 +42,7 @@ const NoProposal = () => {
         <div className="s6">
           <div className="s6__gap-14" />
           <div className="lui-card s6__none">
-            <p className="s6__none-title">받은 제안이 없어요</p>
+            <p className="s6__none-title">받은 제안이 없습니다</p>
             <p className="s6__none-body">
               다른 동아리가 보낸 교류 신청은 「우리의 연결」 에서 확인하실 수 있습니다. 수락과 거절도 같은
               화면에서 하실 수 있습니다.
@@ -138,7 +138,7 @@ const DemoProposal = () => {
         <ConnectedResult
           overlay
           pair={[myClub.initial, pr.from.initial]}
-          headline={[connectedLine(myClub.name, pr.from.name), '연결되었어요']}
+          headline={[connectedLine(myClub.name, pr.from.name), '연결되었습니다']}
           onSeeRecord={() => navigate(P.connection('harmonic'))}
           onSecondary={() => navigate(P.clubs)}
         />

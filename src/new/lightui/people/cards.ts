@@ -244,16 +244,16 @@ function reasonOf(e: unknown): string {
 
 /** 왜 안 됐는지 — 화면이 그대로 보여 줄 수 있는 말로 */
 export const CARD_ERRORS: Record<string, string> = {
-  offline: '지금은 서버에 연결이 안 돼요. 잠시 뒤에 다시 눌러 주세요.',
+  offline: '지금은 서버에 연결이 안 됩니다. 잠시 뒤에 다시 눌러 주세요.',
   no_identity: '이름과 휴대폰 번호를 먼저 적어 주세요.',
-  card_required: '내 명함을 먼저 만들어야 교환할 수 있어요.',
-  card_taken: '이 휴대폰 번호로 다른 이름의 명함이 이미 있어요. 처음 만든 이름으로 적어 주세요.',
-  card_not_found: '그 코드로 된 명함이 없어요. 코드를 다시 확인해 주세요.',
-  self_exchange: '내 명함이에요.',
+  card_required: '내 명함을 먼저 만들어야 교환할 수 있습니다.',
+  card_taken: '이 휴대폰 번호로 다른 이름의 명함이 이미 있습니다. 처음 만든 이름으로 적어 주세요.',
+  card_not_found: '그 코드로 된 명함이 없습니다. 코드를 다시 확인해 주세요.',
+  self_exchange: '내 명함입니다.',
   invalid_share_code: '코드를 적어 주세요.',
   invalid_identity: '이름과 휴대폰 번호를 먼저 적어 주세요.',
-  rate_limited: '잠깐 사이에 너무 많이 눌렀어요. 조금 뒤에 다시 해 주세요.',
-  failed: '안 됐어요. 다시 눌러 주세요.',
+  rate_limited: '잠깐 사이에 너무 많이 눌렀습니다. 조금 뒤에 다시 해 주세요.',
+  failed: '안 됐습니다. 다시 눌러 주세요.',
 }
 
 export function cardErrorText(reason: string | undefined): string {

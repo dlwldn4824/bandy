@@ -179,7 +179,7 @@ export function MapConnect() {
         <h2 className="b-map__h">
           다른 학교 밴드와도
           <br />
-          이어져요.
+          이어집니다.
         </h2>
         <p className="b-map__sub">
           서로 음악이 맞으면 학교는 상관없습니다. 이미 이어져 있는 동아리를 보고, 다음 무대를

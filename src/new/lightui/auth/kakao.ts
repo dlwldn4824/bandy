@@ -268,7 +268,7 @@ export async function signInWithKakao(): Promise<BandyUser> {
       // 차단·시간 초과 — 어느 쪽이든 사용자가 할 수 있는 일은 같습니다
       throw new KakaoSignInError(
         'failed',
-        '카카오가 열리지 않아요. 이메일로 시작해 보세요.',
+        '카카오가 열리지 않습니다. 이메일로 시작해 보세요.',
       )
     }
     if (!Kakao.isInitialized()) Kakao.init(key)
@@ -291,10 +291,10 @@ export async function signInWithKakao(): Promise<BandyUser> {
 
   const outcome = mockOutcome()
   if (outcome === 'cancelled') {
-    throw new KakaoSignInError('cancelled', '카카오 로그인을 취소했어요.')
+    throw new KakaoSignInError('cancelled', '카카오 로그인을 취소했습니다.')
   }
   if (outcome === 'failed') {
-    throw new KakaoSignInError('failed', '카카오 로그인이 안 됐어요. 잠시 뒤에 다시 눌러 주세요.')
+    throw new KakaoSignInError('failed', '카카오 로그인이 안 됐습니다. 잠시 뒤에 다시 눌러 주세요.')
   }
 
   // MOCK: 실제로는 카카오 프로필 + Firebase 커스텀 토큰으로 만든 사용자
@@ -329,7 +329,7 @@ export async function completeKakaoSignIn(code: string, state?: string | null): 
     /* 저장이 막혀 있었다면 검사를 건너뜁니다 */
   }
   if (expected && state && expected !== state) {
-    throw new KakaoSignInError('failed', '로그인이 중간에 끊겼어요. 처음부터 다시 눌러 주세요.')
+    throw new KakaoSignInError('failed', '로그인이 중간에 끊겼습니다. 처음부터 다시 눌러 주세요.')
   }
 
   let res: Response
@@ -340,15 +340,15 @@ export async function completeKakaoSignIn(code: string, state?: string | null): 
       body: JSON.stringify({ code, redirectUri: kakaoRedirectUri() }),
     })
   } catch {
-    throw new KakaoSignInError('failed', '서버에 연결하지 못했어요. 잠시 뒤에 다시 눌러 주세요.')
+    throw new KakaoSignInError('failed', '서버에 연결하지 못했습니다. 잠시 뒤에 다시 눌러 주세요.')
   }
 
   const data = await res.json().catch(() => ({}))
   if (!res.ok || !data.ok) {
     if (data.error === 'kakao_not_configured') {
-      throw new KakaoSignInError('failed', '서버에 카카오 키가 아직 없어요.')
+      throw new KakaoSignInError('failed', '서버에 카카오 키가 아직 없습니다.')
     }
-    throw new KakaoSignInError('failed', '카카오 로그인이 안 됐어요. 잠시 뒤에 다시 눌러 주세요.')
+    throw new KakaoSignInError('failed', '카카오 로그인이 안 됐습니다. 잠시 뒤에 다시 눌러 주세요.')
   }
 
   // 서버가 서명해 준 신원 쪽지. 이게 있어야 가입 신청이 서버에 쌓입니다

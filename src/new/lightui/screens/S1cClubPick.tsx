@@ -297,9 +297,9 @@ const ClubPick = () => {
                     코드가 맞는지 적은 사람이 확인할 수 있어야 합니다 */}
                 {typed
                   ? asManager
-                    ? '운영진 코드로 찾았어요'
+                    ? '운영진 코드로 찾았습니다'
                     : coded?.state === 'found' || matches.some((c) => matchesCode(c, typed))
-                      ? '코드로 찾았어요'
+                      ? '코드로 찾았습니다'
                       : '찾은 동아리'
                   : '등록된 동아리'}
               </p>
@@ -354,8 +354,8 @@ const ClubPick = () => {
             (
               <p className="s1c__empty">
                 {matches.length === 0
-                  ? '등록된 동아리가 아직 없어요. 위에 동아리 이름을 적으면 새로 만들 수 있어요.'
-                  : '찾는 동아리가 없으면 위에 이름을 적어 새로 만들 수 있어요.'}
+                  ? '등록된 동아리가 아직 없습니다. 위에 동아리 이름을 적으면 새로 만들 수 있습니다.'
+                  : '찾는 동아리가 없으면 위에 이름을 적어 새로 만들 수 있습니다.'}
               </p>
             )}
 
@@ -365,15 +365,15 @@ const ClubPick = () => {
           {typed && matches.length === 0 && codeLike && coded && (
             <p className="s1c__empty">
               {coded.state === 'expired'
-                ? '날짜가 지난 운영진 코드예요. 운영진에게 새 코드를 받아 주세요.'
+                ? '날짜가 지난 운영진 코드입니다. 운영진에게 새 코드를 받아 주세요.'
                 : coded.state === 'limited'
-                  ? '코드를 너무 여러 번 넣었어요. 잠깐 뒤에 다시 적어 주세요.'
-                  : '그 코드를 가진 동아리가 없어요. 이미 쓴 운영진 코드일 수도 있어요. 운영진에게 다시 확인해 주세요.'}
+                  ? '코드를 너무 여러 번 넣었습니다. 잠깐 뒤에 다시 적어 주세요.'
+                  : '그 코드를 가진 동아리가 없습니다. 이미 쓴 운영진 코드일 수도 있습니다. 운영진에게 다시 확인해 주세요.'}
             </p>
           )}
           {asManager && (
             <p className="s1c__empty">
-              신청하면 이 코드는 더 쓸 수 없어요. 운영진이 받아 주면 운영진이 돼요.
+              신청하면 이 코드는 더 쓸 수 없습니다. 운영진이 받아 주면 운영진이 됩니다.
             </p>
           )}
 
@@ -484,12 +484,12 @@ const ClubPick = () => {
               {taken.sameSchool ? (
                 <>
                   {taken.university}에 이미 <b>{taken.name}</b>
-                  {topicParticle(taken.name)} 있어요. 우리 동아리가 맞다면{' '}
+                  {topicParticle(taken.name)} 있습니다. 우리 동아리가 맞다면{' '}
                 </>
               ) : (
                 <>
                   <b>{taken.name}</b>
-                  {topicParticle(taken.name)} 이미 있어요
+                  {topicParticle(taken.name)} 이미 있습니다
                   {taken.university ? ` · ${taken.university}` : ''}.{' '}
                 </>
               )}
@@ -510,7 +510,7 @@ const ClubPick = () => {
             </p>
           )}
 
-          {failed && <p className="s1c__empty">지금은 만들지 못했어요. 잠시 뒤에 다시 해 주세요.</p>}
+          {failed && <p className="s1c__empty">지금은 만들지 못했습니다. 잠시 뒤에 다시 해 주세요.</p>}
 
           <div className="s1c__gap" />
           <p className="s1c__note">

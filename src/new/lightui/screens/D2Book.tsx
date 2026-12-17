@@ -164,7 +164,7 @@ const D2Book = () => {
   // 한 번에 받는 매수는 서버가 정한 10장까지, 자리가 정해진 공연이면 남은 자리까지
   const ticketMax = Math.max(1, Math.min(SERVER_TICKET_MAX, seatsLeft ?? SERVER_TICKET_MAX))
   const seatNote =
-    seatsLeft === null ? '' : seatsLeft > 0 ? `${seatsLeft}자리 남았어요` : '자리가 찼어요'
+    seatsLeft === null ? '' : seatsLeft > 0 ? `${seatsLeft}자리 남았습니다` : '자리가 찼습니다'
 
   if (stage !== 'selling') return <NotSelling showId={showId} stage={stage} />
 
@@ -244,7 +244,7 @@ const D2Book = () => {
           )}
 
           <div className="d2__gap" />
-          <SectionHeader title="예매자 정보" aside={free ? '예매하면 바로 확정돼요' : '입금자명으로 확인해요'} />
+          <SectionHeader title="예매자 정보" aside={free ? '예매하면 바로 확정됩니다' : '입금자명으로 확인합니다'} />
           <div className="d2__fields">
             <label className="lui-field">
               <span className="lui-field__label">{booking.buyer.nameLabel}</span>
@@ -258,7 +258,7 @@ const D2Book = () => {
                 maxLength={20}
               />
               <span className="d2__hint">
-                {locked ? '계정의 실명이에요. 마이 › 프로필에서 바꿀 수 있어요.' : '처음 한 번만 적으면 계정에 저장돼요.'}
+                {locked ? '계정의 실명입니다. 마이 › 프로필에서 바꿀 수 있습니다.' : '처음 한 번만 적으면 계정에 저장됩니다.'}
               </span>
             </label>
             <label className="lui-field">
@@ -283,9 +283,9 @@ const D2Book = () => {
             {tried && !ready && (
               <p className="d2__bad" role="alert">
                 {!nameOk
-                  ? '실명을 적어 주세요. 한 글자나 「이름 없음」 같은 이름으로는 예매할 수 없어요.'
+                  ? '실명을 적어 주세요. 한 글자나 「이름 없음」 같은 이름으로는 예매할 수 없습니다.'
                   : !phoneOk && digits.length >= 10
-                  ? '실제 쓰는 휴대폰 번호를 적어 주세요. 010-0000-0000 같은 번호는 쓸 수 없어요.'
+                  ? '실제 쓰는 휴대폰 번호를 적어 주세요. 010-0000-0000 같은 번호는 쓸 수 없습니다.'
                   : free
                     ? '이름과 연락처를 적어 주세요. 입장 확인에 쓰입니다.'
                     : booking.buyerRequired}
@@ -385,7 +385,7 @@ const D2Book = () => {
               .finally(() => setSending(false))
           }}
         >
-          {sending ? '예매를 보내고 있어요' : free ? '무료로 예매하기' : `${won(total)} · 계좌 받기`}
+          {sending ? '예매를 보내고 있습니다' : free ? '무료로 예매하기' : `${won(total)} · 계좌 받기`}
         </Button>
       </div>
     </Phone>

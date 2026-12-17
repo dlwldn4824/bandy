@@ -88,8 +88,8 @@ const S36Crew = () => {
       }
       setSaved(
         out.crew.length > 0
-          ? `${out.crew.length}명을 이 공연 공연진으로 적었어요.`
-          : '공연진을 비웠어요. 이 공연 정보를 볼 수 있는 사람은 운영진뿐이에요.',
+          ? `${out.crew.length}명을 이 공연 공연진으로 적었습니다.`
+          : '공연진을 비웠습니다. 이 공연 정보를 볼 수 있는 사람은 운영진뿐입니다.',
       )
       reload()
     } catch (e) {
@@ -111,13 +111,13 @@ const S36Crew = () => {
           <div className="cw__gap-22" />
           <p className="cw__note">
             고른 사람은 이 공연의 셋리스트와 시간·공연장을 봅니다. 예매자 명단과 입금 확인은
-            운영진만 볼 수 있어요.
+            운영진만 볼 수 있습니다.
           </p>
 
           {load.state === 'loading' && (
             <>
               <div className="cw__gap-26" />
-              <p className="cw__note">적어 둔 공연진을 불러오고 있어요.</p>
+              <p className="cw__note">적어 둔 공연진을 불러오고 있습니다.</p>
             </>
           )}
 
@@ -175,7 +175,7 @@ const S36Crew = () => {
                           className="cw-part"
                           value={parts[m.id] ?? ''}
                           maxLength={40}
-                          placeholder="무엇으로 서는지 (비워 둬도 돼요)"
+                          placeholder="무엇으로 서는지 (비워 둬도 됩니다)"
                           onChange={(e) => {
                             setSaved('')
                             setParts((now) => ({ ...now, [m.id]: e.target.value }))
@@ -192,7 +192,7 @@ const S36Crew = () => {
                   <div className="cw__gap-14" />
                   {/* 조용히 빠지면 저장된 줄 알고 넘어갑니다 */}
                   <p className="cw__bad" role="alert">
-                    이 동아리 부원이 아니어서 {notMembers.length}명은 올리지 못했어요. 「부원」
+                    이 동아리 부원이 아니어서 {notMembers.length}명은 올리지 못했습니다. 「부원」
                     에서 먼저 받아 주세요.
                   </p>
                 </>
@@ -214,7 +214,7 @@ const S36Crew = () => {
 
               <div className="cw__gap-22" />
               <Button block disabled={saving || !changed} onClick={() => void save()}>
-                {saving ? '저장하고 있어요' : changed ? '공연진 저장' : '저장할 것이 없어요'}
+                {saving ? '저장하고 있습니다' : changed ? '공연진 저장' : '저장할 것이 없습니다'}
               </Button>
               <div className="cw__gap-14" />
               <p className="cw__note">

@@ -134,7 +134,7 @@ const D3Deposit = () => {
   ) => {
     if (r.ok) {
       setAsk(null)
-      setMsg(r.local === true ? '적어 둔 공연이라 이 기기에만 남았어요.' : '')
+      setMsg(r.local === true ? '적어 둔 공연이라 이 기기에만 남았습니다.' : '')
       go()
       return
     }
@@ -147,7 +147,7 @@ const D3Deposit = () => {
       */
       setMsg(
         asked
-          ? '그 이름과 번호로 예매한 기록이 없어요. 다른 이름으로 샀는지 보고, 아니면 공연 화면에서 새로 예매해 주세요.'
+          ? '그 이름과 번호로 예매한 기록이 없습니다. 다른 이름으로 샀는지 보고, 아니면 공연 화면에서 새로 예매해 주세요.'
           : '예매할 때 적은 이름과 연락처를 적어 주세요.',
       )
       return
@@ -279,7 +279,7 @@ const D3Deposit = () => {
               그럴듯한 숫자를 스스로 지어내서 보냅니다 */}
           {booked.pending && (
             <p className="d3__pending">
-              예매 내역을 찾고 있어요. 금액이 안 보이면 예매 화면에서 다시 들어와 주세요.
+              예매 내역을 찾고 있습니다. 금액이 안 보이면 예매 화면에서 다시 들어와 주세요.
             </p>
           )}
 
@@ -310,10 +310,10 @@ const D3Deposit = () => {
             <div className="d3__spacer" />
             <div className="d3__copy">
               <Button variant="ghost" onClick={() => copy('account', bank?.account ?? '')}>
-                {copied === 'account' ? '복사했어요' : '계좌 복사'}
+                {copied === 'account' ? '복사했습니다' : '계좌 복사'}
               </Button>
               <Button variant="ghost" onClick={() => copy('name', booked.depositorName)}>
-                {copied === 'name' ? '복사했어요' : '입금자명 복사'}
+                {copied === 'name' ? '복사했습니다' : '입금자명 복사'}
               </Button>
             </div>
           </div>
@@ -326,7 +326,7 @@ const D3Deposit = () => {
           {pay === 'transfer' && !BANK_READY && (
             <div className="lui-card d3__unset">
               <p className="d3__unset-title">
-                {bankPending ? '입금 계좌를 불러오고 있어요' : BANK_UNSET.title}
+                {bankPending ? '입금 계좌를 불러오고 있습니다' : BANK_UNSET.title}
               </p>
               <p className="d3__unset-body">
                 {bankPending ? '잠시만 기다려 주세요.' : BANK_UNSET.body}
@@ -384,7 +384,7 @@ const D3Deposit = () => {
             disabled={!BANK_READY || reported || sending || booked.pending}
             onClick={() => void sendReport()}
           >
-            {reported ? '확인 중' : sending ? '보내는 중' : '입금했어요'}
+            {reported ? '확인 중' : sending ? '보내는 중' : '입금했습니다'}
           </Button>
         )}
       </div>
@@ -433,7 +433,7 @@ const D3Deposit = () => {
             disabled={!payerReady(who) || sending}
             onClick={() => void (ask === 'cancel' ? sendCancel(who, true) : sendReport(who, true))}
           >
-            {ask === 'cancel' ? '예매 취소' : '입금했어요'}
+            {ask === 'cancel' ? '예매 취소' : '입금했습니다'}
           </Button>
         </div>
       </Sheet>

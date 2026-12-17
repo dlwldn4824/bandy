@@ -55,7 +55,7 @@ export function useNewBookings(): Omit<Notice, 'unread'>[] {
         fresh.map((r) => ({
           key: `bk:${r.id}`,
           initial: (r.name || '·').slice(0, 1),
-          title: `${r.name}님이 예매했어요`,
+          title: `${r.name}님이 예매했습니다`,
           sub: `${r.eventTitle || '공연'} · ${r.headcount || 1}매`,
           to: P.showGuests(r.eventId),
           clubId: r.clubId,

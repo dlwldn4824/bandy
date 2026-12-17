@@ -56,9 +56,9 @@ const VerifyPhone = ({ open, onClose }: { open: boolean; onClose: () => void }) 
       setSent(true)
       setNote(
         out.delivered
-          ? '문자를 보냈어요. 5분 안에 넣어 주세요.'
+          ? '문자를 보냈습니다. 5분 안에 넣어 주세요.'
           : // 문자 설정이 없는 환경에서는 서버가 코드를 그대로 돌려줍니다
-            `문자 설정이 아직 없어서 화면으로 보여 드려요: ${out.devCode ?? ''}`,
+            `문자 설정이 아직 없어서 화면으로 보여 드립니다: ${out.devCode ?? ''}`,
       )
     } catch (e) {
       /*
@@ -71,16 +71,16 @@ const VerifyPhone = ({ open, onClose }: { open: boolean; onClose: () => void }) 
           ? // 로그인이 풀렸는데 이 기기에는 아직 로그인한 것으로 남아 있는
             // 경우입니다. 「문자를 못 보냈다」 고 하면 번호를 다시 적어
             // 보게 되는데, 몇 번 해도 안 됩니다
-            '로그인이 풀렸어요. 다시 로그인하고 해 주세요.'
+            '로그인이 풀렸습니다. 다시 로그인하고 해 주세요.'
           : kind === 'sms_not_configured'
-            ? '지금은 번호 확인을 할 수 없어요. 번호는 그대로 저장되고, 예매도 그대로 돼요.'
+            ? '지금은 번호 확인을 할 수 없습니다. 번호는 그대로 저장되고, 예매도 그대로 됩니다.'
             : kind === 'cooldown'
-              ? '방금 보냈어요. 1분 뒤에 다시 받아 주세요.'
+              ? '방금 보냈습니다. 1분 뒤에 다시 받아 주세요.'
               : kind === 'too_many_requests'
-                ? '너무 여러 번 받았어요. 한 시간 뒤에 다시 해 주세요.'
+                ? '너무 여러 번 받았습니다. 한 시간 뒤에 다시 해 주세요.'
                 : kind === 'invalid_phone'
                   ? '휴대폰 번호를 다시 봐 주세요.'
-                  : '문자를 보내지 못했어요.',
+                  : '문자를 보내지 못했습니다.',
       )
     } finally {
       setBusy(false)
@@ -99,12 +99,12 @@ const VerifyPhone = ({ open, onClose }: { open: boolean; onClose: () => void }) 
       const kind = e && typeof e === 'object' && 'code' in e ? String(e.code) : ''
       setErr(
         kind === 'unauthorized'
-          ? '로그인이 풀렸어요. 다시 로그인하고 해 주세요.'
+          ? '로그인이 풀렸습니다. 다시 로그인하고 해 주세요.'
           : kind === 'expired'
-            ? '코드가 만료됐어요. 다시 받아 주세요.'
+            ? '코드가 만료됐습니다. 다시 받아 주세요.'
             : kind === 'too_many_attempts'
-              ? '여러 번 틀렸어요. 코드를 다시 받아 주세요.'
-              : '코드가 맞지 않아요.',
+              ? '여러 번 틀렸습니다. 코드를 다시 받아 주세요.'
+              : '코드가 맞지 않습니다.',
       )
     } finally {
       setBusy(false)
@@ -115,7 +115,7 @@ const VerifyPhone = ({ open, onClose }: { open: boolean; onClose: () => void }) 
     <Sheet open={open} title="전화번호 확인" onClose={close}>
       <div className="vphone">
         <p className="vphone__why">
-          공연이 미뤄지거나 취소될 때 알려 드릴 번호예요. 예매 확인도 이 번호로 해요.
+          공연이 미뤄지거나 취소될 때 알려 드릴 번호입니다. 예매 확인도 이 번호로 합니다.
         </p>
 
         <input
@@ -149,19 +149,19 @@ const VerifyPhone = ({ open, onClose }: { open: boolean; onClose: () => void }) 
 
         <div className="vphone__gap" />
         <Button block disabled={busy} onClick={sent ? check : send}>
-          {busy ? '잠시만요…' : sent ? '확인' : '인증번호 받기'}
+          {busy ? '확인하는 중…' : sent ? '확인' : '인증번호 받기'}
         </Button>
 
         {sent && (
           <button type="button" className="vphone__again" onClick={() => setSent(false)}>
-            번호를 잘못 적었어요
+            번호를 잘못 적었습니다
           </button>
         )}
 
         {/* 왜 이름을 안 묻는지 적어 둡니다 — 다른 데서 이름까지 받던
             사람은 여기가 덜 된 것으로 봅니다 */}
         <p className="vphone__small">
-          이름이나 생년월일은 받지 않아요. 이 번호를 쓰고 있는지만 확인해요.
+          이름이나 생년월일은 받지 않습니다. 이 번호를 쓰고 있는지만 확인합니다.
         </p>
       </div>
     </Sheet>

@@ -61,7 +61,7 @@ export type MyCrewLoad =
   | { state: 'error'; message: string }
 
 /** 로그인하지 않았으면 서버에 물어볼 신원이 없습니다 */
-const NEED_SIGN_IN = '로그인하면 내가 출연하는 공연을 볼 수 있어요.'
+const NEED_SIGN_IN = '로그인하면 내가 출연하는 공연을 볼 수 있습니다.'
 
 function code(error: unknown): string {
   return error instanceof JoinApiError ? error.code : ''
@@ -69,27 +69,27 @@ function code(error: unknown): string {
 
 function crewFailMessage(error: unknown): string {
   if (error instanceof NoServerError) {
-    return '서버에 연결하지 못했어요. 인터넷을 확인하고 다시 불러오세요.'
+    return '서버에 연결하지 못했습니다. 인터넷을 확인하고 다시 불러오세요.'
   }
   const c = code(error)
-  if (c === 'not_crew') return '이 공연의 공연진과 동아리 운영진만 볼 수 있어요.'
-  if (c === 'event_not_found') return '그 공연을 찾지 못했어요.'
-  if (c === 'invalid_event_id') return '어느 공연인지 알 수 없어요.'
-  return '공연 정보를 불러오지 못했어요. 잠시 뒤 다시 불러오세요.'
+  if (c === 'not_crew') return '이 공연의 공연진과 동아리 운영진만 볼 수 있습니다.'
+  if (c === 'event_not_found') return '그 공연을 찾지 못했습니다.'
+  if (c === 'invalid_event_id') return '어느 공연인지 알 수 없습니다.'
+  return '공연 정보를 불러오지 못했습니다. 잠시 뒤 다시 불러오세요.'
 }
 
 /** 명단을 고치려다 막힌 까닭 — 운영진 화면에서 그 자리에 적습니다 */
 export function setCrewFailMessage(error: unknown): string {
   if (error instanceof NoServerError) {
-    return '서버에 연결하지 못해 명단을 저장하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'
+    return '서버에 연결하지 못해 명단을 저장하지 못했습니다. 인터넷을 확인하고 다시 눌러 주세요.'
   }
   const c = code(error)
-  if (c === 'not_a_manager') return '이 동아리 운영진만 공연진을 정할 수 있어요.'
-  if (c === 'too_many_crew') return '한 공연에 올릴 수 있는 사람은 60명까지예요.'
-  if (c === 'event_not_found') return '그 공연을 찾지 못했어요.'
-  if (c === 'forbidden') return '다른 동아리의 공연이에요.'
-  if (c === 'invalid_event_id') return '어느 공연인지 알 수 없어요.'
-  return '명단을 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.'
+  if (c === 'not_a_manager') return '이 동아리 운영진만 공연진을 정할 수 있습니다.'
+  if (c === 'too_many_crew') return '한 공연에 올릴 수 있는 사람은 60명까지입니다.'
+  if (c === 'event_not_found') return '그 공연을 찾지 못했습니다.'
+  if (c === 'forbidden') return '다른 동아리의 공연입니다.'
+  if (c === 'invalid_event_id') return '어느 공연인지 알 수 없습니다.'
+  return '명단을 저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'
 }
 
 /** 셋리스트를 줄로 가릅니다. 빈 줄은 버립니다 */
@@ -113,7 +113,7 @@ export function useEventCrew(eventId: string) {
 
   useEffect(() => {
     if (!eventId) {
-      setLoad({ state: 'error', message: '어느 공연인지 알 수 없어요.' })
+      setLoad({ state: 'error', message: '어느 공연인지 알 수 없습니다.' })
       return
     }
     if (!getSession()) {
@@ -132,7 +132,7 @@ export function useEventCrew(eventId: string) {
         }>('event-crew', { eventId })
         if (!alive) return
         if (!data.show) {
-          setLoad({ state: 'error', message: '공연 정보가 비어 있어요.' })
+          setLoad({ state: 'error', message: '공연 정보가 비어 있습니다.' })
           return
         }
         setLoad({

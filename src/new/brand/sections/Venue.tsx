@@ -56,7 +56,7 @@ export default function Venue() {
             빈 날 등록하기
           </a>
           <span className="b-venue__note">
-            공연장은 등록 전에 먼저 이야기부터 나눕니다. 비는 날짜와 정산 비율을 맞춰 보고 시작해요.
+            공연장은 등록 전에 먼저 이야기부터 나눕니다. 비는 날짜와 정산 비율을 맞춰 보고 시작합니다.
           </span>
         </div>
       </div>

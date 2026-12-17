@@ -73,7 +73,7 @@ const P4People = () => {
               <>
                 오늘 만난 사람과
                 <br />
-                명함을 주고받아요
+                명함을 주고받습니다
               </>
             )}
           </h1>
@@ -82,7 +82,7 @@ const P4People = () => {
           <p className="p4__lead">
             {people.length > 0
               ? np.lead
-              : '코드 하나로 주고받아요. 공연이 끝나도 남아요.'}
+              : '코드 하나로 주고받습니다. 공연이 끝나도 남습니다.'}
           </p>
 
           <div className="p4__gap-18" />
@@ -95,7 +95,7 @@ const P4People = () => {
             <span className="p4-nfc__main">
               <span className="p4-nfc__title">{card ? '내 명함 보여 주기' : '내 명함 만들기'}</span>
               <span className="p4-nfc__sub">
-                {card ? `코드 ${card.shareCode} · QR 로 바로 주고받아요` : '이름과 한 줄이면 됩니다'}
+                {card ? `코드 ${card.shareCode} · QR 로 바로 주고받습니다` : '이름과 한 줄이면 됩니다'}
               </span>
             </span>
             <Icon name="chevron-right" size={18} className="p4-nfc__chev" />
@@ -106,7 +106,7 @@ const P4People = () => {
             {people.length === 0 && (
               <div className="lui-card p4__nolist">
                 <p className="p4__none">
-                  누가 와 있는지는 보여 주지 않아요.
+                  누가 와 있는지는 보여 주지 않습니다.
                   대신 만난 사람과 명함을 주고받습니다.
                 </p>
                 <Button variant="ghost" onClick={openCard}>
@@ -167,7 +167,7 @@ const P4People = () => {
           <div className="lui-card p4__made">
             {exchanges.length === 0 && (
               <p className="p4__none">
-                아직 없어요. 위에서 내 명함을 열어 QR 을 보여 주거나, 상대 코드를 적으면 남아요.
+                아직 없습니다. 위에서 내 명함을 열어 QR 을 보여 주거나, 상대 코드를 적으면 남습니다.
               </p>
             )}
             {exchanges.map((x) => (

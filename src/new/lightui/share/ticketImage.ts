@@ -91,7 +91,7 @@ export async function renderTicketImage(
   canvas.width = w
   canvas.height = h
   const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('canvas 를 쓸 수 없어요')
+  if (!ctx) throw new Error('canvas 를 쓸 수 없습니다')
 
   // Pretendard 가 올라온 뒤에 그려야 글자가 시스템 폰트로 새지 않습니다
   try {
@@ -186,7 +186,7 @@ export async function renderTicketImage(
   }
 
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('이미지를 만들지 못했어요'))), 'image/png')
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('이미지를 만들지 못했습니다'))), 'image/png')
   })
 }
 

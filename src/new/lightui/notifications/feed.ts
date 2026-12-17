@@ -73,7 +73,7 @@ export function noticesFrom(items: Reservation[], now: number): Omit<Notice, 'un
       today.push({
         key: `d0:${r.eventId}`,
         initial,
-        title: '오늘 공연이에요',
+        title: '오늘 공연입니다',
         sub: `${r.eventTitle} · ${clock(r.startsAt)} 시작`,
         to,
       })
@@ -82,7 +82,7 @@ export function noticesFrom(items: Reservation[], now: number): Omit<Notice, 'un
       tomorrow.push({
         key: `d1:${r.eventId}`,
         initial,
-        title: '공연이 내일이에요',
+        title: '공연이 내일입니다',
         sub: `${r.eventTitle} · ${clock(r.startsAt)} 시작`,
         to,
       })
@@ -92,7 +92,7 @@ export function noticesFrom(items: Reservation[], now: number): Omit<Notice, 'un
       confirmed.push({
         key: `ok:${r.eventId}`,
         initial,
-        title: '예매가 확정됐어요',
+        title: '예매가 확정됐습니다',
         sub: `${r.eventTitle} · 티켓에서 QR 을 확인하실 수 있습니다`,
         to,
       })
@@ -172,7 +172,7 @@ export function useNoticeFeed() {
   const joins: Omit<Notice, 'unread'>[] = waiting.map((w) => ({
     key: `join:${w.id}`,
     initial: w.name.slice(0, 1),
-    title: `${w.name}님이 참여를 신청했어요`,
+    title: `${w.name}님이 참여를 신청했습니다`,
     sub: `${w.clubName} · 들어온 신청에서 받으실 수 있습니다`,
     to: P.joinRequests,
     clubId: w.clubId,

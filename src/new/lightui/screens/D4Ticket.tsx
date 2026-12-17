@@ -34,7 +34,7 @@ import './D4Ticket.css'
 
 /** D4 티켓 · QR 입장 — Figma 186:2 */
 const REFUND =
-  '공연 3일 전까지는 전액 환불돼요. 입금한 계좌로 영업일 기준 2~3일 안에 돌려드려요. 그 뒤에는 운영진과 이야기해서 정해요.'
+  '공연 3일 전까지는 전액 환불됩니다. 입금한 계좌로 영업일 기준 2~3일 안에 돌려드립니다. 그 뒤에는 운영진과 이야기해서 정합니다.'
 
 /** 서버가 준 밀리초를 사람이 읽는 글자로. 모르면 빈 글자 */
 const whenText = (ms: number) => {
@@ -172,7 +172,7 @@ const D4Ticket = () => {
                 />
                 <div className="d4__gap-14" />
                 <Button disabled={telling} onClick={() => void tellPaid()}>
-                  {telling ? '보내는 중' : '입금했어요'}
+                  {telling ? '보내는 중' : '입금했습니다'}
                 </Button>
                 {tellMsg !== '' && (
                   <>
@@ -207,7 +207,7 @@ const D4Ticket = () => {
                 ) : canEnter ? (
                   /* 코드가 생기기 전에 들어온 예매 — 입구에서 이름으로 찾습니다 */
                   <div className="d4__qr d4__qr--locked">
-                    <span className="d4__locked-title">이 티켓에는 QR 이 없어요</span>
+                    <span className="d4__locked-title">이 티켓에는 QR 이 없습니다</span>
                     <span className="d4__locked-body">입구에서 이름을 말하면 찾아 줍니다.</span>
                   </div>
                 ) : (
@@ -282,7 +282,7 @@ const D4Ticket = () => {
             )}
 
             <div className="d4__gap-26" />
-            <SectionHeader title="예매 취소" aside={blocked ? '지금은 안 돼요' : '직접 할 수 있어요'} />
+            <SectionHeader title="예매 취소" aside={blocked ? '지금은 안 됩니다' : '직접 할 수 있습니다'} />
             <div className="lui-card" style={{ padding: 16 }}>
               {/* 조건을 먼저 적습니다 — 눌러 보고 나서 막히면 할 수 있는 게 없습니다 */}
               <ul className="tk-rules">
@@ -453,7 +453,7 @@ const D4Ticket = () => {
               <div className="d4__gap-26" />
               <SectionHeader
                 title="예매 취소"
-                aside={blocked ? '지금은 안 돼요' : '직접 할 수 있어요'}
+                aside={blocked ? '지금은 안 됩니다' : '직접 할 수 있습니다'}
               />
               <div className="lui-card" style={{ padding: 16 }}>
                 <ul className="tk-rules">

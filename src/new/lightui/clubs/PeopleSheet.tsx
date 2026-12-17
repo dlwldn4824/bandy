@@ -42,11 +42,11 @@ const PeopleSheet = ({
   return (
     <Sheet open={kind !== null} title={kind === 'followers' ? '팔로워' : '부원'} onClose={onClose}>
       {failed ? (
-        <p className="lui-menu__note">명단을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>
+        <p className="lui-menu__note">명단을 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.</p>
       ) : !people ? (
         <p className="lui-menu__note">불러오는 중…</p>
       ) : people.length === 0 ? (
-        <p className="lui-menu__note">아직 아무도 없어요.</p>
+        <p className="lui-menu__note">아직 아무도 없습니다.</p>
       ) : (
         <ul className="lui-people">
           {people.map((p, i) => (

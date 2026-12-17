@@ -34,7 +34,7 @@ export function getBank(clubId?: string) {
 
 /** 계좌가 없을 때 그 자리에 들어가는 말 */
 export const BANK_UNSET = {
-  title: '입금 계좌가 아직 등록되지 않았어요',
+  title: '입금 계좌가 아직 등록되지 않았습니다',
   body: '동아리가 계좌를 등록하면 표시됩니다. 그 전에는 입금하지 마세요.',
 }
 
@@ -67,7 +67,7 @@ export function dueText(due: Date): string {
 
 /** 「23:41:02」. 기한이 지났으면 그렇게 말합니다 — 음수를 00:00:00 으로 감추지 않습니다. */
 export function remainText(ms: number): string {
-  if (ms <= 0) return '기한이 지났어요'
+  if (ms <= 0) return '기한이 지났습니다'
   const total = Math.floor(ms / 1000)
   const h = String(Math.floor(total / 3600)).padStart(2, '0')
   const m = String(Math.floor((total % 3600) / 60)).padStart(2, '0')

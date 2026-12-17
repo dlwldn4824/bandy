@@ -57,9 +57,9 @@ const InviteSheet = ({
   const getManagerCode = async (fresh = false) => {
     setStuck('')
     const r = fresh ? await renew() : await issue()
-    if (r === 'manager_limit') setStuck('운영진 자리가 꽉 찼어요. 한 명을 부원으로 내린 뒤에 불러 주세요.')
-    else if (r === 'failed') setStuck('코드를 받지 못했어요. 잠시 뒤에 다시 눌러 주세요.')
-    else if (fresh) say('새 코드로 바꿨어요. 전에 보낸 코드는 못 써요')
+    if (r === 'manager_limit') setStuck('운영진 자리가 꽉 찼습니다. 한 명을 부원으로 내린 뒤에 불러 주세요.')
+    else if (r === 'failed') setStuck('코드를 받지 못했습니다. 잠시 뒤에 다시 눌러 주세요.')
+    else if (fresh) say('새 코드로 바꿨습니다. 전에 보낸 코드는 쓸 수 없습니다')
   }
 
   useEffect(() => {
@@ -127,7 +127,7 @@ const InviteSheet = ({
 
       <p className="lui-menu__note">
         {asManager
-          ? `한 사람만 쓸 수 있는 코드예요. 쓰면 사라지고${until ? `, ${until}까지 안 써도 사라져요` : ''}. 받는 것은 「들어온 신청」 에서 해요.`
+          ? `한 사람만 쓸 수 있는 코드입니다. 쓰면 사라지고${until ? `, ${until}까지 안 써도 사라집니다` : ''}. 받는 것은 「들어온 신청」 에서 합니다.`
           : '계속 사용할 수 있는 코드입니다. 단톡에 올려 주세요. 이 링크나 코드로 온 사람은 승인 없이 바로 부원이 됩니다. 모르는 사람이 들어오면 부원 관리에서 내보낼 수 있습니다.'}
       </p>
 
@@ -141,9 +141,9 @@ const InviteSheet = ({
             say(
               r === 'copied'
                 ? asManager
-                  ? '운영진 코드를 복사했어요'
-                  : '참여 코드를 복사했어요'
-                : '복사가 막혀 있어요. 코드를 길게 눌러 복사해 주세요',
+                  ? '운영진 코드를 복사했습니다'
+                  : '참여 코드를 복사했습니다'
+                : '복사가 막혀 있습니다. 코드를 길게 눌러 복사해 주세요',
             )
           }}
         >
@@ -186,8 +186,8 @@ const InviteSheet = ({
                 const r = await renewMember()
                 say(
                   r === 'ok'
-                    ? '새 코드로 바꿨어요. 전에 보낸 링크는 못 써요'
-                    : '코드를 바꾸지 못했어요. 잠시 뒤에 다시 눌러 주세요',
+                    ? '새 코드로 바꿨습니다. 전에 보낸 링크는 쓸 수 없습니다'
+                    : '코드를 바꾸지 못했습니다. 잠시 뒤에 다시 눌러 주세요',
                 )
               }}
             >
@@ -207,7 +207,7 @@ const InviteSheet = ({
             className="lui-share__item"
             onClick={async () => {
               const r = await shareHere(`${clubName} 초대`, text, link)
-              if (r === 'failed') say('공유를 열지 못했어요')
+              if (r === 'failed') say('공유를 열지 못했습니다')
             }}
           >
             <span className="lui-share__circle">
@@ -229,8 +229,8 @@ const InviteSheet = ({
             const r = await copyLink(`${text}\n${link}`)
             say(
               r === 'copied'
-                ? '초대 글을 복사했어요. 단톡에 붙여 주세요'
-                : '복사가 막혀 있어요. 코드를 불러 주셔도 됩니다',
+                ? '초대 글을 복사했습니다. 단톡에 붙여 주세요'
+                : '복사가 막혀 있습니다. 코드를 불러 주셔도 됩니다',
             )
           }}
         >
@@ -244,7 +244,7 @@ const InviteSheet = ({
       {!canShareHere() && (
         <p className="inv__note">
           카카오톡으로 보내려면 「초대 글」 을 복사해 붙여 넣어 주세요. 휴대폰에서는 「공유」 가
-          떠서 카카오톡을 바로 고를 수 있어요.
+          떠서 카카오톡을 바로 고를 수 있습니다.
         </p>
       )}
     </Sheet>

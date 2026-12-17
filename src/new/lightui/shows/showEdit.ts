@@ -193,8 +193,8 @@ export function saveFailMessage(error: unknown): string {
   if (code === 'invalid_title') return '공연명을 적어 주세요.'
   if (code === 'invalid_starts_at') return '공연 일시를 골라 주세요.'
   if (code === 'forbidden' || code === 'not_a_manager') {
-    return '이 공연을 고칠 수 있는 건 주최 동아리 운영진이에요.'
+    return '이 공연을 고칠 수 있는 건 주최 동아리 운영진입니다.'
   }
-  if (code === 'event_not_found') return '그 공연이 더 이상 없어요.'
-  return '고친 내용을 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.'
+  if (code === 'event_not_found') return '그 공연이 더 이상 없습니다.'
+  return '고친 내용을 저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'
 }

@@ -20,14 +20,14 @@ const SAY: Record<PushState, { sub: string; can: boolean }> = {
   on: { sub: '참여 신청이 오거나 받아들여지면 이 기기로 알려 드립니다', can: true },
   off: { sub: '켜시면 참여 신청이 오거나 받아들여졌을 때 알림이 옵니다', can: true },
   denied: {
-    sub: '이 브라우저에서 알림을 막아 뒀습니다. 주소창 옆 자물쇠에서 풀 수 있어요',
+    sub: '이 브라우저에서 알림을 막아 뒀습니다. 주소창 옆 자물쇠에서 풀 수 있습니다',
     can: false,
   },
   unsupported: {
-    sub: '이 브라우저에서는 알림을 받을 수 없어요. 아이폰은 홈 화면에 추가하면 됩니다',
+    sub: '이 브라우저에서는 알림을 받을 수 없습니다. 아이폰은 홈 화면에 추가하면 됩니다',
     can: false,
   },
-  unconfigured: { sub: '준비 중이에요', can: false },
+  unconfigured: { sub: '준비 중입니다', can: false },
 }
 
 const PushRow = () => {

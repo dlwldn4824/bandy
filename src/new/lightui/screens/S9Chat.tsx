@@ -35,9 +35,9 @@ const NoChat = () => {
         <div className="s9">
           <div className="s9__gap-14" />
           <div className="lui-card s9__none">
-            <p className="s9__none-title">주고받은 대화가 없어요</p>
+            <p className="s9__none-title">주고받은 대화가 없습니다</p>
             <p className="s9__none-body">
-              밴디 안에서 대화를 나누는 기능은 아직 열리지 않았어요. 다른 동아리에는 그 동아리
+              밴디 안에서 대화를 나누는 기능은 아직 열리지 않았습니다. 다른 동아리에는 그 동아리
               페이지의 「교류 신청」 으로 한마디를 보낼 수 있습니다.
             </p>
             <Button block variant="ghost" onClick={() => navigate(P.clubs)}>

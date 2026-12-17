@@ -30,9 +30,9 @@ const S17InviteCard = () => {
         <div className="lui-body">
           <div className="s17 s17--none">
             <Logo kind="mark" className="s17__mark" />
-            <h1 className="s17__title">초대장을 찾지 못했어요</h1>
+            <h1 className="s17__title">초대장을 찾지 못했습니다</h1>
             <p className="s17__lead">
-              링크가 잘못됐거나 공연이 내려갔을 수 있어요. 보내 준 분에게 다시 받아 주세요.
+              링크가 잘못됐거나 공연이 내려갔을 수 있습니다. 보내 준 분에게 다시 받아 주세요.
             </p>
           </div>
         </div>

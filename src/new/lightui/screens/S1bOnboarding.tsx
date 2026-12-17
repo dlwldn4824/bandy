@@ -301,7 +301,7 @@ const S1bOnboarding = () => {
     <Phone>
       {/* Figma 는 뒤로가기를 그리지 않았지만, URL 로 바로 들어오면 빠져나갈 길이 없습니다 */}
       <TopBar
-        title={gated ? '추가 정보' : editing ? '내 정보' : '처음이시네요'}
+        title={gated ? '추가 정보' : editing ? '내 정보' : '회원가입'}
         // 빠진 칸이 있으면 어디로 가든 다시 이 화면이라, 되돌아오기만 하는 버튼은 두지 않습니다
         back={gated ? false : editing ? P.me : P.start()}
         right={<span className="lui-topbar__side" />}

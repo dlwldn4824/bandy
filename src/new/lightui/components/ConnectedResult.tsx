@@ -53,7 +53,7 @@ const ConnectedResult = ({
   secondaryLabel = '닫기',
   onSecondary,
 }: ConnectedResultProps) => {
-  const head = headline ?? (DEMO ? c.headline : ['두 동아리가', '연결되었어요'])
+  const head = headline ?? (DEMO ? c.headline : ['두 동아리가', '연결되었습니다'])
   const faces = pair ?? (DEMO ? (c.pair as [string, string]) : null)
   const body = lines ?? (DEMO ? c.lines : REAL_LINES)
   const tag = badge ?? (DEMO ? c.badge : '')

@@ -203,7 +203,7 @@ const S4Club = () => {
           <div className="s4-doors">
             <button type="button" className="lui-card s4-door" onClick={() => navigate(toRegister)}>
               <span className="s4-door__main">
-                <span className="s4-door__title">우리 동아리예요</span>
+                <span className="s4-door__title">우리 동아리입니다</span>
                 <span className="s4-door__sub">
                   {idName
                     ? '이름과 학교가 채워진 채로 열립니다 · 바로 내 동아리가 됩니다'
@@ -215,7 +215,7 @@ const S4Club = () => {
 
             <div className="lui-card s4-door s4-door--open">
               <span className="s4-door__main">
-                <span className="s4-door__title">같이 공연한 동아리예요</span>
+                <span className="s4-door__title">같이 공연한 동아리입니다</span>
                 <span className="s4-door__sub">
                   등록 화면이 바로 열리는 링크입니다. 받은 쪽이 이름을 다시 적을 일은
                   없습니다.
@@ -242,7 +242,7 @@ const S4Club = () => {
                     setCopied(r === 'copied')
                   }}
                 >
-                  {copied ? '복사했어요' : '링크 복사'}
+                  {copied ? '복사했습니다' : '링크 복사'}
                 </button>
               </span>
             </div>
@@ -566,7 +566,7 @@ const S4Club = () => {
                 {standing.kind === 'connected'
                   ? '교류 중'
                   : standing.kind === 'sent'
-                    ? '신청 보냈어요'
+                    ? '신청 보냈습니다'
                     : standing.kind === 'incoming'
                       ? '받은 신청 보기'
                       : seat
@@ -579,12 +579,12 @@ const S4Club = () => {
           {manages && !myClub && sender && standing.kind !== 'none' && (
             <p className="s4__standing">
               {standing.kind === 'connected'
-                ? `${sender.clubName}과 교류 중이에요.`
+                ? `${sender.clubName}과 교류 중입니다.`
                 : standing.kind === 'sent'
-                  ? `${sender.clubName} 이름으로 신청을 보냈고, 답을 기다리고 있어요.`
+                  ? `${sender.clubName} 이름으로 신청을 보냈고, 답을 기다리고 있습니다.`
                   : standing.kind === 'incoming'
-                    ? `${c.name}이 ${sender.clubName}에 교류를 신청했어요.`
-                    : '지난 신청은 받아들여지지 않았어요. 다시 신청할 수 있어요.'}
+                    ? `${c.name}이 ${sender.clubName}에 교류를 신청했습니다.`
+                    : '지난 신청은 받아들여지지 않았습니다. 다시 신청할 수 있습니다.'}
             </p>
           )}
 
@@ -789,7 +789,7 @@ const S4Club = () => {
               <p className="s4__empty">
                 {myClub
                   ? '잡힌 공연이 아직 없습니다. 「+ 공연 만들기」 를 누르시면 여기에 표시됩니다.'
-                  : '잡힌 공연이 아직 없어요.'}
+                  : '잡힌 공연이 아직 없습니다.'}
               </p>
             )}
             {ahead.map((show) => (
@@ -844,7 +844,7 @@ const S4Club = () => {
                   <Icon name="chevron-right" size={18} className="s4-pastnew__chev" />
                 </button>
               ) : (
-                <p className="s4__empty">아직 올라온 공연 기록이 없어요.</p>
+                <p className="s4__empty">아직 올라온 공연 기록이 없습니다.</p>
               ))}
             {(allPast ? c.past : c.past.slice(0, 6)).map((show) => (
               <ListRow

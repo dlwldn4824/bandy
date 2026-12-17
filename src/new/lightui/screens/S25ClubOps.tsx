@@ -73,7 +73,7 @@ const S25ClubOps = () => {
 
   const tabs: { key: TabKey; label: string }[] = (
     [
-    { key: 'recruit' as TabKey, label: '팀 구해요' },
+    { key: 'recruit' as TabKey, label: '팀 구합니다' },
     { key: 'received' as TabKey, label: DEMO ? `받은 제안 ${myClub.received}` : '받은 제안' },
     ...(isManager ? [{ key: 'sent' as TabKey, label: '보낸 제안' }] : []),
     ] as { key: TabKey; label: string }[]
@@ -233,8 +233,8 @@ const RecruitCard = ({
       >
         <p className="l2-sheet__text">
           {asking === 'delete'
-            ? '글이 통째로 사라져요. 제안을 보낸 동아리도 이 글을 못 보게 돼요. 팀이 다 모였으면 지우지 말고 「모집 닫기」 를 눌러 주세요.'
-            : '목록에서 빠지고 제안을 더 안 받아요. 글은 남아서 언제든 다시 열 수 있어요.'}
+            ? '글이 통째로 사라집니다. 제안을 보낸 동아리도 이 글을 못 보게 됩니다. 팀이 다 모였으면 지우지 말고 「모집 닫기」 를 눌러 주세요.'
+            : '목록에서 빠지고 제안을 더 받지 않습니다. 글은 남아서 언제든 다시 열 수 있습니다.'}
         </p>
         <div className="l2-sheet__actions">
           <Button variant="ghost" onClick={() => setAsking(null)}>
@@ -332,13 +332,13 @@ const RecruitTab = () => {
       {/* 서버에 못 닿은 것과 글이 없는 것은 다른 일입니다. 같은 말로
           적으면, 서버가 쉬는 동안 아무도 안 모집하는 줄 압니다 */}
       {!loading && offline && (
-        <p className="l2__empty">서버에 연결이 안 돼서 모집 글을 못 불러왔어요.</p>
+        <p className="l2__empty">서버에 연결이 안 돼서 모집 글을 못 불러왔습니다.</p>
       )}
       {!loading && !offline && others.length === 0 && (
         <p className="l2__empty">
           {isManager
-            ? '다른 동아리가 「함께 공연할 팀 구해요」 글을 올리면 여기에 보입니다. 우리가 먼저 구하려면 아래 「모집 글 쓰기」 를 누르세요.'
-            : '다른 동아리가 「함께 공연할 팀 구해요」 글을 올리면 여기에 보입니다. 모집 글은 운영진이 씁니다.'}
+            ? '다른 동아리가 「함께 공연할 팀 구합니다」 글을 올리면 여기에 보입니다. 우리가 먼저 구하려면 아래 「모집 글 쓰기」 를 누르세요.'
+            : '다른 동아리가 「함께 공연할 팀 구합니다」 글을 올리면 여기에 보입니다. 모집 글은 운영진이 씁니다.'}
         </p>
       )}
 
@@ -366,7 +366,7 @@ const RecruitTab = () => {
       */}
       <div className="l2__gap-28" />
       <SectionHeader
-        title={isManager ? '교류해 볼 동아리' : '이런 동아리는 어때요'}
+        title={isManager ? '교류해 볼 동아리' : '이런 동아리도 있습니다'}
         aside="더보기"
         onAside={() => navigate(P.search)}
       />
@@ -422,7 +422,7 @@ const RecruitTab = () => {
           모집 글 쓰기
         </Button>
       ) : (
-        <p className="lui-note l2__note">모집 글은 운영진만 쓸 수 있어요.</p>
+        <p className="lui-note l2__note">모집 글은 운영진만 쓸 수 있습니다.</p>
       )}
     </>
   )
@@ -461,7 +461,7 @@ const ReceivedTab = () => {
       <SectionHeader title="답을 기다리는 제안" aside={String(waiting.length)} />
       <div className="l2__gap-12" />
       {waiting.length === 0 ? (
-        <p className="lui-note l2__note">답을 기다리는 제안이 없어요.</p>
+        <p className="lui-note l2__note">답을 기다리는 제안이 없습니다.</p>
       ) : (
         <div className="l2__posts">
           {waiting.map((p) => (
@@ -513,7 +513,7 @@ const ReceivedTab = () => {
       <div className="l2__gap-28" />
       <SectionHeader title="지난 제안" aside={String(past.length)} />
       <div className="l2__gap-12" />
-      {past.length === 0 && <p className="l2__empty">아직 주고받은 제안이 없어요.</p>}
+      {past.length === 0 && <p className="l2__empty">아직 주고받은 제안이 없습니다.</p>}
       <div className="lui-card l2__pastlist">
         {past.map((p) => (
           <button
@@ -562,7 +562,7 @@ const ReceivedTab = () => {
         <ConnectedResult
           overlay
           pair={[myClub.initial, celebrating.initial]}
-          headline={[connectedLine(myClub.name, celebrating.club), '연결되었어요']}
+          headline={[connectedLine(myClub.name, celebrating.club), '연결되었습니다']}
           onSeeRecord={() => navigate(P.connection(celebrating.id))}
           onSecondary={() => setCelebrating(null)}
         />
@@ -587,7 +587,7 @@ const SentTab = () => {
       <SectionHeader title="답을 기다리는 중" aside={String(waiting.length)} />
       <div className="l2__gap-12" />
       {waiting.length === 0 ? (
-        <p className="lui-note l2__note">보낸 뒤 답을 기다리는 제안이 없어요.</p>
+        <p className="lui-note l2__note">보낸 뒤 답을 기다리는 제안이 없습니다.</p>
       ) : (
         <div className="l2__posts">
           {waiting.map((p) => (

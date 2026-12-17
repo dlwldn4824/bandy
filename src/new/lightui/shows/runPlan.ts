@@ -104,11 +104,11 @@ export async function saveRunPlan(clubId: string, eventId: string, plan: RunPlan
 
 export function runPlanFailMessage(error: unknown): string {
   if (!(error instanceof JoinApiError)) {
-    return '서버에 연결하지 못해 저장하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'
+    return '서버에 연결하지 못해 저장하지 못했습니다. 인터넷을 확인하고 다시 눌러 주세요.'
   }
-  if (error.code === 'not_a_manager') return '이 동아리 운영진만 타임라인을 짤 수 있어요.'
-  if (error.code === 'forbidden') return '다른 동아리의 공연이에요.'
-  if (error.code === 'event_not_found') return '그 공연을 찾지 못했어요.'
+  if (error.code === 'not_a_manager') return '이 동아리 운영진만 타임라인을 짤 수 있습니다.'
+  if (error.code === 'forbidden') return '다른 동아리의 공연입니다.'
+  if (error.code === 'event_not_found') return '그 공연을 찾지 못했습니다.'
   if (error.code === 'invalid_run_plan') return '팀은 12팀까지, 시간표는 20줄까지입니다. 곡 수와 시간은 숫자로 적어 주세요.'
-  return '저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.'
+  return '저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'
 }

@@ -208,16 +208,16 @@ const D1Show = () => {
     ? // 지난 공연에 「아직」 이라고 하면 곧 열릴 것처럼 들립니다. 이미
       // 끝난 날짜를 보고 온 사람에게는 그게 틀린 말입니다.
       stage === 'settling'
-      ? { label: '공연이 종료되었어요', on: false }
-      : { label: '아직 예매를 받지 않아요', on: false }
+      ? { label: '공연이 종료되었습니다', on: false }
+      : { label: '아직 예매를 받지 않습니다', on: false }
     : {
-    draft: { label: '아직 열지 않았어요', on: false },
+    draft: { label: '아직 열지 않았습니다', on: false },
     gathering: { label: '함께 공연할 팀을 모으는 중', on: false },
     // 로그인 없이 보고 있으면 누르는 순간 로그인으로 간다는 것을 미리 적습니다
     selling: { label: getSession() ? '예매하기' : '로그인하고 예매하기', on: true },
-    closed: { label: '예매가 마감됐어요', on: false },
-    today: { label: '오늘 공연이에요', on: true },
-    settling: { label: '끝난 공연이에요', on: false },
+    closed: { label: '예매가 마감됐습니다', on: false },
+    today: { label: '오늘 공연입니다', on: true },
+    settling: { label: '끝난 공연입니다', on: false },
       }[stage]
 
   return (

@@ -61,11 +61,11 @@ function signals(c: ClubFacts, me: MyFacts): { score: number; reason: string }[]
   }
   // 우리 공연에 와 준 쪽도 셉니다. 먼저 온 쪽이 먼저 불러 주기 쉽습니다
   if (c.cameToOurs > 0) {
-    out.push({ score: 4 + c.cameToOurs, reason: `우리 공연에 ${c.cameToOurs}번 왔어요` })
+    out.push({ score: 4 + c.cameToOurs, reason: `우리 공연에 ${c.cameToOurs}번 왔습니다` })
   }
   // 같은 곡을 한다는 건 합주가 된다는 뜻입니다
   if (c.sharedSongs >= 2) {
-    out.push({ score: 3 + c.sharedSongs, reason: `같은 곡 ${c.sharedSongs}개를 해요` })
+    out.push({ score: 3 + c.sharedSongs, reason: `같은 곡 ${c.sharedSongs}개를 합니다` })
   }
   if (me.school && c.school === me.school) {
     out.push({ score: 4, reason: '같은 학교' })
@@ -110,7 +110,7 @@ export function recommendClubs(all: ClubFacts[], me: MyFacts, limit = 3): Sugges
     .sort(() => Math.random() - 0.5)
     .map((s) => ({
       ...s,
-      reasons: s.reasons.length ? s.reasons : ['아직 아는 게 적어서 골라 봤어요'],
+      reasons: s.reasons.length ? s.reasons : ['아직 아는 게 적어서 골라 봤습니다'],
     }))
 
   return [...solid.sort((a, b) => b.score - a.score), ...rest].slice(0, limit)

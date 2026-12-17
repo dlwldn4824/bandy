@@ -35,12 +35,12 @@ export type Stage = 'draft' | 'gathering' | 'selling' | 'closed' | 'today' | 'se
 export type SetStage = 'draft' | 'gathering' | 'selling' | 'closed'
 
 export const STAGES: { key: Stage; label: string; what: string }[] = [
-  { key: 'draft', label: '초안', what: '우리만 봐요. 둘러보기에 안 떠요.' },
-  { key: 'gathering', label: '팀 모으는 중', what: '공연만 보여요. 예매는 아직.' },
-  { key: 'selling', label: '예매 중', what: '누구나 예매할 수 있어요.' },
-  { key: 'closed', label: '마감', what: '예매를 닫았어요. 다시 열 수 있어요.' },
-  { key: 'today', label: '당일', what: '오늘이에요. 입구에서 QR 을 읽어요.' },
-  { key: 'settling', label: '정산', what: '끝났어요. 정산만 남았어요.' },
+  { key: 'draft', label: '초안', what: '우리 동아리에만 보입니다. 둘러보기에는 표시되지 않습니다.' },
+  { key: 'gathering', label: '팀 모으는 중', what: '공연만 보입니다. 예매는 아직 받지 않습니다.' },
+  { key: 'selling', label: '예매 중', what: '누구나 예매할 수 있습니다.' },
+  { key: 'closed', label: '마감', what: '예매를 닫았습니다. 다시 열 수 있습니다.' },
+  { key: 'today', label: '당일', what: '공연 당일입니다. 입구에서 QR을 읽습니다.' },
+  { key: 'settling', label: '정산', what: '끝났습니다. 정산만 남았습니다.' },
 ]
 
 export const STAGE = Object.fromEntries(STAGES.map((s) => [s.key, s])) as Record<
@@ -153,7 +153,7 @@ export function openChecklist(show: {
       // 계좌 없이 표를 팔면 돈 낼 길이 없는 공연을 파는 것입니다
       how: !needsBank
         ? '무료 공연이라 계좌가 없어도 됩니다.'
-        : '동아리 계좌가 있어야 예매자가 돈을 보낼 수 있어요.',
+        : '동아리 계좌가 있어야 예매자가 돈을 보낼 수 있습니다.',
     },
     /*
       가격을 안 적으면 무료 선착순으로 열립니다 — 예매가 들어오는 즉시 확정이라
@@ -252,7 +252,7 @@ export async function pushStage(
 ): Promise<{ ok: true } | { ok: false; why: string }> {
   const before = current[showId]
   const clubId = getMembership()?.clubId ?? ''
-  if (!clubId) return { ok: false, why: '동아리 운영진만 단계를 바꿀 수 있어요.' }
+  if (!clubId) return { ok: false, why: '동아리 운영진만 단계를 바꿀 수 있습니다.' }
 
   // 먼저 그려 둡니다 — 누른 즉시 바뀌어야 두 번 누르지 않습니다
   setStage(showId, next)
@@ -276,18 +276,18 @@ export async function pushStage(
 /** 못 올린 까닭을 사람 말로 — 무엇을 하면 풀리는지까지 */
 export function stageFailMessage(error: unknown): string {
   if (error instanceof NoServerError) {
-    return '연결이 안 돼서 못 바꿨어요. 연결되면 다시 눌러 주세요. 그때까지는 예매자에게도 전과 똑같이 보여요.'
+    return '연결이 안 돼서 못 바꿨습니다. 연결되면 다시 눌러 주세요. 그때까지는 예매자에게도 전과 똑같이 보입니다.'
   }
   const code = error instanceof JoinApiError ? error.code : ''
-  if (code === 'not_a_manager') return '운영진만 단계를 바꿀 수 있어요.'
+  if (code === 'not_a_manager') return '운영진만 단계를 바꿀 수 있습니다.'
   if (code === 'club_not_found') {
-    return '서버에서 우리 동아리를 못 찾았어요. 로그아웃했다가 다시 로그인해 주세요.'
+    return '서버에서 우리 동아리를 못 찾았습니다. 로그아웃했다가 다시 로그인해 주세요.'
   }
-  if (code === 'forbidden') return '우리 동아리 공연이 아니에요.'
+  if (code === 'forbidden') return '우리 동아리 공연이 아닙니다.'
   if (code === 'event_not_found') {
-    return '서버에 이 공연이 없어요. 운영 탭에서 다시 올려 주세요.'
+    return '서버에 이 공연이 없습니다. 운영 탭에서 다시 올려 주세요.'
   }
-  return '단계를 못 바꿨어요. 잠시 뒤 다시 눌러 주세요.'
+  return '단계를 못 바꿨습니다. 잠시 뒤 다시 눌러 주세요.'
 }
 
 export function useStage(showId: string, at?: string) {

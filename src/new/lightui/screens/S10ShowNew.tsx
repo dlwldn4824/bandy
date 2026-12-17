@@ -343,7 +343,7 @@ const S10ShowNew = () => {
                   { replace: true },
                 ),
               )
-              .catch(() => setFailed('공연을 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.'))
+              .catch(() => setFailed('공연을 저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'))
               .finally(() => setSaving(false))
           }}
         >

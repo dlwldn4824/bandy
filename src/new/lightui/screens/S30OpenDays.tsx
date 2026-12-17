@@ -57,8 +57,8 @@ function asRow(day: (typeof demoDays)[number]): OpenDayRow {
 
 const STATUS_LABEL = {
   pending: '기다리는 중',
-  accepted: '수락됐어요',
-  rejected: '거절됐어요',
+  accepted: '수락됐습니다',
+  rejected: '거절됐습니다',
 } as const
 
 const S30OpenDays = () => {
@@ -142,9 +142,9 @@ const S30OpenDays = () => {
           ) : state !== 'ready' ? (
             /* 못 읽은 것을 「공개된 날이 없어요」 라고 하면 거짓말이 됩니다 */
             <div className="lui-card s30-empty">
-              <p className="s30-empty__title">지금은 서버에 연결이 안 돼요</p>
+              <p className="s30-empty__title">지금은 서버에 연결이 안 됩니다</p>
               <p className="s30-empty__body">
-                올라온 날을 아직 못 읽었어요. 잠시 뒤에 다시 들어와 주세요.
+                올라온 날을 아직 못 읽었습니다. 잠시 뒤에 다시 들어와 주세요.
               </p>
             </div>
           ) : rows.length === 0 ? (
@@ -189,7 +189,7 @@ const S30OpenDays = () => {
                         예시로 넣어 둔 날입니다. 공연장이 날을 등록하면 이 화면에 표시됩니다.
                       </p>
                     ) : sent?.status === 'accepted' ? (
-                      <p className="s30-day__gear">수락됐어요 · 이 날 공연합니다</p>
+                      <p className="s30-day__gear">수락됐습니다 · 이 날 공연합니다</p>
                     ) : (
                       <>
                         {/* 「지원함」 이 눌리지 않는 회색 글자였습니다. 그 자리가
@@ -204,7 +204,7 @@ const S30OpenDays = () => {
                         </Button>
                         {sent?.status === 'rejected' && (
                           <p className="s30-day__gear">
-                            거절됐어요. 다른 공연으로 다시 지원할 수 있어요.
+                            거절됐습니다. 다른 공연으로 다시 지원할 수 있습니다.
                           </p>
                         )}
                       </>
@@ -285,7 +285,7 @@ const S30OpenDays = () => {
       </Sheet>
       <Sheet open={taking !== null} title="보낸 지원을 거둘까요?" onClose={() => setTaking(null)}>
         <p className="lui-menu__note">
-          공연장 쪽 목록에서도 빠져요. 같은 날로 다시 지원할 수 있어요.
+          공연장 쪽 목록에서도 빠집니다. 같은 날로 다시 지원할 수 있습니다.
         </p>
         <div className="s30__pair">
           <Button variant="ghost" onClick={() => setTaking(null)}>

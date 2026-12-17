@@ -79,7 +79,7 @@ const S15Invite = () => {
         }
       : null
   const [message, setMessage] = useState(DEMO ? iv.message : '')
-  const said = message.trim() || (src ? `${src.title} 같이 보러 가요.` : '')
+  const said = message.trim() || (src ? `${src.title} 같이 보러 갑니다.` : '')
   const [toast, setToast] = useState<string | null>(null)
 
   const say = (text: string) => {
@@ -91,18 +91,18 @@ const S15Invite = () => {
   const send = async () => {
     if (!src) return
     const r = await shareHere(src.title, said, src.fullLink)
-    if (r === 'failed') say('공유를 열지 못했어요')
+    if (r === 'failed') say('공유를 열지 못했습니다')
   }
 
   const copy = async () => {
     if (!src) return
     const r = await copyLink(src.fullLink)
-    say(r === 'copied' ? '링크를 복사했어요' : '복사가 막혀 있어요. 주소를 길게 눌러 복사해 주세요')
+    say(r === 'copied' ? '링크를 복사했습니다' : '복사가 막혀 있습니다. 주소를 길게 눌러 복사해 주세요')
   }
 
   const story = async () => {
     if (!src) return
-    say('스토리 이미지를 만들고 있어요…')
+    say('스토리 이미지를 만들고 있습니다…')
     const r = await downloadStoryImage({
       title: src.title,
       when: src.ticketWhen,
@@ -113,7 +113,7 @@ const S15Invite = () => {
       theme: 'dark',
     })
     if (r === 'done') return say('인스타 스토리에 올려 주세요')
-    say(r === 'downloaded' ? '이미지를 저장했어요. 인스타에 올려 주세요' : '이미지를 만들지 못했어요')
+    say(r === 'downloaded' ? '이미지를 저장했습니다. 인스타에 올려 주세요' : '이미지를 만들지 못했습니다')
   }
 
   if (!src) {
@@ -185,7 +185,7 @@ const S15Invite = () => {
           <SectionHeader title="같이 보낼 말" aside={DEMO ? '기본 문구' : undefined} />
           <textarea
             className="lui-input s15__message"
-            placeholder={`${src.title} 같이 보러 가요.`}
+            placeholder={`${src.title} 같이 보러 갑니다.`}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
           />

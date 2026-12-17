@@ -51,14 +51,14 @@ export function shrink(file: File): Promise<string> {
 export function uploadFailMessage(error: unknown, what = '사진'): string {
   const code = error instanceof JoinApiError ? error.code : ''
   if (code === 'storage_not_configured') {
-    return `${what} 보관함이 아직 준비되지 않았어요. 조금 뒤에 다시 해 주세요.`
+    return `${what} 보관함이 아직 준비되지 않았습니다. 조금 뒤에 다시 해 주세요.`
   }
   if (code === 'image_too_large' || code === 'image_too_big') {
-    return '사진이 너무 커요. 다른 사진으로 골라 주세요.'
+    return '사진이 너무 큽니다. 다른 사진으로 골라 주세요.'
   }
   if (code === 'not_an_image' || code === 'invalid_image') {
-    return '사진 파일이 아니에요. 사진으로 골라 주세요.'
+    return '사진 파일이 아닙니다. 사진으로 골라 주세요.'
   }
-  if (code === 'not_a_manager') return `운영진만 ${what}을 바꿀 수 있어요.`
-  return `${what}을 올리지 못했어요. 잠시 뒤 다시 골라 주세요.`
+  if (code === 'not_a_manager') return `운영진만 ${what}을 바꿀 수 있습니다.`
+  return `${what}을 올리지 못했습니다. 잠시 뒤 다시 골라 주세요.`
 }

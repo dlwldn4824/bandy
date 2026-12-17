@@ -273,7 +273,7 @@ const S18Console = () => {
               ? c.summaryLine
               : todo.length > 0
                 ? `지금 할 일 ${todo.length}가지`
-                : '지금 기다리는 일이 없어요'}
+                : '지금 기다리는 일이 없습니다'}
           </p>
 
           {todo.length > 0 && (

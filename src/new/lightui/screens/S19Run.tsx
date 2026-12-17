@@ -270,10 +270,10 @@ const S19Run = () => {
       <TopBar title="공연 당일" fallback={P.console} />
       <div className="lui-body">
         <div className="s19">
-          {!DEMO && load.state === 'loading' && <p className="s19__empty">공연을 불러오고 있어요.</p>}
+          {!DEMO && load.state === 'loading' && <p className="s19__empty">공연을 불러오고 있습니다.</p>}
           {!DEMO && load.state === 'missing' && (
             <>
-              <p className="s19__show">그 공연을 찾지 못했어요</p>
+              <p className="s19__show">그 공연을 찾지 못했습니다</p>
               <div className="s19__gap-6" />
               <p className="s19__when">지워졌거나 주소가 바뀐 공연입니다.</p>
             </>
@@ -312,7 +312,7 @@ const S19Run = () => {
               <p className="s19__empty">
                 {isHost
                   ? '정해진 시간표를 그대로 적으시거나, 공연팀과 곡 수를 적어 리허설부터 종료까지 시각을 계산하실 수 있습니다.'
-                  : '주최 동아리가 아직 타임라인을 짜지 않았어요.'}
+                  : '주최 동아리가 아직 타임라인을 짜지 않았습니다.'}
               </p>
               {isHost && (
                 <>
@@ -407,9 +407,9 @@ const S19Run = () => {
           <div className="lui-card s19__notices">
             {board.state === 'loading' && <p className="s19__empty">읽는 중…</p>}
             {board.state === 'offline' && (
-              <p className="s19__empty">서버에 연결이 안 돼서 공지를 못 읽었어요.</p>
+              <p className="s19__empty">서버에 연결이 안 돼서 공지를 못 읽었습니다.</p>
             )}
-            {board.state === 'failed' && <p className="s19__empty">공지를 읽지 못했어요.</p>}
+            {board.state === 'failed' && <p className="s19__empty">공지를 읽지 못했습니다.</p>}
             {board.state === 'ready' && notices.length === 0 && (
               <p className="s19__empty">{r.empty}</p>
             )}

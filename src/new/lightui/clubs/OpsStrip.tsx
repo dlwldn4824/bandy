@@ -30,7 +30,7 @@ const OpsStrip = () => {
         <button type="button" className="ops-strip__row" onClick={() => navigate(P.deposits)}>
           <span className="ops-strip__main">
             <span className="ops-strip__title">확인할 입금 {needPay}건</span>
-            <span className="ops-strip__sub">통장을 보고 확인하면 관객 QR 이 열려요</span>
+            <span className="ops-strip__sub">통장을 보고 확인하면 관객 QR 이 열립니다</span>
           </span>
           <Icon name="chevron-right" size={16} />
         </button>

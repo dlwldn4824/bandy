@@ -98,7 +98,7 @@ const P7Card = () => {
             <div className="lui-card p7-empty">
               <p className="p7-empty__title">먼저 가입해 주세요</p>
               <p className="p7-empty__body">
-                명함은 이름과 연락처로 만들어요. 가입하면 바로 만들 수 있어요.
+                명함은 이름과 연락처로 만듭니다. 가입하면 바로 만들 수 있습니다.
               </p>
               <Button onClick={() => navigate(P.join)}>가입하기</Button>
             </div>
@@ -117,9 +117,9 @@ const P7Card = () => {
         <div className="lui-body">
           <div className="p7">
             <div className="lui-card p7-empty">
-              <p className="p7-empty__title">휴대폰 번호가 필요해요</p>
+              <p className="p7-empty__title">휴대폰 번호가 필요합니다</p>
               <p className="p7-empty__body">
-                명함은 번호 하나에 하나씩 만들어요. 번호는 아래에서 열어 둘 때만 상대에게 보여요.
+                명함은 번호 하나에 하나씩 만듭니다. 번호는 아래에서 열어 둘 때만 상대에게 보입니다.
               </p>
               <input
                 className="lui-input"
@@ -181,16 +181,16 @@ const P7Card = () => {
 
           {(state === 'offline' || state === 'failed') && (
             <div className="lui-card p7-empty">
-              <p className="p7-empty__title">지금은 서버에 연결이 안 돼요</p>
+              <p className="p7-empty__title">지금은 서버에 연결이 안 됩니다</p>
               <p className="p7-empty__body">
-                명함은 그대로 있어요. 잠시 뒤에 다시 들어와 주세요.
+                명함은 그대로 있습니다. 잠시 뒤에 다시 들어와 주세요.
               </p>
             </div>
           )}
 
           {state === 'none' && (
             <div className="lui-card p7-empty">
-              <p className="p7-empty__title">아직 명함이 없어요</p>
+              <p className="p7-empty__title">아직 명함이 없습니다</p>
               <p className="p7-empty__body">
                 이름과 한 줄 소개만 있으면 됩니다. 만들면 코드가 하나 생기고, 그 코드로 서로
                 주고받습니다.
@@ -210,7 +210,7 @@ const P7Card = () => {
                     <span className="p7-card__name">{card.nickname || card.ownerName}</span>
                     <span className="p7-card__sub">
                       {[card.clubName, card.university].filter(Boolean).join(' · ') ||
-                        '동아리를 아직 안 적었어요'}
+                        '동아리를 아직 안 적었습니다'}
                     </span>
                   </span>
                 </div>
@@ -239,7 +239,7 @@ const P7Card = () => {
                       setCopied(result === 'copied' || result === 'done')
                     }}
                   >
-                    {copied ? '복사했어요' : '링크 복사'}
+                    {copied ? '복사했습니다' : '링크 복사'}
                   </Button>
                   <Button variant="ghost" onClick={() => setEditing(true)}>
                     고치기
@@ -250,8 +250,8 @@ const P7Card = () => {
               <div className="p7__gap-14" />
               <p className="p7__notice">
                 {card.sharePhone
-                  ? '휴대폰 번호를 열어 뒀어요. 교환한 사람에게 보여요.'
-                  : '휴대폰 번호는 닫혀 있어요. 상대에게 안 보여요.'}
+                  ? '휴대폰 번호를 열어 뒀습니다. 교환한 사람에게 보입니다.'
+                  : '휴대폰 번호는 닫혀 있습니다. 상대에게 보이지 않습니다.'}
               </p>
             </>
           )}

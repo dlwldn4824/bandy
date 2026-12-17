@@ -54,7 +54,7 @@ const PayHere = ({
         <span className="payhere__k">계좌번호</span>
         <span className="payhere__v">
           {bank.account}
-          <span className="payhere__hint">{copied === 'account' ? '복사했어요' : '복사'}</span>
+          <span className="payhere__hint">{copied === 'account' ? '복사했습니다' : '복사'}</span>
         </span>
       </button>
       <div className="payhere__row">
@@ -70,7 +70,7 @@ const PayHere = ({
           <span className="payhere__k">보낼 금액</span>
           <span className="payhere__v payhere__v--accent">
             {won(amount)}
-            <span className="payhere__hint">{copied === 'amount' ? '복사했어요' : '복사'}</span>
+            <span className="payhere__hint">{copied === 'amount' ? '복사했습니다' : '복사'}</span>
           </span>
         </button>
       )}
@@ -87,10 +87,10 @@ const PayHere = ({
         </p>
       )}
       <Button variant="ghost" onClick={() => void copy('account', bank.account)}>
-        {copied === 'account' ? '계좌번호를 복사했어요' : '계좌번호 복사'}
+        {copied === 'account' ? '계좌번호를 복사했습니다' : '계좌번호 복사'}
       </Button>
       {copied === 'blocked' && (
-        <p className="payhere__note">복사가 막혀 있어요. 계좌번호를 길게 눌러 복사해 주세요.</p>
+        <p className="payhere__note">복사가 막혀 있습니다. 계좌번호를 길게 눌러 복사해 주세요.</p>
       )}
     </div>
   )

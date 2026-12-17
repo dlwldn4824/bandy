@@ -157,7 +157,7 @@ const C1Connections = () => {
               ? `${owner}${subjectParticle(owner)} 교류 중인 동아리 ${partners.length}곳`
               : owner
                 ? `${owner}${subjectParticle(owner)} 만난 밴드`
-                : '아직 만난 밴드가 없어요'}
+                : '아직 만난 밴드가 없습니다'}
           </h1>
 
           {(seat || DEMO) && (
@@ -289,7 +289,7 @@ const C1Connections = () => {
                           disabled={exchange.busy === ask.id}
                           onClick={() => void exchange.respond(ask.id, 'decline')}
                         >
-                          거절할게요
+                          거절하기
                         </Button>
                         <Button size="sm" variant="ghost" onClick={() => setRefusing(null)}>
                           그만두기
@@ -333,7 +333,7 @@ const C1Connections = () => {
                       </span>
                       <span className="c1-ask__main">
                         <span className="c1-row__name">{mine.toClubName}</span>
-                        <span className="c1-row__sub">답을 기다리고 있어요</span>
+                        <span className="c1-row__sub">답을 기다리고 있습니다</span>
                       </span>
                       <span className="c1-row__chev">›</span>
                     </button>
@@ -354,7 +354,7 @@ const C1Connections = () => {
                     key={gone.id}
                     avatar={(gone.toClubName || '?').slice(0, 1)}
                     title={gone.toClubName}
-                    sub="받아들여지지 않았어요. 다시 신청할 수 있어요"
+                    sub="받아들여지지 않았습니다. 다시 신청할 수 있습니다"
                     chevron
                     onClick={() => navigate(P.club(gone.toClubId))}
                   />
@@ -405,7 +405,7 @@ const C1Connections = () => {
                         <span className="c1-row__name">{peer.clubName}</span>
                         <span className="c1-row__sub">
                           {peer.since ? `${exchangeDate(peer.since)}부터` : '교류 중'}
-                          {peer.incoming ? ' · 먼저 신청해 왔어요' : ' · 우리가 신청했어요'}
+                          {peer.incoming ? ' · 먼저 신청해 왔습니다' : ' · 우리가 신청했습니다'}
                         </span>
                         {peer.sharedShow && (
                           <span className="c1-row__sub">
@@ -423,7 +423,7 @@ const C1Connections = () => {
                           disabled={exchange.busy === peer.connectionId}
                           onClick={() => void unlink(peer.connectionId, peer.incoming)}
                         >
-                          끊을게요
+                          끊기
                         </Button>
                         <Button size="sm" variant="ghost" onClick={() => setUnlinking(null)}>
                           그만두기
@@ -533,9 +533,9 @@ const C1Connections = () => {
         <Button block disabled={saving} onClick={saveImage}>
           {saving ? '만드는 중…' : '이미지로 저장'}
         </Button>
-        {saved === 'done' && <p className="c1__saved">저장했어요. 사진첩을 확인해 주세요.</p>}
+        {saved === 'done' && <p className="c1__saved">저장했습니다. 사진첩을 확인해 주세요.</p>}
         {saved === 'failed' && (
-          <p className="c1__saved c1__saved--bad">저장하지 못했어요. 다시 눌러 주세요.</p>
+          <p className="c1__saved c1__saved--bad">저장하지 못했습니다. 다시 눌러 주세요.</p>
         )}
       </Sheet>
       <TabBar active="club" />

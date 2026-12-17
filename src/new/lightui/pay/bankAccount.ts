@@ -62,9 +62,9 @@ export function bankProblem(b: BankAccount): string | null {
   const account = b.account.replace(/\s+/g, '')
   if (!account) return '계좌번호를 적어 주세요.'
   if (!ACCOUNT_RE.test(account) || account.length > 30) {
-    return '계좌번호는 숫자와 - 만 적을 수 있어요.'
+    return '계좌번호는 숫자와 - 만 적을 수 있습니다.'
   }
-  if (account.replace(/-/g, '').length < 6) return '계좌번호가 너무 짧아요.'
+  if (account.replace(/-/g, '').length < 6) return '계좌번호가 너무 짧습니다.'
   return null
 }
 

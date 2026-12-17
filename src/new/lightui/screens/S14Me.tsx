@@ -201,7 +201,7 @@ const S14Me = () => {
   const profileSub =
     [session?.school, session?.department].filter(Boolean).join(' · ') ||
     session?.email ||
-    (session ? '프로필을 채워 주세요' : '카카오나 이메일로 시작할 수 있어요')
+    (session ? '프로필을 채워 주세요' : '카카오나 이메일로 시작할 수 있습니다')
 
   return (
     <Phone>
@@ -312,7 +312,7 @@ const S14Me = () => {
                     ? sent.code
                       ? `확인 코드 ${sent.code}`
                       : `${sent.clubName} · 답을 기다리는 중`
-                    : `${sent.clubName} · ${sent.state === 'approved' ? '받아 줬어요' : '거절됐어요'}`
+                    : `${sent.clubName} · ${sent.state === 'approved' ? '받아 줬습니다' : '거절됐습니다'}`
                 }
                 slot={
                   sent.state === 'pending' ? (
@@ -422,10 +422,10 @@ const S14Me = () => {
                 <span className="s14-theme-row__title">내 권한</span>
                 <span className="s14-theme-row__now">
                   {role === 'manager'
-                    ? '운영진 · 공연을 올리고 정산까지 할 수 있어요'
+                    ? '운영진 · 공연을 올리고 정산까지 할 수 있습니다'
                     : role === 'member'
-                      ? '부원 · 우리 공연과 내 순서를 봐요'
-                      : '동아리에 속해 있지 않아요'}
+                      ? '부원 · 우리 공연과 내 순서를 봅니다'
+                      : '동아리에 속해 있지 않습니다'}
                 </span>
               </div>
             </div>
@@ -619,7 +619,7 @@ const S14Me = () => {
           <>
             <p className="lui-menu__note">
               {membership?.clubName} 에서 나갑니다. 운영 화면이 닫히고 관객으로 돌아갑니다. 참여 코드가
-              있으면 언제든 다시 들어올 수 있어요.
+              있으면 언제든 다시 들어올 수 있습니다.
             </p>
             <div className="s14__leave">
               <Button variant="ghost" onClick={() => setLeaveOpen(false)}>

@@ -44,12 +44,12 @@ const VerifyEmail = ({ open, onClose }: { open: boolean; onClose: () => void }) 
       setSent(true)
       setNote(
         out.delivered
-          ? '코드를 보냈어요. 10분 안에 넣어 주세요.'
+          ? '코드를 보냈습니다. 10분 안에 넣어 주세요.'
           : // 메일 설정이 없는 환경에서는 서버가 코드를 그대로 돌려줍니다
-            `메일 설정이 아직 없어서 화면으로 보여 드려요: ${out.code ?? ''}`,
+            `메일 설정이 아직 없어서 화면으로 보여 드립니다: ${out.code ?? ''}`,
       )
     } catch (e) {
-      setErr(e instanceof EmailSignInError ? e.message : '코드를 보내지 못했어요.')
+      setErr(e instanceof EmailSignInError ? e.message : '코드를 보내지 못했습니다.')
     } finally {
       setBusy(false)
     }
@@ -64,7 +64,7 @@ const VerifyEmail = ({ open, onClose }: { open: boolean; onClose: () => void }) 
       await pullProfile()
       close()
     } catch {
-      setErr('코드가 맞지 않아요. 다시 받아 보세요.')
+      setErr('코드가 맞지 않습니다. 다시 받아 보세요.')
     } finally {
       setBusy(false)
     }
@@ -109,12 +109,12 @@ const VerifyEmail = ({ open, onClose }: { open: boolean; onClose: () => void }) 
 
         <div className="vmail__gap" />
         <Button block disabled={busy} onClick={sent ? check : send}>
-          {busy ? '잠시만요…' : sent ? '확인' : '코드 받기'}
+          {busy ? '확인하는 중…' : sent ? '확인' : '코드 받기'}
         </Button>
 
         {sent && (
           <button type="button" className="vmail__again" onClick={() => setSent(false)}>
-            주소를 잘못 적었어요
+            주소를 잘못 적었습니다
           </button>
         )}
       </div>
