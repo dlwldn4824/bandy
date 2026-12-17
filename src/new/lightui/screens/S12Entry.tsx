@@ -149,11 +149,12 @@ const S12Entry = () => {
     const row = mine.find((r) => r.entryCode !== '' && r.entryCode === code)
     if (!row) {
       const other = rows.find((r) => r.entryCode !== '' && r.entryCode === code)
+      // 공연 날이 아니면 미리 시험해 보는 것 — 누구 티켓인지만 보여 주고 입장 처리는 하지 않습니다
       return other
         ? {
-            tone: 'bad',
-            title: '오늘 공연 티켓이 아니에요',
-            body: `${other.name} · ${other.eventTitle || '다른 공연'} 예매입니다.`,
+            tone: live ? 'bad' : 'ok',
+            title: live ? '오늘 공연 티켓이 아니에요' : '읽혔어요 · 입장 처리는 공연 당일에',
+            body: `${other.name} · 일반 ${other.headcount}매 · ${other.eventTitle || '다른 공연'} 예매입니다.`,
           }
         : {
             tone: 'bad',
@@ -213,18 +214,23 @@ const S12Entry = () => {
         }
       />
       <div className="lui-body">
-        {/* 오늘 공연이 있을 때만 카메라를 둡니다 — 읽어도 맞춰 볼 명단이 없습니다 */}
-        {live ? (
-          <EntryScanner hint={e.scanHint} onCode={onScan} />
+        {/* 카메라는 늘 켭니다. 공연 날이 아니면 읽기만 하고 입장 처리는 하지 않습니다(onScan) */}
+        {!mock ? (
+          <EntryScanner
+            hint={
+              live
+                ? e.scanHint
+                : next
+                  ? `미리 시험해 볼 수 있어요. 입장 처리는 공연 당일(${nextDay})에 됩니다.`
+                  : '미리 시험해 볼 수 있어요. 입장 처리는 공연 당일에 됩니다.'
+            }
+            onCode={onScan}
+          />
         ) : (
           <div className="s12__scan">
             <img src={scanFrame} alt="" />
             <p className="s12__scan-hint">
-              {mock
-                ? e.scanHint
-                : next
-                  ? `QR 카메라는 공연 당일에 켜집니다. 다음 공연 「${next.title}」 은 ${nextDay}입니다.`
-                  : 'QR 카메라는 공연 당일에 켜집니다. 오늘은 공연이 없습니다.'}
+              {e.scanHint}
             </p>
           </div>
         )}
