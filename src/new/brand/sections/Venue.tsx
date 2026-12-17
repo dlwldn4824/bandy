@@ -53,10 +53,10 @@ export default function Venue() {
           {/* 공연장 전용 가입 흐름은 아직 없습니다. 연락처가 들어오기 전까지는
               동아리 코드 게이트로 보내지 않고 문의 자리로 내려 줍니다. */}
           <a className="b-pill b-pill--lg b-pill--onblack" href={VENUE_CONTACT ? `mailto:${VENUE_CONTACT}` : '#contact'}>
-            빈 날 등록하기
+            상담 문의하기
           </a>
           <span className="b-venue__note">
-            등록하기 전에 먼저 상담을 진행합니다. 비어 있는 날짜와 정산 비율을 함께 정한 뒤 시작합니다.
+            비어 있는 날짜와 정산 비율을 상담에서 함께 정한 뒤 시작합니다.
           </span>
         </div>
       </div>

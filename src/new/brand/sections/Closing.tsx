@@ -111,7 +111,7 @@ export function Outro() {
             <Link className="b-pill b-pill--lg b-pill--onblack" to={links.shows}>
               공연 찾기
             </Link>
-            <Link className="b-pill b-pill--lg b-pill--ghost" to={links.console}>
+            <Link className="b-pill b-pill--lg b-pill--ghost" to={links.joinClub}>
               밴드 등록하기
             </Link>
           </div>
@@ -129,11 +129,11 @@ export function Outro() {
         </div>
         <div>
           <h4>동아리</h4>
-          <Link to={links.console}>동아리로 시작하기</Link>
+          <Link to={links.joinClub}>동아리로 시작하기</Link>
           <br />
           <Link to={links.newShow}>공연 올리기</Link>
           <br />
-          <Link to={links.console}>입장 관리 · 정산</Link>
+          <Link to={links.console}>입금 확인 · 입장 관리</Link>
         </div>
         <div>
           <h4>먼저 시작하는 대학</h4>
@@ -146,7 +146,11 @@ export function Outro() {
           {VENUE_CONTACT ? (
             <a href={`mailto:${VENUE_CONTACT}`}>{VENUE_CONTACT}</a>
           ) : (
-            <span>연락처 준비 중입니다</span>
+            <>
+              <Link to={links.contact}>마이 → 오류 · 문의하기</Link>
+              <br />
+              공연장 이름과 비어 있는 날짜를 적어 주세요.
+            </>
           )}
         </div>
         <div className="b-foot__mark">

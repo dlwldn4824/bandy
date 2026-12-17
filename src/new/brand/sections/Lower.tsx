@@ -60,12 +60,13 @@ export function Chapter() {
  * 고른 항목에 맞춰 오른쪽 그림만 바뀝니다 (한 화면에 움직임 하나).
  * ────────────────────────────────────────────────────────── */
 const LINEUP = ['멜로딕', '렉사', '하모닉', '아카펠라']
+const ENCORE = ['첫 번째 후보 곡', '두 번째 후보 곡', '세 번째 후보 곡']
 
 function StepArt({ i }: { i: number }) {
   if (i === 1) {
     return (
       <div className="b-art b-art--ticket">
-        <div className="b-art__cap">실제로 발행한 티켓</div>
+        <div className="b-art__cap">예매하면 받는 티켓</div>
         <div className="b-art__shot" style={{ backgroundImage: `url("${tickets.screen}")` }} />
         <div className="b-art__price">
           <b>5,000</b>
@@ -73,20 +74,24 @@ function StepArt({ i }: { i: number }) {
           <b>10,000</b>
           <em>원</em>
         </div>
-        <p className="b-art__foot">앱 설치 없이 링크로 예매하고, 당일에는 QR로 입장합니다.</p>
+        <p className="b-art__foot">앱 설치 없이 로그인하고 예매한 뒤, 당일에는 QR로 입장합니다.</p>
       </div>
     )
   }
   if (i === 2) {
     return (
-      <div className="b-art b-art--card">
-        <div className="b-art__cap">공연장에서</div>
-        <div className="b-art__swap">
-          <div className="b-art__who"><b>멜로딕</b><small>광운대</small></div>
-          <span className="b-art__arrow" aria-hidden="true">↔</span>
-          <div className="b-art__who"><b>렉사</b><small>서울과기대</small></div>
-        </div>
-        <p className="b-art__foot">마음에 든 밴드는 팔로우할 수 있습니다.</p>
+      <div className="b-art b-art--lineup">
+        <div className="b-art__cap">앵콜 곡 투표 · 예시</div>
+        <ol className="b-art__lineup">
+          {ENCORE.map((n, k) => (
+            <li key={n}>
+              <span>{String(k + 1).padStart(2, '0')}</span>
+              <b>{n}</b>
+              {k === 0 ? <em>내 선택</em> : <i>선택</i>}
+            </li>
+          ))}
+        </ol>
+        <p className="b-art__foot">한 곡을 고르고, 투표가 끝나기 전까지 바꿀 수 있습니다.</p>
       </div>
     )
   }
@@ -267,7 +272,6 @@ export function MapConnect() {
           <div className="b-map__card-row">
             <div><em>{picked.together}</em><span>함께 공연</span></div>
             <div><em>{picked.cheer}</em><span>보러 간 공연</span></div>
-            <div><em>{picked.meet}</em><span>만난 사람</span></div>
           </div>
         </div>
       </div>
@@ -286,14 +290,11 @@ function deeds(c: Row) {
   const out: { n: number; before: string; after: string }[] = []
   if (c.together) out.push({ n: c.together, before: '함께 공연 ', after: '번' })
   if (c.cheer) out.push({ n: c.cheer, before: '공연 관람 ', after: '번' })
-  if (c.meet) out.push({ n: c.meet, before: '프로필 교환 ', after: '명' })
   return out
 }
 
 export function Record() {
-  const rows = [...exchanges].sort(
-    (a, b) => b.together + b.cheer + b.meet - (a.together + a.cheer + a.meet)
-  )
+  const rows = [...exchanges].sort((a, b) => b.together + b.cheer - (a.together + a.cheer))
 
   return (
     <section className="b-rec" id="record">
@@ -301,7 +302,7 @@ export function Record() {
         <p className="b-kicker">공연이 끝난 뒤</p>
         <h2 className="b-rec__h">함께한 기록이 남습니다.</h2>
         <p className="b-rec__sub">
-          함께 공연한 횟수와 서로 공연을 보러 간 횟수, 프로필을 교환한 사람이 동아리별로 정리됩니다.
+          함께 공연한 횟수와 서로 공연을 보러 간 횟수가 동아리별로 정리됩니다.
           아래 숫자는 예시입니다.
         </p>
       </div>
@@ -324,6 +325,7 @@ export function Record() {
               <small>{c.uni}</small>
             </span>
             <span className="b-rec__deeds">
+              {deeds(c).length === 0 && '교류 중'}
               {deeds(c).map((d, i) => (
                 <span className="b-rec__deed" key={d.before}>
                   {i > 0 && <i aria-hidden="true">·</i>}
@@ -403,7 +405,7 @@ export function Tickets() {
           <div className="b-tk__main">
             <small>{tickets.nostalgic.title} · {tickets.nostalgic.sub}</small>
             <b>공연 올리기</b>
-            <p>공연을 올리고 예매를 받을 수 있습니다. 입장 확인과 정산도 한곳에서 합니다.</p>
+            <p>공연을 올리고 예매를 받을 수 있습니다. 입금 확인과 QR 입장도 한곳에서 합니다.</p>
             <span className="b-pill b-pill--sm">동아리로 시작하기</span>
           </div>
         </Link>
