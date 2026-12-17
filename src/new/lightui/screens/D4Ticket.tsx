@@ -245,6 +245,16 @@ const D4Ticket = () => {
             <div className="d4__gap-26" />
             <p className="d4__guide">{copy.guide}</p>
 
+            {/* 공연을 연 동아리의 페이지 — 다른 공연 · 소개를 티켓에서 바로 봅니다 */}
+            {reservation.clubId && (
+              <>
+                <div className="d4__gap-14" />
+                <Button variant="ghost" block onClick={() => navigate(P.club(reservation.clubId))}>
+                  {reservation.clubName ? `${reservation.clubName} 페이지 보기` : '동아리 페이지 보기'}
+                </Button>
+              </>
+            )}
+
             {/* 셋리스트가 아직 안 적힌 공연에는 이 자리를 두지 않습니다 —
                 빈 칸을 두면 적혔는데 안 보이는 것으로 읽힙니다 */}
             {setlist.length > 0 && (

@@ -108,6 +108,8 @@ export function takeStock(shop, delta) {
 
 /** 「1부」 「앵콜」 같은 줄은 곡이 아니라 구분 줄입니다 (화면의 `setlistRows` 와 같은 규칙) */
 const PART = /^(\d+\s*부|앵콜|앙코르|encore|인터미션|intermission|오프닝|opening)$/i
+/** 운영진이 이름을 직접 붙인 구역 — 「[첫 무대]」 */
+const NAMED = /^\[.+\]$/
 
 /**
  * 셋리스트의 곡 — 앵콜 투표의 후보입니다.
@@ -120,7 +122,7 @@ export function songsOfSetlist(setlist) {
   const songs = []
   for (const raw of String(setlist || '').split('\n')) {
     const line = raw.trim()
-    if (!line || PART.test(line)) continue
+    if (!line || PART.test(line) || NAMED.test(line)) continue
     const song = line.replace(/^(\d+[.)]|[*•·-])\s+/, '').slice(0, 60)
     if (song && !songs.includes(song)) songs.push(song)
     if (songs.length >= ENCORE_SONGS_MAX) break

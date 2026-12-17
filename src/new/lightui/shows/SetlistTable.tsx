@@ -8,13 +8,20 @@ import './SetlistTable.css'
  * 적는 사람, 구분자를 빼먹는 사람이 섞였습니다. 칸을 나누면 고민할 것이
  * 없습니다.
  *
- * 저장하는 모양은 그대로입니다. 한 줄에 한 곡(「제목 — 가수」), 「1부」
- * 「앵콜」 만 적은 줄은 구분 줄. 공연 화면 · 앵콜 투표가 이 줄을 읽습니다.
+ * 저장하는 모양: 한 줄에 한 곡(「제목 — 가수」). 구역(구분 줄)은 운영진이
+ * 이름을 직접 적습니다 — 「1부」 「2부」 처럼 익숙한 이름은 그대로, 그 밖의
+ * 이름(「첫 무대」)은 「[첫 무대]」 로 적어 곡과 가립니다. 공연 화면 · 앵콜
+ * 투표가 같은 규칙으로 읽습니다(setlistRows.ts · showExtras.js).
+ *
+ * 「+ 앵콜」 버튼은 뺐습니다. 앵콜은 현장 투표로 정하는 곡이라 미리 적을
+ * 자리가 아닙니다.
  */
 type Row = { kind: 'song'; title: string; artist: string } | { kind: 'part'; text: string }
 
 const PART = /^(\d+\s*부|앵콜|앙코르|encore|인터미션|intermission|오프닝|opening)$/i
 const SPLIT = /\s+[—–-]\s+/
+/** 직접 이름 붙인 구역 — 「[첫 무대]」 */
+const NAMED = /^\[(.+)\]$/
 
 function parse(text: string): Row[] {
   const rows: Row[] = []
@@ -23,6 +30,11 @@ function parse(text: string): Row[] {
     if (!line) continue
     if (PART.test(line)) {
       rows.push({ kind: 'part', text: line })
+      continue
+    }
+    const named = line.match(NAMED)
+    if (named) {
+      rows.push({ kind: 'part', text: named[1].trim() })
       continue
     }
     const body = line.replace(/^(\d+[.)]|[*•·-])\s+/, '')
@@ -35,7 +47,11 @@ function parse(text: string): Row[] {
 function serialize(rows: Row[]): string {
   return rows
     .map((r) => {
-      if (r.kind === 'part') return r.text.trim()
+      if (r.kind === 'part') {
+        const text = r.text.trim()
+        if (!text) return ''
+        return PART.test(text) ? text : `[${text}]`
+      }
       const title = r.title.trim()
       const artist = r.artist.trim()
       if (!title && !artist) return ''
@@ -45,7 +61,6 @@ function serialize(rows: Row[]): string {
     .join('\n')
 }
 
-const PARTS = ['1부', '2부', '앵콜']
 const blank = (): Row => ({ kind: 'song', title: '', artist: '' })
 
 export default function SetlistTable({
@@ -105,8 +120,11 @@ export default function SetlistTable({
               <input
                 className="slt__in slt__in--part"
                 value={r.text}
-                onChange={(e) => patch(i, { text: e.target.value.slice(0, 20) })}
-                aria-label="구분"
+                onChange={(e) => patch(i, { text: e.target.value.replace(/[[\]]/g, '').slice(0, 20) })}
+                placeholder="구역 이름 (예: 1부)"
+                aria-label="구역 이름"
+                // 방금 나눈 구역이면 이름 칸에 바로 적게 합니다
+                autoFocus={r.text === ''}
               />
               <span className="slt__acts">
                 <button type="button" onClick={() => move(i, -1)} aria-label="위로">↑</button>
@@ -155,11 +173,9 @@ export default function SetlistTable({
         <button type="button" className="slt__add-song" onClick={() => commit([...rows, blank()])}>
           + 곡 추가
         </button>
-        {PARTS.map((p) => (
-          <button key={p} type="button" className="slt__add-part" onClick={() => commit([...rows, { kind: 'part', text: p }])}>
-            + {p}
-          </button>
-        ))}
+        <button type="button" className="slt__add-part" onClick={() => commit([...rows, { kind: 'part', text: '' }])}>
+          + 구역 나누기
+        </button>
       </div>
     </div>
   )

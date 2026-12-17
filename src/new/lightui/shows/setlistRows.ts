@@ -8,6 +8,8 @@
 export type SetlistRow = { kind: 'part'; text: string } | { kind: 'song'; no: number; text: string }
 
 const PART = /^(\d+\s*부|앵콜|앙코르|encore|인터미션|intermission|오프닝|opening)$/i
+/** 운영진이 이름을 직접 붙인 구역 — 「[첫 무대]」 (SetlistTable.tsx) */
+const NAMED = /^\[(.+)\]$/
 
 export function setlistRows(description: string): SetlistRow[] {
   const rows: SetlistRow[] = []
@@ -15,8 +17,9 @@ export function setlistRows(description: string): SetlistRow[] {
   for (const raw of description.split('\n')) {
     const line = raw.trim()
     if (!line) continue
-    if (PART.test(line)) {
-      rows.push({ kind: 'part', text: line })
+    const named = line.match(NAMED)
+    if (PART.test(line) || named) {
+      rows.push({ kind: 'part', text: named ? named[1].trim() : line })
       no = 0
       continue
     }
