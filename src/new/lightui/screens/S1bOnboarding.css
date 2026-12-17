@@ -69,3 +69,7 @@
 
 /* 「다음」 을 눌렀는데 빠진 칸이 있을 때 */
 .ob__failed { margin: 0 0 10px; font-size: 13px; line-height: 1.7; color: var(--lui-red, #e4483d); text-align: center; }
+
+/* 빈 채로 「다음」 을 눌렀을 때 — 어느 칸이 비었는지 보이게 */
+.ob-who--bad .ob-who__opt { border-color: var(--lui-accent); }
+.ob-agree--bad .ob-agree__text { color: var(--lui-accent); }

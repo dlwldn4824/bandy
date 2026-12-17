@@ -27,6 +27,7 @@ const PickerField = ({
   options,
   placeholder,
   sheetTitle,
+  bad,
 }: {
   label: string
   value: string
@@ -34,6 +35,8 @@ const PickerField = ({
   options: string[]
   placeholder: string
   sheetTitle: string
+  /** 빈 채로 「다음」 을 눌렀을 때 빨갛게 */
+  bad?: boolean
 }) => {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
@@ -55,7 +58,7 @@ const PickerField = ({
       <span className="ob__label">{label}</span>
       <button
         type="button"
-        className={`ob-pick${value ? ' ob-pick--filled' : ''}`}
+        className={`ob-pick${value ? ' ob-pick--filled' : ''}${bad ? ' ob-pick--bad' : ''}`}
         onClick={() => setOpen(true)}
       >
         <span className="ob-pick__value">{value || placeholder}</span>

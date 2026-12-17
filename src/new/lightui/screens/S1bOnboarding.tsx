@@ -293,7 +293,7 @@ const S1bOnboarding = () => {
           <div className="ob__gap-26" />
           <span className="ob__label">닉네임</span>
           <input
-            className="lui-input"
+            className={`lui-input${tried && !looksLikeNickname(nickname) ? ' lui-input--bad' : ''}`}
             value={nickname}
             onChange={(e) => setNickname(e.target.value)}
             placeholder="공연장에서 불릴 이름"
@@ -304,7 +304,7 @@ const S1bOnboarding = () => {
           <div className="ob__gap-16" />
           <span className="ob__label">실명</span>
           <input
-            className={`lui-input${nameBad ? ' lui-input--bad' : ''}`}
+            className={`lui-input${nameBad || (tried && !looksLikeRealName(realName)) ? ' lui-input--bad' : ''}`}
             value={realName}
             onChange={(e) => setRealName(e.target.value)}
             placeholder="실명을 입력해주세요"
@@ -321,7 +321,7 @@ const S1bOnboarding = () => {
           <div className="ob__gap-26" />
           <span className="ob__label">생년월일</span>
           <input
-            className={`lui-input${birthBad ? ' lui-input--bad' : ''}`}
+            className={`lui-input${birthBad || (tried && birthProblem) ? ' lui-input--bad' : ''}`}
             type="date"
             value={birthDate}
             onChange={(e) => setBirthDate(e.target.value)}
@@ -333,7 +333,7 @@ const S1bOnboarding = () => {
 
           <div className="ob__gap-26" />
           <span className="ob__label">현재 신분</span>
-          <div className="ob-who">
+          <div className={`ob-who${tried && !who ? ' ob-who--bad' : ''}`}>
             {WHO.map((w) => (
               <button
                 key={w.key}
@@ -364,6 +364,7 @@ const S1bOnboarding = () => {
                 onChange={setSchool}
                 options={onboardingOptions.schools}
                 placeholder="학교 이름을 적어 주세요"
+                bad={tried && !school.trim()}
               />
 
               <div className="ob__gap-26" />
@@ -374,6 +375,7 @@ const S1bOnboarding = () => {
                 onChange={setDepartment}
                 options={departmentOptions(school)}
                 placeholder="학과 이름을 적어 주세요"
+                bad={tried && !department.trim()}
               />
             </>
           )}
@@ -400,7 +402,7 @@ const S1bOnboarding = () => {
           <div className="ob__gap-26" />
           <span className="ob__label">연락처</span>
           <input
-            className={`lui-input${phoneBad ? ' lui-input--bad' : ''}`}
+            className={`lui-input${phoneBad || (tried && !phoneOk) ? ' lui-input--bad' : ''}`}
             type="tel"
             inputMode="numeric"
             autoComplete="tel"
@@ -417,7 +419,7 @@ const S1bOnboarding = () => {
 
           <div className="ob__gap-16" />
           <input
-            className={`lui-input${emailBad ? ' lui-input--bad' : ''}`}
+            className={`lui-input${emailBad || (tried && !emailOk) ? ' lui-input--bad' : ''}`}
             type="email"
             inputMode="email"
             autoComplete="email"
@@ -431,7 +433,7 @@ const S1bOnboarding = () => {
           </p>
 
           <div className="ob__gap-26" />
-          <label className="ob-agree">
+          <label className={`ob-agree${tried && !agreed ? ' ob-agree--bad' : ''}`}>
             <input
               type="checkbox"
               checked={agreed}
