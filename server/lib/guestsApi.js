@@ -951,11 +951,16 @@ export async function handleGuestsRequest(req, res) {
     return res.status(400).json({ ok: false, error: 'unknown_action' })
   }
 
-  if (ADMIN_ACTIONS.has(action)) {
-    const token = getBearerToken(req)
-    if (!verifyAdminToken(token)) {
-      return res.status(401).json({ ok: false, error: 'unauthorized' })
-    }
+  /*
+    2025 축제 앱의 손님 쪽 길은 **닫았습니다.** 번호만 넣으면 이름 · 결제
+    여부가 나오고(횟수 제한도 없이), 스스로 결제 확정까지 만들 수 있었습니다.
+    지금 앱은 이 API 를 쓰지 않습니다. 옛 관리자 화면은 관리자 토큰을 붙여
+    보내므로 기록을 보고 정리하는 일은 그대로 됩니다.
+  */
+  if (!verifyAdminToken(getBearerToken(req))) {
+    return res
+      .status(ADMIN_ACTIONS.has(action) ? 401 : 410)
+      .json({ ok: false, error: ADMIN_ACTIONS.has(action) ? 'unauthorized' : 'retired' })
   }
 
   let db

@@ -49,6 +49,8 @@ const { handleClubsRequest } = await import(`${BASE}clubsApi.js`)
 const { handleClubRecruitsRequest } = await import(`${BASE}clubRecruitsApi.js`)
 const { handleSafetyRequest } = await import(`${BASE}safetyApi.js`)
 const { handleProfileCardsRequest } = await import(`${BASE}profileCardsApi.js`)
+const { handleGuestsRequest } = await import(`${BASE}guestsApi.js`)
+const { handleBookingsRequest } = await import(`${BASE}bookingsApi.js`)
 // 시험은 밖으로 나가지 않습니다 — 유튜브 채널을 읽는 길은 늘 「없음」 으로
 const NO_YOUTUBE = async () => new Response('', { status: 404 })
 ;(await import(`${BASE}youtubeChannel.js`)).setYoutubeFetch(NO_YOUTUBE)
@@ -3062,6 +3064,18 @@ console.log('\n── 오류 · 문의하기 — 밴디 메일로 ──')
 
   mailer.setMailSenders(null)
   KEYS.forEach((k) => { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k] })
+}
+
+console.log('\n── 옛 축제 앱 API 닫힘 ──')
+for (const [label, handler, action] of [['guests check', handleGuestsRequest, 'check'], ['guests login', handleGuestsRequest, 'login'], ['bookings status', handleBookingsRequest, 'status']]) {
+  const out = await callAny(handler, null, action, { phone: '01012345678', name: '아무개' })
+  if (out.status !== 410) { console.log(`  ✗ ${label} 가 열려 있습니다:`, out.status); fails++ }
+  else console.log(`  ${label}: 토큰 없이는 410`)
+}
+{
+  const out = await callAny(handleGuestsRequest, admin, 'check', { phone: '01012345678', name: '아무개' })
+  if (out.status === 410 || out.status === 401) { console.log('  ✗ 관리자 토큰으로도 막혔습니다:', out.status); fails++ }
+  else console.log('  관리자 토큰이 있으면 옛 관리자 화면은 그대로')
 }
 
 console.log('\n── 명함: 번호 숨기기 · 가로채기 ──')
