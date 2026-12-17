@@ -28,6 +28,8 @@ import mapVenue from '../assets/map-venue.svg'
 import { hostLine } from '../shows/hostLine.ts'
 import { useReservation } from '../tickets/reservations.ts'
 import './D1Show.css'
+import BookerBar from '../tickets/BookerBar.tsx'
+import { useClubReservations } from '../tickets/clubReservations.ts'
 
 /**
  * D1 공연 상세 — Figma 183:2
@@ -153,6 +155,11 @@ const D1Show = () => {
   const canEdit = !!mine?.clubId && memberships.some(
     (m) => m.clubId === mine.clubId && m.role === 'manager',
   )
+  /*
+    운영진에게만 — 이 공연을 몇 명이 예매했는지와 명단으로 가는 길.
+    관객에게는 안 보입니다(서버도 운영진이 아니면 명단을 주지 않습니다).
+  */
+  const { load: bookers } = useClubReservations(canEdit && mine?.clubId ? mine.clubId : '', showId)
   const at = mine?.at ?? mapShows.find((show) => show.id === showId)?.at
   const { stage } = useStage(showId, at)
 
@@ -432,6 +439,14 @@ const D1Show = () => {
             추가로 예매하기
           </button>
         </p>
+      )}
+      {canEdit && (
+        <BookerBar
+          strip
+          count={bookers.state === 'ready' ? bookers.summary : null}
+          failed={bookers.state === 'error'}
+          onOpen={() => navigate(P.showGuests(showId))}
+        />
       )}
       <div className="lui-bottombar">
         <div className="lui-bottombar__info">

@@ -23,6 +23,8 @@ import { getSession } from '../auth/kakao.ts'
 import VerifyEmail from '../auth/VerifyEmail.tsx'
 import { clubConsole as c } from '../../mocks/bandyLight.ts'
 import OtherClubJoins from '../auth/OtherClubJoins.tsx'
+import BookerBar from '../tickets/BookerBar.tsx'
+import { useClubReservations } from '../tickets/clubReservations.ts'
 import './S18Console.css'
 
 /**
@@ -135,6 +137,18 @@ const S18Console = () => {
   */
   const ended = made.filter((s) => stageOf(s) === 'settling')
   const upcoming = [...made.filter((s) => stageOf(s) !== 'settling'), ...(demo ? c.upcoming : [])]
+  /*
+    예매 중인 공연의 예매자 수 — 화면 맨 위에 둡니다. 예매 기간에 운영진이
+    제일 자주 보는 숫자인데, 공연 → 단계 → 예매자로 세 번 들어가야 했습니다.
+    동아리 예매를 한 번만 불러와 공연별로 나눕니다. 견본 공연은 세지 않습니다.
+  */
+  const selling = made.filter((s) => stageOf(s) === 'selling')
+  const { load: booked } = useClubReservations(club && selling.length > 0 ? club.clubId : '')
+  const bookersOf = (showId: string) => {
+    if (booked.state !== 'ready') return null
+    const live = booked.rows.filter((r) => r.eventId === showId && r.payState !== 'cancelled')
+    return { total: live.length, headcount: live.reduce((sum, r) => sum + (r.headcount || 1), 0) }
+  }
   const past = [
     ...[...ended]
       .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
@@ -226,6 +240,17 @@ const S18Console = () => {
       />
       <div className="lui-body">
         <div className="s18">
+          {club &&
+            selling.map((show) => (
+              <div key={show.id} className="s18__booker">
+                <BookerBar
+                  title={show.title}
+                  count={bookersOf(show.id)}
+                  failed={booked.state === 'error'}
+                  onOpen={() => navigate(P.showGuests(show.id))}
+                />
+              </div>
+            ))}
           <OtherClubJoins />
           {/* 한 사람이 동아리를 둘 이상 운영할 수 있습니다 — 학교 동아리와
               직장인 밴드처럼. 둘 이상일 때만 바꾸는 자리를 둡니다. */}

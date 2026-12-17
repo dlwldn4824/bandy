@@ -116,3 +116,6 @@
 .s18-quick__sub { font-size: 11.5px; color: var(--lui-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .s18-quick__btn--on .s18-quick__sub { color: var(--lui-accent); font-weight: 700; }
 .s18__more { display: block; width: 100%; padding: 14px 2px; font-size: 13px; font-weight: 700; color: var(--lui-sub); text-align: center; }
+
+/* 맨 위 — 예매 중인 공연의 예매자 수 */
+.s18__booker { margin-bottom: 10px; }
