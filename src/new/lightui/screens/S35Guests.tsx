@@ -55,12 +55,15 @@ const S35Guests = () => {
   /** 다른 동아리에서 온 관객 — 동아리별 사람 수. 취소한 예매는 세지 않습니다 */
   const fromClubs = (() => {
     if (load.state !== 'ready') return []
-    const by = new Map<string, number>()
+    const by = new Map<string, { people: number; who: string[] }>()
     for (const r of load.rows) {
       if (!r.sourceClubName || r.payState === 'cancelled') continue
-      by.set(r.sourceClubName, (by.get(r.sourceClubName) ?? 0) + (r.headcount || 1))
+      const c = by.get(r.sourceClubName) ?? { people: 0, who: [] }
+      c.people += r.headcount || 1
+      c.who.push(`${r.name} · ${r.headcount || 1}매`)
+      by.set(r.sourceClubName, c)
     }
-    return [...by.entries()].map(([name, people]) => ({ name, people })).sort((a, b) => b.people - a.people)
+    return [...by.entries()].map(([name, c]) => ({ name, ...c })).sort((a, b) => b.people - a.people)
   })()
 
   return (
@@ -144,8 +147,16 @@ const S35Guests = () => {
                   <ul className="s35__from">
                     {fromClubs.map((c) => (
                       <li key={c.name}>
-                        <span>{c.name}</span>
-                        <span className="s35__from-n">{c.people}명</span>
+                        {/* 누가 왔는지 눌러서 펼칩니다 */}
+                        <details>
+                          <summary>
+                            <span>{c.name}</span>
+                            <span className="s35__from-n">{c.people}명 ›</span>
+                          </summary>
+                          <ul className="s35__from-who">
+                            {c.who.map((w, i) => <li key={i}>{w}</li>)}
+                          </ul>
+                        </details>
                       </li>
                     ))}
                   </ul>

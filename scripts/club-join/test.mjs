@@ -71,7 +71,10 @@ const admin = issueAdminToken()
 async function call(token, action, body = {}) {
   if (action === 'create' && body.kind === 'join' && !body.noRealName) {
     const me = await rawCall(token, 'me')
-    if (!me.data?.user?.realName) await rawCall(token, 'me-save', { realName: body.userName || '시험이름' })
+    // 실명 규칙(한 글자 · 숫자 안 됨)에 걸리는 시험 이름이면 「시험이름」 으로
+    if (!me.data?.user?.realName && (await rawCall(token, 'me-save', { realName: body.userName || '시험이름' })).status !== 200) {
+      await rawCall(token, 'me-save', { realName: '시험이름' })
+    }
   }
   return rawCall(token, action, body)
 }
@@ -92,7 +95,16 @@ async function rawCall(token, action, body = {}) {
 
 /** 공연 쪽 길. 같은 신원을 쓰는지 보려고 같은 토큰으로 부릅니다 */
 async function callEv(token, action, body = {}) {
+  // 예매는 로그인 · 실명 계정만 됩니다 — 쪽지 없이 부르면 적은 이름이 실명인 관객 계정을 만들어 씁니다
+  if (action === 'reserve' && token === null) token = await bookerToken(body.name, body.phone)
   return callAny(handleClubEventsRequest, token, action, body)
+}
+
+async function bookerToken(name, phone) {
+  const id = `booker_${phone}_${name}`
+  const { getAdminDb } = await import(`${BASE}firebaseAdmin.js`)
+  await getAdminDb().collection('users').doc(id).set({ id, nickname: String(name || ''), realName: String(name || '') })
+  return issueSessionToken(id)
 }
 
 /** 모집 글 쪽 길 */
@@ -1108,7 +1120,7 @@ console.log('  부원 코드는 두 사람이 써도 그대로, 둘 다 승인 �
   if (seen?.state !== 'approved' || !seen?.decidedAt || seen?.code !== memberCode) { console.log('  ✗ 코드로 온 사람이 받은 줄로 안 남았습니다:', JSON.stringify(seen)); fails++ }
   else console.log('  코드로 온 사람도 받은 줄로 남음')
   // 운영진 기기로 알립니다
-  const told = pushed.filter((x) => x.tokens.includes(leadDevice) && x.message.body.includes('초대 링크로 들어왔습니다') && !x.message.body.startsWith('밴디 사용자'))
+  const told = pushed.filter((x) => x.tokens.includes(leadDevice) && x.message.body.includes('초대 링크로 들어왔습니다') && !x.message.body.includes('밴디 사용자'))
   if (told.length !== 2 || told[0].message.link !== '/ui/console/members' || !told[0].message.body.startsWith('그냥부원')) { console.log('  ✗ 운영진 기기로 간 알림이 다릅니다:', JSON.stringify(told)); fails++ }
   else console.log('  들어올 때마다 운영진 기기로 알림')
 }
@@ -1281,7 +1293,7 @@ const bookId = (
 ).data.event.id
 await callEv(tokenA, 'club-set-stage', { clubId, eventId: bookId, stage: 'selling' })
 
-check('이름 없이 예매', await callEv(null, 'reserve', { eventId: bookId, phone: '01020001000' }), 400)
+check('실명 없는 계정으로 예매', await callEv(null, 'reserve', { eventId: bookId, phone: '01020001000' }), 403)
 check('연락처가 짧으면', await callEv(null, 'reserve', { eventId: bookId, name: '관객님', phone: '0102' }), 400)
 const r1 = check('로그인 없이 예매 (지금 규칙: 됩니다)', await callEv(null, 'reserve', { eventId: bookId, name: '한관객', phone: '01020001000', headcount: 2 }), 200)
 if (r1.data.reservation?.headcount !== 2) { console.log('  ✗ 매수가 2매여야 하는데', r1.data.reservation?.headcount); fails++ }
@@ -2000,11 +2012,23 @@ console.log('\n── 23. 예매 알림 문자 ──')
   }
   for (const bad of ['y', '이름 없음', 'ㅇㅇ', '김', 'test', '관객1']) {
     const out = await callEv(null, 'reserve', { eventId: freeLock, name: bad, phone: '01044000004' })
-    says(out.status === 400 && out.data.error === 'invalid_name', `「${bad}」 로는 예매가 안 됨`, `「${bad}」 예매가 ${out.status}`)
+    says(out.status === 403 && out.data.error === 'real_name_required', `실명이 「${bad}」 인 계정은 예매가 안 됨`, `「${bad}」 예매가 ${out.status}`)
+  }
+  check('로그인 없이는 예매가 안 됨', await callAny(handleClubEventsRequest, null, 'reserve', { eventId: freeLock, name: '무로그인', phone: '01044000006' }), 401)
+  for (const fake of ['01000000000', '01011111111', '01012345678']) {
+    const out = await callEv(null, 'reserve', { eventId: freeLock, name: '가짜번호', phone: fake })
+    says(out.status === 400 && out.data.error === 'invalid_phone', `${fake} 로는 예매가 안 됨`, `${fake} 예매가 ${out.status}`)
+  }
+  {
+    // 예매자 이름은 적어 보낸 값이 아니라 계정의 실명
+    const t = await bookerToken('계정실명', '01044000007')
+    const out = await callEv(t, 'reserve', { eventId: freeLock, name: '아무개이름', phone: '01044000007' })
+    says(out.data.reservation?.name === '계정실명', '예매자 이름은 계정의 실명', '예매자 이름: ' + out.data.reservation?.name)
+    await callEv(null, 'cancel', { eventId: freeLock, name: '계정실명', phone: '01044000007' })
   }
   check('외국 이름은 됨', await callEv(null, 'reserve', { eventId: freeLock, name: 'Kim Min-ji', phone: '01044000005' }), 200)
   await callEv(null, 'cancel', { eventId: freeLock, name: 'Kim Min-ji', phone: '01044000005' })
-  check('카카오 기본 닉네임으로는 예매가 안 됨', await callEv(null, 'reserve', { eventId: freeLock, name: '밴디 사용자', phone: '01044000003' }), 400)
+  check('카카오 기본 닉네임으로는 예매가 안 됨', await callEv(null, 'reserve', { eventId: freeLock, name: '밴디 사용자', phone: '01044000003' }), 403)
   const regrow = check('무료 확정 예매는 매수를 고칠 수 있음 (금액이 그대로)', await callEv(null, 'reserve', { eventId: freeLock, name: '무료주인', phone: '01044000002', headcount: 3 }), 200)
   says(regrow.data.reservation?.payState === 'confirmed', '고친 뒤에도 응답의 상태가 「확정」 — 화면이 입금 화면으로 보내지 않음', '응답 상태가 ' + regrow.data.reservation?.payState)
   await freshLimits()
@@ -2018,7 +2042,7 @@ console.log('\n── 23. 예매 알림 문자 ──')
   says(free.result.data.reservation?.payState === 'confirmed', '무료 공연은 입금 대기 없이 바로 확정', '확정이 아닙니다: ' + free.result.data.reservation?.payState)
 
   const home = await during(() => callEv(null, 'reserve', { eventId: smsShow, name: '집전화', phone: '02-123-4567' }))
-  check('집 전화로 예매', home.result, 200)
+  check('집 전화로는 예매가 안 됨 (휴대폰만)', home.result, 400)
   says(home.sent.length === 0, '휴대폰 번호가 아니면 안 보냄', '집 전화로 나갔습니다')
 
   console.log('  ── 입금 확인 ──')
@@ -2798,6 +2822,7 @@ console.log('\n── 공연 소식을 폰 알림으로 ──')
   says(sentTo(mark, deviceB).length === 0, '이미 열린 것을 또 눌러도 다시 안 감', '또 갔습니다')
 
   // D 는 이 동아리 사람이 아닙니다. 로그인한 채 예매합니다
+  await call(tokenD, 'me-save', { realName: '예매한사람' })
   check('로그인한 채 예매', await callEv(tokenD, 'reserve', { eventId: pId, name: '예매한사람', phone: '01099990000' }), 200)
   const mineRes = await callEv(null, 'my-reservations', { name: '예매한사람', phone: '01099990000' })
   says(!('userId' in (mineRes.data.reservations?.[0] || {})), '누가 예매했는지는 밖으로 안 나감', 'userId 가 내려왔습니다')
@@ -2859,6 +2884,7 @@ console.log('\n── 교류 동아리와 같이 한 일 ──')
   }
 
   // 상대 동아리 사람(D)이 로그인한 채 우리 공연을 예매
+  await call(tokenD, 'me-save', { realName: '교류관객' })
   await callEv(tokenD, 'reserve', { eventId: tId, name: '교류관객', phone: '01088880000' })
   const afterVisit = await peerOf(clubId, otherClub)
   says(afterVisit.visits === base0.visits + 1, '상대 부원의 예매를 한 번으로 셈', `visits ${base0.visits} → ${afterVisit.visits}`)

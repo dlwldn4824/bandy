@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
@@ -11,7 +11,7 @@ import { P } from '../paths.ts'
 import { bookingNameOf, getSession, pullProfile, saveSession } from '../auth/kakao.ts'
 import { hasAuthToken } from '../auth/bandyApi.ts'
 import { getMembership } from '../auth/membership.ts'
-import { looksLikeRealName, reserve, reserveFailMessage } from '../tickets/reservations.ts'
+import { looksLikeRealName, looksLikeRealPhone, reserve, reserveFailMessage } from '../tickets/reservations.ts'
 import { booking } from '../../mocks/bandyLight.ts'
 
 /** 서버(`clubEventsApi` reserve)가 한 번에 받는 매수 상한과 같습니다 */
@@ -90,19 +90,15 @@ const D2Book = () => {
   const saved = getSession()
   const [name, setName] = useState(bookingNameOf(saved))
   /*
-    실명은 서버에서 한 번 더 받아 옵니다. 이 기기에 로그인한 뒤 다른 기기나
-    홈의 「실명을 적어 주세요」 에서 적은 사람은 기기 안에 실명이 없어서
-    칸이 비거나 닉네임이 들어갔습니다. 사람이 이미 고쳐 적었으면 건드리지
-    않습니다.
+    예매자 이름은 계정의 실명입니다(서버도 그 값만 씁니다). 이 기기에 없을 수
+    있어 서버에서 한 번 더 받아 옵니다. 여기서는 고칠 수 없고, 프로필에서 고칩니다.
   */
-  const typedName = useRef(false)
   useEffect(() => {
     if (!hasAuthToken()) return
     let alive = true
     void pullProfile()
       .then((u) => {
-        const real = bookingNameOf(u)
-        if (alive && real && !typedName.current) setName(real)
+        if (alive) setName(String(u?.realName || '').trim())
       })
       .catch(() => {})
     return () => {
@@ -124,7 +120,8 @@ const D2Book = () => {
   const digits = phone.replace(/\D/g, '')
   // 실명처럼 보여야 합니다 — 「y」 「이름 없음」 은 운영진이 누구인지 찾을 수 없습니다
   const nameOk = looksLikeRealName(name)
-  const ready = nameOk && digits.length >= 10
+  const phoneOk = looksLikeRealPhone(digits)
+  const ready = nameOk && phoneOk
 
   const ticketTotal = tickets * unitPrice
   const addonTotal = offered.reduce((sum, a) => sum + a.price * (addons[a.id] ?? 0), 0)
@@ -243,18 +240,19 @@ const D2Book = () => {
               <input
                 className={`lui-input${tried && !nameOk ? ' lui-input--bad' : ''}`}
                 value={name}
-                onChange={(e) => {
-                  typedName.current = true
-                  setName(e.target.value)
-                }}
-                placeholder={booking.buyer.namePlaceholder}
-                autoComplete="name"
+                readOnly
+                placeholder="실명을 입력해주세요"
               />
+              {!nameOk && (
+                <button type="button" className="d2__anon-link" onClick={() => navigate(P.profile)}>
+                  실명 적으러 가기
+                </button>
+              )}
             </label>
             <label className="lui-field">
               <span className="lui-field__label">{booking.buyer.phoneLabel}</span>
               <input
-                className={`lui-input${tried && digits.length < 10 ? ' lui-input--bad' : ''}`}
+                className={`lui-input${tried && !phoneOk ? ' lui-input--bad' : ''}`}
                 type="tel"
                 inputMode="numeric"
                 maxLength={13}
@@ -272,8 +270,10 @@ const D2Book = () => {
             {!free && <p className="d2__hint">입금하실 때 위 이름 그대로 보내 주세요.</p>}
             {tried && !ready && (
               <p className="d2__bad" role="alert">
-                {name.trim() && !nameOk
-                  ? '실명을 적어 주세요. 한 글자나 「이름 없음」 같은 이름으로는 예매할 수 없어요.'
+                {!nameOk
+                  ? '예매는 실명으로만 받습니다. 「실명 적으러 가기」 에서 실명을 적어 주세요.'
+                  : !phoneOk && digits.length >= 10
+                  ? '실제 쓰는 휴대폰 번호를 적어 주세요. 010-0000-0000 같은 번호는 쓸 수 없어요.'
                   : free
                     ? '이름과 연락처를 적어 주세요. 입장 확인에 쓰입니다.'
                     : booking.buyerRequired}
@@ -298,22 +298,6 @@ const D2Book = () => {
       </div>
 
       <div className="lui-bottombar lui-bottombar--stack">
-        {/*
-          로그인 없이 예매되는 것은 막지 않습니다 — 포스터에 「NO SIGN-UP ·
-          TICKET BY SMS」 라고 적어 두었고, 공연 하루 전에 계정을 만들라고
-          하면 그냥 안 옵니다.
-          다만 **그 티켓을 다음에 어떻게 찾는지**는 말해야 합니다. 로그인
-          없이 산 티켓은 이 기기에만 남습니다. 사고 나서 기기를 바꾸면
-          찾을 길이 없는데, 사기 전에는 그걸 알 수가 없었습니다.
-        */}
-        {!saved && (
-          <p className="d2__anon">
-            로그인 없이도 예매됩니다. 다만 예매 내역이 <b>이 기기에만</b> 남아요.{' '}
-            <button type="button" className="d2__anon-link" onClick={() => navigate(P.start())}>
-              로그인하면 계정에 붙습니다
-            </button>
-          </p>
-        )}
         {/* 막힌 까닭은 그 자리에서 — 자리가 찼는지, 마감됐는지, 서버가
             안 받았는지를 말해 줘야 다음에 할 일이 생깁니다 */}
         {failed && (

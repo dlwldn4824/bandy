@@ -53,6 +53,7 @@ import {
   publicIdOf,
   isDefaultName,
   looksLikeRealName,
+  looksLikeRealPhone,
 } from './bandyCore.js'
 
 /**
@@ -368,12 +369,18 @@ async function pushNewBooking(db, reservation) {
 
 async function handleReserve(db, body, req) {
   const eventId = normalizeText(body.eventId, 120)
-  const name = normalizeName(body.name)
   const phone = normalizePhone(body.phone)
   const headcount = normalizeCount(body.headcount, { min: 1, max: 10, fallback: 1 })
   const sourceClubId = normalizeText(body.sourceClubId, 80)
   // 로그인한 채 예매했는지. 안 했어도 예매는 됩니다
   const bookerId = verifySessionToken(getBearerToken(req)) || ''
+  // 예매는 로그인하고 실명을 적어 둔 사람만 합니다. 예매자 이름은 적어 보낸 값이 아니라 계정의 실명입니다
+  if (!bookerId) return { status: 401, json: { ok: false, error: 'login_required' } }
+  const account = await db.collection(USERS_COLLECTION).doc(bookerId).get()
+  const name = normalizeName(account.exists ? account.data()?.realName : '')
+  if (isDefaultName(name) || !looksLikeRealName(name)) {
+    return { status: 403, json: { ok: false, error: 'real_name_required' } }
+  }
   /*
     예매한 사람이 어느 동아리 부원인지도 같이 적어 둡니다. 교류 동아리 줄의
     「그 동아리 부원이 이 동아리 공연을 몇 번 봤는지」 가 이것을 셉니다. 나중에
@@ -392,13 +399,7 @@ async function handleReserve(db, body, req) {
   if (!eventId || !name || phone.length < 9) {
     return { status: 400, json: { ok: false, error: 'invalid_payload' } }
   }
-  /*
-    카카오가 이름을 안 줄 때 붙는 기본 닉네임입니다. 사람 이름이 아니라서
-    운영진 명단에 「밴디 사용자 · 1매」 로 뜨고, 입금자와 맞출 수도 없습니다.
-  */
-  if (isDefaultName(name) || !looksLikeRealName(name)) {
-    return { status: 400, json: { ok: false, error: 'invalid_name' } }
-  }
+  if (!looksLikeRealPhone(phone)) return { status: 400, json: { ok: false, error: 'invalid_phone' } }
 
   /*
     누구를 세는지.

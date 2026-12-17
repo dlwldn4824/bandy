@@ -202,6 +202,14 @@ export function looksLikeRealName(name) {
   return compact.replace(/[.·'-]/g, '').length >= 2
 }
 
+/* 휴대폰 번호처럼 보이는가 — 010-0000-0000 · 010-1111-1111 · 010-1234-5678 같은 자리 채우기는 막습니다 */
+export function looksLikeRealPhone(phone) {
+  const d = String(phone || '').replace(/\D/g, '')
+  if (!/^01[016789]\d{7,8}$/.test(d)) return false
+  const rest = d.slice(3)
+  return !/^(\d)\1+$/.test(rest) && !['12345678', '1234567', '87654321'].includes(rest)
+}
+
 export function publicIdOf(userId) {
   if (!userId) return ''
   return 'u_' + crypto.createHmac('sha256', hashSecret()).update(`public-id:${userId}`).digest('hex').slice(0, 20)

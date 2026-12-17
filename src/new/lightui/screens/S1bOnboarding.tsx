@@ -4,6 +4,7 @@ import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
 import Button from '../components/Button.tsx'
 import PickerField from '../components/PickerField.tsx'
+import { looksLikeRealName, looksLikeRealPhone } from '../tickets/reservations.ts'
 import { P } from '../paths.ts'
 import { getSession, saveProfile, pushProfile, KAKAO_DEFAULT_NAME } from '../auth/kakao.ts'
 import { onboardingOptions, departmentOptions } from '../../mocks/auth.ts'
@@ -170,10 +171,13 @@ const S1bOnboarding = () => {
   const [more, setMore] = useState(
     !quick || Boolean(draft.realName || draft.phone || draft.school || draft.email),
   )
-  const phoneOk = phoneDigits.length === 0 || phoneDigits.length >= 10
+  const phoneOk = phoneDigits.length === 0 || looksLikeRealPhone(phoneDigits)
+  // 적은 실명은 실명처럼 보여야 합니다 — 예매자 이름으로 그대로 쓰입니다
+  const nameBad = realName.trim() !== '' && !looksLikeRealName(realName)
   const ready =
     nickname.trim() &&
     (quick || realName.trim()) &&
+    !nameBad &&
     (quick || !needsSchool || (school.trim() && department.trim())) &&
     phoneOk &&
     agreed
@@ -276,14 +280,18 @@ const S1bOnboarding = () => {
           <div className="ob__gap-16" />
           <span className="ob__label">실명</span>
           <input
-            className="lui-input"
+            className={`lui-input${nameBad ? ' lui-input--bad' : ''}`}
             value={realName}
             onChange={(e) => setRealName(e.target.value)}
-            placeholder="홍길동"
+            placeholder="실명을 입력해주세요"
             autoComplete="name"
             maxLength={20}
           />
-          <p className="ob__hint">동아리 부원 명단에서 닉네임 옆에 표시됩니다.</p>
+          <p className="ob__hint">
+            {nameBad
+              ? '실명을 적어 주세요. 한 글자나 「이름 없음」 같은 이름은 쓸 수 없어요.'
+              : '예매자 이름으로 쓰이고, 동아리 부원 명단에서 닉네임 옆에 표시됩니다.'}
+          </p>
 
           <div className="ob__gap-26" />
           <span className="ob__label">어떤 분이세요?</span>
@@ -351,16 +359,20 @@ const S1bOnboarding = () => {
           <div className="ob__gap-26" />
           <span className="ob__label">연락처</span>
           <input
-            className="lui-input"
+            className={`lui-input${phoneOk ? '' : ' lui-input--bad'}`}
             type="tel"
             inputMode="numeric"
             autoComplete="tel"
             value={phone}
             onChange={(e) => setPhone(formatPhone(e.target.value))}
-            placeholder="010-0000-0000"
+            placeholder="휴대폰 번호를 입력해주세요"
             maxLength={13}
           />
-          <p className="ob__hint">공연이 미뤄지거나 취소될 때 알려 드릴 번호예요. 예매 확인도 이 번호로 해요.</p>
+          <p className="ob__hint">
+            {phoneOk
+              ? '공연이 미뤄지거나 취소될 때 알려 드릴 번호예요. 예매 확인도 이 번호로 해요.'
+              : '실제 쓰는 휴대폰 번호를 적어 주세요. 010-0000-0000 같은 번호는 쓸 수 없어요.'}
+          </p>
 
           <div className="ob__gap-16" />
           <input

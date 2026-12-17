@@ -14,6 +14,8 @@ import {
   rememberUniversity,
   serializeClub,
   isDefaultName,
+  looksLikeRealName,
+  looksLikeRealPhone,
 } from './bandyCore.js'
 import crypto from 'crypto'
 import { pushToUsers, savePushToken, removePushToken, validPushToken } from './push.js'
@@ -2299,7 +2301,14 @@ export async function handleClubJoinsRequest(req, res) {
         result = await handleMeImage(db, body, uid)
         break
       case 'me-save':
-        result = { status: 200, json: { ok: true, user: await saveUser(db, uid, body) } }
+        // 실명 · 연락처는 예매자 확인에 쓰입니다 — 비우는 것은 되고, 「이름 없음」 · 010-0000-0000 은 안 됩니다
+        if (String(body.realName || '').trim() && !looksLikeRealName(body.realName)) {
+          result = { status: 400, json: { ok: false, error: 'invalid_real_name' } }
+        } else if (String(body.phone || '').trim() && !looksLikeRealPhone(body.phone)) {
+          result = { status: 400, json: { ok: false, error: 'invalid_phone' } }
+        } else {
+          result = { status: 200, json: { ok: true, user: await saveUser(db, uid, body) } }
+        }
         break
       case 'me-verify-email':
         result = await verifyMyEmail(db, uid, body)
