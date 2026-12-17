@@ -102,7 +102,7 @@ async function render() {
       return [path, label, n, who]
     })
   const missing = (name) => count(ev(name).flatMap((e) => e.properties?.missing || []), (x) => x)
-  const MISSING = { nickname: '닉네임', realName: '실명', birthDate: '생년월일', who: '어떤 분', school: '학교·학과', phone: '휴대폰', email: '이메일', agreed: '약관 동의', name: '이름' }
+  const MISSING = { nickname: '닉네임', realName: '실명', birthDate: '생년월일', who: '현재 신분', school: '학교·학과', phone: '휴대폰', email: '이메일', agreed: '약관 동의', name: '이름' }
   const label = (rows) => rows.map(([k, n]) => [MISSING[k] || k, n])
 
   const userRows = users
@@ -140,7 +140,7 @@ h3{margin:0 0 10px;font-size:15px}h2{font-size:16px;margin:24px 0 10px}
 ${summary}
 <h2>가입자</h2><div class="grid">
 ${bars('학교별', count(users, (u) => u.school || WHO[u.who] || '안 적음'))}
-${bars('어떤 분', count(users, (u) => WHO[u.who] || '안 적음'))}
+${bars('현재 신분', count(users, (u) => WHO[u.who] || '안 적음'))}
 ${bars('나이대 (만 나이)', count(users, (u) => ageBand(ageOf(u))))}
 ${bars('일별 가입', count(users, (u) => (ms(u.createdAt) ? new Date(ms(u.createdAt)).toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' }) : '날짜 없음')).sort((a, b) => b[0].localeCompare(a[0])), 30)}
 ${table('가입자 명단', ['닉네임', '실명', '생년월일', '학교/구분', '가입 방법', '가입일', '로그인', '마지막 로그인', '가입 정보'], userRows)}

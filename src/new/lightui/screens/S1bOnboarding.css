@@ -52,7 +52,7 @@
   text-decoration: underline; text-underline-offset: 2px;
 }
 
-/* 어떤 분이세요 — 답에 따라 학교를 묻거나 묻지 않습니다 */
+/* 현재 신분 — 답에 따라 학교를 묻거나 묻지 않습니다 */
 .ob-who { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .ob-who__opt {
   height: 46px; border-radius: var(--lui-r-btn);

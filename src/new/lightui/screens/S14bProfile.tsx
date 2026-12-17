@@ -286,7 +286,7 @@ const S14bProfile = () => {
           <p className="ob__hint">{birthBad ? BIRTH_HINT[birthProblem] : '나이대 통계에만 써요. 동아리나 다른 사람에게는 보이지 않아요.'}</p>
 
           <div className="ob__gap-26" />
-          <span className="ob__label">어떤 분이세요?</span>
+          <span className="ob__label">현재 신분</span>
           <div className="ob-who">
             {WHO.map((w) => (
               <button
