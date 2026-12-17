@@ -1745,6 +1745,20 @@ const kept = await readUser(udb, PHOTO_USER)
 if (kept.nickname !== '사진사람' || kept.school !== '어느대학교') { console.log('  ✗ 사진을 고치면서 다른 칸이 날아갔습니다:', JSON.stringify(kept)); fails++ }
 else console.log('  사진만 고쳐도 이름·학교는 그대로')
 
+// 카카오가 실명 · 이메일 · 휴대폰을 주면 빈 칸에만 채웁니다. 가짜 이름 · 번호는 안 받습니다
+const KK = 'kakao_test_fill'
+await touchUser(udb, { id: KK, nickname: '카카오', kakao: { realName: '김밴디', email: 'a@b.co', phone: '+82 10-2345-6789' } })
+const kk1 = await readUser(udb, KK)
+if (kk1.realName !== '김밴디' || kk1.email !== 'a@b.co' || kk1.phone !== '01023456789') { console.log('  ✗ 카카오 값이 안 채워졌습니다:', JSON.stringify(kk1)); fails++ }
+else console.log('  카카오 실명 · 이메일 · 휴대폰이 가입 칸에 채워짐')
+await saveUser(udb, KK, { realName: '김고침' })
+await touchUser(udb, { id: KK, nickname: '카카오', kakao: { realName: '김밴디' } })
+await touchUser(udb, { id: 'kakao_test_fake', nickname: '가짜', kakao: { realName: '이름없음', phone: '+82 10-0000-0000' } })
+const kk2 = await readUser(udb, KK)
+const fake = await readUser(udb, 'kakao_test_fake')
+if (kk2.realName !== '김고침' || fake.realName || fake.phone) { console.log('  ✗ 적은 실명을 덮었거나 가짜 값을 받았습니다:', kk2.realName, fake.realName, fake.phone); fails++ }
+else console.log('  적은 실명은 그대로, 가짜 이름 · 번호는 안 받음')
+
 console.log('\n── 22. 공연진 — 서는 사람은 보고, 운영은 못 한다 ──')
 /**
  * 부원으로 들어온 사람이 자기가 서는 공연을 볼 길이 없었습니다. 공연

@@ -10,7 +10,25 @@
  * (`kakao_123…`) 라, 같은 계정으로 어느 기기에서 들어와도 같은 줄을 봅니다.
  */
 
+import { looksLikeRealName, looksLikeRealPhone } from './bandyCore.js'
+
 export const USERS_COLLECTION = 'users'
+
+/**
+ * 카카오가 준 실명 · 이메일 · 휴대폰 중 **쓸 만한 것만** 고릅니다.
+ * 카카오 콘솔에서 그 동의 항목을 켜 두고 사람이 동의했을 때만 옵니다.
+ * 휴대폰은 「+82 10-1234-5678」 로 와서 「01012345678」 로 바꿉니다.
+ */
+function fromKakao({ realName, email, phone } = {}) {
+  const out = {}
+  const name = text(realName, 20)
+  if (name && looksLikeRealName(name)) out.realName = name
+  const mail = text(email, 120)
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) out.email = mail
+  const tel = digits(phone, 15).replace(/^82/, '0')
+  if (looksLikeRealPhone(tel)) out.phone = tel
+  return out
+}
 
 /** 전화번호에서 숫자만 남깁니다 — 「010-1234-5678」 도 「01012345678」 도 같은 값이 됩니다 */
 function digits(value, max) {
@@ -34,7 +52,8 @@ function text(value, max) {
  * 돌려주는 것은 **화면에 쓸 값**입니다 — 저장된 것이 있으면 그것, 없으면
  * 카카오가 준 것.
  */
-export async function touchUser(db, { id, nickname, profileImage }) {
+export async function touchUser(db, { id, nickname, profileImage, kakao }) {
+  const given = fromKakao(kakao)
   const ref = db.collection(USERS_COLLECTION).doc(id)
   const snap = await ref.get()
   const now = new Date()
@@ -58,6 +77,8 @@ export async function touchUser(db, { id, nickname, profileImage }) {
       onboarded: false,
       createdAt: now,
       updatedAt: now,
+      // 카카오가 준 실명 · 이메일 · 휴대폰이 있으면 가입 화면에 미리 채워집니다
+      ...given,
     }
     await ref.set(fresh)
     return fresh
@@ -88,6 +109,9 @@ export async function touchUser(db, { id, nickname, profileImage }) {
   const placeholder = String(saved.nickname || '').replace(/\s/g, '') === '밴디사용자'
   const realGiven = nickname && String(nickname).replace(/\s/g, '') !== '밴디사용자'
   if ((!saved.nickname && nickname) || (placeholder && realGiven)) patch.nickname = text(nickname, 40)
+
+  // 비어 있는 칸만 카카오 값으로 채웁니다 — 사람이 적은 것은 덮지 않습니다
+  for (const [k, v] of Object.entries(given)) if (!saved[k]) patch[k] = v
 
   if (Object.keys(patch).length > 1) await ref.update(patch)
   return { ...saved, ...patch }

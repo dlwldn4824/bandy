@@ -119,7 +119,10 @@ export async function handleKakaoAuthRequest(req, res) {
     */
     let user = { id, provider: 'kakao', nickname, profileImage: profileImage || null }
     try {
-      const saved = await touchUser(getAdminDb(), { id, nickname, profileImage })
+      // 실명 · 이메일 · 휴대폰은 카카오 콘솔에서 그 동의 항목을 켰을 때만 옵니다
+      const account = me.kakao_account ?? {}
+      const kakao = { realName: account.name, email: account.email, phone: account.phone_number }
+      const saved = await touchUser(getAdminDb(), { id, nickname, profileImage, kakao })
       user = { ...saved, id, provider: 'kakao' }
     } catch {
       // DB 가 없거나 못 붙음 — 로그인은 되게 둡니다
