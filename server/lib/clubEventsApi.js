@@ -857,9 +857,17 @@ async function requireClubAccess(db, body, uid) {
  * 있습니다). 예매 문서는 고치지 않고 운영진이 보는 명단에서만 바꿉니다.
  * 로그인하고 예매한 줄이면 계정의 실명을, 없으면 「이름 미입력」 을 적습니다.
  */
+/*
+  실명이 아닌 이름으로 들어온 예매(「밴디 사용자」 「이름 없음」 「y」 …)는
+  운영진 명단에서 그 사람 계정의 실명으로 바꿔 보여 줍니다. 계정에도 쓸 만한
+  이름이 없으면 「이름 미입력」 — 연락처로 찾으면 됩니다. 저장된 예매는 고치지
+  않습니다. 이름 규칙은 looksLikeRealName (예매할 때 막는 것과 같습니다).
+*/
+const unclearName = (name) => isDefaultName(name) || !looksLikeRealName(name)
+
 async function withRealNames(db, rows, docs) {
   const userOf = new Map(docs.map((d) => [d.id, d.data?.userId || '']))
-  const need = rows.filter((r) => isDefaultName(r.name))
+  const need = rows.filter((r) => unclearName(r.name))
   if (need.length === 0) return rows
   const ids = [...new Set(need.map((r) => userOf.get(r.id)).filter(Boolean))]
   const people = new Map()
@@ -870,11 +878,10 @@ async function withRealNames(db, rows, docs) {
     })
   )
   return rows.map((r) => {
-    if (!isDefaultName(r.name)) return r
+    if (!unclearName(r.name)) return r
     const who = people.get(userOf.get(r.id)) || {}
-    const real = String(who.realName || '').trim()
-    const nick = String(who.nickname || '').trim()
-    return { ...r, name: real || (nick && !isDefaultName(nick) ? nick : '이름 미입력') }
+    const shown = [who.realName, who.nickname].map((v) => String(v || '').trim()).find((v) => !unclearName(v))
+    return { ...r, name: shown || '이름 미입력' }
   })
 }
 

@@ -1976,11 +1976,25 @@ console.log('\n── 23. 예매 알림 문자 ──')
       eventId: freeLock, eventTitle: ev?.title || '', clubId, name: '밴디사용자', phone: '01044000098',
       headcount: 1, status: 'reserved', payState: 'confirmed', createdAt: new Date(), startsAt: ev?.startsAt || 0,
     })
+    await odb.collection('eventReservations').doc(`${freeLock}__01044000097`).set({
+      eventId: freeLock, eventTitle: ev?.title || '', clubId, name: '이름 없음', phone: '01044000097',
+      headcount: 1, status: 'reserved', payState: 'confirmed', userId: C9, createdAt: new Date(), startsAt: ev?.startsAt || 0,
+    })
+    await odb.collection('eventReservations').doc(`${freeLock}__01044000096`).set({
+      eventId: freeLock, eventTitle: ev?.title || '', clubId, name: 'y', phone: '01044000096',
+      headcount: 1, status: 'reserved', payState: 'confirmed', createdAt: new Date(), startsAt: ev?.startsAt || 0,
+    })
     const list = (await callEv(tokenA, 'club-reservations', { clubId })).data.reservations ?? []
     const a1 = list.find((r) => r.phone === '01044000099')
     const a2 = list.find((r) => r.phone === '01044000098')
     says(a1?.name === '옛실명', '옛 「밴디 사용자」 예매가 명단에 실명으로', '명단 이름: ' + a1?.name)
     says(a2?.name === '이름 미입력', '로그인 없이 든 옛 예매는 「이름 미입력」', '명단 이름: ' + a2?.name)
+    const a3 = list.find((r) => r.phone === '01044000097')
+    const a4 = list.find((r) => r.phone === '01044000096')
+    says(a3?.name === '옛실명', '옛 「이름 없음」 예매가 명단에 계정 실명으로', '명단 이름: ' + a3?.name)
+    says(a4?.name === '이름 미입력', '로그인 없이 든 옛 「y」 예매는 「이름 미입력」', '명단 이름: ' + a4?.name)
+    await odb.collection('eventReservations').doc(`${freeLock}__01044000097`).delete()
+    await odb.collection('eventReservations').doc(`${freeLock}__01044000096`).delete()
     await odb.collection('eventReservations').doc(`${freeLock}__01044000099`).delete()
     await odb.collection('eventReservations').doc(`${freeLock}__01044000098`).delete()
   }
