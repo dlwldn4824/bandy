@@ -169,6 +169,14 @@ export function generateShareCode(length = 8) {
  * 로그인 없이 읽는 목록에 그대로 실으면 주소가 새어 나갑니다. 차단은
  * 「같은 사람인가」 만 알면 되니, 서버만 아는 비밀로 섞은 값이면 됩니다.
  */
+/**
+ * 카카오가 이름을 안 줄 때 붙는 기본 닉네임인가 — 사람 이름이 아닙니다.
+ * 띄어쓰기는 보지 않습니다(「밴디사용자」 도 같은 것).
+ */
+export function isDefaultName(name) {
+  return String(name || '').replace(/\s/g, '') === '밴디사용자'
+}
+
 export function publicIdOf(userId) {
   if (!userId) return ''
   return 'u_' + crypto.createHmac('sha256', hashSecret()).update(`public-id:${userId}`).digest('hex').slice(0, 20)

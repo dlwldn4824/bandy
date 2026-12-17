@@ -11,7 +11,7 @@ import MoreMenu from '../components/MoreMenu.tsx'
 import Sheet from '../components/Sheet.tsx'
 import Button from '../components/Button.tsx'
 import { P } from '../paths.ts'
-import { getSession, signOut } from '../auth/kakao.ts'
+import { getSession, signOut, KAKAO_DEFAULT_NAME } from '../auth/kakao.ts'
 import DeleteAccount from '../auth/DeleteAccount.tsx'
 import VerifyEmail from '../auth/VerifyEmail.tsx'
 import VerifyPhone from '../auth/VerifyPhone.tsx'
@@ -182,6 +182,8 @@ const S14Me = () => {
   }, [leaveOpen, leaveClubId])
 
   const session = getSession()
+
+  const shownName = session ? (session.nickname && session.nickname !== KAKAO_DEFAULT_NAME ? session.nickname : session.realName || '') : ''
   /** 운영하는 동아리가 하나라도 있는가 — 보고 있는 동아리가 아니라 사람 기준입니다 */
   const runsClub = getMemberships().some((m) => m.role === 'manager')
   const [verifying, setVerifying] = useState(false)
@@ -228,7 +230,8 @@ const S14Me = () => {
                   src={session?.profileImage}
                 />
               }
-              title={session ? session.nickname || '이름을 적어 주세요' : '로그인하기'}
+              // 카카오 기본 닉네임(「밴디 사용자」)이면 실명, 그것도 없으면 적어 달라고 합니다
+              title={session ? shownName || '이름을 적어 주세요' : '로그인하기'}
               sub={profileSub}
               chevron
               /* 가입 온보딩이 아니라 고치기 화면으로. 이미 가입한 사람에게

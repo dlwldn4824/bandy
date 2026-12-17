@@ -13,6 +13,7 @@ import {
   normalizeBank,
   rememberUniversity,
   serializeClub,
+  isDefaultName,
 } from './bandyCore.js'
 import crypto from 'crypto'
 import { pushToUsers, savePushToken, removePushToken, validPushToken } from './push.js'
@@ -1041,7 +1042,11 @@ async function handleMembers(db, body, uid) {
       const who = people.get(r.userId) || {}
       return {
         ...serializeMember(r),
-        name: String(who.nickname || '').trim() || r.name || '',
+        // 카카오 기본 닉네임(「밴디 사용자」)은 이름이 아니라 실명으로 대신합니다
+        name:
+          [String(who.nickname || '').trim(), r.name || '', String(who.realName || '').trim()].find(
+            (x) => x && !isDefaultName(x),
+          ) || '이름 미입력',
         /*
           운영진이 보고 받은 실명(또는 명단에서 고친 실명)이 먼저입니다.
           전에는 본인이 프로필에 적은 것이 먼저라, 들어온 뒤에 실명을 바꾸면

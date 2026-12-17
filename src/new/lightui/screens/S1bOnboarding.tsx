@@ -5,7 +5,7 @@ import TopBar from '../components/TopBar.tsx'
 import Button from '../components/Button.tsx'
 import PickerField from '../components/PickerField.tsx'
 import { P } from '../paths.ts'
-import { getSession, saveProfile, pushProfile } from '../auth/kakao.ts'
+import { getSession, saveProfile, pushProfile, KAKAO_DEFAULT_NAME } from '../auth/kakao.ts'
 import { onboardingOptions, departmentOptions } from '../../mocks/auth.ts'
 import { forgetSide, parseSide } from '../auth/side.ts'
 import { takeReturn } from '../auth/returnTo.ts'
@@ -132,7 +132,10 @@ const S1bOnboarding = () => {
 
   // 약관을 보러 나갔다 돌아왔을 때 적던 것을 되살립니다
   const draft = readDraft()
-  const [nickname, setNickname] = useState(draft.nickname ?? session?.nickname ?? '')
+  // 카카오 기본 닉네임(「밴디 사용자」)은 채워 두지 않습니다 — 그대로 넘기면 그게 이름이 됐습니다
+  const [nickname, setNickname] = useState(
+    draft.nickname ?? (session?.nickname === KAKAO_DEFAULT_NAME ? '' : (session?.nickname ?? '')),
+  )
   const [realName, setRealName] = useState(draft.realName ?? session?.realName ?? '')
   const [who, setWho] = useState<WhoKey | null>((draft.who as WhoKey | null | undefined) ?? null)
   const needsSchool = form.school && (WHO.find((w) => w.key === who)?.needsSchool ?? false)

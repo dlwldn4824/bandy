@@ -6,7 +6,7 @@ import Button from '../components/Button.tsx'
 import Face from '../components/Face.tsx'
 import PickerField from '../components/PickerField.tsx'
 import { P } from '../paths.ts'
-import { getSession, saveProfile, pushProfile } from '../auth/kakao.ts'
+import { getSession, saveProfile, pushProfile, KAKAO_DEFAULT_NAME } from '../auth/kakao.ts'
 import { callJoins, NoServerError } from '../auth/bandyApi.ts'
 import { shrink, uploadFailMessage } from '../photos.ts'
 import { onboardingOptions, departmentOptions } from '../../mocks/auth.ts'
@@ -51,7 +51,8 @@ const S14bProfile = () => {
   const navigate = useNavigate()
   const session = getSession()
 
-  const [nickname, setNickname] = useState(session?.nickname ?? '')
+  // 카카오 기본 닉네임(「밴디 사용자」)은 채워 두지 않습니다 — 빈 칸이어야 고쳐 적습니다
+  const [nickname, setNickname] = useState(session?.nickname === KAKAO_DEFAULT_NAME ? '' : (session?.nickname ?? ''))
   const [realName, setRealName] = useState(session?.realName ?? '')
   /*
     서버가 `who` 를 돌려주기 전까지의 값.

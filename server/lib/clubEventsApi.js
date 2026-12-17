@@ -10,7 +10,7 @@ import { manageCodeOk } from './manageCodeGuard.js'
 import { geocodeAddress, readCoords } from './geocode.js'
 import { cleanRunPlan } from './runPlan.js'
 import { cleanShop, cleanEncore, encoreOf, shopOf, tallyEncore, stockDelta, takeStock, negate } from './showExtras.js'
-import { readUser, readLikes, changeLikes, LIKES_MAX } from './userRecord.js'
+import { readUser, readLikes, changeLikes, LIKES_MAX, USERS_COLLECTION } from './userRecord.js'
 import { notifyReceipt, notifyPaid, notifyCancelled, notifyChanged } from './bookingSms.js'
 import { openInvoice, closeInvoice } from './autoDeposit.js'
 import { depositHookAction } from './depositNotes.js'
@@ -51,6 +51,7 @@ import {
   amountOf,
   addonsOf,
   publicIdOf,
+  isDefaultName,
 } from './bandyCore.js'
 
 /**
@@ -394,7 +395,7 @@ async function handleReserve(db, body, req) {
     카카오가 이름을 안 줄 때 붙는 기본 닉네임입니다. 사람 이름이 아니라서
     운영진 명단에 「밴디 사용자 · 1매」 로 뜨고, 입금자와 맞출 수도 없습니다.
   */
-  if (name.replace(/\s/g, '') === '밴디사용자') {
+  if (isDefaultName(name)) {
     return { status: 400, json: { ok: false, error: 'invalid_name' } }
   }
 
@@ -848,6 +849,34 @@ async function requireClubAccess(db, body, uid) {
   return { error: { status: 403, json: { ok: false, error: 'not_a_manager' } } }
 }
 
+/**
+ * 예매 이름이 「밴디 사용자」 인 줄 — 그 사람의 실명으로 바꿔 보여 줍니다.
+ *
+ * 카카오 기본 닉네임이 예매 칸에 채워지던 때 들어온 예매입니다(지금은 막혀
+ * 있습니다). 예매 문서는 고치지 않고 운영진이 보는 명단에서만 바꿉니다.
+ * 로그인하고 예매한 줄이면 계정의 실명을, 없으면 「이름 미입력」 을 적습니다.
+ */
+async function withRealNames(db, rows, docs) {
+  const userOf = new Map(docs.map((d) => [d.id, d.data?.userId || '']))
+  const need = rows.filter((r) => isDefaultName(r.name))
+  if (need.length === 0) return rows
+  const ids = [...new Set(need.map((r) => userOf.get(r.id)).filter(Boolean))]
+  const people = new Map()
+  await Promise.all(
+    ids.map(async (id) => {
+      const snap = await db.collection(USERS_COLLECTION).doc(id).get()
+      if (snap.exists) people.set(id, snap.data() || {})
+    })
+  )
+  return rows.map((r) => {
+    if (!isDefaultName(r.name)) return r
+    const who = people.get(userOf.get(r.id)) || {}
+    const real = String(who.realName || '').trim()
+    const nick = String(who.nickname || '').trim()
+    return { ...r, name: real || (nick && !isDefaultName(nick) ? nick : '이름 미입력') }
+  })
+}
+
 async function handleClubReservations(db, body, uid) {
   const access = await requireClubAccess(db, body, uid)
   if (access.error) return access.error
@@ -858,9 +887,13 @@ async function handleClubReservations(db, body, uid) {
     .get()
 
   const coded = await withEntryCodes(db, snap.docs)
-  const reservations = await withCurrentEventInfo(
+  const reservations = await withRealNames(
     db,
-    coded.map((d) => serializeReservation(d.id, d.data, { includePhone: true }))
+    await withCurrentEventInfo(
+      db,
+      coded.map((d) => serializeReservation(d.id, d.data, { includePhone: true }))
+    ),
+    coded,
   )
   reservations.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
 

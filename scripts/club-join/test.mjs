@@ -1959,6 +1959,28 @@ console.log('\n── 23. 예매 알림 문자 ──')
   const freeLock = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '무료 잠금 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장', capacity: 100 })).data.event.id
   await callEv(tokenA, 'club-set-stage', { clubId, eventId: freeLock, stage: 'selling' })
   await callEv(null, 'reserve', { eventId: freeLock, name: '무료주인', phone: '01044000002' })
+  {
+    // 막기 전에 들어온 「밴디 사용자」 예매 — 운영진 명단에는 실명으로
+    const odb = getAdminDb()
+    const C9 = 'kakao_old_default_name'
+    await odb.collection('users').doc(C9).set({ id: C9, nickname: '밴디 사용자', realName: '옛실명' })
+    const ev = (await callEv(null, 'get', { eventId: freeLock })).data.event
+    await odb.collection('eventReservations').doc(`${freeLock}__01044000099`).set({
+      eventId: freeLock, eventTitle: ev?.title || '', clubId, name: '밴디 사용자', phone: '01044000099',
+      headcount: 1, status: 'reserved', payState: 'confirmed', userId: C9, createdAt: new Date(), startsAt: ev?.startsAt || 0,
+    })
+    await odb.collection('eventReservations').doc(`${freeLock}__01044000098`).set({
+      eventId: freeLock, eventTitle: ev?.title || '', clubId, name: '밴디사용자', phone: '01044000098',
+      headcount: 1, status: 'reserved', payState: 'confirmed', createdAt: new Date(), startsAt: ev?.startsAt || 0,
+    })
+    const list = (await callEv(tokenA, 'club-reservations', { clubId })).data.reservations ?? []
+    const a1 = list.find((r) => r.phone === '01044000099')
+    const a2 = list.find((r) => r.phone === '01044000098')
+    says(a1?.name === '옛실명', '옛 「밴디 사용자」 예매가 명단에 실명으로', '명단 이름: ' + a1?.name)
+    says(a2?.name === '이름 미입력', '로그인 없이 든 옛 예매는 「이름 미입력」', '명단 이름: ' + a2?.name)
+    await odb.collection('eventReservations').doc(`${freeLock}__01044000099`).delete()
+    await odb.collection('eventReservations').doc(`${freeLock}__01044000098`).delete()
+  }
   check('카카오 기본 닉네임으로는 예매가 안 됨', await callEv(null, 'reserve', { eventId: freeLock, name: '밴디 사용자', phone: '01044000003' }), 400)
   const regrow = check('무료 확정 예매는 매수를 고칠 수 있음 (금액이 그대로)', await callEv(null, 'reserve', { eventId: freeLock, name: '무료주인', phone: '01044000002', headcount: 3 }), 200)
   says(regrow.data.reservation?.payState === 'confirmed', '고친 뒤에도 응답의 상태가 「확정」 — 화면이 입금 화면으로 보내지 않음', '응답 상태가 ' + regrow.data.reservation?.payState)

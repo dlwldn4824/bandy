@@ -83,8 +83,11 @@ export async function touchUser(db, { id, nickname, profileImage }) {
     patch.profileImage = profileImage
   }
 
-  // 한 번도 이름이 없던 줄에만 로그인이 준 이름을 넣습니다
-  if (!saved.nickname && nickname) patch.nickname = text(nickname, 40)
+  // 한 번도 이름이 없던 줄에만 로그인이 준 이름을 넣습니다. 지금 이름이
+  // 카카오 기본값(「밴디 사용자」)이면 카카오가 이번에 준 진짜 이름으로 바꿉니다
+  const placeholder = String(saved.nickname || '').replace(/\s/g, '') === '밴디사용자'
+  const realGiven = nickname && String(nickname).replace(/\s/g, '') !== '밴디사용자'
+  if ((!saved.nickname && nickname) || (placeholder && realGiven)) patch.nickname = text(nickname, 40)
 
   if (Object.keys(patch).length > 1) await ref.update(patch)
   return { ...saved, ...patch }
