@@ -10,7 +10,7 @@ import type { BandyUser } from '../mocks/auth.ts'
 import { birthDateProblem } from './birthDate.ts'
 
 /** 가입 칸이 선택이던 때(~2026-12-17) 들어온 사람 — 빠진 칸이 있으면 다시 받습니다 */
-function profileMissing(u: BandyUser) {
+export function profileMissing(u: BandyUser) {
   return (
     needsOnboarding(u) ||
     !looksLikeNickname(u.nickname) ||

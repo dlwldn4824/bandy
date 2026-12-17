@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { track } from '../analytics.ts'
+import { profileMissing, track } from '../analytics.ts'
 import { BIRTH_HINT, birthDateProblem } from '../birthDate.ts'
 import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
@@ -126,6 +126,8 @@ const S1bOnboarding = () => {
    * 새로 등록하러 오는 사람은 S0 을 거쳐 `as` 를 들고 옵니다.
    */
   const editing = !asked && session?.onboarded === true
+  // 고치러 온 게 아니라, 빠진 칸이 있어 useProfileGate 가 보낸 기존 가입자
+  const [gated] = useState(() => editing && !!session && profileMissing(session))
 
   // 깔때기가 끝났는데 적어 둔 쪽이 남아 있으면, 다음에 또 끌려 들어갑니다
   useEffect(() => {
@@ -250,6 +252,8 @@ const S1bOnboarding = () => {
     })
     forgetSide()
     clearDraft()
+    // 빠진 칸을 채우러 온 사람은 열려던 화면으로 보냅니다
+    if (gated) return navigate(takeReturn() ?? P.home, { replace: true })
     // 고치러 온 사람은 왔던 자리로 돌려보냅니다
     if (editing) return navigate(P.me)
     // 초대 링크로 온 사람은 코드가 적힌 동아리 찾기로 갑니다
@@ -271,16 +275,19 @@ const S1bOnboarding = () => {
       {/* Figma 는 뒤로가기를 그리지 않았지만, URL 로 바로 들어오면 빠져나갈 길이 없습니다 */}
       <TopBar
         title={editing ? '내 정보' : '처음이시네요'}
-        back={editing ? P.me : P.start()}
+        // 빠진 칸이 있으면 어디로 가든 다시 이 화면이라, 되돌아오기만 하는 버튼은 두지 않습니다
+        back={gated ? false : editing ? P.me : P.start()}
         right={<span className="lui-topbar__side" />}
       />
       <div className="lui-body">
         <div className="ob">
           <div className="ob__gap-14" />
-          <h1 className="ob__title">{editing ? '내 정보 고치기' : '가입 정보를 적어 주세요'}</h1>
+          <h1 className="ob__title">{gated ? '빠진 정보를 채워 주세요' : editing ? '내 정보 고치기' : '가입 정보를 적어 주세요'}</h1>
           <div className="ob__gap-14" />
           <p className="ob__lead">
-            예매와 동아리 활동에 쓰는 정보예요. 모두 적어야 시작할 수 있어요. 나중에 마이에서 바꿀 수 있어요.
+            {gated
+              ? '가입할 때 받는 정보가 늘었어요. 빈 칸을 한 번만 채우면 보던 화면으로 돌아가요.'
+              : '예매와 동아리 활동에 쓰는 정보예요. 모두 적어야 시작할 수 있어요. 나중에 마이에서 바꿀 수 있어요.'}
           </p>
 
           <div className="ob__gap-26" />
