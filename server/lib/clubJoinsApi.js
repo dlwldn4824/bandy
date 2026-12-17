@@ -658,7 +658,7 @@ async function handleCreate(db, body, uid) {
       .map((r) => r.userId)
     await pushToUsers(db, managers, {
       title: `${club.name || clubName} 새 부원`,
-      body: `${realName}${doc.userName && doc.userName !== realName ? `(${doc.userName})` : ''}님이 초대 링크로 들어왔습니다. 모르는 사람이면 부원 관리에서 내보낼 수 있습니다.`,
+      body: `${realName}${doc.userName && doc.userName !== realName ? `(${doc.userName})` : ''}님이 초대 링크로 가입했습니다. 모르는 사람이면 부원 관리에서 내보낼 수 있습니다.`,
       link: '/ui/console/members',
       tag: `joined-link:${clubId}`,
     })

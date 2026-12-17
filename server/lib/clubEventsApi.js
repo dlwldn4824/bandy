@@ -1632,7 +1632,7 @@ async function handleReportPaid(db, body) {
       const managers = members.docs.map((d) => d.data()).filter((m) => m.role === 'manager').map((m) => m.userId)
       await pushToUsers(db, managers, {
         title: `${data.eventTitle || '공연'} 입금 확인 요청`,
-        body: `${data.name}님이 입금했다고 알렸습니다. 통장을 확인하고 눌러 주세요.`,
+        body: `${data.name}님이 입금 완료를 알렸습니다. 통장을 확인한 뒤 입금 확인을 눌러 주세요.`,
         link: '/ui/deposits',
         tag: `deposit:${eventId}`,
       })

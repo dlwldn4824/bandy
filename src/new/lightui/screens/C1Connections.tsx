@@ -82,7 +82,7 @@ const C1Connections = () => {
   /** 그 동아리와 지금 어떤 사이인가 — 이미 맺었거나 답을 기다리는 곳에는 다시 못 보냅니다 */
   const tieWith = (clubId: string): string => {
     if (partners.some((p) => p.clubId === clubId)) return '교류 중'
-    if (pendingSent.some((s) => s.toClubId === clubId)) return '답을 기다리는 중'
+    if (pendingSent.some((s) => s.toClubId === clubId)) return '응답 대기 중'
     if (pendingReceived.some((r) => r.fromClubId === clubId)) return '받은 신청이 있습니다'
     return ''
   }
@@ -177,7 +177,7 @@ const C1Connections = () => {
             <>
               <div className="c1__gap-26" />
               <p className="c1__none c1__none--card">
-                교류는 동아리 운영진이 맺습니다. 동아리를 등록하거나 운영진으로
+                교류는 동아리 운영진이 신청할 수 있습니다. 동아리를 등록하거나 운영진으로
                 가입하시면 이 화면에서 신청을 보내고 받으실 수 있습니다.
               </p>
             </>
@@ -292,7 +292,7 @@ const C1Connections = () => {
                           거절하기
                         </Button>
                         <Button size="sm" variant="ghost" onClick={() => setRefusing(null)}>
-                          그만두기
+                          취소
                         </Button>
                       </div>
                     ) : (
@@ -333,7 +333,7 @@ const C1Connections = () => {
                       </span>
                       <span className="c1-ask__main">
                         <span className="c1-row__name">{mine.toClubName}</span>
-                        <span className="c1-row__sub">답을 기다리고 있습니다</span>
+                        <span className="c1-row__sub">응답을 기다리고 있습니다</span>
                       </span>
                       <span className="c1-row__chev">›</span>
                     </button>
@@ -405,7 +405,7 @@ const C1Connections = () => {
                         <span className="c1-row__name">{peer.clubName}</span>
                         <span className="c1-row__sub">
                           {peer.since ? `${exchangeDate(peer.since)}부터` : '교류 중'}
-                          {peer.incoming ? ' · 먼저 신청해 왔습니다' : ' · 우리가 신청했습니다'}
+                          {peer.incoming ? ' · 상대가 신청했습니다' : ' · 우리가 신청했습니다'}
                         </span>
                         {peer.sharedShow && (
                           <span className="c1-row__sub">
@@ -426,7 +426,7 @@ const C1Connections = () => {
                           해제
                         </Button>
                         <Button size="sm" variant="ghost" onClick={() => setUnlinking(null)}>
-                          그만두기
+                          취소
                         </Button>
                       </div>
                     ) : (
@@ -487,7 +487,7 @@ const C1Connections = () => {
               <div className="c1__gap-14" />
               <p className="c1__notice">
                 {seat
-                  ? '수락한 교류만 두 동아리의 공개 프로필에 표시됩니다. 기다리는 신청과 거절한 신청은 우리만 봅니다.'
+                  ? '수락한 교류만 두 동아리의 공개 프로필에 표시됩니다. 대기 중이거나 거절한 신청은 우리 동아리만 볼 수 있습니다.'
                   : c.notice}
               </p>
             </>
@@ -527,7 +527,7 @@ const C1Connections = () => {
           </div>
         )}
         <p className="lui-menu__note">
-          연결 지도를 인스타 세로 크기(1080×1350)로 그려 사진으로 내려받습니다. 스토리나 피드에
+          연결 지도를 인스타 세로 크기(1080×1350)의 이미지로 저장합니다. 스토리나 피드에
           그대로 올리면 됩니다.
         </p>
         <Button block disabled={saving} onClick={saveImage}>

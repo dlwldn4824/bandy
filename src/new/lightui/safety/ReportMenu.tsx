@@ -139,7 +139,7 @@ const ReportMenu = ({
             {already ? (
               <div className="reportmenu__row reportmenu__row--flat">
                 <span className="reportmenu__title">이미 차단한 사람입니다</span>
-                <span className="reportmenu__sub">마이 &gt; 차단한 사람에서 풀 수 있습니다</span>
+                <span className="reportmenu__sub">마이 &gt; 차단한 사람에서 해제할 수 있습니다</span>
               </div>
             ) : (
               <button
@@ -204,8 +204,7 @@ const ReportMenu = ({
         {phase === 'done' && (
           <div className="reportmenu">
             <p className="lui-menu__note">
-              보냈습니다. 밴디 운영자가 보고 판단합니다. 결과를 따로 알려 드리지는 못하니, 지금
-              안 보이게 하려면 아래에서 차단해 주세요.
+              보냈습니다. 밴디 운영자가 보고 판단합니다. 결과를 따로 알려 드리지는 못하니, 지금 보이지 않게 하려면 아래에서 차단해 주세요.
             </p>
             <Button
               variant="ghost"
@@ -230,7 +229,7 @@ const ReportMenu = ({
           <div className="reportmenu">
             <p className="lui-menu__note">
               신고는 로그인한 뒤에 보낼 수 있습니다. 누가 보낸 신고인지 알 수 없으면 운영자가
-              판단할 수 없기 때문입니다. 지금 안 보이게만 하려면 차단은 로그인 없이도 됩니다.
+              판단할 수 없기 때문입니다. 지금 보이지 않게만 하려면 차단은 로그인 없이도 됩니다.
             </p>
             <Button
               variant="ghost"
@@ -253,7 +252,7 @@ const ReportMenu = ({
           <div className="reportmenu">
             <p className="lui-menu__note">
               {targetName} 님을 차단했습니다. 이 사람의 글과 프로필이 보이지 않습니다. 마이 &gt;
-              차단한 사람에서 언제든 풀 수 있습니다.
+              차단한 사람에서 언제든 해제할 수 있습니다.
             </p>
             <Button block onClick={close}>
               확인

@@ -15,9 +15,9 @@ interface Hook {
 /** 마지막으로 받은 알림이 어떻게 됐는지 — 서버의 `result` 그대로를 사람 말로 */
 const RESULT: Record<string, string> = {
   confirmed: '예매를 확인했습니다',
-  no_match: '맞는 예매가 없었습니다',
+  no_match: '일치하는 예매가 없었습니다',
   not_deposit: '입금 알림이 아니었습니다',
-  ambiguous: '이름과 금액이 같은 예매가 여럿이라 확인하지 않았습니다',
+  ambiguous: '이름과 금액이 같은 예매가 여러 건이라 확인하지 않았습니다',
   amount_differs: '금액이 달라 확인하지 않았습니다',
   duplicate: '이미 받은 알림이었습니다',
 }
@@ -110,8 +110,7 @@ const DepositHook = ({ clubId }: { clubId: string }) => {
             <p className="dh__note">복사가 막혔습니다. 주소를 길게 눌러 복사해 주세요.</p>
           )}
           <p className="dh__note">
-            이 주소는 지금만 보입니다. 주소를 아는 사람은 입금 알림을 보낼 수 있으니, 전달 앱에
-            넣은 뒤에는 다른 곳에 남기지 마세요.
+            이 주소는 지금만 보입니다. 주소를 아는 사람은 입금 알림을 보낼 수 있으니, 전달 앱에 입력한 뒤에는 다른 곳에 공유하지 마세요.
           </p>
         </div>
       )}
@@ -127,7 +126,7 @@ const DepositHook = ({ clubId }: { clubId: string }) => {
 
       <div className="dh__actions">
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act('create')}>
-          {busy ? '하는 중' : hook.active ? '주소 다시 만들기' : '전달 주소 만들기'}
+          {busy ? '처리 중' : hook.active ? '주소 다시 만들기' : '전달 주소 만들기'}
         </Button>
         {hook.active && (
           <button type="button" className="dh__off" disabled={busy} onClick={() => void act('revoke')}>

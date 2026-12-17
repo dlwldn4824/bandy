@@ -251,7 +251,7 @@ const S34ClubProfile = () => {
       }
       if (autofill) {
         setSaved(now)
-        setPulled('가져올 것이 없었습니다. 채널 주소가 맞는지, 이미 칸이 채워져 있지 않은지 확인해 주세요.')
+        setPulled('가져올 정보가 없습니다. 채널 주소가 맞는지, 이미 칸이 채워져 있지 않은지 확인해 주세요.')
         setBusy(false)
         return
       }
@@ -509,8 +509,7 @@ const S34ClubProfile = () => {
           </div>
 
           <p className="s34__note">
-            링크는 인스타그램·유튜브 주소만 받습니다. 소개에 걸린 링크를 누르는 사람은 그게
-            이 동아리 계정이라고 믿고 누릅니다.
+            링크는 인스타그램·유튜브 주소만 등록할 수 있습니다.
           </p>
         </div>
       </div>

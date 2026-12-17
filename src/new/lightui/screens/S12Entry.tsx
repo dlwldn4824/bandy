@@ -378,7 +378,7 @@ const S12Entry = () => {
           </p>
         ) : found.length === 0 ? (
           <p className="lui-menu__note">
-            「{q.trim()}」 으로 예매한 사람이 없습니다. 다른 이름으로 샀을 수 있습니다.
+            「{q.trim()}」 으로 예매한 사람이 없습니다. 다른 이름으로 예매했을 수 있습니다.
           </p>
         ) : (
           <div className="lui-card s12__found">

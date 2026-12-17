@@ -61,9 +61,9 @@ function body(code, clubName) {
   return `<div style="font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;max-width:420px;margin:0 auto;padding:32px 24px;color:#17181c">
   <p style="margin:0 0 6px;font-size:13px;color:#8a8f98">BANDY · 밴디</p>
   <h1 style="margin:0 0 20px;font-size:22px;letter-spacing:-0.5px">${clubName} 학교 인증</h1>
-  <p style="margin:0 0 18px;font-size:14px;line-height:1.8;color:#5c616b">아래 여섯 자리를 밴디 화면에 넣어 주세요.</p>
+  <p style="margin:0 0 18px;font-size:14px;line-height:1.8;color:#5c616b">아래 6자리를 밴디 화면에 입력해 주세요.</p>
   <p style="margin:0 0 20px;font-size:34px;font-weight:700;letter-spacing:6px">${code}</p>
-  <p style="margin:0;font-size:13px;color:#8a8f98">10분 안에 넣어 주세요. 본인이 보낸 게 아니면 그냥 두시면 됩니다.</p>
+  <p style="margin:0;font-size:13px;color:#8a8f98">10분 안에 입력해 주세요. 본인이 보낸 게 아니면 그냥 두시면 됩니다.</p>
 </div>`
 }
 
@@ -72,6 +72,6 @@ export async function sendSchoolCode(email, code, clubName) {
     to: email,
     subject: `[밴디] ${clubName} 학교 인증 코드 ${code}`,
     html: body(code, clubName),
-    text: `밴디 학교 인증 코드: ${code}\n10분 안에 넣어 주세요.`,
+    text: `밴디 학교 인증 코드: ${code}\n10분 안에 입력해 주세요.`,
   })
 }

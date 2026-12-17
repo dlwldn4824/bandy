@@ -127,7 +127,7 @@ const P2Preorder = () => {
               <div className="lui-card p2-closed">
                 <p className="p2-closed__title">선주문은 아직 받지 않습니다</p>
                 <p className="p2-closed__body">
-                  무엇을 파는지는 동아리가 공연마다 적어야 하는데, 그 자리가 아직 없습니다. 음료와
+                  음료와
                   굿즈는 공연 당일 현장에서 살 수 있습니다.
                 </p>
               </div>
@@ -230,7 +230,7 @@ const P2Preorder = () => {
             가는지 말하고, 갈 데가 없으면 없다고 합니다. */}
         <p className="p2__truth">
           {total > 0
-            ? `${won(total)} · 담아 둔 것은 주문이 아닙니다. 공연 당일 현장에서 주문해 주세요.`
+            ? `${won(total)} · 선택한 상품은 주문되지 않습니다. 공연 당일 현장에서 주문해 주세요.`
             : '선주문은 아직 받지 않습니다. 공연 당일 현장에서 주문해 주세요.'}
         </p>
         <Button block variant="ghost" onClick={() => navigate(P.live(showId))}>

@@ -106,7 +106,7 @@ const S3Search = () => {
           <div className="s3__gap-26" />
           {recent.length > 0 && (
             <>
-              <SectionHeader title="최근 검색" aside="모두 지우기" onAside={() => setRecent([])} />
+              <SectionHeader title="최근 검색" aside="전체 삭제" onAside={() => setRecent([])} />
               <div className="s3__recent">
                 {recent.map((word) => (
                   <button

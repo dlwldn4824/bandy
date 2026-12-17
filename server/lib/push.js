@@ -181,7 +181,7 @@ export async function pushPaid(db, reservation) {
   if (!reservation?.userId || !reservation?.eventId) return 0
   return pushToUsers(db, [reservation.userId], {
     title: '입금이 확인됐습니다',
-    body: `${reservation.eventTitle || '예매한 공연'} · 티켓의 QR이 열렸습니다.`,
+    body: `${reservation.eventTitle || '예매한 공연'} · 티켓의 QR을 확인할 수 있습니다.`,
     link: `/ui/ticket/${encodeURIComponent(reservation.eventId)}`,
     tag: `paid:${reservation.eventId}`,
   })

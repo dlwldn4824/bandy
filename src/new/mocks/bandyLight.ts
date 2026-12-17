@@ -275,7 +275,7 @@ function thinDetail(show: MapShow): ShowDetail {
     lineup: [],
     about: [],
     venue: { name: show.venue, address: show.region, lat: show.lat, lng: show.lng },
-    notice: '아직 공연을 연 쪽에서 자세한 내용을 올리지 않았습니다.',
+    notice: '주최 동아리가 아직 자세한 내용을 등록하지 않았습니다.',
     price: show.free ? '무료' : '가격 미정',
     priceValue: 0,
     remain: '',
@@ -311,7 +311,7 @@ export const ticketsByShow: Record<string, MyTicket> = {
       { k: '좌석', v: '자유석' },
       { k: '예매번호', v: 'B-2611-0613' },
     ],
-    guide: '입금이 확인되면 QR 이 열립니다. 기한은 11.21까지입니다.',
+    guide: '입금이 확인되면 QR이 표시됩니다. 기한은 11.21까지입니다.',
     addon: { initial: '음', name: '음료 1잔 (무알코올)', sub: '공연 당일 현장 바에서 이 티켓을 보여 주세요', state: '미교환' },
     payment: [
       { k: '결제 금액', v: '16,000원' },
@@ -1047,16 +1047,16 @@ export const clubConsole = {
       '둘러보기와 지도에 뜨고 누구나 예매할 수 있습니다. 언제든 마감할 수 있습니다.',
     closeAsk: '예매를 마감할까요?',
     closeBody:
-      '새 예매를 받지 않습니다. 이미 산 표는 그대로고, 다시 열 수 있습니다.',
+      '새 예매를 받지 않습니다. 이미 판매된 티켓은 유지되며, 다시 열 수 있습니다.',
     need: '예매를 열기 전에 필요한 것',
     needNote: '하나라도 빠지면 예매를 열 수 없습니다.',
     lockedToday: '오늘이 공연 날이라 상태를 바꿀 수 없습니다.',
     lockedDone: '끝난 공연이라 상태를 바꿀 수 없습니다. 정산만 남았습니다.',
     back: '초안으로 되돌리기',
     backAsk: '초안으로 되돌릴까요?',
-    backBody: '둘러보기에서 사라지고 우리 동아리에만 보입니다. 이미 산 표가 있으면 되돌릴 수 없습니다.',
+    backBody: '둘러보기에서 사라지고 우리 동아리에만 보입니다. 이미 판매된 티켓이 있으면 되돌릴 수 없습니다.',
     /** 산 사람은 total, 그중 돈이 들어온 것이 paid 입니다 — 뒤집으면 숫자가 거짓말을 합니다 */
-    sold: (paid: number, total: number) => `${total}명이 샀습니다 · 입금 확인 ${paid}/${total}`,
+    sold: (paid: number, total: number) => `${total}명 예매 · 입금 확인 ${paid}/${total}`,
   },
   note: '공연 만들기와 입금·정산은 운영진만 할 수 있습니다. 부원에게 맡기려면 위의 「부원」 에서 운영진으로 지정해 주세요.',
 }
@@ -1260,10 +1260,10 @@ export const openDaysCopy = {
   /** 어느 공연으로 설 것인지가 있어야 공연장이 판단합니다 */
   pick: '어느 공연으로 지원할까요',
   noShow: '아직 만든 공연이 없습니다',
-  noShowBody: '공연장은 어떤 공연인지 보고 정합니다. 먼저 공연을 만들어 주세요.',
+  noShowBody: '공연장이 공연 정보를 보고 수락 여부를 정합니다. 먼저 공연을 만들어 주세요.',
   noShowCta: '공연 만들기',
   /* 알림을 보내는 길이 아직 없습니다 — 「알림이 와요」 는 지키지 못하는 말입니다 */
-  sent: '공연장이 답하면 수락 또는 거절로 표시됩니다. 그 전에도 다른 날에 지원하실 수 있습니다.',
+  sent: '공연장이 응답하면 수락 또는 거절로 표시됩니다. 그 전에도 다른 날에 지원하실 수 있습니다.',
   sentTitle: '보낸 지원',
   note: '수락되면 그 날짜로 공연이 확정되고, 정산에서 공연장 몫이 빠집니다.',
 }
@@ -1455,7 +1455,7 @@ export const joinInboxCopy = {
   title: '들어온 신청',
   /** 한 명이라도 기다리고 있으면 제일 위에 적습니다 */
   waiting: (n: number) => `${n}명이 승인을 기다리고 있습니다`,
-  empty: '기다리는 신청이 없습니다.',
+  empty: '승인 대기 중인 신청이 없습니다.',
   emptyBody: '초대 링크로 온 사람도, 동아리를 검색해 신청한 사람도 여기에 실명과 함께 표시됩니다.',
   /** 빈 신청함에서 바로 부를 수 있게 — 기다리는 것 말고 할 일이 있어야 합니다 */
   invite: '부원 초대',
@@ -1501,7 +1501,7 @@ export const membersCopy = {
   demote: '부원으로 변경',
   promoteAsk: (name: string) => `${name} 님을 운영진으로 지정할까요?`,
   promoteBody:
-    '공연 올리기, 입금 확인, 입장, 정산을 할 수 있게 됩니다. 돈이 오가니 아는 사람에게만 주세요.',
+    '공연 올리기, 입금 확인, 입장, 정산을 할 수 있게 됩니다. 정산을 다루는 권한이므로 신뢰할 수 있는 사람에게만 부여해 주세요.',
   demoteAsk: (name: string) => `${name} 님을 부원으로 변경할까요?`,
   demoteBody:
     '부원으로 남고, 운영 화면은 볼 수 없습니다. 운영진은 모두 같은 권한이라 서로 지정하거나 해제할 수 있으며, 마지막 한 명은 해제할 수 없습니다.',
@@ -1519,7 +1519,7 @@ export const membersCopy = {
    */
   handover: {
     title: '나가기 전에 넘겨 주세요',
-    body: '마지막 운영진입니다. 그냥 나가면 이 동아리를 아무도 관리할 수 없습니다. 넘길 사람을 고르세요.',
+    body: '마지막 운영진입니다. 그냥 나가면 이 동아리를 아무도 관리할 수 없습니다. 넘길 사람을 선택해 주세요.',
     cta: '넘기고 나가기',
   },
   /** 부원이 나 하나일 때 — 나가면 동아리도 닫힙니다 */
@@ -1558,7 +1558,7 @@ export const notifications = {
     { initial: '라', title: '라디오가가가 3월 14일을 공개했습니다', sub: '공연장 · 7시간 전', who: 'manager' as const },
   ],
   thisWeek: [
-    { initial: '손', title: '손아름이 새 공연을 열었습니다', sub: '12.06 홍대 · 2일 전', to: 'show', who: 'all' as const },
+    { initial: '손', title: '손아름이 새 공연을 등록했습니다', sub: '12.06 홍대 · 2일 전', to: 'show', who: 'all' as const },
     { initial: '아', title: '아카펠라 겨울 정기가 매진됐습니다', sub: '12.06 · 3일 전', to: 'show', who: 'all' as const },
     { initial: '하', title: '하모닉이 제안을 수락했습니다', sub: '연합 공연 · 4일 전', to: 'proposal', who: 'manager' as const },
   ],
@@ -1781,7 +1781,7 @@ export const relationsByClub: Record<string, Relation> = {
     log: [
       { strong: true, title: '아카펠라 겨울 정기 게스트', sub: '광운대 노천극장 · 관객 120명', at: '12.06' },
     ],
-    next: { title: '4월 버스킹 같이 하기', sub: '아카펠라가 보낸 제안 · 답을 기다리는 중' },
+    next: { title: '4월 버스킹 같이 하기', sub: '아카펠라가 보낸 제안 · 응답 대기 중' },
     notice: NOTICE,
   },
   sonapeum: {
@@ -1834,7 +1834,7 @@ export const relationsByClub: Record<string, Relation> = {
       { v: '0회', k: '교류 모임' },
     ],
     log: [],
-    next: { title: '4월 버스킹 같이 하기', sub: '소리울이 보낸 제안 · 답을 기다리는 중' },
+    next: { title: '4월 버스킹 같이 하기', sub: '소리울이 보낸 제안 · 응답 대기 중' },
     notice: NOTICE,
   },
 }
@@ -1954,8 +1954,8 @@ export const showRun = {
     { id: 'sonapeum', name: '손아름', songs: 2 },
   ],
   roleLabels: { host: '주최 동아리', guest: '참여 동아리' },
-  hostCan: '타임라인을 짜고 공지를 올릴 수 있습니다.',
-  guestCan: '주최 동아리가 올린 타임라인과 공지를 봅니다. 바꾸려면 주최 쪽에 말해 주세요.',
+  hostCan: '타임라인과 공지를 올릴 수 있습니다.',
+  guestCan: '주최 동아리가 올린 타임라인과 공지를 봅니다. 변경이 필요하면 주최 동아리에 요청해 주세요.',
   notices: [
     {
       id: 'n3',
@@ -2101,7 +2101,7 @@ export const guestbook = {
   title: '오늘 어땠어요?',
   lead: '남긴 글은 공연 페이지에 계속 표시됩니다.',
   placeholder: '기억에 남는 순간을 적어 주세요',
-  notice: '남긴 글은 이 공연을 보는 사람 모두에게 보입니다. 이름을 숨기려면 「익명」 을 골라 주세요.',
+  notice: '남긴 글은 이 공연을 보는 사람 모두에게 보입니다. 이름을 숨기려면 「익명」 을 선택해 주세요.',
 }
 
 /* ── L2 동아리 탭 — 관객이 보는 것 ─────────────────── */

@@ -88,7 +88,7 @@ const EncoreVote = ({ showId, name, phone }: { showId: string; name: string; pho
         })}
         <p className="encore__hint">
           {state.vote
-            ? '투표가 열려 있는 동안 다른 곡을 누르시면 선택이 바뀝니다.'
+            ? '투표가 진행되는 동안 다른 곡을 누르시면 선택이 바뀝니다.'
             : '듣고 싶은 앵콜 곡을 한 곡 눌러 주세요.'}
         </p>
         {failed && <p className="encore__failed">{failed}</p>}

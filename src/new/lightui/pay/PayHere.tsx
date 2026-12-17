@@ -83,7 +83,7 @@ const PayHere = ({
       {auto && payerName && amount > 0 && (
         <p className="payhere__note">
           입금자명을 「{payerName.replace(/\s+/g, '')}」 그대로, {won(amount)}을 한 번에 보내시면 입금이
-          자동으로 확인됩니다. 이름이나 금액이 다르면 운영진이 확인한 뒤에 티켓이 열립니다.
+          자동으로 확인됩니다. 이름이나 금액이 다르면 운영진이 확인한 뒤에 티켓이 표시됩니다.
         </p>
       )}
       <Button variant="ghost" onClick={() => void copy('account', bank.account)}>

@@ -65,7 +65,7 @@ const docIdFor = (phone) => crypto.createHash('sha256').update(phone).digest('he
  * 90바이트를 넘으면 SMS 가 아니라 LMS 로 넘어가 요금이 뜁니다. 짧게 둡니다.
  * 서명과 전송은 `sms.js` 에 있습니다 — 예매 알림 문자와 같이 씁니다.
  */
-const codeText = (code) => `[밴디] 인증번호 ${code}\n5분 안에 넣어 주세요.`
+const codeText = (code) => `[밴디] 인증번호 ${code}\n5분 안에 입력해 주세요.`
 
 /**
  * 코드를 보냅니다.

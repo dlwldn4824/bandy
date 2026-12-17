@@ -52,10 +52,10 @@ const mdhm = (ms: number | null) => {
  */
 const AUTO_HINT: Record<string, string> = {
   pending: '예매자 이름과 금액이 같은 입금이 들어오면 자동으로 확인됩니다.',
-  conflict: '이름과 금액이 같은 예매가 또 있어 자동으로 가릴 수 없습니다. 통장을 보고 확인해 주세요.',
+  conflict: '이름과 금액이 같은 예매가 또 있어 자동으로 확인할 수 없습니다. 통장을 보고 확인해 주세요.',
   amount_mismatch: '예매 금액과 다른 금액이 들어왔습니다. 통장을 보고 확인해 주세요.',
   wrong_account: '다른 계좌로 들어온 입금입니다. 통장을 보고 확인해 주세요.',
-  name_unfit: '이름이 16자를 넘어 자동으로 맞출 수 없습니다. 통장을 보고 확인해 주세요.',
+  name_unfit: '이름이 16자를 넘어 자동으로 확인할 수 없습니다. 통장을 보고 확인해 주세요.',
   failed: '자동 확인에 연결하지 못했습니다. 통장을 보고 확인해 주세요.',
   paid_after_cancel: '취소한 뒤에 입금이 들어왔습니다. 환불할 금액이 있는지 통장을 확인해 주세요.',
 }
@@ -311,7 +311,7 @@ const S11Deposits = () => {
               )}
               <div className="s11__sec">
                 <span className="s11__sec-title">확인 필요한 예매</span>
-                <span className="s11__sec-aside">입금했다고 알린 사람 먼저</span>
+                <span className="s11__sec-aside">입금 완료를 알린 예매 먼저</span>
               </div>
               <div className="s11__gap-6" />
               {counts.need === 0 ? (

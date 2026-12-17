@@ -163,10 +163,10 @@ const S18Console = () => {
   const asked = exchange.pendingReceived
   const todo: { key: string; title: string; sub: string; to?: string; run?: () => void; on: boolean }[] = [
     ...(today.length > 0
-      ? [{ key: 'entry', title: '오늘 공연 · 입장 받기', sub: `${today[0].title} · QR 스캔`, to: P.entry, on: true }]
+      ? [{ key: 'entry', title: '오늘 공연 · 입장 관리', sub: `${today[0].title} · QR 스캔`, to: P.entry, on: true }]
       : []),
     ...(needPay > 0
-      ? [{ key: 'pay', title: `확인할 입금 ${needPay}건`, sub: '통장을 보고 확인하면 관객 QR 이 열립니다', to: P.deposits, on: false }]
+      ? [{ key: 'pay', title: `확인할 입금 ${needPay}건`, sub: '통장을 보고 확인하면 관객의 QR이 표시됩니다', to: P.deposits, on: false }]
       : []),
     ...(pending.length > 0
       ? [{ key: 'joins', title: `들어온 참여 신청 ${pending.length}명`, sub: '승인하면 부원이 됩니다', to: P.joinRequests, on: false }]

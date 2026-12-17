@@ -82,7 +82,7 @@ const P4People = () => {
           <p className="p4__lead">
             {people.length > 0
               ? np.lead
-              : '코드 하나로 주고받습니다. 공연이 끝나도 남습니다.'}
+              : '코드로 명함을 교환하며, 공연이 끝나도 저장됩니다.'}
           </p>
 
           <div className="p4__gap-18" />
@@ -95,7 +95,7 @@ const P4People = () => {
             <span className="p4-nfc__main">
               <span className="p4-nfc__title">{card ? '내 명함 보여 주기' : '내 명함 만들기'}</span>
               <span className="p4-nfc__sub">
-                {card ? `코드 ${card.shareCode} · QR 로 바로 주고받습니다` : '이름과 한 줄이면 됩니다'}
+                {card ? `코드 ${card.shareCode} · QR 로 바로 주고받습니다` : '이름과 한 줄 소개만 입력하면 됩니다'}
               </span>
             </span>
             <Icon name="chevron-right" size={18} className="p4-nfc__chev" />
@@ -106,8 +106,7 @@ const P4People = () => {
             {people.length === 0 && (
               <div className="lui-card p4__nolist">
                 <p className="p4__none">
-                  누가 와 있는지는 보여 주지 않습니다.
-                  대신 만난 사람과 명함을 주고받습니다.
+                  관객 명단은 표시되지 않습니다. 만난 사람과 직접 명함을 교환해 주세요.
                 </p>
                 <Button variant="ghost" onClick={openCard}>
                   내 명함 열기

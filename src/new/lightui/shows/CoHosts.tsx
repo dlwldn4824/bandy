@@ -61,7 +61,7 @@ const CoHosts = ({
             <button
               type="button"
               className="ch__x"
-              aria-label={`${c.clubName} 빼기`}
+              aria-label={`${c.clubName} 삭제`}
               onClick={() => onChange(value.filter((v) => v !== c))}
             >
               ×

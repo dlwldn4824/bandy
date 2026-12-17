@@ -92,7 +92,7 @@ const DeleteAccount = ({ open, onClose }: { open: boolean; onClose: () => void }
       setBusy(false)
       if (e instanceof JoinApiError && e.code === 'hand_over_first') {
         setError(
-          '운영진이 나 혼자인 동아리에 부원이 남아 있습니다. 운영을 먼저 넘겨 주세요.',
+          '운영진이 나 혼자인 동아리에 부원이 남아 있습니다. 운영진 권한을 먼저 넘겨 주세요.',
         )
         return
       }
@@ -124,7 +124,7 @@ const DeleteAccount = ({ open, onClose }: { open: boolean; onClose: () => void }
 
           {goingClubs.length > 0 && (
             <div className="delacct__with">
-              <p className="delacct__with-head">내 계정과 함께 지워지는 동아리</p>
+              <p className="delacct__with-head">내 계정과 함께 삭제되는 동아리</p>
               <ul className="delacct__with-list">
                 {goingClubs.map((c) => (
                   <li key={c.clubId}>
@@ -149,7 +149,7 @@ const DeleteAccount = ({ open, onClose }: { open: boolean; onClose: () => void }
 
           {preview && (
             <p className="delacct__count">
-              {`팔로우 ${preview.follows}곳, 미처리 신청 ${preview.pendingJoins}건, 예매 ${preview.reservationsRemoved}건이 지워집니다.`}
+              {`팔로우 ${preview.follows}곳, 미처리 신청 ${preview.pendingJoins}건, 예매 ${preview.reservationsRemoved}건이 삭제됩니다.`}
               {preview.reservationsKept > 0 &&
                 ` 지난 공연의 예매 기록 ${preview.reservationsKept}건은 보관 의무가 있어 남습니다.`}
               {!preview.phoneKnown &&
@@ -169,16 +169,16 @@ const DeleteAccount = ({ open, onClose }: { open: boolean; onClose: () => void }
       ) : (
         <div className="delacct">
           <p className="delacct__terms">
-            계정을 삭제하면 밴디에 저장된 내 정보가 지워집니다. 프로필(이름·학교·학과·사진),
+            계정을 삭제하면 밴디에 저장된 내 정보가 삭제됩니다. 프로필(이름·학교·학과·사진),
             동아리 소속, 팔로우한 동아리, 아직 처리되지 않은 참여 신청, 그리고 날짜가 지나지
             않은 공연의 예매가 모두 사라집니다. 되돌릴 수 없고, 같은 계정으로 다시 가입해도
             예전 기록은 돌아오지 않습니다.
           </p>
           <p className="delacct__terms">
-            내가 만들었고 부원이 나 혼자인 동아리는 계정과 함께 지워집니다. 운영을 넘길 사람이
+            내가 만들었고 부원이 나 혼자인 동아리는 계정과 함께 삭제됩니다. 운영진 권한을 넘길 사람이
             없기 때문입니다. 그 동아리에 올려 둔 공연과 그 동아리를 팔로우한 기록도 같이
-            사라집니다. 부원이 있는 동아리는 그대로 남고 내 소속만 떨어지는데, 내가 마지막
-            운영진이면 먼저 다른 운영진에게 운영을 넘겨야 삭제할 수 있습니다.
+            사라집니다. 부원이 있는 동아리는 그대로 남고 내 소속만 해제되며, 내가 마지막
+            운영진이면 먼저 다른 운영진에게 권한을 넘겨야 삭제할 수 있습니다.
           </p>
           <p className="delacct__terms">
             날짜가 지난 공연의 예매와 입금 기록은 남습니다. 전자상거래법에 따라 5년간 보관해야
@@ -188,13 +188,13 @@ const DeleteAccount = ({ open, onClose }: { open: boolean; onClose: () => void }
 
           {blocked && (
             <p className="delacct__error">
-              {`「${preview?.handOverFirst.map((c) => c.clubName).join('」, 「')}」 의 운영진이 나 혼자입니다. 부원이 남아 있으니 운영을 먼저 넘겨 주세요.`}
+              {`「${preview?.handOverFirst.map((c) => c.clubName).join('」, 「')}」 의 운영진이 나 혼자입니다. 부원이 남아 있으니 운영진 권한을 먼저 넘겨 주세요.`}
             </p>
           )}
           {error && <p className="delacct__error">{error}</p>}
 
           <p className="delacct__note">
-            예매한 공연이 아직 남아 있으면 먼저 환불을 받으세요. 계정을 지우면 티켓을 열 수
+            예매한 공연이 아직 남아 있으면 먼저 환불을 받아 주세요. 계정을 삭제하면 티켓을 열 수
             없습니다.
           </p>
 

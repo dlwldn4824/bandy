@@ -129,7 +129,7 @@ export default function SetlistTable({
               <span className="slt__acts">
                 <button type="button" onClick={() => move(i, -1)} aria-label="위로">↑</button>
                 <button type="button" onClick={() => move(i, 1)} aria-label="아래로">↓</button>
-                <button type="button" onClick={() => commit(rows.filter((_, j) => j !== i))} aria-label="줄 빼기">×</button>
+                <button type="button" onClick={() => commit(rows.filter((_, j) => j !== i))} aria-label="줄 삭제">×</button>
               </span>
             </div>
           )
@@ -161,7 +161,7 @@ export default function SetlistTable({
                   const next = rows.filter((_, j) => j !== i)
                   commit(next.length ? next : [blank()])
                 }}
-                aria-label="곡 빼기"
+                aria-label="곡 삭제"
               >
                 ×
               </button>

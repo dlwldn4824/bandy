@@ -20,7 +20,7 @@ const SAY: Record<PushState, { sub: string; can: boolean }> = {
   on: { sub: '참여 신청이 오거나 승인되면 이 기기로 알려 드립니다', can: true },
   off: { sub: '켜시면 참여 신청이 오거나 승인됐을 때 알림이 옵니다', can: true },
   denied: {
-    sub: '이 브라우저에서 알림을 막아 뒀습니다. 주소창 옆 자물쇠에서 풀 수 있습니다',
+    sub: '이 브라우저에서 알림이 차단되어 있습니다. 주소창 옆 자물쇠에서 허용할 수 있습니다',
     can: false,
   },
   unsupported: {

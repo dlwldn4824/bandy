@@ -338,12 +338,12 @@ export function deskFailMessage(error: unknown): string {
   }
   if (code === 'never_paid') return '입금된 금액이 없어 환불할 금액이 없습니다.'
   if (code === 'already_cancelled') return '취소한 예매라 입금 확인을 할 수 없습니다.'
-  if (code === 'not_a_manager') return '운영진만 할 수 있습니다. 운영진에게 부탁하세요.'
+  if (code === 'not_a_manager') return '운영진만 할 수 있습니다. 운영진에게 요청해 주세요.'
   if (code === 'forbidden') return '우리 동아리 예매가 아닙니다.'
   if (code === 'reservation_not_found') {
     return '그 예매를 찾을 수 없습니다. 새로고침한 뒤 다시 확인해 주세요.'
   }
-  if (code === 'no_club') return '동아리에 들어가 있어야 합니다.'
+  if (code === 'no_club') return '동아리에 가입해야 이용할 수 있습니다.'
   if (code === 'club_not_found') {
     return '서버에서 우리 동아리를 찾지 못했습니다. 로그아웃했다가 다시 로그인해 주세요.'
   }

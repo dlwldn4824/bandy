@@ -60,8 +60,7 @@ const CancelBookingSheet = ({
       {pending ? (
         /* 서버에 올라간 적이 없는 사본입니다. 취소할 자리가 없으니 그대로 적습니다 */
         <p className="lui-menu__note">
-          이 예매는 아직 서버에 올라가지 않았습니다. 서버에는 잡아 둔 자리가 없으니, 이 기기에
-          남은 기록만 지웁니다.
+          아직 접수되지 않은 예매입니다. 확보된 좌석이 없으므로 이 기기에 저장된 기록만 삭제됩니다.
         </p>
       ) : (
         <ul className="tk-rules">
@@ -94,7 +93,7 @@ const CancelBookingSheet = ({
           그대로 두기
         </Button>
         <Button variant="danger" disabled={busy || blocked !== null} onClick={run}>
-          {busy ? '취소하는 중' : pending ? '기록 지우기' : '예매 취소'}
+          {busy ? '취소하는 중' : pending ? '기록 삭제' : '예매 취소'}
         </Button>
       </div>
     </Sheet>

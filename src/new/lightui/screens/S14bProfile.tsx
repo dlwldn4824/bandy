@@ -147,7 +147,7 @@ const S14bProfile = () => {
       // 마이와 동아리 명단이 보는 것은 기기 안의 값입니다 — 같이 적어 둡니다
       if (session) saveProfile({ ...session, profileImage: data.url })
     } catch (e) {
-      if (e instanceof NoServerError) setErr('서버에 연결하지 못했습니다. 잠시 뒤에 다시 골라 주세요.')
+      if (e instanceof NoServerError) setErr('서버에 연결하지 못했습니다. 잠시 뒤에 다시 선택해 주세요.')
       else setErr(uploadFailMessage(e, '사진'))
     }
     setUploading(false)

@@ -101,7 +101,7 @@ const PasteMatch = ({
       />
       <div className="pm__actions">
         <Button size="sm" variant="ghost" disabled={!text.trim() || busy} onClick={look}>
-          맞춰 보기
+          예매와 비교하기
         </Button>
         <button type="button" className="pm__close" onClick={() => setOpen(false)}>
           닫기
@@ -113,13 +113,13 @@ const PasteMatch = ({
 
       {nothing && (
         <p className="pm__none">
-          맞는 입금을 찾지 못했습니다. 입금자 이름과 금액이 보이게 복사하셨는지 확인해 주세요.
+          일치하는 입금을 찾지 못했습니다. 입금자 이름과 금액이 보이게 복사하셨는지 확인해 주세요.
         </p>
       )}
 
       {found && found.matches.length > 0 && (
         <>
-          <p className="pm__title">이름과 금액이 맞는 예매 {found.matches.length}건</p>
+          <p className="pm__title">이름과 금액이 일치하는 예매 {found.matches.length}건</p>
           {found.matches.map((m) => {
             const row = rowOf(m.id)
             if (!row) return null
@@ -167,8 +167,7 @@ const PasteMatch = ({
           <p className="pm__note">
             {Array.from(new Set(found.unclear.map((m) => rowOf(m.id)?.name).filter(Boolean))).join(', ')}
             {' — '}
-            같은 이름으로 같은 금액을 예매한 사람이 둘 이상이라 누구의 입금인지 가릴 수
-            없습니다. 아래 목록에서 확인해 주세요.
+            같은 이름으로 같은 금액을 예매한 사람이 둘 이상이라 누구의 입금인지 구분할 수 없습니다. 아래 목록에서 확인해 주세요.
           </p>
         </>
       )}

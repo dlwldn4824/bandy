@@ -197,7 +197,7 @@ const L1Home = () => {
             <div className="ocj">
               <button type="button" className="ocj__row" onClick={() => navigate(P.notifications)}>
                 <span className="ocj__main">
-                  <span className="ocj__title">새로 들어온 부원 {newMembers.length}명</span>
+                  <span className="ocj__title">새로 가입한 부원 {newMembers.length}명</span>
                   <span className="ocj__sub">
                     {newMembers
                       .slice(0, 3)

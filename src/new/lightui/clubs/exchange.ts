@@ -87,7 +87,7 @@ export function exchangeErrorText(code: string): string {
     case 'already_connected':
       return '이미 교류 중인 동아리입니다.'
     case 'already_requested':
-      return '이미 신청이 응답을 기다리고 있습니다.'
+      return '이미 보낸 신청이 응답 대기 중입니다.'
     case 'not_open_to_exchange':
       return '이 동아리는 지금 교류 신청을 받지 않습니다.'
     case 'message_too_short':
@@ -97,7 +97,7 @@ export function exchangeErrorText(code: string): string {
     case 'club_not_found':
       return '아직 밴디에 등록하지 않은 동아리입니다.'
     case 'rate_limited':
-      return '신청이 너무 잦습니다. 조금 뒤에 다시 눌러 주세요.'
+      return '요청이 너무 많습니다. 조금 뒤에 다시 눌러 주세요.'
     default:
       return '보내지 못했습니다. 조금 뒤에 다시 눌러 주세요.'
   }

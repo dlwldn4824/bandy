@@ -110,7 +110,7 @@ const S29BankAccount = () => {
           <div className="s29__gap-14" />
           <p className="s29__lead">
             예매자가 입금하는 계좌입니다. 입금 안내와 정산 화면에 그대로 표시되니{' '}
-            <b>동아리 계좌</b>를 입력해 주세요. <b>동아리마다 따로</b> 둡니다.
+            <b>동아리 계좌</b>를 입력해 주세요. <b>동아리마다 따로</b> 등록합니다.
           </p>
 
           {/* 운영진인 동아리가 없으면 적을 곳이 없습니다. 적게 해 두면
@@ -119,9 +119,9 @@ const S29BankAccount = () => {
             <>
               <div className="s29__gap-26" />
               <div className="lui-card s29__none">
-                <p className="s29__none-title">계좌를 적을 동아리가 없습니다</p>
+                <p className="s29__none-title">계좌를 등록할 동아리가 없습니다</p>
                 <p className="s29__none-body">
-                  계좌는 동아리마다 둡니다. 동아리를 등록하거나 운영진이 되시면 이 화면에서
+                  계좌는 동아리마다 등록합니다. 동아리를 등록하거나 운영진이 되시면 이 화면에서
                   등록하실 수 있습니다.
                 </p>
                 <div className="s29__gap-14" />
@@ -285,7 +285,7 @@ function messageFor(e: unknown): string {
   if (e instanceof JoinApiError) {
     if (e.code === 'not_manager') return '이 동아리 운영진만 계좌를 바꿀 수 있습니다.'
     if (e.code === 'invalid_bank') return '입력한 계좌 정보로는 입금할 수 없습니다. 다시 확인해 주세요.'
-    if (e.code === 'too_many_requests') return '너무 자주 바꿨습니다. 잠시 뒤 다시 해 주세요.'
+    if (e.code === 'too_many_requests') return '요청이 너무 많습니다. 잠시 뒤 다시 해 주세요.'
   }
   return '저장하지 못했습니다. 잠시 뒤 다시 해 주세요.'
 }

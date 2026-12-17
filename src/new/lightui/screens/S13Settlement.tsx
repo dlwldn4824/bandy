@@ -66,7 +66,7 @@ const S13Settlement = () => {
               { label: '입금 관리', to: P.deposits },
               {
                 label: '정산 내역 내려받기',
-                note: '정산 내역을 엑셀로 받습니다. 공연이 끝난 뒤에 열립니다.',
+                note: '정산 내역을 엑셀 파일로 저장합니다. 공연이 끝난 뒤 이용할 수 있습니다.',
               },
             ]}
           />
@@ -168,10 +168,10 @@ const S13Settlement = () => {
 
       <Sheet open={asking} title="정산을 요청할까요?" onClose={() => setAsking(false)}>
         <p className="lui-menu__note">
-          {s.totalValue.toLocaleString('ko-KR')}원 중 동아리 몫이{' '}
+          {s.totalValue.toLocaleString('ko-KR')}원 중 동아리 정산 금액은{' '}
           {s.shares[0].value.toLocaleString('ko-KR')}원입니다.{' '}
           {BANK_READY ? `${bank?.name} ${bank?.account} (${bank?.holder})` : ''} 로 영업일 기준
-          3일 안에 들어갑니다.
+          3일 안에 입금됩니다.
         </p>
         <div className="s13__pair">
           <Button variant="ghost" onClick={() => setAsking(false)}>

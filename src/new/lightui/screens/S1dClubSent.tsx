@@ -49,7 +49,7 @@ const S1dClubSent = () => {
                 ? req.already
                   ? '이미 부원입니다'
                   : req.code
-                    ? '초대로 들어왔습니다'
+                    ? '초대로 가입했습니다'
                     : '승인됐습니다'
                 : '거절됐습니다'}
             </span>
@@ -72,7 +72,7 @@ const S1dClubSent = () => {
             <p className="s1d__lead">
               {ok
                 ? req.already
-                  ? '이미 들어 있는 동아리라 새로 신청하지 않았습니다. 동아리 탭에서 바로 볼 수 있습니다.'
+                  ? '이미 가입한 동아리입니다. 동아리 탭에서 바로 볼 수 있습니다.'
                   : '동아리 탭에 우리 동아리가 표시되고, 공연 소식이 알림으로 전달됩니다.'
                 : req.reason ||
                   '거절 사유가 입력되지 않았습니다. 동아리 운영진에게 물어보거나 다시 신청해 주세요.'}
@@ -98,7 +98,7 @@ const S1dClubSent = () => {
       <TopBar title="참여 신청" />
       <div className="lui-body">
         <div className="s1d">
-          <span className="s1d__badge">기다리는 중</span>
+          <span className="s1d__badge">승인 대기 중</span>
 
           <h1 className="s1d__title">
             <b>{req.clubName}</b>에<br />

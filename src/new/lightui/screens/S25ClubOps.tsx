@@ -233,7 +233,7 @@ const RecruitCard = ({
       >
         <p className="l2-sheet__text">
           {asking === 'delete'
-            ? '글이 완전히 삭제됩니다. 제안을 보낸 동아리도 이 글을 못 보게 됩니다. 팀이 다 모였으면 삭제하지 말고 「모집 마감」을 눌러 주세요.'
+            ? '글이 완전히 삭제됩니다. 제안을 보낸 동아리도 이 글을 볼 수 없게 됩니다. 팀이 다 모였으면 삭제하지 말고 「모집 마감」을 눌러 주세요.'
             : '목록에서 빠지고 제안을 더 받지 않습니다. 글은 남아서 언제든 다시 모집할 수 있습니다.'}
         </p>
         <div className="l2-sheet__actions">
@@ -458,10 +458,10 @@ const ReceivedTab = () => {
 
   return (
     <>
-      <SectionHeader title="답을 기다리는 제안" aside={String(waiting.length)} />
+      <SectionHeader title="응답 대기 중인 제안" aside={String(waiting.length)} />
       <div className="l2__gap-12" />
       {waiting.length === 0 ? (
-        <p className="lui-note l2__note">답을 기다리는 제안이 없습니다.</p>
+        <p className="lui-note l2__note">응답 대기 중인 제안이 없습니다.</p>
       ) : (
         <div className="l2__posts">
           {waiting.map((p) => (
@@ -584,10 +584,10 @@ const SentTab = () => {
 
   return (
     <>
-      <SectionHeader title="답을 기다리는 중" aside={String(waiting.length)} />
+      <SectionHeader title="응답 대기 중" aside={String(waiting.length)} />
       <div className="l2__gap-12" />
       {waiting.length === 0 ? (
-        <p className="lui-note l2__note">보낸 뒤 답을 기다리는 제안이 없습니다.</p>
+        <p className="lui-note l2__note">응답 대기 중인 제안이 없습니다.</p>
       ) : (
         <div className="l2__posts">
           {waiting.map((p) => (
@@ -632,7 +632,7 @@ const SentTab = () => {
       )}
 
       <div className="l2__gap-28" />
-      <SectionHeader title="답이 온 제안" aside={String(sent.answered.length)} />
+      <SectionHeader title="응답받은 제안" aside={String(sent.answered.length)} />
       <div className="l2__gap-12" />
       <div className="l2__posts">
         {sent.answered.map((p) => (

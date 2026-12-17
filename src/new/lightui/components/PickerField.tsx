@@ -96,7 +96,7 @@ const PickerField = ({
 
           {typed && !exact && (
             <button type="button" className="ob-pick__row ob-pick__row--new" onClick={() => pick(typed)}>
-              목록에 없습니다 — <b>{typed}</b> 그대로 쓰기
+              목록에 없습니다 — <b>{typed}</b> 그대로 사용
             </button>
           )}
 

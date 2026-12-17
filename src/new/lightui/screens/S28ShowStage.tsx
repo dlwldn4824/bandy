@@ -121,7 +121,7 @@ const S28ShowStage = () => {
         if (e instanceof ShowHasReservations) {
           setRemoveFail(
             `예매가 ${e.count}건 있어 삭제할 수 없습니다. ` +
-              '공연이 취소됐다면 「마감」으로 바꿔 주세요. 이미 판매된 표는 유지됩니다.',
+              '공연이 취소됐다면 「마감」으로 바꿔 주세요. 이미 판매된 티켓은 유지됩니다.',
           )
         } else {
           setRemoveFail('삭제하지 못했습니다. 잠시 뒤 다시 눌러 주세요.')
@@ -235,7 +235,7 @@ const S28ShowStage = () => {
               {stage === 'today' && (
                 <>
                   <Button block onClick={() => navigate(P.entry)}>
-                    입장 받기 · QR 스캔
+                    입장 관리 · QR 스캔
                   </Button>
                   <div className="s28__gap-12" />
                 </>

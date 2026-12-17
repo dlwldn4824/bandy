@@ -117,7 +117,7 @@ const S29ShowExtras = () => {
       setFailed('투표 중에는 곡을 두 곡보다 적게 남길 수 없습니다.')
       return
     }
-    send({ on: encore.on, excluded }, () => (out ? `「${song}」 을 다시 넣었습니다.` : `「${song}」 을 뺐습니다.`))
+    send({ on: encore.on, excluded }, () => (out ? `「${song}」 을 다시 추가했습니다.` : `「${song}」 을 제외했습니다.`))
   }
 
   const countOf = (song: string) => tally?.rows.find((row) => row.song === song)?.count ?? 0
@@ -145,7 +145,7 @@ const S29ShowExtras = () => {
           <div className="s29__gap-14" />
           <SectionHeader title="굿즈 · 음료" aside={items.length > 0 ? `${items.length}개` : undefined} />
           <p className="s29__lead">
-            등록하시면 공연 화면에 사진 · 가격 · 수량이 표시되고, 관객이 예매할 때 함께 담을 수 있습니다. 담은 값은 티켓 값에 더해 동아리 계좌로 입금받습니다. 수량을 입력하면 예매할 때마다 줄고, 예매를 취소하면 돌아옵니다. 현장에서 판 것은 직접 빼 주세요.
+            등록하시면 공연 화면에 사진 · 가격 · 수량이 표시되고, 관객이 예매할 때 함께 담을 수 있습니다. 선택한 상품 금액은 티켓 금액과 함께 동아리 계좌로 입금받습니다. 수량을 입력하면 예매할 때마다 줄고, 예매를 취소하면 돌아옵니다. 현장에서 판매한 수량은 직접 줄여 주세요.
           </p>
           <div className="s29__gap-10" />
           {loaded ? (
@@ -211,7 +211,7 @@ const S29ShowExtras = () => {
                       disabled={switching}
                       onClick={() => toggleSong(song)}
                     >
-                      {out ? '다시 넣기' : '제외'}
+                      {out ? '다시 추가' : '제외'}
                     </button>
                   </div>
                 )

@@ -36,7 +36,7 @@ interface SendResult {
 
 const MESSAGES: Record<string, string> = {
   invalid_email: '이메일 주소를 다시 확인해 주세요.',
-  too_many_requests: '요청이 너무 잦습니다. 잠시 뒤에 다시 해 주세요.',
+  too_many_requests: '요청이 너무 많습니다. 잠시 뒤에 다시 해 주세요.',
   send_failed: '메일을 보내지 못했습니다. 잠시 뒤에 다시 해 주세요.',
   no_pending_code: '코드를 먼저 받아 주세요.',
   expired: '코드가 만료됐습니다. 다시 받아 주세요.',

@@ -66,7 +66,7 @@ export function guestbookFailMessage(error: unknown): string {
   if (code === 'unauthorized') return '로그인하면 방명록을 남길 수 있습니다.'
   if (code === 'event_not_found') return '이 공연을 찾을 수 없습니다.'
   if (code === 'event_not_open') return '아직 열리지 않은 공연이라 방명록을 남길 수 없습니다.'
-  if (code === 'rate_limited') return '너무 자주 남겼습니다. 잠시 뒤에 다시 해 주세요.'
+  if (code === 'rate_limited') return '요청이 너무 많습니다. 잠시 뒤에 다시 해 주세요.'
   return '남기지 못했습니다. 입력한 내용은 그대로 있으니 잠시 뒤 다시 눌러 주세요.'
 }
 

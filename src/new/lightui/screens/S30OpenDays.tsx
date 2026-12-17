@@ -174,7 +174,7 @@ const S30OpenDays = () => {
                     {/* 고르는 기준 셋을 한자리에 — 떼 가는 비율이 곧 정산입니다 */}
                     <div className="s30-day__facts">
                       <span className="s30-day__fact">
-                        <span className="s30-day__k">들어가는 사람</span>
+                        <span className="s30-day__k">수용 인원</span>
                         <span className="s30-day__v">{day.cap}명</span>
                       </span>
                       <span className="s30-day__fact">
@@ -186,7 +186,7 @@ const S30OpenDays = () => {
 
                     {showDemo ? (
                       <p className="s30-day__gear">
-                        예시로 넣어 둔 날입니다. 공연장이 날을 등록하면 이 화면에 표시됩니다.
+                        예시 날짜입니다. 공연장이 날을 등록하면 이 화면에 표시됩니다.
                       </p>
                     ) : sent?.status === 'accepted' ? (
                       <p className="s30-day__gear">수락됐습니다 · 이 날 공연합니다</p>
@@ -285,7 +285,7 @@ const S30OpenDays = () => {
       </Sheet>
       <Sheet open={taking !== null} title="보낸 지원을 취소할까요?" onClose={() => setTaking(null)}>
         <p className="lui-menu__note">
-          공연장 쪽 목록에서도 빠집니다. 같은 날로 다시 지원할 수 있습니다.
+          공연장의 목록에서도 삭제됩니다. 같은 날로 다시 지원할 수 있습니다.
         </p>
         <div className="s30__pair">
           <Button variant="ghost" onClick={() => setTaking(null)}>

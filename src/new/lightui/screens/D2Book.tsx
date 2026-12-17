@@ -166,7 +166,7 @@ const D2Book = () => {
   // 한 번에 받는 매수는 서버가 정한 10장까지, 자리가 정해진 공연이면 남은 자리까지
   const ticketMax = Math.max(1, Math.min(SERVER_TICKET_MAX, seatsLeft ?? SERVER_TICKET_MAX))
   const seatNote =
-    seatsLeft === null ? '' : seatsLeft > 0 ? `${seatsLeft}자리 남았습니다` : '자리가 찼습니다'
+    seatsLeft === null ? '' : seatsLeft > 0 ? `${seatsLeft}석 남았습니다` : '매진됐습니다'
 
   if (stage !== 'selling') return <NotSelling showId={showId} stage={stage} />
 
@@ -387,7 +387,7 @@ const D2Book = () => {
               .finally(() => setSending(false))
           }}
         >
-          {sending ? '예매를 보내고 있습니다' : free ? '무료로 예매하기' : `${won(total)} · 계좌 받기`}
+          {sending ? '예매를 접수하고 있습니다' : free ? '무료로 예매하기' : `${won(total)} · 예매하기`}
         </Button>
       </div>
     </Phone>

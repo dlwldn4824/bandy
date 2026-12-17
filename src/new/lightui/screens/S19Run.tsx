@@ -486,7 +486,7 @@ const S19Run = () => {
                 <button
                   type="button"
                   className="s19-teams__del"
-                  aria-label={`${team.name || '팀'} 빼기`}
+                  aria-label={`${team.name || '팀'} 삭제`}
                   onClick={() => setTeams((list) => list.filter((_, at) => at !== i))}
                 >
                   빼기
@@ -506,8 +506,7 @@ const S19Run = () => {
           </div>
         )}
         <p className="lui-menu__note">
-          라인업 {lineup.length}팀 기준으로 다시 계산합니다. 리허설은 공연 순서의 역순으로
-          잡히고, 지연 허용은 교체 시간에 얹힙니다.
+          라인업 {lineup.length}팀 기준으로 다시 계산합니다. 리허설은 공연 순서의 역순으로 배정되고, 지연 허용은 교체 시간에 포함됩니다.
         </p>
         <div className="s19-tune">
           <label className="s19-tune__row">

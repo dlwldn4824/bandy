@@ -122,7 +122,7 @@ export function extrasFailMessage(error: unknown): string {
   const code = error instanceof JoinApiError ? error.code : ''
   if (code === 'encore_needs_songs') return '투표를 켜려면 셋리스트에 곡이 두 곡 이상 남아 있어야 합니다.'
   if (code === 'not_a_manager' || code === 'forbidden') return '운영진만 수정할 수 있습니다.'
-  if (code === 'encore_closed') return '투표가 닫혔습니다.'
+  if (code === 'encore_closed') return '투표가 종료됐습니다.'
   if (code === 'not_entered') return '입장 확인이 끝난 티켓만 투표할 수 있습니다.'
   if (code === 'invalid_song') return '후보가 바뀌었습니다. 화면을 다시 열어 주세요.'
   if (code === 'rate_limited') return '잠시 뒤 다시 눌러 주세요.'

@@ -209,7 +209,7 @@ const S10bShowEdit = () => {
             maxLength={9}
           />
           <p className="s10b__hint">
-            무료 공연은 예매하는 순간 확정되고 계좌 안내가 나오지 않습니다. 굿즈 · 음료를 함께 사면 그 값만 입금받습니다.
+            무료 공연은 예매하는 순간 확정되고 계좌 안내가 나오지 않습니다. 굿즈 · 음료를 함께 사면 해당 금액만 입금받습니다.
           </p>
 
           <div className="s10b__gap-14" />
@@ -255,7 +255,7 @@ const S10bShowEdit = () => {
           <p className="s10b__hint">공연 화면에 사진 · 가격 · 수량이 표시됩니다.</p>
 
           <div className="s10b__gap-22" />
-          <span className="s10b__label">더 정하기</span>
+          <span className="s10b__label">추가 설정</span>
           <div className="lui-card s10b__more">
             <ListRow
               title="함께 공연하는 팀"
@@ -301,7 +301,7 @@ const S10bShowEdit = () => {
             {encoreMsg && <p className="s10b__failed">{encoreMsg}</p>}
             {encore && encore.all.length >= 2 && (
               <ListRow
-                title="곡 고르기 · 투표 결과"
+                title="곡 선택 · 투표 결과"
                 sub={encore.excluded.length > 0 ? `${encore.excluded.length}곡 제외` : '셋리스트 전곡'}
                 chevron
                 onClick={() => navigate(P.showExtras(showId))}

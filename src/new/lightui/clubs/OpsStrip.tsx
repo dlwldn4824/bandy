@@ -20,7 +20,7 @@ const OpsStrip = () => {
       {today.length > 0 && (
         <button type="button" className="ops-strip__row ops-strip__row--on" onClick={() => navigate(P.entry)}>
           <span className="ops-strip__main">
-            <span className="ops-strip__title">오늘 공연 · 입장 받기</span>
+            <span className="ops-strip__title">오늘 공연 · 입장 관리</span>
             <span className="ops-strip__sub">{today[0].title} · QR 스캔</span>
           </span>
           <Icon name="chevron-right" size={16} />
@@ -30,7 +30,7 @@ const OpsStrip = () => {
         <button type="button" className="ops-strip__row" onClick={() => navigate(P.deposits)}>
           <span className="ops-strip__main">
             <span className="ops-strip__title">확인할 입금 {needPay}건</span>
-            <span className="ops-strip__sub">통장을 보고 확인하면 관객 QR 이 열립니다</span>
+            <span className="ops-strip__sub">통장을 보고 확인하면 관객의 QR이 표시됩니다</span>
           </span>
           <Icon name="chevron-right" size={16} />
         </button>

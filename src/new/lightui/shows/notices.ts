@@ -85,7 +85,7 @@ const ERRORS: Record<string, string> = {
   invalid_title: '제목을 한 줄 입력해 주세요.',
   not_a_manager: '이 공연을 올린 동아리의 운영진만 공지를 올릴 수 있습니다.',
   unauthorized: '로그인하고 다시 해 주세요.',
-  forbidden: '이 공지는 지울 수 없습니다.',
+  forbidden: '이 공지는 삭제할 수 없습니다.',
 }
 
 export function noticeErrorText(error: unknown): string {

@@ -106,7 +106,7 @@ export function runPlanFailMessage(error: unknown): string {
   if (!(error instanceof JoinApiError)) {
     return '서버에 연결하지 못해 저장하지 못했습니다. 인터넷을 확인하고 다시 눌러 주세요.'
   }
-  if (error.code === 'not_a_manager') return '이 동아리 운영진만 타임라인을 짤 수 있습니다.'
+  if (error.code === 'not_a_manager') return '이 동아리 운영진만 타임라인을 등록할 수 있습니다.'
   if (error.code === 'forbidden') return '다른 동아리의 공연입니다.'
   if (error.code === 'event_not_found') return '그 공연을 찾지 못했습니다.'
   if (error.code === 'invalid_run_plan') return '팀은 12팀까지, 시간표는 20줄까지입니다. 곡 수와 시간은 숫자로 입력해 주세요.'

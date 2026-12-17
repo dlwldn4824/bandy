@@ -234,7 +234,7 @@ const RealRelation = () => {
 
   return (
     <Phone>
-      <TopBar fallback={P.connections} title="우리 사이" />
+      <TopBar fallback={P.connections} title="교류 동아리" />
       <div className="lui-body">
         <div className="c2">
           <div className="c2__gap-14" />
@@ -244,7 +244,7 @@ const RealRelation = () => {
             <div className="lui-card c2__none">
               <p className="c2__none-title">교류 기록을 불러오지 못했습니다</p>
               <p className="c2__none-body">
-                맺어 둔 교류는 그대로 있습니다. 수락된 교류는 {myClub.name} 동아리 페이지에서도 볼
+                등록된 교류는 그대로 유지됩니다. 수락된 교류는 {myClub.name} 동아리 페이지에서도 볼
                 수 있습니다.
               </p>
               <Button block variant="ghost" onClick={() => void exchange.reload()}>
@@ -258,7 +258,7 @@ const RealRelation = () => {
             <div className="lui-card c2__none">
               <p className="c2__none-title">교류 중인 동아리가 아닙니다</p>
               <p className="c2__none-body">
-                이 주소의 동아리와는 맺은 교류가 없습니다. 교류 중인 동아리와 주고받은 신청은
+                교류 중인 동아리와 주고받은 신청은
                 「우리의 연결」 에 모여 있습니다.
               </p>
               <Button block variant="ghost" onClick={() => navigate(P.connections)}>
@@ -267,9 +267,9 @@ const RealRelation = () => {
             </div>
           ) : myClub ? (
             <div className="lui-card c2__none">
-              <p className="c2__none-title">운영진에게 열리는 화면입니다</p>
+              <p className="c2__none-title">운영진만 볼 수 있는 화면입니다</p>
               <p className="c2__none-body">
-                교류는 동아리 운영진이 맺습니다. {myClub.name}의 교류 동아리는 동아리 페이지에서 볼
+                교류는 동아리 운영진이 신청할 수 있습니다. {myClub.name}의 교류 동아리는 동아리 페이지에서 볼
                 수 있습니다.
               </p>
               <Button block variant="ghost" onClick={() => navigate(P.club(myClub.id))}>
@@ -280,7 +280,7 @@ const RealRelation = () => {
             <div className="lui-card c2__none">
               <p className="c2__none-title">교류 기록이 없습니다</p>
               <p className="c2__none-body">
-                교류는 동아리끼리 맺습니다. 지금은 들어가 있는 동아리가 없습니다.
+                교류는 동아리 단위로 신청합니다. 가입한 동아리가 없습니다.
               </p>
               <Button block variant="ghost" onClick={() => navigate(P.clubs)}>
                 동아리 둘러보기

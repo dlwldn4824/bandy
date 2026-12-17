@@ -206,7 +206,7 @@ const S4Club = () => {
                 <span className="s4-door__title">우리 동아리입니다</span>
                 <span className="s4-door__sub">
                   {idName
-                    ? '이름과 학교가 채워진 채로 열립니다 · 바로 내 동아리가 됩니다'
+                    ? '이름과 학교가 입력된 상태로 열립니다 · 바로 내 동아리가 됩니다'
                     : '이름을 입력하면 바로 내 동아리가 됩니다'}
                 </span>
               </span>
@@ -580,7 +580,7 @@ const S4Club = () => {
               {standing.kind === 'connected'
                 ? `${sender.clubName}과 교류 중입니다.`
                 : standing.kind === 'sent'
-                  ? `${sender.clubName} 이름으로 신청을 보냈고, 답을 기다리고 있습니다.`
+                  ? `${sender.clubName} 이름으로 신청을 보냈고, 응답을 기다리고 있습니다.`
                   : standing.kind === 'incoming'
                     ? `${c.name}이 ${sender.clubName}에 교류를 신청했습니다.`
                     : '지난 신청은 수락되지 않았습니다. 다시 신청할 수 있습니다.'}
@@ -903,7 +903,7 @@ const S4Club = () => {
             <span>
               {joinPending
                 ? '운영진의 승인을 기다리고 있습니다.'
-                : `나 한 사람이 ${c.name} 부원으로 들어갑니다. 운영진이 실명을 확인하고 승인합니다.`}
+                : `본인이 ${c.name} 부원으로 가입합니다. 운영진이 실명을 확인하고 승인합니다.`}
             </span>
           </button>
         </div>

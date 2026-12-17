@@ -1138,7 +1138,7 @@ console.log('  부원 코드는 두 사람이 써도 그대로, 둘 다 승인 �
   if (seen?.state !== 'approved' || !seen?.decidedAt || seen?.code !== memberCode) { console.log('  ✗ 코드로 온 사람이 받은 줄로 안 남았습니다:', JSON.stringify(seen)); fails++ }
   else console.log('  코드로 온 사람도 받은 줄로 남음')
   // 운영진 기기로 알립니다
-  const told = pushed.filter((x) => x.tokens.includes(leadDevice) && x.message.body.includes('초대 링크로 들어왔습니다') && !x.message.body.includes('밴디 사용자'))
+  const told = pushed.filter((x) => x.tokens.includes(leadDevice) && x.message.body.includes('초대 링크로 가입했습니다') && !x.message.body.includes('밴디 사용자'))
   if (told.length !== 2 || told[0].message.link !== '/ui/console/members' || !told[0].message.body.startsWith('그냥부원')) { console.log('  ✗ 운영진 기기로 간 알림이 다릅니다:', JSON.stringify(told)); fails++ }
   else console.log('  들어올 때마다 운영진 기기로 알림')
 }
@@ -2245,7 +2245,7 @@ console.log('\n── 23. 예매 알림 문자 ──')
   smsOn()
   const codeOn = await during(() => sendPhoneCode(smsDb, codeReq, '010-4500-0002'))
   says(codeOn.result.status === 200 && codeOn.result.json.delivered === true && !('devCode' in codeOn.result.json), '설정이 있으면 문자로만', '달라졌습니다: ' + JSON.stringify(codeOn.result.json))
-  says(codeOn.sent.length === 1 && /^\[밴디\] 인증번호 \d{6}\n5분 안에 넣어 주세요\.$/.test(codeOn.sent[0].text) && codeOn.sent[0].to === '01045000002', '문구도 그대로', '문구가 다릅니다: ' + JSON.stringify(codeOn.sent[0]))
+  says(codeOn.sent.length === 1 && /^\[밴디\] 인증번호 \d{6}\n5분 안에 입력해 주세요\.$/.test(codeOn.sent[0].text) && codeOn.sent[0].to === '01045000002', '문구도 그대로', '문구가 다릅니다: ' + JSON.stringify(codeOn.sent[0]))
   sms.setSmsTransport(async () => false)
   const codeFail = await sendPhoneCode(smsDb, codeReq, '010-4500-0003')
   says(codeFail.status === 502 && codeFail.json.error === 'send_failed', '못 보내면 502', '달라졌습니다: ' + JSON.stringify(codeFail))

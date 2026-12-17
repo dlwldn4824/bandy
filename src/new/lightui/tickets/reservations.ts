@@ -436,9 +436,9 @@ export async function cancelReservation(eventId: string): Promise<void> {
  * 말합니다 — 「문의해 주세요」 로 넘길 창구가 밴디에는 없습니다.
  */
 export const CANCEL_RULES = [
-  '입장 처리 전이면 언제든 스스로 취소할 수 있습니다.',
-  '취소하면 자리가 바로 풀립니다. 다시 예매하려면 자리가 남아 있어야 합니다.',
-  '공연 3일 전까지 취소하면 보낸 돈을 전액 돌려받습니다. 그 뒤에는 돈을 못 돌려받을 수 있습니다.',
+  '입장 처리 전이면 언제든 직접 취소할 수 있습니다.',
+  '취소하면 좌석이 바로 반환됩니다. 다시 예매하려면 남은 좌석이 있어야 합니다.',
+  '공연 3일 전까지 취소하면 전액 환불됩니다. 이후에는 환불이 어려울 수 있습니다.',
 ]
 
 export function cancelBlock(r: Reservation | null): string | null {
@@ -451,12 +451,12 @@ export function cancelBlock(r: Reservation | null): string | null {
 }
 
 export function reserveFailMessage(error: unknown): string {
-  if (error instanceof BusyError) return '예매를 보내고 있습니다. 잠시만 기다려 주세요.'
+  if (error instanceof BusyError) return '예매를 접수하고 있습니다. 잠시만 기다려 주세요.'
   const code = error instanceof JoinApiError ? error.code : ''
   if (code === 'reservation_exists') return '이 연락처로 다른 이름의 예매가 이미 있습니다. 처음 예매하신 이름으로 다시 시도해 주세요.'
   if (code === 'paid_locked') return '입금이 확인된 예매는 매수나 굿즈를 바꿀 수 없습니다. 더 필요하시면 운영진에게 문의해 주세요.'
-  if (code === 'addon_sold_out') return '고른 굿즈 · 음료 중 다 팔린 것이 있습니다. 빼고 다시 예매해 주세요.'
-  if (code === 'sold_out') return '자리가 다 찼습니다. 매수를 줄이거나 다른 공연을 골라 주세요.'
+  if (code === 'addon_sold_out') return '선택한 굿즈 · 음료 중 품절된 상품이 있습니다. 제외하고 다시 예매해 주세요.'
+  if (code === 'sold_out') return '남은 좌석이 부족합니다. 매수를 줄이거나 다른 공연을 선택해 주세요.'
   if (code === 'not_selling_draft') return '아직 예매를 열지 않은 공연입니다.'
   if (code === 'not_selling_gathering') return '아직 공연팀을 모으는 중이라 예매를 받지 않습니다.'
   if (code === 'not_selling_closed' || code === 'event_closed') return '예매가 마감된 공연입니다.'
@@ -464,14 +464,14 @@ export function reserveFailMessage(error: unknown): string {
     return '예매가 끝난 공연입니다. 현장 입장은 공연장에서 확인해 주세요.'
   }
   if (code === 'event_not_found') return '그 공연을 찾지 못했습니다. 주소가 바뀌었을 수 있습니다.'
-  if (code === 'rate_limited') return '예매를 너무 여러 번 눌렀습니다. 10분 뒤에 다시 해 주세요.'
+  if (code === 'rate_limited') return '요청이 너무 많습니다. 10분 뒤에 다시 해 주세요.'
   if (code === 'invalid_payload') return '이름과 연락처를 다시 확인해 주세요.'
   if (code === 'invalid_name') return '예매하시는 분의 실명을 입력해 주세요. 한 글자나 「이름 없음」 같은 이름으로는 예매할 수 없습니다.'
   if (code === 'invalid_real_name') return '실명을 입력해 주세요. 한 글자나 「이름 없음」 같은 이름으로는 예매할 수 없습니다.'
   if (code === 'invalid_phone') return '연락처를 정확히 입력해 주세요. 입장 확인과 안내 문자에 쓰입니다.'
   if (code === 'login_required') return '로그인한 뒤에 예매할 수 있습니다. 다시 로그인해 주세요.'
   if (code === 'real_name_required') return '예매는 실명으로만 받습니다. 마이 › 프로필에서 실명을 입력해 주세요.'
-  return '예매를 보내지 못했습니다. 잠시 뒤 다시 눌러 주세요.'
+  return '예매를 접수하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'
 }
 
 export function cancelFailMessage(error: unknown): string {

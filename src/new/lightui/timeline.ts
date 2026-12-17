@@ -123,7 +123,7 @@ export function buildTimeline(teams: TimelineTeam[], o: TimelineOptions): Timeli
       t += o.rehearsalMinutes
     }
     notes.push(
-      `리허설은 공연 순서의 역순으로 잡았습니다. 마지막에 체크한 팀이 첫 순서라 세팅을 그대로 두고 올라갈 수 있습니다.`,
+      `리허설은 공연 순서의 역순으로 배정했습니다. 마지막에 체크한 팀이 첫 순서라 세팅을 그대로 두고 올라갈 수 있습니다.`,
     )
     notes.push(`리허설이 끝나고 입장 전까지 ${gap}분을 비워 뒀습니다. 무대 정리하는 시간입니다.`)
   }
@@ -186,7 +186,7 @@ export function buildTimeline(teams: TimelineTeam[], o: TimelineOptions): Timeli
 
   if (buffer > 0) {
     notes.push(
-      `교체 시간마다 ${o.bufferPerTeam}분씩, 모두 ${buffer}분을 지연 대비로 넣었습니다. 제때 끝나면 그만큼 일찍 끝납니다.`,
+      `교체 시간마다 ${o.bufferPerTeam}분씩, 모두 ${buffer}분을 지연 대비로 포함했습니다. 제때 끝나면 그만큼 일찍 끝납니다.`,
     )
   }
   if (o.breakEvery > 0 && teams.length > o.breakEvery) {

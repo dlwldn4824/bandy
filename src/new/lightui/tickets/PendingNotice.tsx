@@ -22,9 +22,9 @@ const PendingNotice = ({ reservation }: { reservation: Reservation }) => {
   if (reservation.failed) {
     return (
       <div className="tk-pending">
-        <p className="tk-pending__title">이 예매는 들어가지 못했습니다</p>
+        <p className="tk-pending__title">예매가 접수되지 않았습니다</p>
         <p className="tk-pending__body">
-          {pendingFailMessage(reservation)} 이 기기에만 남은 기록이라 자리는 잡혀 있지 않습니다.
+          {pendingFailMessage(reservation)} 이 기기에만 저장된 기록이며, 좌석은 확보되지 않았습니다.
         </p>
       </div>
     )
@@ -32,10 +32,9 @@ const PendingNotice = ({ reservation }: { reservation: Reservation }) => {
 
   return (
     <div className="tk-pending">
-      <p className="tk-pending__title">아직 서버에 안 올라갔습니다</p>
+      <p className="tk-pending__title">예매가 아직 접수되지 않았습니다</p>
       <p className="tk-pending__body">
-        인터넷이 끊겨 예매를 서버에 보내지 못했습니다. 지금은 이 기기에만 남아 있어서 운영진
-        명단에는 없고, 다른 기기에서도 보이지 않습니다. 연결되면 다시 보냅니다.
+        인터넷이 끊겨 예매를 전송하지 못했습니다. 이 기기에만 저장되어 있어 운영진 명단과 다른 기기에는 표시되지 않습니다. 연결되면 자동으로 다시 전송합니다.
       </p>
       <div className="tk-pending__row">
         <Button

@@ -32,7 +32,7 @@ export const freshClub = {
   deposits: '아직 입금 받을 예매가 없습니다.',
   depositsBody: '예매가 들어오면 통장을 보고 한 사람씩 확인합니다.',
   settlement: '정산할 공연이 아직 없습니다.',
-  settlementBody: '티켓 매출에서 수수료와 공연장 몫을 뺀 돈이 정산액입니다.',
+  settlementBody: '티켓 매출에서 수수료와 공연장 몫을 뺀 금액이 정산액입니다.',
   entry: '오늘 입장할 공연이 없습니다.',
   entryBody: '공연 당일에 QR을 스캔하거나 이름으로 찾아 입장 처리합니다.',
   joins: '아직 들어온 신청이 없습니다.',

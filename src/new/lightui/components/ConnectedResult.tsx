@@ -88,7 +88,7 @@ const ConnectedResult = ({
       <div className="lui-bottombar lui-bottombar--stack">
         {/* 규칙 1 — 기본 버튼 하나. Figma 가 평평하게 그렸습니다 */}
         <Button flat onClick={onSeeRecord}>
-          {primaryLabel ?? '우리 사이 기록 보기'}
+          {primaryLabel ?? '교류 기록 보기'}
         </Button>
         <Button variant="ghost" onClick={onSecondary}>
           {secondaryLabel}

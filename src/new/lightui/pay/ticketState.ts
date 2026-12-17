@@ -95,8 +95,8 @@ export function set(showId: string, next: PayState) {
  * 닫혀 있다는 것은 보면 아는 것이고, 궁금한 것은 어떻게 하면 열리느냐입니다.
  */
 export const QR_LOCKED: Record<PayState, string> = {
-  waiting: 'QR은 입금 확인 후 열립니다',
-  reported: 'QR은 입금 확인 후 열립니다',
+  waiting: 'QR은 입금 확인 후 표시됩니다',
+  reported: 'QR은 입금 확인 후 표시됩니다',
   confirmed: '',
   entered: '',
   cancelled: '취소한 예매입니다',
@@ -106,13 +106,13 @@ export const QR_LOCKED: Record<PayState, string> = {
 export const COPY: Record<PayState, { pill: string; short: string; guide: string }> = {
   waiting: {
     pill: '입금 전',
-    short: '입금 확인 후 열립니다',
+    short: '입금 확인 후 표시됩니다',
     guide: '입금한 뒤 「입금했습니다」를 눌러 주세요.',
   },
   reported: {
     pill: '입금 확인 중',
     short: '확인 중입니다',
-    guide: '확인되면 QR이 열립니다.',
+    guide: '확인되면 QR이 표시됩니다.',
   },
   confirmed: {
     pill: '입금 확인됨',

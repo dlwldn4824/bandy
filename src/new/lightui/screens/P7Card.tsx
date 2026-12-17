@@ -314,7 +314,7 @@ const P7Card = () => {
         onClose={() => setEditing(false)}
       >
         <p className="lui-menu__note">
-          처음 만난 사람이 보는 한 장입니다. 이름과 한 줄이면 충분하고, 연락처는 공개한 것만 보입니다.
+          처음 만난 사람에게 보이는 명함입니다. 이름과 한 줄 소개만 입력해도 되며, 연락처는 공개한 것만 보입니다.
         </p>
         <div className="p7-form">
           <input

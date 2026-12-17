@@ -191,10 +191,10 @@ export async function saveShow(eventId: string, draft: ShowDraft, keep: ShowKeep
 export function saveFailMessage(error: unknown): string {
   const code = error instanceof JoinApiError ? error.code : ''
   if (code === 'invalid_title') return '공연명을 입력해 주세요.'
-  if (code === 'invalid_starts_at') return '공연 일시를 골라 주세요.'
+  if (code === 'invalid_starts_at') return '공연 일시를 선택해 주세요.'
   if (code === 'forbidden' || code === 'not_a_manager') {
-    return '이 공연을 고칠 수 있는 건 주최 동아리 운영진입니다.'
+    return '주최 동아리 운영진만 이 공연을 수정할 수 있습니다.'
   }
-  if (code === 'event_not_found') return '그 공연이 더 이상 없습니다.'
-  return '고친 내용을 저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'
+  if (code === 'event_not_found') return '삭제된 공연입니다.'
+  return '수정한 내용을 저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'
 }
