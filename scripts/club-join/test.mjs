@@ -76,6 +76,9 @@ async function call(token, action, body = {}) {
   return rawCall(token, action, body)
 }
 
+/** 예매 이름에는 숫자를 못 넣습니다 — 번호 대신 서로 다른 글자를 붙입니다 */
+const hn = (i) => String.fromCharCode(0xac00 + Number(i) * 28)
+
 async function rawCall(token, action, body = {}) {
   const req = { method: 'POST', headers: { authorization: token ? `Bearer ${token}` : '' }, body: { action, ...body } }
   let out = {}
@@ -447,7 +450,7 @@ if (listed.data.events?.length !== 2) { console.log('  ✗ 2건이어야 하는�
 
 // 새 공연은 초안입니다 — 아직 아무에게도 안 보입니다
 check('초안은 남에게 안 보임', await callEv(null, 'get', { eventId: showId }), 404)
-check('초안이라 예매도 안 받음', await callEv(null, 'reserve', { eventId: showId, name: '관객', phone: '01011112222' }), 409)
+check('초안이라 예매도 안 받음', await callEv(null, 'reserve', { eventId: showId, name: '관객님', phone: '01011112222' }), 409)
 check('운영진은 초안을 봄', await callEv(tokenA, 'get', { eventId: showId }), 200)
 
 check('예매 중으로 옮기기', await callEv(tokenA, 'club-set-stage', { clubId, eventId: showId, stage: 'selling' }), 200)
@@ -1279,7 +1282,7 @@ const bookId = (
 await callEv(tokenA, 'club-set-stage', { clubId, eventId: bookId, stage: 'selling' })
 
 check('이름 없이 예매', await callEv(null, 'reserve', { eventId: bookId, phone: '01020001000' }), 400)
-check('연락처가 짧으면', await callEv(null, 'reserve', { eventId: bookId, name: '관객', phone: '0102' }), 400)
+check('연락처가 짧으면', await callEv(null, 'reserve', { eventId: bookId, name: '관객님', phone: '0102' }), 400)
 const r1 = check('로그인 없이 예매 (지금 규칙: 됩니다)', await callEv(null, 'reserve', { eventId: bookId, name: '한관객', phone: '01020001000', headcount: 2 }), 200)
 if (r1.data.reservation?.headcount !== 2) { console.log('  ✗ 매수가 2매여야 하는데', r1.data.reservation?.headcount); fails++ }
 if (r1.data.seatsLeft !== 2) { console.log('  ✗ 남은 자리가 2석이어야 하는데', r1.data.seatsLeft); fails++ }
@@ -1981,6 +1984,12 @@ console.log('\n── 23. 예매 알림 문자 ──')
     await odb.collection('eventReservations').doc(`${freeLock}__01044000099`).delete()
     await odb.collection('eventReservations').doc(`${freeLock}__01044000098`).delete()
   }
+  for (const bad of ['y', '이름 없음', 'ㅇㅇ', '김', 'test', '관객1']) {
+    const out = await callEv(null, 'reserve', { eventId: freeLock, name: bad, phone: '01044000004' })
+    says(out.status === 400 && out.data.error === 'invalid_name', `「${bad}」 로는 예매가 안 됨`, `「${bad}」 예매가 ${out.status}`)
+  }
+  check('외국 이름은 됨', await callEv(null, 'reserve', { eventId: freeLock, name: 'Kim Min-ji', phone: '01044000005' }), 200)
+  await callEv(null, 'cancel', { eventId: freeLock, name: 'Kim Min-ji', phone: '01044000005' })
   check('카카오 기본 닉네임으로는 예매가 안 됨', await callEv(null, 'reserve', { eventId: freeLock, name: '밴디 사용자', phone: '01044000003' }), 400)
   const regrow = check('무료 확정 예매는 매수를 고칠 수 있음 (금액이 그대로)', await callEv(null, 'reserve', { eventId: freeLock, name: '무료주인', phone: '01044000002', headcount: 3 }), 200)
   says(regrow.data.reservation?.payState === 'confirmed', '고친 뒤에도 응답의 상태가 「확정」 — 화면이 입금 화면으로 보내지 않음', '응답 상태가 ' + regrow.data.reservation?.payState)
@@ -2041,14 +2050,14 @@ console.log('\n── 23. 예매 알림 문자 ──')
   const flood = await during(async () => {
     const statuses = []
     for (let i = 0; i < 7; i += 1) {
-      statuses.push((await callEv(null, 'reserve', { eventId: freeShow, name: `몰아치기${i}`, phone: `0104200000${i}` })).status)
+      statuses.push((await callEv(null, 'reserve', { eventId: freeShow, name: `몰아치기${hn(i)}`, phone: `0104200000${i}` })).status)
     }
     return statuses
   })
   says(flood.result.every((code) => code === 200), '한 IP 에서 일곱 번 예매 — 예매는 전부 받음', '예매가 막혔습니다: ' + flood.result.join(','))
   says(flood.sent.length === 5, '문자는 한 시간에 다섯 통까지', '다섯 통이어야 하는데 ' + flood.sent.length)
   const floodCancel = await during(async () => {
-    for (let i = 0; i < 7; i += 1) await callEv(null, 'cancel', { eventId: freeShow, name: `몰아치기${i}`, phone: `0104200000${i}` })
+    for (let i = 0; i < 7; i += 1) await callEv(null, 'cancel', { eventId: freeShow, name: `몰아치기${hn(i)}`, phone: `0104200000${i}` })
   })
   says(floodCancel.sent.length === 5, '취소 문자도 다섯 통까지', '다섯 통이어야 하는데 ' + floodCancel.sent.length)
 
@@ -2914,7 +2923,7 @@ console.log('\n── 예매가 몰릴 때 ──')
   const rushId = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '몰리는 공연', startsAt: Date.now() + 9 * 86400000, venueName: '소극장', capacity: 30 })).data.event.id
   await callEv(tokenA, 'club-set-stage', { clubId, eventId: rushId, stage: 'selling' })
 
-  const people = Array.from({ length: 40 }, (_, i) => ({ name: `몰림${i}`, phone: `0105555${String(i).padStart(4, '0')}`, headcount: i % 3 === 0 ? 2 : 1 }))
+  const people = Array.from({ length: 40 }, (_, i) => ({ name: `몰림${hn(i)}`, phone: `0105555${String(i).padStart(4, '0')}`, headcount: i % 3 === 0 ? 2 : 1 }))
   const answers = await Promise.all(people.map((x) => callEv(null, 'reserve', { eventId: rushId, ...x })))
   const seated = answers.reduce((sum, r, i) => sum + (r.status === 200 ? people[i].headcount : 0), 0)
   const others = answers.filter((r) => r.status !== 200 && r.data.error !== 'sold_out')
@@ -2948,12 +2957,12 @@ console.log('\n── 예매가 몰릴 때 ──')
   await callEv(tokenA, 'club-set-stage', { clubId, eventId: oldId, stage: 'selling' })
   await rdb.collection('clubEvents').doc(oldId).set({ reservedCount: 5 }, { merge: true })
   await rdb.collection('eventReservations').doc(`${oldId}__01066660000`).set({ eventId: oldId, name: '옛관객', phone: '01066660000', headcount: 2, status: 'reserved', payState: 'waiting' })
-  const fill = await Promise.all([0, 1, 2, 3].map((i) => callEv(null, 'reserve', { eventId: oldId, name: `새관객${i}`, phone: `0106666100${i}` })))
+  const fill = await Promise.all([0, 1, 2, 3].map((i) => callEv(null, 'reserve', { eventId: oldId, name: `새관객${hn(i)}`, phone: `0106666100${i}` })))
   says(fill.filter((r) => r.status === 200).length === 3, '옛 예매 다섯 자리를 빼고 세 자리만 더 팔림', `${fill.filter((r) => r.status === 200).length}자리가 팔렸습니다`)
   const oldCancel = await callEv(null, 'cancel', { eventId: oldId, name: '옛관객', phone: '01066660000' })
   const oldNow = (await callEv(null, 'get', { eventId: oldId })).data.event
   says(oldCancel.status === 200 && oldNow.reservedCount === 6, '옛 예매를 취소하면 공연 문서에 센 자리에서 빠짐', `취소 뒤 ${oldNow.reservedCount}`)
-  const late = await callEv(null, 'reserve', { eventId: oldId, name: '새관객9', phone: '01066661009', headcount: 2 })
+  const late = await callEv(null, 'reserve', { eventId: oldId, name: `새관객${hn(9)}`, phone: '01066661009', headcount: 2 })
   says(late.status === 200, '빠진 두 자리로 다시 예매됨', `안 됩니다: ${late.data.error}`)
 
   // 예매가 남은 공연은 못 지웁니다. 하나 받고 취소한 공연을 지워 봅니다

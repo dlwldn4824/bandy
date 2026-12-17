@@ -207,6 +207,31 @@ export function getBooker(): Booker | null {
   return null
 }
 
+/*
+  예매자 이름이 사람 이름처럼 보이는가.
+
+  운영진은 이 이름으로 입금자를 찾고 입구에서 사람을 확인합니다. 「y」
+  「이름 없음」 같은 예매가 들어오면 누구인지 알 길이 없습니다. 막는 것:
+  - 한 글자 (y, 김)
+  - 자리만 채우는 말 (이름 없음, 없음, 익명, 실명, test …)
+  - 자음 · 모음만 (ㅇㅇ, ㅋㅋ)
+  - 숫자 · 기호가 섞인 것
+  한글 · 영문과 띄어쓰기, 가운뎃점 · 하이픈 · 아포스트로피는 됩니다
+  (외국인 이름 「Kim Min-ji」 「O'Neil」). 서버(bandyCore.looksLikeRealName)와
+  같은 규칙입니다.
+*/
+const NOT_NAMES = new Set(['밴디사용자', '이름없음', '이름미입력', '이름', '실명', '없음', '미입력', '익명', '무명', '모름', '비공개', '닉네임', '테스트', '관객', '예매자', '아무개', 'test', 'name', 'none', 'unknown', 'asdf', 'qwer'])
+
+export function looksLikeRealName(name: string): boolean {
+  const raw = name.trim()
+  if (!raw || raw.length > 30) return false
+  const compact = raw.replace(/\s/g, '').toLowerCase()
+  if (NOT_NAMES.has(compact)) return false
+  if (/^[ㄱ-ㅎㅏ-ㅣ]+$/.test(compact)) return false
+  if (!/^[가-힣a-zA-Z][가-힣a-zA-Z .·'-]*$/.test(raw)) return false
+  return compact.replace(/[.·'-]/g, '').length >= 2
+}
+
 export function saveBooker(who: Booker) {
   try {
     localStorage.setItem(
@@ -427,7 +452,7 @@ export function reserveFailMessage(error: unknown): string {
   if (code === 'event_not_found') return '그 공연을 찾지 못했어요. 주소가 바뀌었을 수 있어요.'
   if (code === 'rate_limited') return '예매를 너무 여러 번 눌렀어요. 10분 뒤에 다시 해 주세요.'
   if (code === 'invalid_payload') return '이름과 연락처를 다시 확인해 주세요.'
-  if (code === 'invalid_name') return '예매하시는 분의 이름을 적어 주세요. 입금하실 때 쓰는 이름이면 확인이 빠릅니다.'
+  if (code === 'invalid_name') return '예매하시는 분의 실명을 적어 주세요. 한 글자나 「이름 없음」 같은 이름으로는 예매할 수 없어요.'
   return '예매를 보내지 못했어요. 잠시 뒤 다시 눌러 주세요.'
 }
 

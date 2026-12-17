@@ -3,7 +3,7 @@ import { CLUB_EVENTS_COLLECTION, serializeClubEvent } from './bandyCore.js'
 import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { storageUrlFor } from './posterUpload.js'
-import { renderShowCard, CARD } from './ogCard.js'
+import { renderShowCard, CARD, CARD_LAYOUT } from './ogCard.js'
 import { eventJsonLd, jsonLd } from './seoPages.js'
 
 /**
@@ -71,7 +71,7 @@ function posterOf(event) {
 
 /** 포스터가 바뀌면 그림 주소도 바뀌게 — 메신저와 CDN 이 옛 그림을 들고 있지 않도록 */
 function versionOf(poster) {
-  return createHash('sha1').update(String(poster)).digest('hex').slice(0, 10)
+  return createHash('sha1').update(`${CARD_LAYOUT}:${poster}`).digest('hex').slice(0, 10)
 }
 
 /** 미리보기 그림 주소. 포스터가 없으면 밴디 기본 그림 */

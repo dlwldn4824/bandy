@@ -11,7 +11,7 @@ import { P } from '../paths.ts'
 import { bookingNameOf, getSession, pullProfile, saveSession } from '../auth/kakao.ts'
 import { hasAuthToken } from '../auth/bandyApi.ts'
 import { getMembership } from '../auth/membership.ts'
-import { reserve, reserveFailMessage } from '../tickets/reservations.ts'
+import { looksLikeRealName, reserve, reserveFailMessage } from '../tickets/reservations.ts'
 import { booking } from '../../mocks/bandyLight.ts'
 
 /** 서버(`clubEventsApi` reserve)가 한 번에 받는 매수 상한과 같습니다 */
@@ -122,7 +122,9 @@ const D2Book = () => {
 
   // 입금자를 못 찾으면 자리를 확정할 수 없어서, 둘은 반드시 받습니다
   const digits = phone.replace(/\D/g, '')
-  const ready = name.trim().length > 0 && digits.length >= 10
+  // 실명처럼 보여야 합니다 — 「y」 「이름 없음」 은 운영진이 누구인지 찾을 수 없습니다
+  const nameOk = looksLikeRealName(name)
+  const ready = nameOk && digits.length >= 10
 
   const ticketTotal = tickets * unitPrice
   const addonTotal = offered.reduce((sum, a) => sum + a.price * (addons[a.id] ?? 0), 0)
@@ -239,7 +241,7 @@ const D2Book = () => {
             <label className="lui-field">
               <span className="lui-field__label">{booking.buyer.nameLabel}</span>
               <input
-                className={`lui-input${tried && !name.trim() ? ' lui-input--bad' : ''}`}
+                className={`lui-input${tried && !nameOk ? ' lui-input--bad' : ''}`}
                 value={name}
                 onChange={(e) => {
                   typedName.current = true
@@ -270,7 +272,11 @@ const D2Book = () => {
             {!free && <p className="d2__hint">입금하실 때 위 이름 그대로 보내 주세요.</p>}
             {tried && !ready && (
               <p className="d2__bad" role="alert">
-                {free ? '이름과 연락처를 적어 주세요. 입장 확인에 쓰입니다.' : booking.buyerRequired}
+                {name.trim() && !nameOk
+                  ? '실명을 적어 주세요. 한 글자나 「이름 없음」 같은 이름으로는 예매할 수 없어요.'
+                  : free
+                    ? '이름과 연락처를 적어 주세요. 입장 확인에 쓰입니다.'
+                    : booking.buyerRequired}
               </p>
             )}
           </div>
