@@ -17,6 +17,6 @@ export function birthDateProblem(value: string, now = new Date()): string {
 export const BIRTH_HINT: Record<string, string> = {
   format: '생년월일을 다시 확인해 주세요.',
   future: '생년월일을 다시 확인해 주세요.',
-  under14: '만 14세 미만은 가입할 수 없어요.',
+  under14: '만 14세 미만은 가입할 수 없습니다.',
   too_old: '생년월일을 다시 확인해 주세요.',
 }

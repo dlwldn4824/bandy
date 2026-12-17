@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useNavigate } from 'react-router-dom'
-import { getSession, needsOnboarding, pullProfile } from './auth/kakao.ts'
+import { getSession, needsOnboarding, profileSynced, pullProfile } from './auth/kakao.ts'
 import { hasAuthToken } from './auth/bandyApi.ts'
 import { rememberReturn } from './auth/returnTo.ts'
 import { P } from './paths.ts'
@@ -91,7 +91,6 @@ export function track(eventName: string, properties?: Props) {
   else if (!timer) timer = setTimeout(flush, FLUSH_MS)
 }
 
-let pulled = false
 /**
  * 로그인해 둔 사람이 앱을 열 때도 빠진 가입 정보를 받습니다.
  * 전에는 로그인하는 순간에만 봐서, 가입 칸이 선택이던 때 들어온 사람은
@@ -108,12 +107,12 @@ export function useProfileGate() {
       rememberReturn(pathname + search)
       navigate(P.onboarding(), { replace: true })
     }
-    if (pulled) return check()
+    if (profileSynced()) return check()
     void pullProfile()
       .catch(() => null)
       .then(() => {
-        pulled = true
-        check()
+        // 서버 값을 못 읽었으면 묻지 않습니다 — 이미 적은 사람에게 또 묻게 됩니다
+        if (profileSynced()) check()
       })
   }, [pathname, search, navigate])
 }

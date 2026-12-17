@@ -8,6 +8,7 @@ import Button from '../components/Button.tsx'
 import PickerField from '../components/PickerField.tsx'
 import { looksLikeRealName, looksLikeRealPhone, looksLikeNickname } from '../tickets/reservations.ts'
 import { P } from '../paths.ts'
+import { hasAuthToken } from '../auth/bandyApi.ts'
 import { getSession, saveProfile, pushProfile, KAKAO_DEFAULT_NAME } from '../auth/kakao.ts'
 import { onboardingOptions, departmentOptions } from '../../mocks/auth.ts'
 import { forgetSide, parseSide } from '../auth/side.ts'
@@ -107,6 +108,8 @@ const form = {
   school: true,
 }
 
+const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())
+
 const S1bOnboarding = () => {
   const navigate = useNavigate()
   const [params] = useSearchParams()
@@ -127,6 +130,16 @@ const S1bOnboarding = () => {
   const editing = !asked && session?.onboarded === true
   // 고치러 온 게 아니라, 빠진 칸이 있어 useProfileGate 가 보낸 기존 가입자
   const [gated] = useState(() => editing && !!session && profileMissing(session))
+  // 그때는 빈 칸만 묻습니다 — 이미 적은 정보를 처음부터 다시 적게 하지 않습니다
+  const [ask] = useState(() => ({
+    nickname: !gated || !looksLikeNickname(session?.nickname),
+    realName: !gated || !looksLikeRealName(session?.realName ?? ''),
+    birthDate: !gated || !!birthDateProblem(session?.birthDate ?? ''),
+    who: !gated || !session?.who,
+    phone: !gated || !looksLikeRealPhone(session?.phone ?? ''),
+    email: !gated || !looksLikeEmail(session?.email ?? ''),
+    agreed: !gated,
+  }))
 
   // 깔때기가 끝났는데 적어 둔 쪽이 남아 있으면, 다음에 또 끌려 들어갑니다
   useEffect(() => {
@@ -136,25 +149,30 @@ const S1bOnboarding = () => {
   // 약관을 보러 나갔다 돌아왔을 때 적던 것을 되살립니다
   const draft = readDraft()
   // 카카오 기본 닉네임(「밴디 사용자」)은 채워 두지 않습니다 — 그대로 넘기면 그게 이름이 됐습니다
+  // 적던 것이 비어 있으면 계정에 있는 값을 씁니다. 안 묻는 칸은 늘 계정 값입니다
+  const start = (asked: boolean, typed?: string | null, saved?: string) => (asked && typed) || saved || ''
   const [nickname, setNickname] = useState(
-    draft.nickname ?? (session?.nickname === KAKAO_DEFAULT_NAME ? '' : (session?.nickname ?? '')),
+    start(ask.nickname, draft.nickname, session?.nickname === KAKAO_DEFAULT_NAME ? '' : session?.nickname),
   )
-  const [realName, setRealName] = useState(draft.realName ?? session?.realName ?? '')
-  const [who, setWho] = useState<WhoKey | null>((draft.who as WhoKey | null | undefined) ?? null)
+  const [realName, setRealName] = useState(start(ask.realName, draft.realName, session?.realName))
+  const [who, setWho] = useState(start(ask.who, draft.who, session?.who))
   const needsSchool = form.school && (WHO.find((w) => w.key === who)?.needsSchool ?? false)
-  const [school, setSchool] = useState(draft.school ?? session?.school ?? '')
-  const [department, setDepartment] = useState(draft.department ?? session?.department ?? '')
+  const [school, setSchool] = useState(start(ask.who, draft.school, session?.school))
+  const [department, setDepartment] = useState(start(ask.who, draft.department, session?.department))
 
   // 「불쾌한 내용을 올리지 않겠다」 에 대한 동의는 이용자 글이 있는 앱이면
   // 받아야 합니다 (Apple 1.2). 약관 안에 묻어 두지 않고 따로 체크를 받습니다.
-  const [email, setEmail] = useState(draft.email ?? session?.email ?? '')
-  const [phone, setPhone] = useState(formatPhone(draft.phone ?? session?.phone ?? ''))
-  const [agreed, setAgreed] = useState(draft.agreed ?? false)
-  const [birthDate, setBirthDate] = useState(draft.birthDate ?? session?.birthDate ?? '')
+  const [email, setEmail] = useState(start(ask.email, draft.email, session?.email))
+  const [phone, setPhone] = useState(formatPhone(start(ask.phone, draft.phone, session?.phone)))
+  const [agreed, setAgreed] = useState(draft.agreed || !ask.agreed)
+  const [birthDate, setBirthDate] = useState(start(ask.birthDate, draft.birthDate, session?.birthDate))
   const birthProblem = birthDateProblem(birthDate)
   const birthBad = birthDate !== '' && !!birthProblem
   // 「다음」 을 눌렀는데 빠진 칸이 있으면 빨갛게 — 무엇이 빠졌는지 보이게
   const [tried, setTried] = useState(false)
+  const [sending, setSending] = useState(false)
+  // 저장하지 못했을 때 — 'login' 은 로그인이 만료된 것
+  const [failed, setFailed] = useState<'' | 'retry' | 'login'>('')
 
   /*
     연락처는 **반드시 받습니다.**
@@ -173,7 +191,7 @@ const S1bOnboarding = () => {
   const quick = !editing && asked !== 'club'
   const phoneOk = looksLikeRealPhone(phoneDigits)
   const phoneBad = phoneDigits.length > 0 && !phoneOk
-  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+  const emailOk = looksLikeEmail(email)
   const emailBad = email.trim() !== '' && !emailOk
   // 적은 실명은 실명처럼 보여야 합니다 — 예매자 이름으로 그대로 쓰입니다
   const nameBad = realName.trim() !== '' && !looksLikeRealName(realName)
@@ -181,7 +199,7 @@ const S1bOnboarding = () => {
     looksLikeNickname(nickname) &&
     looksLikeRealName(realName) &&
     who &&
-    (!needsSchool || (school.trim() && department.trim())) &&
+    (!needsSchool || !ask.who || (school.trim() && department.trim())) &&
     phoneOk &&
     emailOk &&
     !birthProblem &&
@@ -191,7 +209,7 @@ const S1bOnboarding = () => {
     !looksLikeRealName(realName) && 'realName',
     !!birthProblem && 'birthDate',
     !who && 'who',
-    needsSchool && !(school.trim() && department.trim()) && 'school',
+    needsSchool && ask.who && !(school.trim() && department.trim()) && 'school',
     !phoneOk && 'phone',
     !emailOk && 'email',
     !agreed && 'agreed',
@@ -205,13 +223,43 @@ const S1bOnboarding = () => {
     writeDraft({ nickname, realName, who, school, department, email, phone, birthDate, agreed })
   }, [nickname, realName, who, school, department, email, phone, birthDate, agreed])
 
-  const submit = () => {
-    if (!session) return navigate(P.home)
+  const submit = async () => {
+    if (sending) return
+    if (!session || failed === 'login') return navigate(session ? P.start() : P.home)
     if (!ready) {
       setTried(true)
       track('signup_blocked', { missing })
       return
     }
+
+    /*
+      서버에 저장된 것을 보고 넘어갑니다. 전에는 기다리지 않고 넘어가서, 홈이
+      저장 전의 옛 정보를 받아 방금 적은 값을 덮었고, 저장이 안 돼도 아무 말이
+      없었습니다 — 같은 화면이 계속 다시 떴습니다(2026-12-17).
+    */
+    const signedIn = hasAuthToken()
+    setFailed('')
+    setSending(true)
+    const ok = await pushProfile({
+      nickname: nickname.trim(),
+      realName: realName.trim(),
+      who,
+      school: needsSchool ? school : '',
+      department: needsSchool ? department : '',
+      email: email.trim(),
+      phone: phone.trim(),
+      birthDate,
+      // 동의한 때는 서버 시계로 적힙니다 — 기기 시계는 바꿀 수 있습니다
+      agreed: ask.agreed && agreed,
+      onboarded: true,
+    })
+    setSending(false)
+    // 로그인 쪽지 없이 도는 환경(서버 없음)에서는 기기에만 남기고 넘어갑니다
+    if (!ok && signedIn) {
+      track('signup_save_failed', { login: hasAuthToken() })
+      return setFailed(hasAuthToken() ? 'retry' : 'login')
+    }
+
     if (!editing) track('signup_done')
     saveProfile({
       ...session,
@@ -226,27 +274,7 @@ const S1bOnboarding = () => {
       phone: phone.replace(/\D/g, ''),
       email: email.trim(),
       birthDate,
-      onboarded: true,
-    })
-
-    /*
-      서버에도 남깁니다.
-
-      전에는 여기서 기기 안에만 적었습니다. 브라우저 기록을 지우거나 다른
-      기기로 가면 이름·학교·학과가 통째로 사라졌고, 온보딩이 처음부터 다시
-      떴습니다. 기다리지 않습니다 — 저장이 늦어도 화면은 넘어가야 합니다.
-    */
-    pushProfile({
-      nickname: nickname.trim(),
-      realName: realName.trim(),
-      who: who ?? '',
-      school: needsSchool ? school : '',
-      department: needsSchool ? department : '',
-      email: email.trim(),
-      phone: phone.trim(),
-      birthDate,
-      // 동의한 때는 서버 시계로 적힙니다 — 기기 시계는 바꿀 수 있습니다
-      agreed,
+      who,
       onboarded: true,
     })
     forgetSide()
@@ -273,7 +301,7 @@ const S1bOnboarding = () => {
     <Phone>
       {/* Figma 는 뒤로가기를 그리지 않았지만, URL 로 바로 들어오면 빠져나갈 길이 없습니다 */}
       <TopBar
-        title={editing ? '내 정보' : '처음이시네요'}
+        title={gated ? '추가 정보' : editing ? '내 정보' : '처음이시네요'}
         // 빠진 칸이 있으면 어디로 가든 다시 이 화면이라, 되돌아오기만 하는 버튼은 두지 않습니다
         back={gated ? false : editing ? P.me : P.start()}
         right={<span className="lui-topbar__side" />}
@@ -281,174 +309,201 @@ const S1bOnboarding = () => {
       <div className="lui-body">
         <div className="ob">
           <div className="ob__gap-14" />
-          <h1 className="ob__title">{gated ? '빠진 정보를 채워 주세요' : editing ? '내 정보 고치기' : '가입 정보를 적어 주세요'}</h1>
+          <h1 className="ob__title">{gated ? '추가 정보를 입력해 주세요' : editing ? '내 정보 고치기' : '가입 정보를 적어 주세요'}</h1>
           <div className="ob__gap-14" />
           <p className="ob__lead">
             {gated
-              ? '가입할 때 받는 정보가 늘었어요. 빈 칸을 한 번만 채우면 보던 화면으로 돌아가요.'
-              : '예매와 동아리 활동에 쓰는 정보예요. 모두 적어야 시작할 수 있어요. 나중에 마이에서 바꿀 수 있어요.'}
+              ? '회원가입에 필요한 정보가 갱신되어 추가 정보 입력이 필요합니다. 이미 입력하신 정보와 예매 내역은 그대로 유지됩니다.'
+              : '예매와 동아리 활동에 필요한 정보입니다. 모두 입력하셔야 시작할 수 있으며, 나중에 마이에서 수정할 수 있습니다.'}
           </p>
 
-          <div className="ob__gap-26" />
-          <span className="ob__label">닉네임</span>
-          <input
-            className={`lui-input${tried && !looksLikeNickname(nickname) ? ' lui-input--bad' : ''}`}
-            value={nickname}
-            onChange={(e) => setNickname(e.target.value)}
-            placeholder="공연장에서 불릴 이름"
-            maxLength={12}
-          />
-
-          {/* 실명은 처음부터 받습니다 — 예매자 이름이 계정 실명이라, 넘기면 예매 화면에서 막힙니다 */}
-          <div className="ob__gap-16" />
-          <span className="ob__label">실명</span>
-          <input
-            className={`lui-input${nameBad || (tried && !looksLikeRealName(realName)) ? ' lui-input--bad' : ''}`}
-            value={realName}
-            onChange={(e) => setRealName(e.target.value)}
-            placeholder="실명을 입력해주세요"
-            autoComplete="name"
-            maxLength={20}
-          />
-          <p className="ob__hint">
-            {nameBad
-              ? '실명을 적어 주세요. 한 글자나 「이름 없음」 같은 이름은 쓸 수 없어요.'
-              : '예매자 이름으로 쓰이고, 동아리 부원 명단에서 닉네임 옆에 표시됩니다.'}
-          </p>
-
-
-          <div className="ob__gap-26" />
-          <span className="ob__label">생년월일</span>
-          <input
-            className={`lui-input${birthBad || (tried && birthProblem) ? ' lui-input--bad' : ''}`}
-            type="date"
-            value={birthDate}
-            onChange={(e) => setBirthDate(e.target.value)}
-            min="1925-01-01"
-            max={new Date().toISOString().slice(0, 10)}
-            autoComplete="bday"
-          />
-          <p className="ob__hint">{birthBad ? BIRTH_HINT[birthProblem] : '나이대 통계에만 써요. 동아리나 다른 사람에게는 보이지 않아요.'}</p>
-
-          <div className="ob__gap-26" />
-          <span className="ob__label">현재 신분</span>
-          <div className={`ob-who${tried && !who ? ' ob-who--bad' : ''}`}>
-            {WHO.map((w) => (
-              <button
-                key={w.key}
-                type="button"
-                className={`ob-who__opt${w.key === who ? ' ob-who__opt--on' : ''}`}
-                aria-pressed={w.key === who}
-                onClick={() => setWho(w.key)}
-              >
-                {w.label}
-              </button>
-            ))}
-          </div>
-          {who && !needsSchool && form.school && (
-            <p className="ob__hint">
-              학교는 묻지 않습니다. 가까운 공연을 찾을 때만 쓰는 값이라, 없으면
-              지도에서 직접 고르시면 돼요.
-            </p>
-          )}
-
-          {/* 학교를 묻지 않는 사람에게는 이 칸이 안 뜹니다 */}
-          {needsSchool && (
+          {ask.nickname && (
             <>
               <div className="ob__gap-26" />
-              <PickerField
-                label="학교"
-                sheetTitle="학교 찾기"
-                value={school}
-                onChange={setSchool}
-                options={onboardingOptions.schools}
-                placeholder="학교 이름을 적어 주세요"
-                bad={tried && !school.trim()}
-              />
-
-              <div className="ob__gap-26" />
-              <PickerField
-                label="학과"
-                sheetTitle="학과 찾기"
-                value={department}
-                onChange={setDepartment}
-                options={departmentOptions(school)}
-                placeholder="학과 이름을 적어 주세요"
-                bad={tried && !department.trim()}
+              <span className="ob__label">닉네임</span>
+              <input
+                className={`lui-input${tried && !looksLikeNickname(nickname) ? ' lui-input--bad' : ''}`}
+                value={nickname}
+                onChange={(e) => setNickname(e.target.value)}
+                placeholder="공연장에서 불릴 이름"
+                maxLength={12}
               />
             </>
           )}
 
-          {needsSchool && (
+          {ask.realName && (
             <>
-              <div className="ob__gap-26" />
-              <p className="ob__notice">학교 · 학과가 목록에 없으면 그대로 적어 주세요.</p>
+              {/* 실명은 처음부터 받습니다 — 예매자 이름이 계정 실명이라, 넘기면 예매 화면에서 막힙니다 */}
+              <div className="ob__gap-16" />
+              <span className="ob__label">실명</span>
+              <input
+                className={`lui-input${nameBad || (tried && !looksLikeRealName(realName)) ? ' lui-input--bad' : ''}`}
+                value={realName}
+                onChange={(e) => setRealName(e.target.value)}
+                placeholder="실명을 입력해주세요"
+                autoComplete="name"
+                maxLength={20}
+              />
+              <p className="ob__hint">
+                {nameBad
+                  ? '실명을 적어 주세요. 한 글자나 「이름 없음」 같은 이름은 사용할 수 없습니다.'
+                  : '예매자 이름으로 쓰이고, 동아리 부원 명단에서 닉네임 옆에 표시됩니다.'}
+              </p>
             </>
           )}
 
-          {/*
-            연락처.
+          {ask.birthDate && (
+            <>
+              <div className="ob__gap-26" />
+              <span className="ob__label">생년월일</span>
+              <input
+                className={`lui-input${birthBad || (tried && birthProblem) ? ' lui-input--bad' : ''}`}
+                type="date"
+                value={birthDate}
+                onChange={(e) => setBirthDate(e.target.value)}
+                min="1925-01-01"
+                max={new Date().toISOString().slice(0, 10)}
+                autoComplete="bday"
+              />
+              <p className="ob__hint">{birthBad ? BIRTH_HINT[birthProblem] : birthDate ? '나이대 통계에만 사용됩니다. 동아리나 다른 사람에게는 공개되지 않습니다.' : '칸을 누르면 날짜를 선택할 수 있습니다. 나이대 통계에만 사용됩니다.'}</p>
+            </>
+          )}
 
-            전에는 아예 안 물었습니다. 전화번호는 예매할 때 처음 받았고
-            그 예매 줄에만 붙었습니다. 그래서 예매한 공연이 미뤄지거나
-            취소돼도 연락할 길이 없었고, 운영진이 부원에게 알릴 길도
-            없었습니다.
+          {ask.who && (
+            <>
+              <div className="ob__gap-26" />
+              <span className="ob__label">현재 신분</span>
+              <div className={`ob-who${tried && !who ? ' ob-who--bad' : ''}`}>
+                {WHO.map((w) => (
+                  <button
+                    key={w.key}
+                    type="button"
+                    className={`ob-who__opt${w.key === who ? ' ob-who__opt--on' : ''}`}
+                    aria-pressed={w.key === who}
+                    onClick={() => setWho(w.key)}
+                  >
+                    {w.label}
+                  </button>
+                ))}
+              </div>
+              {who && !needsSchool && form.school && (
+                <p className="ob__hint">
+                  학교는 입력하지 않으셔도 됩니다. 가까운 공연은 지도에서 찾을 수 있습니다.
+                </p>
+              )}
 
-            둘 다 **안 적어도 넘어갑니다.** 가입을 막을 만큼의 것이
-            아니고, 막으면 들어오다 말고 나갑니다. 나중에 마이에서
-            채울 수 있습니다.
-          */}
-          <div className="ob__gap-26" />
-          <span className="ob__label">연락처</span>
-          <input
-            className={`lui-input${phoneBad || (tried && !phoneOk) ? ' lui-input--bad' : ''}`}
-            type="tel"
-            inputMode="numeric"
-            autoComplete="tel"
-            value={phone}
-            onChange={(e) => setPhone(formatPhone(e.target.value))}
-            placeholder="휴대폰 번호를 입력해주세요"
-            maxLength={13}
-          />
-          <p className="ob__hint">
-            {!phoneBad
-              ? '공연이 미뤄지거나 취소될 때 알려 드릴 번호예요. 예매 확인도 이 번호로 해요.'
-              : '실제 쓰는 휴대폰 번호를 적어 주세요. 010-0000-0000 같은 번호는 쓸 수 없어요.'}
-          </p>
+              {/* 학교를 묻지 않는 사람에게는 이 칸이 안 뜹니다 */}
+              {needsSchool && (
+                <>
+                  <div className="ob__gap-26" />
+                  <PickerField
+                    label="학교"
+                    sheetTitle="학교 찾기"
+                    value={school}
+                    onChange={setSchool}
+                    options={onboardingOptions.schools}
+                    placeholder="학교 이름을 적어 주세요"
+                    bad={tried && !school.trim()}
+                  />
 
-          <div className="ob__gap-16" />
-          <input
-            className={`lui-input${emailBad || (tried && !emailOk) ? ' lui-input--bad' : ''}`}
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="이메일"
-            maxLength={120}
-          />
-          <p className="ob__hint">
-            {emailBad ? '이메일 주소를 다시 확인해 주세요.' : '예매 확인과 영수증을 받는 곳이에요.'}
-          </p>
+                  <div className="ob__gap-26" />
+                  <PickerField
+                    label="학과"
+                    sheetTitle="학과 찾기"
+                    value={department}
+                    onChange={setDepartment}
+                    options={departmentOptions(school)}
+                    placeholder="학과 이름을 적어 주세요"
+                    bad={tried && !department.trim()}
+                  />
+                </>
+              )}
 
-          <div className="ob__gap-26" />
-          <label className={`ob-agree${tried && !agreed ? ' ob-agree--bad' : ''}`}>
-            <input
-              type="checkbox"
-              checked={agreed}
-              onChange={(e) => setAgreed(e.target.checked)}
-            />
-            <span className="ob-agree__text">
-              <button type="button" onClick={() => navigate(P.legal('terms'))}>
-                이용약관
-              </button>
-              과{' '}
-              <button type="button" onClick={() => navigate(P.legal('privacy'))}>
-                개인정보 처리방침
-              </button>
-              에 동의하고, 욕설 · 혐오 표현 · 괴롭힘 같은 불쾌한 내용을 올리지 않겠습니다.
-            </span>
-          </label>
+              {needsSchool && (
+                <>
+                  <div className="ob__gap-26" />
+                  <p className="ob__notice">학교 · 학과가 목록에 없으면 그대로 적어 주세요.</p>
+                </>
+              )}
+            </>
+          )}
+
+          {ask.phone && (
+            <>
+              {/*
+                연락처.
+
+                전에는 아예 안 물었습니다. 전화번호는 예매할 때 처음 받았고
+                그 예매 줄에만 붙었습니다. 그래서 예매한 공연이 미뤄지거나
+                취소돼도 연락할 길이 없었고, 운영진이 부원에게 알릴 길도
+                없었습니다.
+
+                둘 다 **안 적어도 넘어갑니다.** 가입을 막을 만큼의 것이
+                아니고, 막으면 들어오다 말고 나갑니다. 나중에 마이에서
+                채울 수 있습니다.
+              */}
+              <div className="ob__gap-26" />
+              <span className="ob__label">연락처</span>
+              <input
+                className={`lui-input${phoneBad || (tried && !phoneOk) ? ' lui-input--bad' : ''}`}
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel"
+                value={phone}
+                onChange={(e) => setPhone(formatPhone(e.target.value))}
+                placeholder="휴대폰 번호를 입력해주세요"
+                maxLength={13}
+              />
+              <p className="ob__hint">
+                {!phoneBad
+                  ? '공연이 연기되거나 취소될 때 안내해 드리는 번호입니다. 예매 확인에도 사용됩니다.'
+                  : '실제 쓰는 휴대폰 번호를 적어 주세요. 010-0000-0000 같은 번호는 사용할 수 없습니다.'}
+              </p>
+            </>
+          )}
+
+          {ask.email && (
+            <>
+              <div className={ask.phone ? 'ob__gap-16' : 'ob__gap-26'} />
+              {!ask.phone && <span className="ob__label">이메일</span>}
+              <input
+                className={`lui-input${emailBad || (tried && !emailOk) ? ' lui-input--bad' : ''}`}
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="이메일"
+                maxLength={120}
+              />
+              <p className="ob__hint">
+                {emailBad ? '이메일 주소를 다시 확인해 주세요.' : '예매 확인과 영수증을 받는 주소입니다.'}
+              </p>
+            </>
+          )}
+
+          {ask.agreed && (
+            <>
+              <div className="ob__gap-26" />
+              <label className={`ob-agree${tried && !agreed ? ' ob-agree--bad' : ''}`}>
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(e) => setAgreed(e.target.checked)}
+                />
+                <span className="ob-agree__text">
+                  <button type="button" onClick={() => navigate(P.legal('terms'))}>
+                    이용약관
+                  </button>
+                  과{' '}
+                  <button type="button" onClick={() => navigate(P.legal('privacy'))}>
+                    개인정보 처리방침
+                  </button>
+                  에 동의하고, 욕설 · 혐오 표현 · 괴롭힘 같은 불쾌한 내용을 올리지 않겠습니다.
+                </span>
+              </label>
+            </>
+          )}
         </div>
       </div>
 
@@ -458,8 +513,15 @@ const S1bOnboarding = () => {
             빈 칸이나 빨간 칸을 채워 주세요.
           </p>
         )}
-        <Button block className={ready ? '' : 'lui-btn--dim'} onClick={submit}>
-          {editing ? '저장' : '다음'}
+        {failed && (
+          <p className="ob__failed" role="alert">
+            {failed === 'login'
+              ? '로그인이 만료되어 저장하지 못했습니다. 다시 로그인하셔도 입력하신 내용은 유지됩니다.'
+              : '저장하지 못했습니다. 잠시 뒤에 다시 눌러 주세요.'}
+          </p>
+        )}
+        <Button block className={ready && !sending ? '' : 'lui-btn--dim'} onClick={() => void submit()}>
+          {sending ? '저장하는 중' : failed === 'login' ? '다시 로그인하기' : editing ? '저장' : '다음'}
         </Button>
       </div>
     </Phone>

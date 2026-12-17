@@ -21,6 +21,8 @@ export interface BandyUser {
   phoneVerifiedAt?: string | null
   /** 생년월일 YYYY-MM-DD — 본인과 운영자 대시보드만 봅니다 */
   birthDate?: string
+  /** 현재 신분 — student · alumni · other (예전 가입자는 worker 도 있습니다) */
+  who?: string
   /** 온보딩 전에는 비어 있습니다 */
   school: string
   department: string

@@ -378,6 +378,8 @@ export async function completeKakaoSignIn(code: string, state?: string | null): 
     emailVerifiedAt: s.emailVerifiedAt ?? saved?.emailVerifiedAt ?? null,
     phoneVerifiedAt: s.phoneVerifiedAt ?? saved?.phoneVerifiedAt ?? null,
     phone: s.phone ?? saved?.phone ?? '',
+    birthDate: s.birthDate || saved?.birthDate || '',
+    who: s.who || saved?.who || '',
     initial: (s.nickname || '').slice(0, 1),
     // 서버는 처음부터 사진 주소를 돌려주고 있었는데 여기서 버리고 있었습니다.
     profileImage: s.profileImage ?? null,
@@ -419,8 +421,15 @@ interface ServerUser {
   onboarded?: boolean
 }
 
+/** 보내는 중인 저장 — 끝나기 전에 읽으면 방금 적은 값을 옛 값으로 덮습니다 */
+let saving: Promise<unknown> = Promise.resolve()
+let synced = false
+/** 이번에 앱을 연 뒤로 서버의 내 정보를 한 번이라도 읽었는지 */
+export const profileSynced = () => synced
+
 /** 서버에 적어 둔 내 프로필을 기기 쪽에 덮습니다. 못 읽으면 아무것도 안 합니다. */
 export async function pullProfile(): Promise<BandyUser | null> {
+  await saving
   const here = getSession()
   if (!here) return null
 
@@ -428,6 +437,7 @@ export async function pullProfile(): Promise<BandyUser | null> {
   try {
     const out = await callJoins<{ user: ServerUser | null }>('me')
     saved = out.user
+    synced = true
   } catch {
     // 서버가 없거나 쪽지가 만기 — 기기 안의 값으로 그대로 돕니다
     return here
@@ -454,6 +464,7 @@ export async function pullProfile(): Promise<BandyUser | null> {
     phoneVerifiedAt: saved.phoneVerifiedAt ?? null,
     phone: saved.phone || here.phone,
     birthDate: saved.birthDate || here.birthDate,
+    who: saved.who || here.who,
     // 사람이 올린 사진이 있으면 그것 — 없을 때만 카카오가 준 것으로 둡니다
     profileImage: saved.profileImage || here.profileImage,
   }
@@ -465,8 +476,8 @@ export async function pullProfile(): Promise<BandyUser | null> {
 /**
  * 온보딩이나 프로필 고치기에서 적은 것을 서버에 올립니다.
  *
- * 기다리지 않습니다 — 저장이 늦거나 실패해도 화면은 넘어가야 합니다.
- * 기기 쪽에는 이미 `saveProfile` 이 적어 두었습니다.
+ * 서버에 저장됐으면 true. 가입 정보처럼 안 남으면 다시 묻게 되는 자리는
+ * 기다렸다가 봅니다. 나머지는 기다리지 않아도 됩니다.
  */
 export function pushProfile(user: {
   nickname?: string
@@ -480,7 +491,7 @@ export function pushProfile(user: {
   profileImage?: string
   agreed?: boolean
   onboarded?: boolean
-}) {
+}): Promise<boolean> {
   const body: Record<string, unknown> = {}
   if (user.nickname !== undefined) body.nickname = user.nickname
   if (user.realName !== undefined) body.realName = user.realName
@@ -494,7 +505,10 @@ export function pushProfile(user: {
   if (user.profileImage !== undefined) body.profileImage = user.profileImage
   if (user.agreed) body.agreed = true
 
-  void callJoins('me-save', body).catch(() => {
-    /* 서버가 없어도 기기 안에는 적혀 있습니다 */
-  })
+  const sent = callJoins('me-save', body).then(
+    () => true,
+    () => false,
+  )
+  saving = sent
+  return sent
 }

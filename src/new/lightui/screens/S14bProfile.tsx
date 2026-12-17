@@ -145,7 +145,7 @@ const S14bProfile = () => {
       // 마이와 동아리 명단이 보는 것은 기기 안의 값입니다 — 같이 적어 둡니다
       if (session) saveProfile({ ...session, profileImage: data.url })
     } catch (e) {
-      if (e instanceof NoServerError) setErr('서버에 연결하지 못했어요. 잠시 뒤에 다시 골라 주세요.')
+      if (e instanceof NoServerError) setErr('서버에 연결하지 못했습니다. 잠시 뒤에 다시 골라 주세요.')
       else setErr(uploadFailMessage(e, '사진'))
     }
     setUploading(false)
@@ -167,6 +167,7 @@ const S14bProfile = () => {
       email: email.trim(),
       phone: phoneDigits,
       birthDate,
+      who: who ?? '',
       profileImage: photo,
     })
 
@@ -194,7 +195,7 @@ const S14bProfile = () => {
       <Phone>
         <TopBar title="내 정보" fallback={P.me} />
         <div className="lui-body">
-          <p className="pf__none">로그인하면 프로필을 고칠 수 있어요.</p>
+          <p className="pf__none">로그인하시면 프로필을 수정할 수 있습니다.</p>
           <Button block onClick={() => navigate(P.join)}>
             로그인하기
           </Button>
@@ -211,7 +212,7 @@ const S14bProfile = () => {
           <div className="ob__gap-14" />
           <h1 className="ob__title">프로필 고치기</h1>
           <div className="ob__gap-14" />
-          <p className="ob__lead">지금 저장된 값이에요. 고치고 저장하면 어느 기기에서나 그대로예요.</p>
+          <p className="ob__lead">현재 저장된 정보입니다. 수정하시면 다른 기기에도 똑같이 적용됩니다.</p>
 
           <div className="ob__gap-26" />
           <label className="pf-photo">
@@ -223,7 +224,7 @@ const S14bProfile = () => {
                 {uploading ? '올리는 중…' : photo ? '사진 바꾸기' : '사진 올리기'}
               </span>
               <span className="pf-photo__hint">
-                고르면 바로 올라가요. 정사각형 사진이 가장 깔끔해요.
+                사진을 선택하면 바로 저장됩니다. 정사각형 사진을 권장합니다.
               </span>
             </span>
             <input
@@ -269,7 +270,7 @@ const S14bProfile = () => {
           />
           <p className="ob__hint">
             {nameBad
-              ? '실명을 적어 주세요. 한 글자나 「이름 없음」 같은 이름은 쓸 수 없어요.'
+              ? '실명을 적어 주세요. 한 글자나 「이름 없음」 같은 이름은 사용할 수 없습니다.'
               : '예매자 이름으로 쓰이고, 동아리 부원 명단에서 닉네임 옆에 표시됩니다.'}
           </p>
 
@@ -284,7 +285,7 @@ const S14bProfile = () => {
             max={new Date().toISOString().slice(0, 10)}
             autoComplete="bday"
           />
-          <p className="ob__hint">{birthBad ? BIRTH_HINT[birthProblem] : '나이대 통계에만 써요. 동아리나 다른 사람에게는 보이지 않아요.'}</p>
+          <p className="ob__hint">{birthBad ? BIRTH_HINT[birthProblem] : '나이대 통계에만 사용됩니다. 동아리나 다른 사람에게는 공개되지 않습니다.'}</p>
 
           <div className="ob__gap-26" />
           <span className="ob__label">현재 신분</span>
@@ -326,7 +327,7 @@ const S14bProfile = () => {
           )}
           {who && !needsSchool && (
             <p className="ob__hint">
-              학교는 묻지 않습니다. 가까운 공연을 찾을 때만 쓰는 값이라, 없어도 괜찮아요.
+              학교는 입력하지 않으셔도 됩니다.
             </p>
           )}
 
@@ -341,7 +342,7 @@ const S14bProfile = () => {
             autoComplete="tel"
           />
           <p className="ob__hint">
-            공연이 미뤄지거나 취소될 때 알릴 길이고, 예매 확인도 이 번호로 합니다.
+            공연이 연기되거나 취소될 때 안내해 드리는 번호입니다. 예매 확인에도 사용됩니다.
           </p>
 
           <div className="ob__gap-26" />
