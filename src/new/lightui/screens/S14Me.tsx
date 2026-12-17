@@ -32,6 +32,7 @@ import { me } from '../../mocks/bandyLight.ts'
 import { THEME_LABELS, useTheme, type ThemeMode } from '../theme.ts'
 import AddToHome from '../install/AddToHome.tsx'
 import './S14Me.css'
+import { PEOPLE_ON } from '../people/enabled.ts'
 
 /** S14 마이 — Figma 217:2 */
 const MenuRow = ({
@@ -372,9 +373,11 @@ const S14Me = () => {
           {session && (
             <>
               <div className="s14__gap-26" />
-              <SectionHeader title="교류" />
+              <SectionHeader title={PEOPLE_ON ? '교류' : '초대'} />
               <div className="lui-card s14__menu">
-                <MenuRow title="내 명함" value="공연에서 주고받기" onClick={() => navigate(P.card)} />
+                {PEOPLE_ON && (
+                  <MenuRow title="내 명함" value="공연에서 주고받기" onClick={() => navigate(P.card)} />
+                )}
                 <MenuRow title="친구 초대" value="예매한 공연 링크 보내기" onClick={() => navigate(P.invite)} />
               </div>
             </>

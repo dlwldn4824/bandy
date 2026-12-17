@@ -16,6 +16,7 @@ import ShopList from '../shows/ShopList.tsx'
 import { showWhen } from '../calendar.ts'
 import ShareShowSheet from '../share/ShareShowSheet.tsx'
 import './P1ShowLive.css'
+import { PEOPLE_ON } from '../people/enabled.ts'
 
 /**
  * P1 공연 정보 (예매 후) — Figma 293:2
@@ -68,7 +69,8 @@ const P1ShowLive = () => {
         timeline: mock?.timeline ?? [],
         setlistOwner: mock?.setlistOwner ?? '',
         setlist: mock?.setlist ?? [],
-        canDo: mock?.canDo ?? [],
+        // 명함 주고받기를 꺼 둔 동안은 「사람」 줄을 빼 둡니다 (people/enabled.ts)
+        canDo: (mock?.canDo ?? []).filter((row) => PEOPLE_ON || row.to !== 'people'),
         venue: {
           name: fresh.venue,
           address: sale?.venueAddress ?? '',

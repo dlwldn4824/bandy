@@ -1,4 +1,7 @@
 import { Navigate, Route } from 'react-router-dom'
+import { PEOPLE_ON } from './people/enabled.ts'
+import { P } from './paths.ts'
+import BackToLive from './people/BackToLive.tsx'
 import ManagerOnly from './components/ManagerOnly.tsx'
 import SignedInOnly from './components/SignedInOnly.tsx'
 import { getSession } from './auth/kakao.ts'
@@ -67,6 +70,7 @@ import P8Met from './screens/P8Met.tsx'
  */
 // 로그인 안 된 창이 처음 연 주소 — 로그인 뒤 돌아갈 자리입니다
 rememberEntry(Boolean(getSession()))
+
 
 export const lightUiRoutes = [
   // 약관 · 개인정보 · 환불, 이메일 로그인, 차단 목록 — 스토어 심사에 필요한 것들
@@ -220,12 +224,13 @@ export const lightUiRoutes = [
   <Route key="ui-live" path="/ui/live/:showId" element={<P1ShowLive />} />,
   <Route key="ui-live-store" path="/ui/live/:showId/store" element={<P2Preorder />} />,
   <Route key="ui-live-entered" path="/ui/live/:showId/entered" element={<P3Entered />} />,
-  <Route key="ui-live-people" path="/ui/live/:showId/people" element={<P4People />} />,
+  // 명함 주고받기는 꺼 두었습니다(people/enabled.ts) — 주소로 와도 공연 화면으로 돌려보냅니다
+  <Route key="ui-live-people" path="/ui/live/:showId/people" element={PEOPLE_ON ? <P4People /> : <BackToLive />} />,
   // 「명함 맞대기」 화면은 뺐습니다. 옛 주소는 사람 화면을 엽니다
-  <Route key="ui-live-tap" path="/ui/live/:showId/tap" element={<P4People />} />,
+  <Route key="ui-live-tap" path="/ui/live/:showId/tap" element={PEOPLE_ON ? <P4People /> : <BackToLive />} />,
   <Route key="ui-live-guestbook" path="/ui/live/:showId/guestbook" element={<P6Guestbook />} />,
   // 명함 — 공연 밖에서도 엽니다. `?show=` 가 붙으면 어느 공연에서 만났는지 같이 남습니다
-  <Route key="ui-card" path="/ui/card" element={<P7Card />} />,
-  <Route key="ui-card-of" path="/ui/card/:code" element={<P8Met />} />,
+  <Route key="ui-card" path="/ui/card" element={PEOPLE_ON ? <P7Card /> : <Navigate to={P.home} replace />} />,
+  <Route key="ui-card-of" path="/ui/card/:code" element={PEOPLE_ON ? <P8Met /> : <Navigate to={P.home} replace />} />,
   <Route key="ui-connection" path="/ui/connections/:relationId" element={<C2Relation />} />,
 ]

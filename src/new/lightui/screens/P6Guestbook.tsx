@@ -17,6 +17,7 @@ import {
 } from '../shows/guestbook.ts'
 import { guestbook as g } from '../../mocks/bandyLight.ts'
 import './P6Guestbook.css'
+import { PEOPLE_ON } from '../people/enabled.ts'
 
 const WHO = ['이름 공개', '익명'] as const
 
@@ -67,7 +68,7 @@ const P6Guestbook = () => {
         right={
           <MoreMenu
             items={[
-              { label: '같이 온 사람들', to: P.livePeople(showId) },
+              ...(PEOPLE_ON ? [{ label: '같이 온 사람들', to: P.livePeople(showId) }] : []),
               {
                 label: '신고 · 차단',
                 danger: true,

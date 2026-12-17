@@ -10,6 +10,7 @@ import { P } from '../paths.ts'
 import { useRemembered } from '../local/remember.ts'
 import { entered as e } from '../../mocks/bandyLight.ts'
 import './P3Entered.css'
+import { PEOPLE_ON } from '../people/enabled.ts'
 
 /**
  * P3 입장 완료 — Figma 295:2 에서 한 번 바꿨습니다.
@@ -35,6 +36,8 @@ const P3Entered = () => {
     setDone(done.includes(id) ? done.filter((x) => x !== id) : [...done, id])
 
   const dest: Record<string, string> = { people: P.livePeople(showId) }
+  // 명함 주고받기를 꺼 둔 동안은 「사람」 줄을 빼고 셉니다 (people/enabled.ts)
+  const todo = e.todo.filter((row) => PEOPLE_ON || !('to' in row && row.to === 'people'))
 
   return (
     <Phone>
@@ -74,9 +77,9 @@ const P3Entered = () => {
           </div>
 
           <div className="p3__gap-26" />
-          <SectionHeader title="지금 할 것" aside={`${done.length}/${e.todo.length}`} />
+          <SectionHeader title="지금 할 것" aside={`${done.filter((id) => todo.some((r) => r.id === id)).length}/${todo.length}`} />
           <div className="lui-card p3__list">
-            {e.todo.map((row) => {
+            {todo.map((row) => {
               const on = done.includes(row.id)
               const to = 'to' in row && row.to ? dest[row.to] : undefined
               const locked = 'lock' in row ? row.lock : undefined
@@ -138,10 +141,10 @@ const P3Entered = () => {
 
       <div className="lui-bottombar p3__bottom">
         {/* 규칙 1 — 기본 버튼은 「사람 만나러 가기」 하나 */}
-        <Button variant="ghost" onClick={() => navigate(P.live(showId))}>
+        <Button variant={PEOPLE_ON ? 'ghost' : undefined} onClick={() => navigate(P.live(showId))}>
           공연 정보
         </Button>
-        <Button onClick={() => navigate(P.livePeople(showId))}>사람 만나러 가기</Button>
+        {PEOPLE_ON && <Button onClick={() => navigate(P.livePeople(showId))}>사람 만나러 가기</Button>}
       </div>
     </Phone>
   )
