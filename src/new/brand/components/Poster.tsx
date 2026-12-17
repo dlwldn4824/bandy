@@ -151,7 +151,7 @@ export default function Poster({ p }: { p: PosterData }) {
         </div>
       </div>
       <div className="b-po__rule">
-        <span>NO SIGN-UP · TICKET BY SMS</span>
+        <span>BOOK ONLINE · ENTER WITH QR</span>
         <span>HIBANDY.COM</span>
       </div>
     </div>

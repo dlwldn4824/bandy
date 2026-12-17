@@ -55,8 +55,7 @@ export default function HomeInstall() {
           앱처럼 열립니다.
         </h2>
         <p className="b-home__body">
-          앱을 따로 설치하지 않으셔도 됩니다. 홈 화면의 밴디 아이콘으로 여시면 주소창 없이
-          열리고, 예매한 티켓과 입장 QR은 내 티켓 탭에서 바로 확인하실 수 있습니다.
+          앱을 따로 설치하지 않으셔도 됩니다. 홈 화면의 밴디 아이콘을 누르시면 주소창 없이 열리고, 예매한 티켓과 입장 QR은 내 티켓 탭에서 바로 확인하실 수 있습니다.
         </p>
 
         <p className="b-home__for">아이폰 · 사파리</p>
@@ -73,14 +72,14 @@ export default function HomeInstall() {
             <span className="b-home__n">02</span>
             <Glyph kind="add" />
             <p>
-              목록에서 <b>홈 화면에 추가</b>를 고릅니다.
+              목록에서 <b>홈 화면에 추가</b>를 선택합니다.
             </p>
           </li>
           <li className="b-home__step">
             <span className="b-home__n">03</span>
             <Glyph kind="app" />
             <p>
-              홈 화면의 밴디 아이콘으로 엽니다.
+              홈 화면의 밴디 아이콘을 누릅니다.
               <small>이때부터 주소창 없이 열립니다.</small>
             </p>
           </li>

@@ -909,7 +909,7 @@ const S4Club = () => {
         </div>
       </Sheet>
       <Sheet open={unfollowAsk} title={`${c.name} 팔로우를 취소할까요?`} onClose={() => setUnfollowAsk(false)}>
-        <p className="lui-menu__note">취소하면 새 공연과 소식 알림을 받을 수 없습니다.</p>
+        <p className="lui-menu__note">취소하면 이 동아리의 소식이 동아리 탭에 표시되지 않습니다.</p>
         <Button block onClick={() => setUnfollowAsk(false)}>
           계속 팔로우하기
         </Button>

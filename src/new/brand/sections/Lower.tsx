@@ -39,15 +39,15 @@ export function Chapter() {
         </Rise>
         <Rise delay={0.08}>
           <p>
-            공연장은 비는 날에 수익이 없고, 밴드는 대관료 150만 원이 부담이라 무대에 못 섭니다.
-            BANDY는 그 빈 날에 밴드를 붙이고, 함께 공연할 팀과 보러 올 사람까지 모읍니다.
-            밴드는 팀당 5만 원만 냅니다.
+            공연장은 비어 있는 날에 수익이 없고, 밴드는 대관료 150만 원이 부담스러워 공연을 열기 어렵습니다.
+            BANDY는 비어 있는 날에 밴드를 연결하고, 함께 공연할 팀과 관객까지 모읍니다.
+            밴드는 팀당 참가비 5만 원만 냅니다.
           </p>
           <div className="b-chapter__acts">
             <Link className="b-pill b-pill--lg b-pill--onblack" to={links.joinClub}>
               동아리로 시작하기
             </Link>
-            <span className="b-chapter__note">동아리 운영진 코드로 들어갑니다.</span>
+            <span className="b-chapter__note">로그인한 뒤 동아리를 찾거나 새로 등록합니다.</span>
           </div>
         </Rise>
       </div>
@@ -73,7 +73,7 @@ function StepArt({ i }: { i: number }) {
           <b>10,000</b>
           <em>원</em>
         </div>
-        <p className="b-art__foot">앱 설치 없이 링크로 예매하고, 당일엔 폰에 뜨는 QR 로 들어갑니다.</p>
+        <p className="b-art__foot">앱 설치 없이 링크로 예매하고, 당일에는 QR로 입장합니다.</p>
       </div>
     )
   }
@@ -86,7 +86,7 @@ function StepArt({ i }: { i: number }) {
           <span className="b-art__arrow" aria-hidden="true">↔</span>
           <div className="b-art__who"><b>렉사</b><small>서울과기대</small></div>
         </div>
-        <p className="b-art__foot">프로필을 주고받으면 다음 공연이 먼저 보입니다.</p>
+        <p className="b-art__foot">마음에 든 밴드는 팔로우할 수 있습니다.</p>
       </div>
     )
   }
@@ -114,7 +114,7 @@ export function Steps() {
   return (
     <section className="b-steps" id="audience" ref={ref}>
       <div className="b-steps__text">
-        <p className="b-kicker">보러 가는 쪽이라면</p>
+        <p className="b-kicker">관객이라면</p>
         <h2 className="b-steps__h">
           모르던 밴드가
           <br />
@@ -179,11 +179,11 @@ export function MapConnect() {
         <h2 className="b-map__h">
           다른 학교 밴드와도
           <br />
-          이어집니다.
+          함께 공연합니다.
         </h2>
         <p className="b-map__sub">
-          서로 음악이 맞으면 학교는 상관없습니다. 이미 이어져 있는 동아리를 보고, 다음 무대를
-          같이 잡습니다.
+          음악이 잘 맞으면 학교가 달라도 괜찮습니다. 교류 중인 동아리를 살펴보고, 다음 공연을 함께
+          준비해 보세요.
         </p>
 
         <div className="b-map__list">
@@ -261,12 +261,12 @@ export function MapConnect() {
             <span className="b-map__dot b-map__dot--lg">{picked.short}</span>
             <div>
               <b>{picked.name}</b>
-              <small>{picked.uni}</small>
+              <small>{picked.uni} · 예시</small>
             </div>
           </div>
           <div className="b-map__card-row">
             <div><em>{picked.together}</em><span>함께 공연</span></div>
-            <div><em>{picked.cheer}</em><span>응원 간 공연</span></div>
+            <div><em>{picked.cheer}</em><span>보러 간 공연</span></div>
             <div><em>{picked.meet}</em><span>만난 사람</span></div>
           </div>
         </div>
@@ -284,9 +284,9 @@ type Row = (typeof exchanges)[number]
 /** 있었던 일만 골라 문장 조각으로 만듭니다 */
 function deeds(c: Row) {
   const out: { n: number; before: string; after: string }[] = []
-  if (c.together) out.push({ n: c.together, before: '같이 ', after: '번 섰습니다' })
-  if (c.cheer) out.push({ n: c.cheer, before: '응원 ', after: '번 갔습니다' })
-  if (c.meet) out.push({ n: c.meet, before: '', after: '명과 프로필을 주고받았습니다' })
+  if (c.together) out.push({ n: c.together, before: '함께 공연 ', after: '번' })
+  if (c.cheer) out.push({ n: c.cheer, before: '공연 관람 ', after: '번' })
+  if (c.meet) out.push({ n: c.meet, before: '프로필 교환 ', after: '명' })
   return out
 }
 
@@ -294,16 +294,15 @@ export function Record() {
   const rows = [...exchanges].sort(
     (a, b) => b.together + b.cheer + b.meet - (a.together + a.cheer + a.meet)
   )
-  const sum = (k: 'together' | 'cheer' | 'meet') => exchanges.reduce((t, c) => t + c[k], 0)
 
   return (
     <section className="b-rec" id="record">
       <div className="b-rec__head">
         <p className="b-kicker">공연이 끝난 뒤</p>
-        <h2 className="b-rec__h">같이한 기록이 남습니다.</h2>
+        <h2 className="b-rec__h">함께한 기록이 남습니다.</h2>
         <p className="b-rec__sub">
-          멜로딕이 지금까지 만난 동아리 {exchanges.length}곳 — 같이 선 공연 {sum('together')}번,
-          응원 간 공연 {sum('cheer')}번, 프로필을 주고받은 사람 {sum('meet')}명.
+          함께 공연한 횟수와 서로 공연을 보러 간 횟수, 프로필을 교환한 사람이 동아리별로 정리됩니다.
+          아래 숫자는 예시입니다.
         </p>
       </div>
 
@@ -326,7 +325,7 @@ export function Record() {
             </span>
             <span className="b-rec__deeds">
               {deeds(c).map((d, i) => (
-                <span className="b-rec__deed" key={d.after}>
+                <span className="b-rec__deed" key={d.before}>
                   {i > 0 && <i aria-hidden="true">·</i>}
                   {d.before}
                   <em>{d.n}</em>
@@ -339,7 +338,7 @@ export function Record() {
       </ul>
 
       <p className="b-rec__note">
-        점수나 온도가 아니라 실제로 있었던 일만 적습니다. 활동이 없다고 깎이지도 않습니다.
+        점수를 매기지 않고 실제로 함께한 활동만 기록합니다. 활동이 뜸해도 기록은 줄어들지 않습니다.
       </p>
     </section>
   )
@@ -353,8 +352,8 @@ export function Week() {
     <section className="b-week">
       <div className="b-week__head">
         <div>
-          <p className="b-kicker">BANDY로 치른 공연</p>
-          <h2 className="b-week__h">이렇게 올렸습니다.</h2>
+          <p className="b-kicker">BANDY로 진행한 공연</p>
+          <h2 className="b-week__h">이런 공연이 열렸습니다.</h2>
         </div>
         <Link className="b-pill b-week__all" to={links.shows}>
           전체 공연 보기
@@ -393,31 +392,31 @@ function Perf() {
 export function Tickets() {
   return (
     <section className="b-tk">
-      <h2 className="b-tk__h">어느 쪽 입장권이 필요하세요?</h2>
+      <h2 className="b-tk__h">밴디를 어떻게 시작할까요?</h2>
 
       <div className="b-tk__row">
         <Link className="b-tk__card" to={links.joinClub}>
           <div className="b-tk__art" style={{ backgroundImage: `url("${tickets.nostalgic.src}")` }}>
-            <span className="b-tk__side">무대에 서는 쪽</span>
+            <span className="b-tk__side">동아리라면</span>
           </div>
           <Perf />
           <div className="b-tk__main">
             <small>{tickets.nostalgic.title} · {tickets.nostalgic.sub}</small>
             <b>공연 올리기</b>
-            <p>공연을 올리고 예매를 받습니다. 입장 확인과 정산까지 한 곳에서.</p>
+            <p>공연을 올리고 예매를 받을 수 있습니다. 입장 확인과 정산도 한곳에서 합니다.</p>
             <span className="b-pill b-pill--sm">동아리로 시작하기</span>
           </div>
         </Link>
 
         <Link className="b-tk__card b-tk__card--alt" to={links.joinAudience}>
           <div className="b-tk__art" style={{ backgroundImage: `url("${tickets.custom.src}")` }}>
-            <span className="b-tk__side">보러 가는 쪽</span>
+            <span className="b-tk__side">관객이라면</span>
           </div>
           <Perf />
           <div className="b-tk__main">
             <small>{tickets.custom.title} · {tickets.custom.sub}</small>
             <b>공연 보러 가기</b>
-            <p>가까운 공연을 찾고, 링크 하나로 예매하고, 폰으로 입장합니다.</p>
+            <p>가까운 공연을 찾아 링크로 예매하고, QR로 입장합니다.</p>
             <span className="b-pill b-pill--sm">가까운 공연 찾기</span>
           </div>
         </Link>

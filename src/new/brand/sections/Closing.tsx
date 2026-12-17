@@ -38,15 +38,16 @@ export function Statement() {
           사람이 모이는 일입니다.
         </h2>
         <p>
-          공연장은 비는 날에 수익이 없고, 밴드는 대관료 150만 원이 부담이라 무대에 못 섭니다.
-          BANDY는 그 빈 날에 밴드를 붙이고, 함께 공연할 팀과 보러 올 사람까지 모읍니다. 밴드는 팀당 5만 원만 냅니다.
+          공연장은 비어 있는 날에 수익이 없고, 밴드는 대관료 150만 원이 부담스러워 공연을 열기 어렵습니다.
+            BANDY는 비어 있는 날에 밴드를 연결하고, 함께 공연할 팀과 관객까지 모읍니다.
+            밴드는 팀당 참가비 5만 원만 냅니다.
         </p>
       </Rise>
       <Rise delay={0.08}>
         <Link className="b-pill b-pill--lg" to={links.console}>
           동아리로 시작하기
         </Link>
-        <p className="b-say__note">동아리 운영진 코드로 들어갑니다.</p>
+        <p className="b-say__note">로그인한 뒤 동아리를 찾거나 새로 등록합니다.</p>
       </Rise>
     </section>
   )
@@ -135,7 +136,7 @@ export function Outro() {
           <Link to={links.console}>입장 관리 · 정산</Link>
         </div>
         <div>
-          <h4>시작하는 곳</h4>
+          <h4>먼저 시작하는 대학</h4>
           광운대 · 서울과기대
           <br />
           삼육대 · 서울여대 · 인덕대
