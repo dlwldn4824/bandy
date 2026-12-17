@@ -230,10 +230,10 @@ const D1Show = () => {
 
   return (
     <Phone>
-      {/* 포스터를 크게 확대해 화면 뒤에 깝니다 — 공연마다 배경이 달라집니다 */}
+      {/* 포스터를 흐리게 해서 화면 뒤에 깝니다 — 공연마다 배경이 달라집니다 */}
       {s.hero && (
         <div className="d1__backdrop" aria-hidden>
-          <img src={s.hero} alt="" />
+          <img src={s.hero} alt="" onLoad={(e) => e.currentTarget.parentElement?.classList.add('d1__backdrop--on')} />
         </div>
       )}
       <div className="lui-body">

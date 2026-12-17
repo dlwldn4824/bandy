@@ -202,10 +202,9 @@
 .d1__more { margin-top: 10px; }
 
 /*
-  포스터 배경 — 흐리게 뭉개지 않고 크게 확대해서, 포스터의 사진 입자와 글자 조각이
-  그대로 보입니다. 바탕색을 한 겹 덮고, 글은 덜 비치는 카드 위에 둡니다.
-  카드에 backdrop-filter 는 쓰지 않습니다 — 배경이 움직이는 동안 매번 다시 흐려야 해서
-  휴대폰이 버벅입니다. color-mix 를 모르는 브라우저에서는 카드가 전처럼 불투명합니다.
+  포스터 배경 — 포스터의 글자는 안 읽힐 만큼만 흐려서 색과 빛 덩어리를 남기고, 그 위에
+  종이 입자를 얹습니다. 글자가 읽히게 두면 본문과 겹쳐 정신없습니다.
+  color-mix 를 모르는 브라우저에서는 카드가 전처럼 불투명합니다.
 */
 .lui:has(> .d1__backdrop) { isolation: isolate; }
 .d1__backdrop {
@@ -213,15 +212,22 @@
   top: 0; bottom: 0; left: 50%; transform: translateX(-50%);
   width: 100%; max-width: 420px;
   overflow: hidden; pointer-events: none;
+  /* 포스터를 받는 동안은 입자만 남아 회색판처럼 보입니다 — 다 받은 뒤에 나타납니다 */
+  opacity: 0; transition: opacity 0.5s ease;
 }
+.d1__backdrop--on { opacity: 1; }
 .d1__backdrop img {
   width: 100%; height: 100%; object-fit: cover; display: block;
-  transform: scale(1.9) translate(6%, 5%);
-  animation: d1-drift 24s ease-in-out infinite alternate;
+  transform: scale(1.5);
+  filter: blur(12px) contrast(1.1) saturate(1.2);
 }
-@keyframes d1-drift { to { transform: scale(2.15) translate(-9%, -7%); } }
-@media (prefers-reduced-motion: reduce) { .d1__backdrop img { animation: none; } }
-.d1__backdrop::after { content: ''; position: absolute; inset: 0; background: var(--lui-bg); opacity: 0.6; }
+/* 인쇄물 같은 거친 입자 한 겹 — 매끈한 포스터에도 종이 질감이 남습니다 */
+.d1__backdrop::before {
+  content: ''; position: absolute; inset: 0; z-index: 1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay; opacity: 0.9;
+}
+.d1__backdrop::after { content: ''; position: absolute; inset: 0; background: var(--lui-bg); opacity: 0.64; }
 
 .d1__backdrop ~ .lui-body .lui-card,
 .d1__backdrop ~ .lui-body .d1__info,
