@@ -6,6 +6,7 @@
 import http from 'node:http'
 import process from 'node:process'
 import { openDb } from './firebaseKey.mjs'
+import { birthDateProblem, manAge } from '../server/lib/bandyCore.js'
 
 const PORT = Number(process.env.DASHBOARD_PORT) || 5199
 const DAY = 86400000
@@ -26,9 +27,10 @@ export function normPath(path) {
   const parts = String(path || '/').split('/')
   return parts.map((p, i) => (i > 0 && (ID_AFTER.has(parts[i - 1]) || /\d{3,}|^[A-Za-z0-9_-]{20,}$/.test(p)) && p ? ':id' : p)).join('/')
 }
-function ageBand(y) {
-  if (!y) return '모름'
-  const age = new Date().getFullYear() - y
+/** 만 나이 — 생년월일이 없거나 이상하면 null */
+const ageOf = (u) => (u.birthDate && !birthDateProblem(u.birthDate) ? manAge(u.birthDate) : null)
+function ageBand(age) {
+  if (age === null) return '모름'
   if (age < 20) return '10대'
   if (age < 25) return '20~24'
   if (age < 30) return '25~29'
@@ -69,7 +71,8 @@ async function render() {
   const users = (await db.collection('users').limit(USER_LIMIT).get()).docs.map((d) => ({ id: d.id, ...d.data() }))
   const events = (await db.collection('analytics_events').orderBy('timestamp', 'desc').limit(EVENT_LIMIT).get()).docs
     .map((d) => d.data())
-    .filter((e) => now - ms(e.timestamp) < 30 * DAY)
+    // 옛 앱(/old)의 기록도 같은 모음에 있습니다 — 새 앱이 남긴 것만 셉니다
+    .filter((e) => e.userRole === 'lightui' && now - ms(e.timestamp) < 30 * DAY)
 
   const people = (name) => new Set(events.filter((e) => e.eventName === name).map((e) => e.clientId)).size
   const joined = users.map((u) => ms(u.createdAt))
@@ -99,7 +102,7 @@ async function render() {
       return [path, label, n, who]
     })
   const missing = (name) => count(ev(name).flatMap((e) => e.properties?.missing || []), (x) => x)
-  const MISSING = { nickname: '닉네임', realName: '실명', birthYear: '출생연도', who: '어떤 분', school: '학교·학과', phone: '휴대폰', email: '이메일', agreed: '약관 동의', name: '이름' }
+  const MISSING = { nickname: '닉네임', realName: '실명', birthDate: '생년월일', who: '어떤 분', school: '학교·학과', phone: '휴대폰', email: '이메일', agreed: '약관 동의', name: '이름' }
   const label = (rows) => rows.map(([k, n]) => [MISSING[k] || k, n])
 
   const userRows = users
@@ -107,7 +110,7 @@ async function render() {
     .map((u) => [
       u.nickname || '(없음)',
       u.realName || '',
-      u.birthYear ? `${u.birthYear} (${ageBand(u.birthYear)})` : '',
+      u.birthDate ? `${u.birthDate} (만 ${ageOf(u) ?? '?'}세)` : '',
       u.school || WHO[u.who] || '',
       String(u.id).startsWith('email:') ? '이메일' : '카카오',
       day(ms(u.createdAt)),
@@ -138,9 +141,9 @@ ${summary}
 <h2>가입자</h2><div class="grid">
 ${bars('학교별', count(users, (u) => u.school || WHO[u.who] || '안 적음'))}
 ${bars('어떤 분', count(users, (u) => WHO[u.who] || '안 적음'))}
-${bars('나이대', count(users, (u) => ageBand(u.birthYear)))}
+${bars('나이대 (만 나이)', count(users, (u) => ageBand(ageOf(u))))}
 ${bars('일별 가입', count(users, (u) => (ms(u.createdAt) ? new Date(ms(u.createdAt)).toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' }) : '날짜 없음')).sort((a, b) => b[0].localeCompare(a[0])), 30)}
-${table('가입자 명단', ['닉네임', '실명', '출생연도', '학교/구분', '가입 방법', '가입일', '로그인', '마지막 로그인', '가입 정보'], userRows)}
+${table('가입자 명단', ['닉네임', '실명', '생년월일', '학교/구분', '가입 방법', '가입일', '로그인', '마지막 로그인', '가입 정보'], userRows)}
 </div>
 <h2>어디서 막히나 <small class="note">— 사용 기록은 이번 배포부터 쌓입니다</small></h2><div class="grid">
 ${funnel('가입 흐름', [['앱 방문', people('page_view')], ['로그인 성공', people('login_done')], ['가입 화면 봄', people('signup_view')], ['「다음」 눌렀다 막힘', people('signup_blocked')], ['가입 완료', people('signup_done')]])}

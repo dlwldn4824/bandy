@@ -441,7 +441,15 @@ check('두 번 눌러도 하나', await call(tokenA, 'follow', { clubId: 'other-
   const mem = check('부원 명단 (로그인 없이)', await callClubs(null, 'people', { clubId, kind: 'members' }), 200)
   const raw = JSON.stringify(mem.data)
   says(mem.data.people?.length > 0 && mem.data.people[0].manager === true, '부원 명단 · 운영진이 맨 위', '부원 명단: ' + raw)
-  says(!/realName|phone|school|userId/.test(raw), '명단에 실명 · 연락처 · 학교 · 계정 id 가 없음', '새 나감: ' + raw)
+  says(!/realName|phone|school|userId|birth/.test(raw), '명단에 실명 · 연락처 · 학교 · 계정 id 가 없음', '새 나감: ' + raw)
+  // 생년월일은 본인과 대시보드만 — 동아리 명단 · 부원 명단 · 신청 목록에 안 나감
+  check('생년월일 이상하면 거름', await call(tokenA, 'me-save', { birthDate: '2001-02-30' }), 400)
+  check('부원 생년월일 저장', await call(tokenA, 'me-save', { birthDate: '2001-03-04' }), 200)
+  const seen = JSON.stringify([
+    (await callClubs(null, 'people', { clubId, kind: 'members' })).data,
+    (await call(tokenB, 'members', { clubId })).data,
+  ])
+  says(!/2001-03-04|birth/.test(seen), '생년월일은 동아리 명단 · 부원 명단에 안 나감', '생년월일이 새 나감: ' + seen)
 }
 const f2 = await call(tokenA, 'following', {})
 if (f2.data.clubs?.length !== 1) { console.log('  ✗ 두 번 담겼습니다:', f2.data.clubs?.length); fails++ }
@@ -1759,14 +1767,14 @@ const fake = await readUser(udb, 'kakao_test_fake')
 if (kk2.realName !== '김고침' || fake.realName || fake.phone) { console.log('  ✗ 적은 실명을 덮었거나 가짜 값을 받았습니다:', kk2.realName, fake.realName, fake.phone); fails++ }
 else console.log('  적은 실명은 그대로, 가짜 이름 · 번호는 안 받음')
 
-// 로그인 횟수는 로그인마다 하나씩, 출생연도는 말이 되는 해만
+// 로그인 횟수는 로그인마다 하나씩, 생년월일은 있는 날짜 · 만 14세 이상만
 const kk3 = await readUser(udb, KK)
 if (kk3.loginCount !== 2 || !kk3.lastLoginAt) { console.log('  ✗ 로그인 횟수가 이상합니다:', kk3.loginCount); fails++ }
 else console.log('  로그인 횟수 · 마지막 로그인이 쌓임')
-await saveUser(udb, KK, { birthYear: 2003 })
-await saveUser(udb, KK, { birthYear: '99999' })
-if ((await readUser(udb, KK)).birthYear !== 2003) { console.log('  ✗ 출생연도가 이상합니다'); fails++ }
-else console.log('  출생연도는 말이 되는 해만 저장')
+await saveUser(udb, KK, { birthDate: '2003-02-28' })
+for (const bad of ['2003-02-30', '2999-01-01', `${new Date().getFullYear() - 5}-01-01`, '03-02-28']) await saveUser(udb, KK, { birthDate: bad })
+if ((await readUser(udb, KK)).birthDate !== '2003-02-28') { console.log('  ✗ 생년월일이 이상합니다:', (await readUser(udb, KK)).birthDate); fails++ }
+else console.log('  생년월일은 있는 날짜 · 만 14세 이상만 저장 (2월 30일 · 미래 · 어린이 거름)')
 
 console.log('\n── 22. 공연진 — 서는 사람은 보고, 운영은 못 한다 ──')
 /**

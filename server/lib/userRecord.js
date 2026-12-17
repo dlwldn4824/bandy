@@ -10,7 +10,7 @@
  * (`kakao_123…`) 라, 같은 계정으로 어느 기기에서 들어와도 같은 줄을 봅니다.
  */
 
-import { looksLikeRealName, looksLikeRealPhone } from './bandyCore.js'
+import { birthDateProblem, looksLikeRealName, looksLikeRealPhone } from './bandyCore.js'
 
 export const USERS_COLLECTION = 'users'
 
@@ -148,11 +148,8 @@ export async function saveUser(db, uid, body) {
   if (body.onboarded !== undefined) patch.onboarded = !!body.onboarded
   if (body.email !== undefined) patch.email = text(body.email, 120).toLowerCase()
   if (body.phone !== undefined) patch.phone = digits(body.phone, 11)
-  // 출생연도 — 숫자이고 말이 되는 해만 받습니다
-  if (body.birthYear !== undefined) {
-    const y = Number(body.birthYear)
-    if (Number.isInteger(y) && y >= 1900 && y <= now.getFullYear()) patch.birthYear = y
-  }
+  // 생년월일 — 있는 날짜 · 만 14~100세만 (me-save 가 먼저 거르고, 여기서 한 번 더)
+  if (body.birthDate !== undefined && !birthDateProblem(body.birthDate, now)) patch.birthDate = body.birthDate
   /*
     사진은 주소만 받습니다 — 바이트는 `me-image` 가 저장소에 올리고 여기로는
     그 주소가 옵니다. 빈 글자는 「카카오 사진으로 돌아가기」 라, 사람이 고른

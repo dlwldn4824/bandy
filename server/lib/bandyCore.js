@@ -592,3 +592,29 @@ export function serializeProfileCard(id, data = {}, { viewerIsOwner = false } = 
     updatedAt: toMillis(data.updatedAt),
   }
 }
+
+/**
+ * 생년월일(YYYY-MM-DD)이 받을 만한가 — 실제로 있는 날짜, 미래 아님, 만 14~100세.
+ * 약관이 만 14세 미만 가입을 받지 않습니다. 화면(birthDate.ts)과 같은 규칙입니다.
+ */
+export function birthDateProblem(value, now = new Date()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''))
+  if (!m) return 'format'
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  const date = new Date(Date.UTC(y, mo - 1, d))
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d) return 'format'
+  const age = manAge(value, now)
+  if (age < 0) return 'future'
+  if (age < 14) return 'under14'
+  if (age > 100) return 'too_old'
+  return ''
+}
+
+/** 만 나이 — 생일이 안 지났으면 한 살 뺍니다 (한국 시간 기준 오늘) */
+export function manAge(value, now = new Date()) {
+  const [y, mo, d] = String(value).split('-').map(Number)
+  const today = new Date(now.getTime() + 9 * 3600000)
+  const ty = today.getUTCFullYear()
+  const passed = today.getUTCMonth() + 1 > mo || (today.getUTCMonth() + 1 === mo && today.getUTCDate() >= d)
+  return ty - y - (passed ? 0 : 1)
+}

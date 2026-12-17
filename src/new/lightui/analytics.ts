@@ -7,6 +7,7 @@ import { rememberReturn } from './auth/returnTo.ts'
 import { P } from './paths.ts'
 import { looksLikeNickname, looksLikeRealName, looksLikeRealPhone } from './tickets/reservations.ts'
 import type { BandyUser } from '../mocks/auth.ts'
+import { birthDateProblem } from './birthDate.ts'
 
 /** 가입 칸이 선택이던 때(~2026-12-17) 들어온 사람 — 빠진 칸이 있으면 다시 받습니다 */
 function profileMissing(u: BandyUser) {
@@ -15,7 +16,7 @@ function profileMissing(u: BandyUser) {
     !looksLikeNickname(u.nickname) ||
     !looksLikeRealName(u.realName || '') ||
     !looksLikeRealPhone(String(u.phone || '')) ||
-    !u.birthYear
+    !!birthDateProblem(u.birthDate || '')
   )
 }
 
@@ -81,6 +82,8 @@ export function track(eventName: string, properties?: Props) {
     userId: getSession()?.id ?? '',
     pagePath: location.pathname,
     deviceType: deviceType(),
+    // 옛 앱 기록과 같은 모음에 쌓입니다 — 대시보드가 이 표시로 새 앱 것만 셉니다
+    userRole: 'lightui',
     createdAtClient: Date.now(),
     ...(properties ? { properties } : {}),
   })

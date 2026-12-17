@@ -14,7 +14,7 @@ import { onboardingOptions, departmentOptions } from '../../mocks/auth.ts'
 import { WHO, type WhoKey } from './S1bOnboarding.tsx'
 import './S14bProfile.css'
 import { formatPhone } from '../phone.ts'
-import { BIRTH_YEARS } from '../birthYear.ts'
+import { BIRTH_HINT, birthDateProblem } from '../birthDate.ts'
 
 /**
  * 프로필 고치기.
@@ -43,7 +43,7 @@ interface ServerMe {
   department?: string
   email?: string
   phone?: string
-  birthYear?: number
+  birthDate?: string
   profileImage?: string
 }
 
@@ -71,7 +71,7 @@ const S14bProfile = () => {
   const [email, setEmail] = useState(session?.email ?? '')
   const [phone, setPhone] = useState(prettyPhone(session?.phone ?? ''))
   const [photo, setPhoto] = useState(session?.profileImage ?? '')
-  const [birthYear, setBirthYear] = useState(session?.birthYear ?? 0)
+  const [birthDate, setBirthDate] = useState(session?.birthDate ?? '')
 
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
@@ -98,7 +98,7 @@ const S14bProfile = () => {
         if (u.department !== undefined) setDepartment(u.department)
         if (u.email !== undefined) setEmail(u.email)
         if (u.phone) setPhone(prettyPhone(u.phone))
-        if (u.birthYear) setBirthYear(u.birthYear)
+        if (u.birthDate) setBirthDate(u.birthDate)
         if (u.profileImage) setPhoto(u.profileImage)
       } catch {
         // 서버가 없으면 기기 안의 값 그대로 — 고치고 저장하는 길은 열어 둡니다
@@ -111,6 +111,8 @@ const S14bProfile = () => {
     }
   }, [])
 
+  const birthProblem = birthDateProblem(birthDate)
+  const birthBad = birthDate !== '' && !!birthProblem
   const needsSchool = WHO.find((w) => w.key === who)?.needsSchool ?? false
   const phoneDigits = phone.replace(/\D/g, '')
   // 실명 · 연락처는 예매자 확인에 그대로 쓰입니다 — 「이름 없음」 · 010-0000-0000 은 받지 않습니다
@@ -122,7 +124,7 @@ const S14bProfile = () => {
     !nameBad &&
     phoneDigits.length >= 10 &&
     !phoneBad &&
-    birthYear > 0 &&
+    !birthProblem &&
     (!needsSchool || (school.trim() && department.trim()))
 
   /**
@@ -163,7 +165,7 @@ const S14bProfile = () => {
       department: needsSchool ? department.trim() : '',
       email: email.trim(),
       phone: phoneDigits,
-      birthYear,
+      birthDate,
       profileImage: photo,
     })
 
@@ -180,7 +182,7 @@ const S14bProfile = () => {
       department: needsSchool ? department.trim() : '',
       email: email.trim(),
       phone: phoneDigits,
-      birthYear,
+      birthDate,
     })
 
     navigate(P.me)
@@ -271,19 +273,17 @@ const S14bProfile = () => {
           </p>
 
           <div className="ob__gap-26" />
-          <span className="ob__label">출생연도</span>
-          <select
-            className="lui-input"
-            value={birthYear || ''}
-            onChange={(e) => setBirthYear(Number(e.target.value))}
-          >
-            <option value="">태어난 해를 골라 주세요</option>
-            {BIRTH_YEARS.map((y) => (
-              <option key={y} value={y}>
-                {y}년
-              </option>
-            ))}
-          </select>
+          <span className="ob__label">생년월일</span>
+          <input
+            className={`lui-input${birthBad ? ' lui-input--bad' : ''}`}
+            type="date"
+            value={birthDate}
+            onChange={(e) => setBirthDate(e.target.value)}
+            min="1925-01-01"
+            max={new Date().toISOString().slice(0, 10)}
+            autoComplete="bday"
+          />
+          <p className="ob__hint">{birthBad ? BIRTH_HINT[birthProblem] : '나이대 통계에만 써요. 동아리나 다른 사람에게는 보이지 않아요.'}</p>
 
           <div className="ob__gap-26" />
           <span className="ob__label">어떤 분이세요?</span>

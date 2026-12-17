@@ -15,8 +15,7 @@ import {
   serializeClub,
   isDefaultName,
   looksLikeRealName,
-  looksLikeRealPhone,
-} from './bandyCore.js'
+  looksLikeRealPhone, birthDateProblem } from './bandyCore.js'
 import crypto from 'crypto'
 import { pushToUsers, savePushToken, removePushToken, validPushToken } from './push.js'
 import {
@@ -2306,6 +2305,8 @@ export async function handleClubJoinsRequest(req, res) {
           result = { status: 400, json: { ok: false, error: 'invalid_real_name' } }
         } else if (String(body.phone || '').trim() && !looksLikeRealPhone(body.phone)) {
           result = { status: 400, json: { ok: false, error: 'invalid_phone' } }
+        } else if (body.birthDate !== undefined && birthDateProblem(body.birthDate)) {
+          result = { status: 400, json: { ok: false, error: 'invalid_birth_date', reason: birthDateProblem(body.birthDate) } }
         } else {
           result = { status: 200, json: { ok: true, user: await saveUser(db, uid, body) } }
         }

@@ -414,7 +414,7 @@ interface ServerUser {
   emailVerifiedAt?: string | null
   phoneVerifiedAt?: string | null
   phone?: string
-  birthYear?: number
+  birthDate?: string
   profileImage?: string
   onboarded?: boolean
 }
@@ -453,7 +453,7 @@ export async function pullProfile(): Promise<BandyUser | null> {
     emailVerifiedAt: saved.emailVerifiedAt ?? null,
     phoneVerifiedAt: saved.phoneVerifiedAt ?? null,
     phone: saved.phone || here.phone,
-    birthYear: saved.birthYear || here.birthYear,
+    birthDate: saved.birthDate || here.birthDate,
     // 사람이 올린 사진이 있으면 그것 — 없을 때만 카카오가 준 것으로 둡니다
     profileImage: saved.profileImage || here.profileImage,
   }
@@ -476,7 +476,7 @@ export function pushProfile(user: {
   department?: string
   email?: string
   phone?: string
-  birthYear?: number
+  birthDate?: string
   profileImage?: string
   agreed?: boolean
   onboarded?: boolean
@@ -490,7 +490,7 @@ export function pushProfile(user: {
   if (user.onboarded !== undefined) body.onboarded = user.onboarded
   if (user.email !== undefined) body.email = user.email
   if (user.phone !== undefined) body.phone = user.phone
-  if (user.birthYear) body.birthYear = user.birthYear
+  if (user.birthDate) body.birthDate = user.birthDate
   if (user.profileImage !== undefined) body.profileImage = user.profileImage
   if (user.agreed) body.agreed = true
 

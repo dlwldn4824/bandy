@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { track } from '../analytics.ts'
-import { BIRTH_YEARS } from '../birthYear.ts'
+import { BIRTH_HINT, birthDateProblem } from '../birthDate.ts'
 import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
 import Button from '../components/Button.tsx'
@@ -71,7 +71,7 @@ interface Draft {
   department: string
   email?: string
   phone?: string
-  birthYear?: number
+  birthDate?: string
   agreed: boolean
 }
 
@@ -149,7 +149,9 @@ const S1bOnboarding = () => {
   const [email, setEmail] = useState(draft.email ?? session?.email ?? '')
   const [phone, setPhone] = useState(formatPhone(draft.phone ?? session?.phone ?? ''))
   const [agreed, setAgreed] = useState(draft.agreed ?? false)
-  const [birthYear, setBirthYear] = useState(draft.birthYear ?? session?.birthYear ?? 0)
+  const [birthDate, setBirthDate] = useState(draft.birthDate ?? session?.birthDate ?? '')
+  const birthProblem = birthDateProblem(birthDate)
+  const birthBad = birthDate !== '' && !!birthProblem
   // 「다음」 을 눌렀는데 빠진 칸이 있으면 빨갛게 — 무엇이 빠졌는지 보이게
   const [tried, setTried] = useState(false)
 
@@ -181,12 +183,12 @@ const S1bOnboarding = () => {
     (!needsSchool || (school.trim() && department.trim())) &&
     phoneOk &&
     emailOk &&
-    birthYear > 0 &&
+    !birthProblem &&
     agreed
   const missing = [
     !looksLikeNickname(nickname) && 'nickname',
     !looksLikeRealName(realName) && 'realName',
-    !birthYear && 'birthYear',
+    !!birthProblem && 'birthDate',
     !who && 'who',
     needsSchool && !(school.trim() && department.trim()) && 'school',
     !phoneOk && 'phone',
@@ -199,8 +201,8 @@ const S1bOnboarding = () => {
 
   // 적을 때마다 적어 둡니다. 약관을 보러 나갔다 와도 그대로 남습니다.
   useEffect(() => {
-    writeDraft({ nickname, realName, who, school, department, email, phone, birthYear, agreed })
-  }, [nickname, realName, who, school, department, email, phone, birthYear, agreed])
+    writeDraft({ nickname, realName, who, school, department, email, phone, birthDate, agreed })
+  }, [nickname, realName, who, school, department, email, phone, birthDate, agreed])
 
   const submit = () => {
     if (!session) return navigate(P.home)
@@ -222,7 +224,7 @@ const S1bOnboarding = () => {
       // 앱을 열 때 빠진 칸을 다시 묻는 검사(useProfileGate)가 이 기기 값을 봅니다
       phone: phone.replace(/\D/g, ''),
       email: email.trim(),
-      birthYear,
+      birthDate,
       onboarded: true,
     })
 
@@ -241,7 +243,7 @@ const S1bOnboarding = () => {
       department: needsSchool ? department : '',
       email: email.trim(),
       phone: phone.trim(),
-      birthYear,
+      birthDate,
       // 동의한 때는 서버 시계로 적힙니다 — 기기 시계는 바꿀 수 있습니다
       agreed,
       onboarded: true,
@@ -310,19 +312,17 @@ const S1bOnboarding = () => {
 
 
           <div className="ob__gap-26" />
-          <span className="ob__label">출생연도</span>
-          <select
-            className="lui-input"
-            value={birthYear || ''}
-            onChange={(e) => setBirthYear(Number(e.target.value))}
-          >
-            <option value="">태어난 해를 골라 주세요</option>
-            {BIRTH_YEARS.map((y) => (
-              <option key={y} value={y}>
-                {y}년
-              </option>
-            ))}
-          </select>
+          <span className="ob__label">생년월일</span>
+          <input
+            className={`lui-input${birthBad ? ' lui-input--bad' : ''}`}
+            type="date"
+            value={birthDate}
+            onChange={(e) => setBirthDate(e.target.value)}
+            min="1925-01-01"
+            max={new Date().toISOString().slice(0, 10)}
+            autoComplete="bday"
+          />
+          <p className="ob__hint">{birthBad ? BIRTH_HINT[birthProblem] : '나이대 통계에만 써요. 동아리나 다른 사람에게는 보이지 않아요.'}</p>
 
           <div className="ob__gap-26" />
           <span className="ob__label">어떤 분이세요?</span>
