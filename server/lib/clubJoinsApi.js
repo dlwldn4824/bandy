@@ -181,7 +181,7 @@ const USER_ACTIONS = new Set([
   // 우리 동아리 부원들이 같이 하는 다른 동아리 — 추천 이유로 씁니다
   'peer-clubs',
 ])
-const ADMIN_ACTIONS = new Set(['admin-verifications', 'admin-users'])
+const ADMIN_ACTIONS = new Set(['admin-verifications'])
 
 /** 메일을 보내거나 문서를 만드는 길 — 세어 둡니다 */
 const COSTLY_ACTIONS = new Set([
@@ -2037,34 +2037,6 @@ async function handleVerifySchoolCheck(db, body, uid) {
  * 보여야 합니다 — 「광운대학교」 로 적어 놓고 다른 학교 메일로 인증한 경우.
  * 그건 이름 선점이거나 적은 학교가 틀린 것이고, 둘 다 사람이 봐야 압니다.
  */
-/*
-  밴디 가입자 수와 최근 가입자 — 운영자 코드로만 엽니다(/ui/signups).
-  수는 count() 로 세고(읽기 한 번 값), 명단은 최근 300명까지만 읽습니다.
-*/
-const ADMIN_USERS_MAX = 300
-
-async function handleAdminUsers(db) {
-  const users = db.collection(USERS_COLLECTION)
-  const [total, snap] = await Promise.all([
-    typeof users.count === 'function'
-      ? users.count().get().then((agg) => Number(agg.data()?.count) || 0)
-      : users.get().then((all) => all.size),
-    users.orderBy('createdAt', 'desc').limit(ADMIN_USERS_MAX).get(),
-  ])
-  const ms = (v) => (typeof v?.toMillis === 'function' ? v.toMillis() : v instanceof Date ? v.getTime() : Number(v) || 0)
-  const list = snap.docs.map((d) => {
-    const u = d.data() || {}
-    return {
-      nickname: String(u.nickname || ''),
-      realName: String(u.realName || ''),
-      school: String(u.school || ''),
-      onboarded: !!u.onboarded,
-      createdAt: ms(u.createdAt),
-    }
-  })
-  return { status: 200, json: { ok: true, total, users: list } }
-}
-
 async function handleAdminVerifications(db) {
   const [rows, clubs] = await Promise.all([
     db.collection(CLUB_VERIFY_COLLECTION).get(),
@@ -2421,9 +2393,6 @@ export async function handleClubJoinsRequest(req, res) {
         break
       case 'admin-verifications':
         result = await handleAdminVerifications(db)
-        break
-      case 'admin-users':
-        result = await handleAdminUsers(db)
         break
       default:
         return res.status(400).json({ ok: false, error: 'unknown_action' })

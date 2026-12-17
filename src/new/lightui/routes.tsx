@@ -20,7 +20,6 @@ import S27JoinRequests from './screens/S27JoinRequests.tsx'
 import S28ShowStage from './screens/S28ShowStage.tsx'
 import S30OpenDays from './screens/S30OpenDays.tsx'
 import S32Admin from './screens/S32Admin.tsx'
-import S32bSignups from './screens/S32bSignups.tsx'
 import S33SchoolVerify from './screens/S33SchoolVerify.tsx'
 import S34ClubProfile from './screens/S34ClubProfile.tsx'
 import S19Run from './screens/S19Run.tsx'
@@ -196,7 +195,6 @@ export const lightUiRoutes = [
   <Route key="ui-club-profile" path="/ui/console/profile" element={<S34ClubProfile />} />,
   <Route key="ui-school-verify" path="/ui/console/verify" element={<S33SchoolVerify />} />,
   <Route key="ui-admin" path="/ui/admin" element={<S32Admin />} />,
-  <Route key="ui-signups" path="/ui/signups" element={<S32bSignups />} />,
   <Route key="ui-entry" path="/ui/entry" element={
       <ManagerOnly title="입장 관리" what="입장 관리">
         <S12Entry />

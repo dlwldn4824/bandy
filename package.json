@@ -15,6 +15,7 @@
     "test:club-join": "node --import ./scripts/club-join/register.mjs scripts/club-join/test.mjs && node --import ./scripts/club-join/register.mjs scripts/club-join/test-likes.mjs",
     "test:club-join:supabase": "node --import ./scripts/club-join/register-supabase.mjs scripts/club-join/test.mjs",
     "db:migrate": "node scripts/migrate-to-supabase.mjs",
+    "signups": "node --env-file-if-exists=.env.local scripts/signups.mjs",
     "test:venue-days": "node --import ./scripts/venue-days/register.mjs scripts/venue-days/test.mjs"
   },
   "dependencies": {
