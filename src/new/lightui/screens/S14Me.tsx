@@ -153,7 +153,7 @@ const S14Me = () => {
    *
    * 「멜로딕 · 운영진 · 참여 코드 MELOJHWY」 처럼 목록에 늘 떠 있었습니다.
    * 코드는 부원을 받을 때 한 번 쓰는 값인데, 늘 보이면 어깨너머로도 보이고
-   * 화면을 찍어 올릴 때도 같이 나갑니다. 운영진에게만 「부원 부르기」 를
+   * 화면을 찍어 올릴 때도 같이 나갑니다. 운영진에게만 「부원 초대」 를
    * 두고, 코드는 그 시트 안에 있습니다.
    */
   const [inviting, setInviting] = useState<string | null>(null)
@@ -231,7 +231,7 @@ const S14Me = () => {
                 />
               }
               // 카카오 기본 닉네임(「밴디 사용자」)이면 실명, 그것도 없으면 적어 달라고 합니다
-              title={session ? shownName || '이름을 적어 주세요' : '로그인하기'}
+              title={session ? shownName || '이름을 입력해 주세요' : '로그인하기'}
               sub={profileSub}
               chevron
               /* 가입 온보딩이 아니라 고치기 화면으로. 이미 가입한 사람에게
@@ -278,7 +278,7 @@ const S14Me = () => {
                           setInviting(m.clubId)
                         }}
                       >
-                        부원 부르기
+                        부원 초대
                       </button>
                     )}
                     {/* 그 동아리를 보고 있는 동아리로 바꾼 뒤 「나갈까요?」 시트를 엽니다 */}
@@ -311,12 +311,12 @@ const S14Me = () => {
                   sent.state === 'pending'
                     ? sent.code
                       ? `확인 코드 ${sent.code}`
-                      : `${sent.clubName} · 답을 기다리는 중`
-                    : `${sent.clubName} · ${sent.state === 'approved' ? '받아 줬습니다' : '거절됐습니다'}`
+                      : `${sent.clubName} · 승인 대기 중`
+                    : `${sent.clubName} · ${sent.state === 'approved' ? '승인됐습니다' : '거절됐습니다'}`
                 }
                 slot={
                   sent.state === 'pending' ? (
-                    <span className="lui-pill lui-pill--lg lui-pill--outline">기다리는 중</span>
+                    <span className="lui-pill lui-pill--lg lui-pill--outline">승인 대기 중</span>
                   ) : undefined
                 }
                 chevron
@@ -328,7 +328,7 @@ const S14Me = () => {
               <ListRow
                 avatar="+"
                 title={inClub ? '다른 동아리 만들기 · 참여하기' : '동아리 만들기 · 참여하기'}
-                sub="만들면 운영진, 코드로 찾아 신청하면 받아 준 뒤 부원이 됩니다"
+                sub="만들면 운영진, 코드로 찾아 신청하면 승인 후 부원이 됩니다"
                 chevron
                 onClick={() => navigate(P.clubPick())}
               />
@@ -376,7 +376,7 @@ const S14Me = () => {
               <SectionHeader title={PEOPLE_ON ? '교류' : '초대'} />
               <div className="lui-card s14__menu">
                 {PEOPLE_ON && (
-                  <MenuRow title="내 명함" value="공연에서 주고받기" onClick={() => navigate(P.card)} />
+                  <MenuRow title="내 명함" value="공연에서 명함 교환" onClick={() => navigate(P.card)} />
                 )}
                 <MenuRow title="친구 초대" value="예매한 공연 링크 보내기" onClick={() => navigate(P.invite)} />
               </div>
@@ -618,7 +618,7 @@ const S14Me = () => {
         ) : (
           <>
             <p className="lui-menu__note">
-              {membership?.clubName} 에서 나갑니다. 운영 화면이 닫히고 관객으로 돌아갑니다. 참여 코드가
+              {membership?.clubName} 에서 나갑니다. 운영 화면을 볼 수 없게 됩니다. 참여 코드가
               있으면 언제든 다시 들어올 수 있습니다.
             </p>
             <div className="s14__leave">

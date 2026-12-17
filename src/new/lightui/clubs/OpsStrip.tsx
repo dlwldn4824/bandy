@@ -21,7 +21,7 @@ const OpsStrip = () => {
         <button type="button" className="ops-strip__row ops-strip__row--on" onClick={() => navigate(P.entry)}>
           <span className="ops-strip__main">
             <span className="ops-strip__title">오늘 공연 · 입장 받기</span>
-            <span className="ops-strip__sub">{today[0].title} · QR 읽기</span>
+            <span className="ops-strip__sub">{today[0].title} · QR 스캔</span>
           </span>
           <Icon name="chevron-right" size={16} />
         </button>

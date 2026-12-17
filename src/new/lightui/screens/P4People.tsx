@@ -46,14 +46,14 @@ const P4People = () => {
   return (
     <Phone>
       <TopBar
-        fallback={P.live(showId)} title="오늘 여기 온 사람"
+        fallback={P.live(showId)} title="오늘 공연에 온 사람"
         right={
           <MoreMenu
             items={[
               { label: '방명록 보기', to: P.liveGuestbook(showId) },
               {
                 label: '내 프로필 숨기기',
-                note: '숨기면 이 공연 동안 다른 관객 목록에 뜨지 않습니다. 공연이 끝나면 저절로 풀립니다.',
+                note: '숨기면 이 공연 동안 다른 관객 목록에 뜨지 않습니다. 공연이 끝나면 자동으로 해제됩니다.',
               },
             ]}
           />
@@ -167,7 +167,7 @@ const P4People = () => {
           <div className="lui-card p4__made">
             {exchanges.length === 0 && (
               <p className="p4__none">
-                아직 없습니다. 위에서 내 명함을 열어 QR 을 보여 주거나, 상대 코드를 적으면 남습니다.
+                아직 없습니다. 위에서 내 명함을 열어 QR 을 보여 주거나, 상대 코드를 입력하면 저장됩니다.
               </p>
             )}
             {exchanges.map((x) => (
@@ -175,7 +175,7 @@ const P4People = () => {
                 key={x.card.id}
                 avatar={(x.card.nickname || x.card.ownerName).slice(0, 1)}
                 title={x.card.nickname || x.card.ownerName}
-                sub={x.card.clubName || x.card.bio || '소개를 안 적은 사람'}
+                sub={x.card.clubName || x.card.bio || '소개를 입력하지 않은 사람'}
                 chevron
                 onClick={() => navigate(P.cardOf(x.card.shareCode))}
               />

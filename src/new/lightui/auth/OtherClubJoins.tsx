@@ -48,7 +48,7 @@ const OtherClubJoins = ({
         >
           <span className="ocj__main">
             <span className="ocj__title">
-              {c.clubName}에 기다리는 참여 신청 {c.count}건
+              {c.clubName}의 참여 신청 {c.count}건
             </span>
             <span className="ocj__sub">
               {onOpen

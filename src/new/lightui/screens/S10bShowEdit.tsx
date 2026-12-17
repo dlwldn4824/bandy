@@ -124,8 +124,8 @@ const S10bShowEdit = () => {
             건 아닐까」 를 혼자 걱정하지 않게.
           */}
           <p className="s10b__scope">
-            정보만 고칩니다. {now ? `지금은 「${now.label}」 이고, 그 단계는` : '공연 단계는'}{' '}
-            그대로 둡니다.
+            공연 정보만 수정됩니다. {now ? `지금은 「${now.label}」 이며, 상태는` : '공연 상태는'}{' '}
+            그대로 유지됩니다.
           </p>
 
           <div className="s10b__gap-22" />
@@ -171,7 +171,7 @@ const S10bShowEdit = () => {
             value={draft.doorsAt}
             onChange={(e) => set({ doorsAt: e.target.value })}
           />
-          <p className="s10b__hint">공연 시작보다 먼저 문을 여는 시각입니다. 비워 둬도 됩니다.</p>
+          <p className="s10b__hint">공연 시작 전 관객 입장을 시작하는 시각입니다. 입력하지 않아도 됩니다.</p>
 
           <div className="s10b__gap-14" />
           <span className="s10b__label">공연장</span>
@@ -354,7 +354,7 @@ const S10bShowEdit = () => {
               ? '저장하는 중…'
               : ready
                 ? '저장하기'
-                : '공연명과 일시를 적어 주세요'}
+                : '공연명과 일시를 입력해 주세요'}
         </Button>
       </div>
       <TabBar active="ops" />

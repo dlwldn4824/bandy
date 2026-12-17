@@ -95,7 +95,7 @@ const PullToRefresh = () => {
       tracking = false
       if (pulled >= PULL_PX) {
         const el = mark.current
-        if (el) el.textContent = '새로 읽는 중…'
+        if (el) el.textContent = '새로고침 중…'
         window.location.reload()
         return
       }

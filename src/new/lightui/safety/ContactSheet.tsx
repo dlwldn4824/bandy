@@ -108,7 +108,7 @@ export default function ContactSheet({ open, onClose }: { open: boolean; onClose
               placeholder="name@example.com"
             />
           </label>
-          {!emailOk && <p className="cs__err">메일 주소 모양이 아닙니다.</p>}
+          {!emailOk && <p className="cs__err">메일 주소 형식이 올바르지 않습니다.</p>}
           {error && <p className="cs__err">{error}</p>}
           <Button block onClick={() => void send()} disabled={!ready || state === 'sending'}>
             {state === 'sending' ? '보내는 중…' : '보내기'}

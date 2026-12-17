@@ -95,7 +95,7 @@ const S13Settlement = () => {
           <SummaryBox items={s.breakdown} />
 
           <div className="s13__gap-26" />
-          <SectionHeader title="어디로 얼마가 가나" />
+          <SectionHeader title="금액별 지급 내역" />
           <div className="lui-meters">
             {/* 적어 둔 배분표입니다. 매출도 수수료도 센 값이 아닙니다 —
                 공연을 서버에서 읽어 오는 길이 아직 없습니다. */}
@@ -154,7 +154,7 @@ const S13Settlement = () => {
             없었습니다 — 돈이 엉뚱한 곳으로 갑니다 */}
         {requested ? (
           <Button variant="ghost" block onClick={() => setTaking(true)}>
-            요청 거두기
+            요청 취소
           </Button>
         ) : (
           <Button block disabled={!BANK_READY} onClick={() => setAsking(true)}>
@@ -188,9 +188,9 @@ const S13Settlement = () => {
         </div>
       </Sheet>
 
-      <Sheet open={taking} title="정산 요청을 거둘까요?" onClose={() => setTaking(false)}>
+      <Sheet open={taking} title="정산 요청을 취소할까요?" onClose={() => setTaking(false)}>
         <p className="lui-menu__note">
-          요청을 거두면 정산이 멈춥니다. 계좌를 고치고 다시 요청할 수 있습니다. 이미 들어온 돈은 거둬도 그대로 있습니다.
+          요청을 취소하면 정산이 중단됩니다. 계좌를 수정한 뒤 다시 요청할 수 있습니다. 이미 입금된 금액은 그대로 유지됩니다.
         </p>
         <div className="s13__pair">
           <Button variant="ghost" onClick={() => setTaking(false)}>
@@ -203,7 +203,7 @@ const S13Settlement = () => {
               setTaking(false)
             }}
           >
-            요청 거두기
+            요청 취소
           </Button>
         </div>
       </Sheet>

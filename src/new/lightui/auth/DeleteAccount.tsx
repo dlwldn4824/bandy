@@ -69,7 +69,7 @@ const DeleteAccount = ({ open, onClose }: { open: boolean; onClose: () => void }
         if (alive) setPreview(res.preview)
       })
       .catch(() => {
-        if (alive) setError('서버에 연결이 안 됩니다. 잠시 뒤에 다시 열어 주세요.')
+        if (alive) setError('서버에 연결하지 못했습니다. 잠시 뒤에 다시 열어 주세요.')
       })
     return () => {
       alive = false
@@ -97,7 +97,7 @@ const DeleteAccount = ({ open, onClose }: { open: boolean; onClose: () => void }
         return
       }
       if (e instanceof NoServerError) {
-        setError('서버에 연결이 안 돼서 삭제하지 못했습니다. 잠시 뒤에 다시 눌러 주세요.')
+        setError('서버에 연결되지 않아 삭제하지 못했습니다. 잠시 뒤에 다시 눌러 주세요.')
         return
       }
       setError('삭제하지 못했습니다. 잠시 뒤에 다시 눌러 주세요.')
@@ -153,17 +153,17 @@ const DeleteAccount = ({ open, onClose }: { open: boolean; onClose: () => void }
               {preview.reservationsKept > 0 &&
                 ` 지난 공연의 예매 기록 ${preview.reservationsKept}건은 보관 의무가 있어 남습니다.`}
               {!preview.phoneKnown &&
-                ' 이 기기에 연락처가 없어서 예매 내역은 못 찾았습니다. 예매한 공연이 있으면 먼저 취소해 주세요.'}
+                ' 이 기기에 연락처가 없어서 예매 내역은 찾지 못했습니다. 예매한 공연이 있으면 먼저 취소해 주세요.'}
             </p>
           )}
 
           {error && <p className="delacct__error">{error}</p>}
 
           <Button block variant="danger" disabled={busy} onClick={remove}>
-            {busy ? '삭제하는 중…' : '삭제합니다'}
+            {busy ? '삭제하는 중…' : '삭제하기'}
           </Button>
           <button type="button" className="delacct__back" onClick={() => setConfirming(false)}>
-            그만두기
+            취소
           </button>
         </div>
       ) : (

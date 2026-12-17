@@ -152,7 +152,7 @@ const RecruitCard = ({
           <span className="l2-post__clubsub">{post.university || '학교 없음'}</span>
         </span>
         <span className={`lui-pill${post.status === 'open' ? '' : ' lui-pill--soft'}`}>
-          {post.status === 'open' ? `${post.short}팀 더` : '닫음'}
+          {post.status === 'open' ? `${post.short}팀 더` : '마감'}
         </span>
       </div>
 
@@ -161,7 +161,7 @@ const RecruitCard = ({
       <div className="l2-post__info">
         <div className="l2-post__row">
           <span className="l2-post__k">공연 예정</span>
-          <span className="l2-post__v">{post.when || '아직 안 정함'}</span>
+          <span className="l2-post__v">{post.when || '미정'}</span>
         </div>
         <div className="l2-post__row">
           <span className="l2-post__k">공연장</span>
@@ -188,11 +188,11 @@ const RecruitCard = ({
         {mine ? (
           <>
             <Button variant="ghost" disabled={busy} onClick={() => navigate(`${P.recruitNew}?id=${post.id}`)}>
-              고치기
+              수정
             </Button>
             {post.status === 'open' ? (
               <Button variant="ghost" disabled={busy} onClick={() => setAsking('close')}>
-                모집 닫기
+                모집 마감
               </Button>
             ) : (
               <Button
@@ -205,7 +205,7 @@ const RecruitCard = ({
                     .finally(() => setBusy(false))
                 }}
               >
-                다시 열기
+                다시 모집
               </Button>
             )}
             <Button variant="ghost" disabled={busy} onClick={() => setAsking('delete')}>
@@ -228,13 +228,13 @@ const RecruitCard = ({
 
       <Sheet
         open={asking !== null}
-        title={asking === 'delete' ? '이 모집 글을 지울까요?' : '모집을 닫을까요?'}
+        title={asking === 'delete' ? '이 모집 글을 삭제할까요?' : '모집을 마감할까요?'}
         onClose={() => setAsking(null)}
       >
         <p className="l2-sheet__text">
           {asking === 'delete'
-            ? '글이 통째로 사라집니다. 제안을 보낸 동아리도 이 글을 못 보게 됩니다. 팀이 다 모였으면 지우지 말고 「모집 닫기」 를 눌러 주세요.'
-            : '목록에서 빠지고 제안을 더 받지 않습니다. 글은 남아서 언제든 다시 열 수 있습니다.'}
+            ? '글이 완전히 삭제됩니다. 제안을 보낸 동아리도 이 글을 못 보게 됩니다. 팀이 다 모였으면 삭제하지 말고 「모집 마감」을 눌러 주세요.'
+            : '목록에서 빠지고 제안을 더 받지 않습니다. 글은 남아서 언제든 다시 모집할 수 있습니다.'}
         </p>
         <div className="l2-sheet__actions">
           <Button variant="ghost" onClick={() => setAsking(null)}>
@@ -255,7 +255,7 @@ const RecruitCard = ({
                 .finally(() => setBusy(false))
             }}
           >
-            {asking === 'delete' ? '지우기' : '모집 닫기'}
+            {asking === 'delete' ? '지우기' : '모집 마감'}
           </Button>
         </div>
       </Sheet>
@@ -332,7 +332,7 @@ const RecruitTab = () => {
       {/* 서버에 못 닿은 것과 글이 없는 것은 다른 일입니다. 같은 말로
           적으면, 서버가 쉬는 동안 아무도 안 모집하는 줄 압니다 */}
       {!loading && offline && (
-        <p className="l2__empty">서버에 연결이 안 돼서 모집 글을 못 불러왔습니다.</p>
+        <p className="l2__empty">서버에 연결되지 않아 모집 글을 불러오지 못했습니다.</p>
       )}
       {!loading && !offline && others.length === 0 && (
         <p className="l2__empty">
@@ -410,7 +410,7 @@ const RecruitTab = () => {
           <SectionHeader title="교류 신청" />
           <button type="button" className="lui-card l2-door" onClick={() => navigate(P.connections)}>
             <span className="l2-door__title">받은 신청 · 보낸 신청 · 교류 중인 동아리</span>
-            <span className="l2-door__sub">다른 동아리와 주고받은 교류 신청은 교류 화면에서 받고 보냅니다</span>
+            <span className="l2-door__sub">다른 동아리와 주고받은 교류 신청은 교류 화면에서 확인할 수 있습니다</span>
           </button>
         </>
       )}
@@ -699,7 +699,7 @@ const SentTab = () => {
 
       <Sheet open={!!target} title="보낸 제안을 취소할까요?" onClose={() => setConfirming(null)}>
         <p className="l2-sheet__text">
-          {target?.club} 에 보낸 「{target?.title}」 을 거둬들입니다. 상대 동아리 목록에서도 사라집니다.
+          {target?.club} 에 보낸 「{target?.title}」 을 취소합니다. 상대 동아리 목록에서도 사라집니다.
         </p>
         <div className="l2-sheet__actions">
           <Button variant="ghost" onClick={() => setConfirming(null)}>

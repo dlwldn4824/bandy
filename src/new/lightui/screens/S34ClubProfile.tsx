@@ -49,9 +49,9 @@ interface Club {
 }
 
 const MESSAGES: Record<string, string> = {
-  not_manager: '운영진만 고칠 수 있습니다.',
+  not_manager: '운영진만 수정할 수 있습니다.',
   club_not_found: '동아리를 찾지 못했습니다.',
-  too_many_requests: '너무 자주 눌렀습니다. 잠깐 뒤에 다시 눌러 주세요.',
+  too_many_requests: '요청이 너무 많습니다. 잠깐 뒤에 다시 눌러 주세요.',
 }
 
 /** 견줄 수 있게 한 줄로 — 저장할 때 보내는 모양과 같습니다 (앞뒤 공백은 뺍니다) */
@@ -183,7 +183,7 @@ const S34ClubProfile = () => {
       <Phone>
         <TopBar title="동아리 소개" fallback={P.console} />
         <div className="lui-body">
-          <p className="s34__none">동아리 운영진만 고칠 수 있습니다.</p>
+          <p className="s34__none">동아리 운영진만 수정할 수 있습니다.</p>
         </div>
       </Phone>
     )
@@ -245,7 +245,7 @@ const S34ClubProfile = () => {
         setIntro(nextIntro)
         setVideos(nextVideos)
         setSaved(shapeOf({ logo: nextLogo, cover, tagline, intro: nextIntro, instagram, youtube, videos: nextVideos, year, unknownYear, kind, size }))
-        setPulled(`유튜브에서 가져와 저장했습니다: ${filled.join(' · ')}. 고칠 곳이 있으면 고친 뒤 다시 저장해 주세요.`)
+        setPulled(`유튜브에서 가져와 저장했습니다: ${filled.join(' · ')}. 수정할 곳이 있으면 수정한 뒤 다시 저장해 주세요.`)
         setBusy(false)
         return
       }
@@ -292,8 +292,8 @@ const S34ClubProfile = () => {
               </span>
               <span className="s34__school-sub">
                 {membership.verified
-                  ? `${membership.verifiedDomain ? `@${membership.verifiedDomain} 메일로 확인했습니다. ` : ''}동아리 페이지의 학교 이름 옆에 딱지가 보입니다.`
-                  : '동아리에 적은 학교의 메일로 확인하면, 동아리 페이지의 학교 이름 옆에 「학교 인증」 딱지가 붙습니다.'}
+                  ? `${membership.verifiedDomain ? `@${membership.verifiedDomain} 메일로 확인했습니다. ` : ''}동아리 페이지의 학교 이름 옆에 배지가 표시됩니다.`
+                  : '동아리에 등록한 학교의 메일로 확인하면, 동아리 페이지의 학교 이름 옆에 「학교 인증」 배지가 표시됩니다.'}
               </span>
             </span>
             <Icon name="chevron-right" size={16} />
@@ -334,7 +334,7 @@ const S34ClubProfile = () => {
                 setCover('')
               }}
             >
-              사진 떼기
+              사진 삭제
             </button>
           )}
 
@@ -345,7 +345,7 @@ const S34ClubProfile = () => {
               value={tagline}
               maxLength={60}
               onChange={(e) => setTagline(e.target.value)}
-              placeholder="노원에서 치는 밴드"
+              placeholder="노원에서 활동하는 밴드"
             />
           </label>
 
@@ -460,7 +460,7 @@ const S34ClubProfile = () => {
           </div>
 
           <div className="lui-field">
-            <span className="lui-field__label">갈래</span>
+            <span className="lui-field__label">동아리 종류</span>
             <div className="s34__kinds">
               {CLUB_KINDS.map((k) => (
                 <button
@@ -518,7 +518,7 @@ const S34ClubProfile = () => {
       <div className="lui-bottombar lui-bottombar--stack">
         {loadFailed && (
           <p className="s34__loadfail" role="alert">
-            저장된 소개를 못 읽었습니다. 다시 읽기 전에는 저장할 수 없습니다.{' '}
+            저장된 소개를 불러오지 못했습니다. 다시 불러오기 전에는 저장할 수 없습니다.{' '}
             <button
               type="button"
               className="s34__retry"
@@ -527,7 +527,7 @@ const S34ClubProfile = () => {
                 setTries((n) => n + 1)
               }}
             >
-              다시 읽기
+              다시 불러오기
             </button>
           </p>
         )}

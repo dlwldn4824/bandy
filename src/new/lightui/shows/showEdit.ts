@@ -190,7 +190,7 @@ export async function saveShow(eventId: string, draft: ShowDraft, keep: ShowKeep
 /** 저장이 안 된 까닭을 사람 말로 */
 export function saveFailMessage(error: unknown): string {
   const code = error instanceof JoinApiError ? error.code : ''
-  if (code === 'invalid_title') return '공연명을 적어 주세요.'
+  if (code === 'invalid_title') return '공연명을 입력해 주세요.'
   if (code === 'invalid_starts_at') return '공연 일시를 골라 주세요.'
   if (code === 'forbidden' || code === 'not_a_manager') {
     return '이 공연을 고칠 수 있는 건 주최 동아리 운영진입니다.'

@@ -34,7 +34,7 @@ const InviteSheet = ({
   /**
    * 열면서 미리 골라 두는 역할.
    *
-   * 「운영진 부르기」 로 들어온 자리에서는 운영진이 눌린 채로 열려야 합니다 —
+   * 「운영진 초대」 로 들어온 자리에서는 운영진이 눌린 채로 열려야 합니다 —
    * 그 버튼을 누른 사람은 이미 무엇을 할지 정했습니다.
    */
   defaultRole?: ClubRole
@@ -57,14 +57,14 @@ const InviteSheet = ({
   const getManagerCode = async (fresh = false) => {
     setStuck('')
     const r = fresh ? await renew() : await issue()
-    if (r === 'manager_limit') setStuck('운영진 자리가 꽉 찼습니다. 한 명을 부원으로 내린 뒤에 불러 주세요.')
+    if (r === 'manager_limit') setStuck('운영진 인원이 가득 찼습니다. 한 명을 부원으로 변경한 뒤 초대해 주세요.')
     else if (r === 'failed') setStuck('코드를 받지 못했습니다. 잠시 뒤에 다시 눌러 주세요.')
     else if (fresh) say('새 코드로 바꿨습니다. 전에 보낸 코드는 쓸 수 없습니다')
   }
 
   useEffect(() => {
     if (!open) return
-    // 열 때마다 들어온 자리에 맞춥니다 — 「운영진 부르기」 로 열었으면 운영진부터
+    // 열 때마다 들어온 자리에 맞춥니다 — 「운영진 초대」 로 열었으면 운영진부터
     const first = defaultRole ?? 'member'
     setRole(first)
     setStuck('')
@@ -92,7 +92,7 @@ const InviteSheet = ({
   }
 
   return (
-    <Sheet open={open} title="부원 부르기" onClose={onClose}>
+    <Sheet open={open} title="부원 초대" onClose={onClose}>
       <p className="inv__who">
         {clubName}
         <span className="inv__when">
@@ -127,8 +127,8 @@ const InviteSheet = ({
 
       <p className="lui-menu__note">
         {asManager
-          ? `한 사람만 쓸 수 있는 코드입니다. 쓰면 사라지고${until ? `, ${until}까지 안 써도 사라집니다` : ''}. 받는 것은 「들어온 신청」 에서 합니다.`
-          : '계속 사용할 수 있는 코드입니다. 단톡에 올려 주세요. 이 링크나 코드로 온 사람은 승인 없이 바로 부원이 됩니다. 모르는 사람이 들어오면 부원 관리에서 내보낼 수 있습니다.'}
+          ? `한 사람만 쓸 수 있는 코드입니다. 쓰면 사라지고${until ? `, ${until}까지 안 써도 사라집니다` : ''}. 신청은 「들어온 신청」 에서 승인합니다.`
+          : '계속 사용할 수 있는 코드입니다. 단체 채팅방에 공유해 주세요. 이 링크나 코드로 온 사람은 승인 없이 바로 부원이 됩니다. 모르는 사람이 들어오면 부원 관리에서 내보낼 수 있습니다.'}
       </p>
 
       {/* 코드가 주인공입니다 — 눌러서 복사하고, 눈으로도 불러 줄 수 있게 */}
@@ -171,8 +171,7 @@ const InviteSheet = ({
       {!asManager && asking && (
         <div className="inv__ask">
           <p>
-            새 코드로 바꾸시면 전에 올린 링크와 코드로는 들어올 수 없습니다. 단톡에 새 링크를
-            다시 올려 주세요.
+            새 코드로 바꾸시면 전에 올린 링크와 코드로는 들어올 수 없습니다. 단체 채팅방에 새 링크를 다시 공유해 주세요.
           </p>
           <div className="inv__ask-row">
             <button type="button" onClick={() => setAsking(false)}>
@@ -229,21 +228,21 @@ const InviteSheet = ({
             const r = await copyLink(`${text}\n${link}`)
             say(
               r === 'copied'
-                ? '초대 글을 복사했습니다. 단톡에 붙여 주세요'
-                : '복사가 막혀 있습니다. 코드를 불러 주셔도 됩니다',
+                ? '초대 문구를 복사했습니다. 단체 채팅방에 붙여 넣어 주세요'
+                : '복사가 막혀 있습니다. 코드를 직접 알려 주셔도 됩니다',
             )
           }}
         >
           <span className="lui-share__circle">
             <Icon name="share-link" size={22} />
           </span>
-          <span className="lui-share__label">초대 글</span>
+          <span className="lui-share__label">초대 문구</span>
         </button>
       </div>
 
       {!canShareHere() && (
         <p className="inv__note">
-          카카오톡으로 보내려면 「초대 글」 을 복사해 붙여 넣어 주세요. 휴대폰에서는 「공유」 가
+          카카오톡으로 보내려면 「초대 문구」를 복사해 붙여 넣어 주세요. 휴대폰에서는 「공유」 가
           떠서 카카오톡을 바로 고를 수 있습니다.
         </p>
       )}

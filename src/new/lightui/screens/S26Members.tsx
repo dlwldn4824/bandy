@@ -50,7 +50,7 @@ const S26Members = () => {
   /**
    * 초대 시트. null 이면 닫혀 있습니다.
    *
-   * `as` 는 「운영진 부르기」 처럼 **이미 정하고 들어온** 자리에서만 들고
+   * `as` 는 「운영진 초대」 처럼 **이미 정하고 들어온** 자리에서만 들고
    * 옵니다. 그냥 열 때는 비워 둡니다 — 잡아 둔 자리가 있으면 그게 보여야지,
    * 여는 것만으로 지워지면 안 됩니다.
    */
@@ -142,9 +142,9 @@ const S26Members = () => {
                 onClick={() => setInvite({})}
               >
                 <span className="s26-invite__text">
-                  <span className="s26-invite__title">부원 부르기</span>
+                  <span className="s26-invite__title">부원 초대</span>
                   <span className="s26-invite__sub">
-                    참여 코드 {club.code} · 복사해서 단톡에 올리기
+                    참여 코드 {club.code} · 복사해서 단체 채팅방에 공유하기
                   </span>
                 </span>
                 <Icon name="chevron-right" size={18} className="s26-invite__chev" />
@@ -164,7 +164,7 @@ const S26Members = () => {
                     할 수 있는 일이 없습니다. 아직 없는 사람을 부르는 길을 둡니다 */}
                 {club && (
                   <Button variant="ghost" onClick={() => setInvite({ as: 'manager' })}>
-                    운영진 부르기
+                    운영진 초대
                   </Button>
                 )}
               </div>
@@ -186,7 +186,7 @@ const S26Members = () => {
               <div className="s26__gap-14" />
               <button type="button" className="s26__hand" onClick={() => setHanding(true)}>
                 <span className="s26__hand-title">
-                  {lastOne ? '내 운영진 자리 넘기기' : '운영진에서 물러나기'}
+                  {lastOne ? '운영진 권한 넘기기' : '운영진 그만두기'}
                 </span>
                 <span className="s26__hand-sub">
                   {lastOne
@@ -213,7 +213,7 @@ const S26Members = () => {
                     들어온 신청 보기
                   </Button>
                 )}
-                {club && <Button onClick={() => setInvite({})}>부원 부르기</Button>}
+                {club && <Button onClick={() => setInvite({})}>부원 초대</Button>}
               </div>
             </div>
           ) : (
@@ -281,11 +281,11 @@ const S26Members = () => {
           maxLength={20}
         />
         <p className="lui-menu__note">
-          명단에서 닉네임 옆에 표시됩니다. 본인이 프로필에 실명을 적으면 그 이름이 먼저 보입니다.
+          명단에서 닉네임 옆에 표시됩니다. 본인이 프로필에 실명을 입력하면 그 이름이 먼저 보입니다.
         </p>
         <span className="s26__field">직책</span>
         <p className="lui-menu__note">
-          회장 · 총무처럼 동아리에서 부르는 직책을 적으세요. 명단에 같이 표시됩니다. 운영진
+          회장 · 총무처럼 동아리에서 부르는 직책을 입력해 주세요. 명단에 같이 표시됩니다. 운영진
           권한과는 상관없고, 비워 두시면 지워집니다.
         </p>
         <input
@@ -369,19 +369,19 @@ const S26Members = () => {
             ? `${picked.name} 님에게 넘길까요?`
             : lastOne
               ? '누구에게 넘길까요?'
-              : '운영진에서 물러날까요?'
+              : '운영진을 그만둘까요?'
         }
         onClose={closeHandOver}
       >
         <p className="lui-menu__note">
           {picked
-            ? `${picked.name} 님이 공연을 올리고 정산까지 하게 됩니다. 나는 부원으로 남고 운영 화면은 닫힙니다.`
+            ? `${picked.name} 님이 공연을 올리고 정산까지 하게 됩니다. 나는 부원으로 남고 운영 화면은 볼 수 없습니다.`
             : !lastOne
-              ? `다른 운영진 ${managers.length - 1}명이 계속 운영합니다. 나는 부원으로 남고 운영 화면은 닫힙니다.${
-                  heirs.length > 0 ? ' 내 자리를 부원 한 명에게 넘기시려면 아래에서 고르세요.' : ''
+              ? `다른 운영진 ${managers.length - 1}명이 계속 운영합니다. 나는 부원으로 남고 운영 화면은 볼 수 없습니다.${
+                  heirs.length > 0 ? ' 운영진 권한을 부원 한 명에게 넘기시려면 아래에서 고르세요.' : ''
                 }`
               : heirs.length === 0
-                ? '아직 우리 동아리에 부원이 없습니다. 먼저 부르고 나서 넘기세요. 운영진이 0명이 되면 공연도 못 올리고 정산도 못 받습니다.'
+                ? '아직 우리 동아리에 부원이 없습니다. 부원을 먼저 초대한 뒤 넘겨 주세요. 운영진이 0명이 되면 공연도 못 올리고 정산도 못 받습니다.'
                 : '넘길 부원을 고르세요. 넘겨도 나는 부원으로 남습니다.'}
         </p>
 
@@ -423,7 +423,7 @@ const S26Members = () => {
                 goBack(P.me)
               }}
             >
-              물러나기
+              그만두기
             </Button>
           ) : heirs.length === 0 ? (
             /* 막다른 길을 두지 않습니다 — 넘길 사람이 없으면 부르는 데서 시작합니다 */
@@ -433,7 +433,7 @@ const S26Members = () => {
                 setInvite({ as: 'manager' })
               }}
             >
-              운영진 부르기
+              운영진 초대
             </Button>
           ) : (
             <Button

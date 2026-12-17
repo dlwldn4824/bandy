@@ -311,7 +311,7 @@ const S1bOnboarding = () => {
       <div className="lui-body">
         <div className="ob">
           <div className="ob__gap-14" />
-          <h1 className="ob__title">{gated ? '추가 정보를 입력해 주세요' : editing ? '내 정보 고치기' : '가입 정보를 적어 주세요'}</h1>
+          <h1 className="ob__title">{gated ? '추가 정보를 입력해 주세요' : editing ? '내 정보 수정' : '가입 정보를 입력해 주세요'}</h1>
           <div className="ob__gap-14" />
           <p className="ob__lead">
             {gated
@@ -327,7 +327,7 @@ const S1bOnboarding = () => {
                 className={`lui-input${tried && !looksLikeNickname(nickname) ? ' lui-input--bad' : ''}`}
                 value={nickname}
                 onChange={(e) => setNickname(e.target.value)}
-                placeholder="공연장에서 불릴 이름"
+                placeholder="닉네임을 입력해주세요"
                 maxLength={12}
               />
             </>
@@ -348,7 +348,7 @@ const S1bOnboarding = () => {
               />
               <p className="ob__hint">
                 {nameBad
-                  ? '실명을 적어 주세요. 한 글자나 「이름 없음」 같은 이름은 사용할 수 없습니다.'
+                  ? '실명을 입력해 주세요. 한 글자나 「이름 없음」 같은 이름은 사용할 수 없습니다.'
                   : '예매자 이름으로 쓰이고, 동아리 부원 명단에서 닉네임 옆에 표시됩니다.'}
               </p>
             </>
@@ -404,7 +404,7 @@ const S1bOnboarding = () => {
                     value={school}
                     onChange={setSchool}
                     options={onboardingOptions.schools}
-                    placeholder="학교 이름을 적어 주세요"
+                    placeholder="학교 이름을 입력해 주세요"
                     bad={tried && !school.trim()}
                   />
 
@@ -415,7 +415,7 @@ const S1bOnboarding = () => {
                     value={department}
                     onChange={setDepartment}
                     options={departmentOptions(school)}
-                    placeholder="학과 이름을 적어 주세요"
+                    placeholder="학과 이름을 입력해 주세요"
                     bad={tried && !department.trim()}
                   />
                 </>
@@ -424,7 +424,7 @@ const S1bOnboarding = () => {
               {needsSchool && (
                 <>
                   <div className="ob__gap-26" />
-                  <p className="ob__notice">학교 · 학과가 목록에 없으면 그대로 적어 주세요.</p>
+                  <p className="ob__notice">학교 · 학과가 목록에 없으면 직접 입력해 주세요.</p>
                 </>
               )}
             </>
@@ -459,7 +459,7 @@ const S1bOnboarding = () => {
               <p className="ob__hint">
                 {!phoneBad
                   ? '공연이 연기되거나 취소될 때 안내해 드리는 번호입니다. 예매 확인에도 사용됩니다.'
-                  : '실제 쓰는 휴대폰 번호를 적어 주세요. 010-0000-0000 같은 번호는 사용할 수 없습니다.'}
+                  : '실제 쓰는 휴대폰 번호를 입력해 주세요. 010-0000-0000 같은 번호는 사용할 수 없습니다.'}
               </p>
             </>
           )}

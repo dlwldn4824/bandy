@@ -42,7 +42,7 @@ const MESSAGES: Record<string, string> = {
   expired: '코드가 만료됐습니다. 다시 받아 주세요.',
   too_many_attempts: '여러 번 틀렸습니다. 코드를 다시 받아 주세요.',
   wrong_code: '코드가 맞지 않습니다.',
-  invalid_input: '6자리 숫자를 넣어 주세요.',
+  invalid_input: '6자리 숫자를 입력해 주세요.',
   // 서버에 메일 설정이 아직 없습니다. 「다시 해 주세요」 라고 하면
   // 몇 번을 다시 해도 같은 자리에 섭니다.
   email_not_configured: '이메일 로그인은 아직 준비 중입니다. 카카오로 시작해 주세요.',

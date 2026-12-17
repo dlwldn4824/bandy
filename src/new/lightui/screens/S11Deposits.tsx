@@ -57,7 +57,7 @@ const AUTO_HINT: Record<string, string> = {
   wrong_account: '다른 계좌로 들어온 입금입니다. 통장을 보고 확인해 주세요.',
   name_unfit: '이름이 16자를 넘어 자동으로 맞출 수 없습니다. 통장을 보고 확인해 주세요.',
   failed: '자동 확인에 연결하지 못했습니다. 통장을 보고 확인해 주세요.',
-  paid_after_cancel: '취소한 뒤에 입금이 들어왔습니다. 돌려줄 돈이 있는지 통장을 확인해 주세요.',
+  paid_after_cancel: '취소한 뒤에 입금이 들어왔습니다. 환불할 금액이 있는지 통장을 확인해 주세요.',
 }
 
 /** 서버 줄을 화면 줄로 — 금액은 공연의 티켓값에서 셉니다 */
@@ -121,9 +121,9 @@ const Row = ({
       <span className="s11-row__who">
         <span className="s11-row__name">{row.name}</span>
         {/* 예매자가 「입금했어요」 를 누른 건 — 통장을 볼 차례인 줄 */}
-        {row.reported && <span className="s11__reported">입금했다고 알림</span>}
+        {row.reported && <span className="s11__reported">입금 완료 알림</span>}
         {live && <span className="s11__live">이 기기</span>}
-        {pending && <span className="s11__live">아직 안 올라감</span>}
+        {pending && <span className="s11__live">저장 대기 중</span>}
         {auto && <span className="s11__live">자동 확인</span>}
       </span>
       <span className="s11-row__amount">{row.amount}</span>
@@ -264,7 +264,7 @@ const S11Deposits = () => {
             <>
               <div className="s11__gap-18" />
               <p className="s11__warn">
-                지금 연결이 안 돼서 마지막으로 받아 둔 목록을 보고 있습니다. 확인은 연결된 뒤에
+                인터넷에 연결되지 않아 마지막으로 저장된 목록을 보고 있습니다. 확인은 연결된 뒤에
                 눌러 주세요.
               </p>
             </>
@@ -285,7 +285,7 @@ const S11Deposits = () => {
             <>
               <div className="s11__gap-18" />
               <p className="s11__warn">
-                아직 못 올린 것 {waiting.length}건이 있습니다. 연결되면 저절로 올라갑니다.
+                저장 대기 중인 항목 {waiting.length}건이 있습니다. 연결되면 자동으로 전송됩니다.
               </p>
             </>
           )}
@@ -293,7 +293,7 @@ const S11Deposits = () => {
             <div key={p.id} className="s11__refused">
               <p className="s11__warn">{deskFailMessage(p.error)}</p>
               <button type="button" className="s11__drop" onClick={() => forget(p.id)}>
-                목록에서 지우기
+                목록에서 삭제
               </button>
             </div>
           ))}
@@ -340,7 +340,7 @@ const S11Deposits = () => {
                       pending={view.pending}
                       hint={view.hint}
                       line={i < server.need.length - 1}
-                      actLabel={busy === row.id ? '올리는 중' : '확인'}
+                      actLabel={busy === row.id ? '저장 중' : '확인'}
                       act={() => void run(row.id, () => confirmPaid(row.id, true))}
                     />
                   )
@@ -394,7 +394,7 @@ const S11Deposits = () => {
                          들어와 있는 사람이 입금 전으로 돌아갑니다 */
                       note={row.payState === 'entered' ? '입장함' : undefined}
                       actLabel={
-                        row.payState === 'entered' ? undefined : busy === row.id ? '올리는 중' : '확인 취소'
+                        row.payState === 'entered' ? undefined : busy === row.id ? '저장 중' : '확인 취소'
                       }
                       act={
                         row.payState === 'entered'
@@ -416,8 +416,7 @@ const S11Deposits = () => {
               </div>
               <div className="s11__gap-6" />
               <p className="s11__note">
-                돌려주는 돈은 운영진이 통장에서 직접 보냅니다. 밴디는 보냈다는 표시만
-                남기고, 그 표시가 예매자 화면에 「환불 완료」 로 보입니다.
+                환불은 운영진이 계좌에서 직접 이체합니다. 이체한 뒤 환불 완료로 표시하면 예매자 화면에도 「환불 완료」로 표시됩니다.
               </p>
               <div className="s11__gap-6" />
               {counts.refund === 0 ? (
@@ -438,7 +437,7 @@ const S11Deposits = () => {
                       hint={row.autoPay === 'paid_after_cancel' ? view.hint : undefined}
                       line={i < server.refund.length - 1}
                       actLabel={
-                        busy === row.id ? '올리는 중' : done ? '환불 표시 취소' : '돌려줬다고 표시'
+                        busy === row.id ? '저장 중' : done ? '환불 표시 취소' : '환불 완료로 표시'
                       }
                       act={() => void run(row.id, () => markRefunded(row.id, !done))}
                     />

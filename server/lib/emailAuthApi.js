@@ -49,7 +49,7 @@ function mailBody(code) {
   <p style="margin:0 0 6px;font-size:13px;color:#8a8f98">BANDY · 밴디</p>
   <h1 style="margin:0 0 20px;font-size:22px;letter-spacing:-0.5px">인증 코드</h1>
   <p style="margin:0 0 18px;font-size:14px;line-height:1.8;color:#5c616b">
-    아래 여섯 자리를 밴디 화면에 넣어 주세요.
+    아래 6자리를 밴디 화면에 입력해 주세요.
   </p>
   <p style="margin:0 0 18px;padding:16px;background:#f5f5f6;border-radius:14px;
             font-size:30px;font-weight:800;letter-spacing:8px;text-align:center">${code}</p>
@@ -118,7 +118,7 @@ async function sendCode(req, res) {
       to: email,
       subject: `[밴디] 인증 코드 ${code}`,
       html: mailBody(code),
-      text: `밴디 인증 코드: ${code}\n10분 안에 넣어 주세요.`,
+      text: `밴디 인증 코드: ${code}\n10분 안에 입력해 주세요.`,
     })
   } catch {
     return res.status(502).json({ success: false, error: 'send_failed' })

@@ -163,13 +163,13 @@ const S18Console = () => {
   const asked = exchange.pendingReceived
   const todo: { key: string; title: string; sub: string; to?: string; run?: () => void; on: boolean }[] = [
     ...(today.length > 0
-      ? [{ key: 'entry', title: '오늘 공연 · 입장 받기', sub: `${today[0].title} · QR 읽기`, to: P.entry, on: true }]
+      ? [{ key: 'entry', title: '오늘 공연 · 입장 받기', sub: `${today[0].title} · QR 스캔`, to: P.entry, on: true }]
       : []),
     ...(needPay > 0
       ? [{ key: 'pay', title: `확인할 입금 ${needPay}건`, sub: '통장을 보고 확인하면 관객 QR 이 열립니다', to: P.deposits, on: false }]
       : []),
     ...(pending.length > 0
-      ? [{ key: 'joins', title: `들어온 참여 신청 ${pending.length}명`, sub: '받아 주면 부원이 됩니다', to: P.joinRequests, on: false }]
+      ? [{ key: 'joins', title: `들어온 참여 신청 ${pending.length}명`, sub: '승인하면 부원이 됩니다', to: P.joinRequests, on: false }]
       : []),
     ...(asked.length > 0
       ? [{
@@ -208,7 +208,7 @@ const S18Console = () => {
   }
   const valueOf = (key: MenuKey): string => {
     if (key === 'members') return `${members.length}명 · 운영진 ${managers.length}명`
-    if (key === 'joins') return pending.length > 0 ? `${pending.length}명 기다림` : '없음'
+    if (key === 'joins') return pending.length > 0 ? `${pending.length}명 대기` : '없음'
     if (demo) return ROW[key].value
     if (key === 'deposits') return needPay > 0 ? `확인 ${needPay}건` : ''
     if (key === 'entry') return today.length > 0 ? '오늘 공연' : ''
@@ -273,7 +273,7 @@ const S18Console = () => {
               ? c.summaryLine
               : todo.length > 0
                 ? `지금 할 일 ${todo.length}가지`
-                : '지금 기다리는 일이 없습니다'}
+                : '지금 처리할 일이 없습니다'}
           </p>
 
           {todo.length > 0 && (
@@ -299,7 +299,7 @@ const S18Console = () => {
           )}
 
           {/*
-            부원 일은 맨 위에 둡니다. 「들어온 신청」 「부원」 「부원 부르기」 가 화면
+            부원 일은 맨 위에 둡니다. 「들어온 신청」 「부원」 「부원 초대」 가 화면
             맨 아래 「동아리」 묶음에 있어서, 신청을 받으려면 끝까지 내려야 했습니다.
           */}
           <div className="s18__gap-14" />
@@ -317,7 +317,7 @@ const S18Console = () => {
             >
               <span className="s18-quick__title">들어온 신청</span>
               <span className="s18-quick__sub">
-                {pending.length > 0 ? `${pending.length}명 기다림` : '없음'}
+                {pending.length > 0 ? `${pending.length}명 대기` : '없음'}
               </span>
             </button>
             <button type="button" className="s18-quick__btn" onClick={() => navigate(P.clubMembers)}>

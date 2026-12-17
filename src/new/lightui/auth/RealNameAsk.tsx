@@ -66,7 +66,7 @@ const RealNameAsk = () => {
         }}
       >
         <span className="ocj__main">
-          <span className="ocj__title">실명을 적어 주세요</span>
+          <span className="ocj__title">실명을 입력해 주세요</span>
           <span className="ocj__sub">동아리 부원 명단에서 닉네임 옆에 표시됩니다.</span>
           <input
             className="lui-input rna__input"

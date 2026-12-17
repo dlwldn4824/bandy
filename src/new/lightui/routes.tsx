@@ -125,7 +125,7 @@ export const lightUiRoutes = [
       </ManagerOnly>
     } />,
   <Route key="ui-joins" path="/ui/console/joins" element={
-      <ManagerOnly title="들어온 신청" what="참여 신청 받기">
+      <ManagerOnly title="들어온 신청" what="참여 신청 관리">
         <S27JoinRequests />
       </ManagerOnly>
     } />,

@@ -90,7 +90,7 @@ const PickerField = ({
 
           {matches.length > 80 && (
             <p className="ob-pick__more">
-              {matches.length - 80}개 더 있습니다. 이름을 더 적어 좁혀 주세요.
+              {matches.length - 80}개 더 있습니다. 이름을 더 입력해 주세요.
             </p>
           )}
 

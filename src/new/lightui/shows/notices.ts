@@ -82,14 +82,14 @@ export function sinceText(ms: number): string {
 const ERRORS: Record<string, string> = {
   invalid_event_id: '어느 공연인지 모르겠습니다.',
   event_not_found: '그 공연을 찾지 못했습니다.',
-  invalid_title: '제목을 한 줄 적어 주세요.',
+  invalid_title: '제목을 한 줄 입력해 주세요.',
   not_a_manager: '이 공연을 올린 동아리의 운영진만 공지를 올릴 수 있습니다.',
   unauthorized: '로그인하고 다시 해 주세요.',
   forbidden: '이 공지는 지울 수 없습니다.',
 }
 
 export function noticeErrorText(error: unknown): string {
-  if (error instanceof NoServerError) return '서버에 연결이 안 됩니다. 잠시 뒤에 다시 해 주세요.'
+  if (error instanceof NoServerError) return '서버에 연결하지 못했습니다. 잠시 뒤에 다시 해 주세요.'
   if (error instanceof JoinApiError) return ERRORS[error.code] ?? '올리지 못했습니다.'
   return '올리지 못했습니다.'
 }

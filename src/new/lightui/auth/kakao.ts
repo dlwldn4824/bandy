@@ -294,7 +294,7 @@ export async function signInWithKakao(): Promise<BandyUser> {
     throw new KakaoSignInError('cancelled', '카카오 로그인을 취소했습니다.')
   }
   if (outcome === 'failed') {
-    throw new KakaoSignInError('failed', '카카오 로그인이 안 됐습니다. 잠시 뒤에 다시 눌러 주세요.')
+    throw new KakaoSignInError('failed', '카카오 로그인에 실패했습니다. 잠시 뒤에 다시 눌러 주세요.')
   }
 
   // MOCK: 실제로는 카카오 프로필 + Firebase 커스텀 토큰으로 만든 사용자
@@ -348,7 +348,7 @@ export async function completeKakaoSignIn(code: string, state?: string | null): 
     if (data.error === 'kakao_not_configured') {
       throw new KakaoSignInError('failed', '서버에 카카오 키가 아직 없습니다.')
     }
-    throw new KakaoSignInError('failed', '카카오 로그인이 안 됐습니다. 잠시 뒤에 다시 눌러 주세요.')
+    throw new KakaoSignInError('failed', '카카오 로그인에 실패했습니다. 잠시 뒤에 다시 눌러 주세요.')
   }
 
   // 서버가 서명해 준 신원 쪽지. 이게 있어야 가입 신청이 서버에 쌓입니다

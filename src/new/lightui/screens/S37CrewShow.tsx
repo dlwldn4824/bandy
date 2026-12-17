@@ -75,7 +75,7 @@ const S37CrewShow = () => {
                 <span className="cw-facts__row">
                   <span className="cw-facts__k">언제</span>
                   <span className="cw-facts__v">
-                    {show.startsAt ? whenText(show.startsAt) : '아직 안 정했습니다'}
+                    {show.startsAt ? whenText(show.startsAt) : '아직 정해지지 않았습니다'}
                   </span>
                 </span>
                 {show.doorsAt && (
@@ -87,7 +87,7 @@ const S37CrewShow = () => {
                 <span className="cw-facts__row">
                   <span className="cw-facts__k">어디서</span>
                   <span className="cw-facts__v">
-                    {show.venueName || '아직 안 정했습니다'}
+                    {show.venueName || '아직 정해지지 않았습니다'}
                     {show.venueAddress ? ` · ${show.venueAddress}` : ''}
                   </span>
                 </span>
@@ -120,7 +120,7 @@ const S37CrewShow = () => {
               />
               <div className="cw__list">
                 {load.crew.length === 0 && (
-                  <p className="cw__note">아직 공연진이 안 정해졌습니다.</p>
+                  <p className="cw__note">아직 공연진이 정해지지 않았습니다.</p>
                 )}
                 {load.crew.map((c) => (
                   <div key={c.id} className="lui-card cw-pick">

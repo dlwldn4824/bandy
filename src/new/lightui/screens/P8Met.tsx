@@ -83,7 +83,7 @@ const P8Met = () => {
 
           {state === 'loading' && (
             <div className="lui-card p7-empty">
-              <p className="p7-empty__body">명함을 받아오는 중…</p>
+              <p className="p7-empty__body">명함을 불러오는 중…</p>
             </div>
           )}
 
@@ -147,7 +147,7 @@ const P8Met = () => {
                   <p className="p7__notice">
                     {done === 'again'
                       ? '이미 주고받은 사람입니다.'
-                      : '주고받았습니다. 내 명함에 이 사람이 남았습니다.'}
+                      : '주고받았습니다. 내 명함에 저장됐습니다.'}
                   </p>
                   <div className="p7__gap-14" />
                   <div className="p7__pair">

@@ -83,7 +83,7 @@ function partnerOf(conn: ClubConnection, myClubId: string): Partner {
 export function exchangeErrorText(code: string): string {
   switch (code) {
     case 'invalid_manage_code':
-      return '이 동아리의 운영진만 교류를 걸 수 있습니다.'
+      return '이 동아리의 운영진만 교류를 신청할 수 있습니다.'
     case 'already_connected':
       return '이미 교류 중인 동아리입니다.'
     case 'already_requested':

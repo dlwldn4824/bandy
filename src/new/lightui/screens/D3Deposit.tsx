@@ -136,7 +136,7 @@ const D3Deposit = () => {
   ) => {
     if (r.ok) {
       setAsk(null)
-      setMsg(r.local === true ? '적어 둔 공연이라 이 기기에만 남았습니다.' : '')
+      setMsg(r.local === true ? '직접 입력한 공연이라 이 기기에만 저장됩니다.' : '')
       go()
       return
     }
@@ -150,7 +150,7 @@ const D3Deposit = () => {
       setMsg(
         asked
           ? '그 이름과 번호로 예매한 기록이 없습니다. 다른 이름으로 샀는지 보고, 아니면 공연 화면에서 새로 예매해 주세요.'
-          : '예매할 때 적은 이름과 연락처를 적어 주세요.',
+          : '예매할 때 입력한 이름과 연락처를 입력해 주세요.',
       )
       return
     }
@@ -401,7 +401,7 @@ const D3Deposit = () => {
         <p className="lui-menu__note">
           {msg !== ''
             ? msg
-            : '예매할 때 적은 이름과 연락처를 적어 주세요.'}
+            : '예매할 때 입력한 이름과 연락처를 입력해 주세요.'}
         </p>
         <label className="lui-field">
           <span className="lui-field__label">예매자 이름</span>
@@ -409,7 +409,7 @@ const D3Deposit = () => {
             className="lui-input"
             value={who.name}
             onChange={(ev) => setWho({ ...who, name: ev.target.value })}
-            placeholder="예매할 때 적은 이름"
+            placeholder="예매할 때 입력한 이름"
             maxLength={20}
             autoComplete="name"
           />

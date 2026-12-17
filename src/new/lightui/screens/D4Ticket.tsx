@@ -284,7 +284,7 @@ const D4Ticket = () => {
             )}
 
             <div className="d4__gap-26" />
-            <SectionHeader title="예매 취소" aside={blocked ? '지금은 안 됩니다' : '직접 할 수 있습니다'} />
+            <SectionHeader title="예매 취소" aside={blocked ? '지금은 취소할 수 없습니다' : '직접 취소할 수 있습니다'} />
             <div className="lui-card" style={{ padding: 16 }}>
               {/* 조건을 먼저 적습니다 — 눌러 보고 나서 막히면 할 수 있는 게 없습니다 */}
               <ul className="tk-rules">
@@ -455,7 +455,7 @@ const D4Ticket = () => {
               <div className="d4__gap-26" />
               <SectionHeader
                 title="예매 취소"
-                aside={blocked ? '지금은 안 됩니다' : '직접 할 수 있습니다'}
+                aside={blocked ? '지금은 취소할 수 없습니다' : '직접 취소할 수 있습니다'}
               />
               <div className="lui-card" style={{ padding: 16 }}>
                 <ul className="tk-rules">

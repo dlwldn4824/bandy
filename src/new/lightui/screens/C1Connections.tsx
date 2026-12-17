@@ -354,7 +354,7 @@ const C1Connections = () => {
                     key={gone.id}
                     avatar={(gone.toClubName || '?').slice(0, 1)}
                     title={gone.toClubName}
-                    sub="받아들여지지 않았습니다. 다시 신청할 수 있습니다"
+                    sub="수락되지 않았습니다. 다시 신청할 수 있습니다"
                     chevron
                     onClick={() => navigate(P.club(gone.toClubId))}
                   />
@@ -423,7 +423,7 @@ const C1Connections = () => {
                           disabled={exchange.busy === peer.connectionId}
                           onClick={() => void unlink(peer.connectionId, peer.incoming)}
                         >
-                          끊기
+                          해제
                         </Button>
                         <Button size="sm" variant="ghost" onClick={() => setUnlinking(null)}>
                           그만두기
@@ -436,7 +436,7 @@ const C1Connections = () => {
                           variant="ghost"
                           onClick={() => setUnlinking(peer.connectionId)}
                         >
-                          교류 끊기
+                          교류 해제
                         </Button>
                       </div>
                     )}

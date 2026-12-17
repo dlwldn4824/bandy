@@ -88,7 +88,7 @@ const S36Crew = () => {
       }
       setSaved(
         out.crew.length > 0
-          ? `${out.crew.length}명을 이 공연 공연진으로 적었습니다.`
+          ? `${out.crew.length}명을 이 공연 공연진으로 저장했습니다.`
           : '공연진을 비웠습니다. 이 공연 정보를 볼 수 있는 사람은 운영진뿐입니다.',
       )
       reload()
@@ -117,7 +117,7 @@ const S36Crew = () => {
           {load.state === 'loading' && (
             <>
               <div className="cw__gap-26" />
-              <p className="cw__note">적어 둔 공연진을 불러오고 있습니다.</p>
+              <p className="cw__note">저장된 공연진을 불러오고 있습니다.</p>
             </>
           )}
 
@@ -143,7 +143,7 @@ const S36Crew = () => {
               <div className="cw__gap-26" />
               <SectionHeader
                 title="부원"
-                aside={picked.length > 0 ? `${picked.length}명 고름` : undefined}
+                aside={picked.length > 0 ? `${picked.length}명 선택` : undefined}
               />
               <div className="cw__list">
                 {members.length === 0 && (
@@ -168,14 +168,14 @@ const S36Crew = () => {
                             {m.role === 'manager' ? ' · 운영진' : ''}
                           </span>
                         </span>
-                        <span className="cw-pick__mark">{on ? '공연진' : '고르기'}</span>
+                        <span className="cw-pick__mark">{on ? '공연진' : '선택'}</span>
                       </button>
                       {on && (
                         <input
                           className="cw-part"
                           value={parts[m.id] ?? ''}
                           maxLength={40}
-                          placeholder="무엇으로 서는지 (비워 둬도 됩니다)"
+                          placeholder="맡은 파트 (선택)"
                           onChange={(e) => {
                             setSaved('')
                             setParts((now) => ({ ...now, [m.id]: e.target.value }))
@@ -192,8 +192,8 @@ const S36Crew = () => {
                   <div className="cw__gap-14" />
                   {/* 조용히 빠지면 저장된 줄 알고 넘어갑니다 */}
                   <p className="cw__bad" role="alert">
-                    이 동아리 부원이 아니어서 {notMembers.length}명은 올리지 못했습니다. 「부원」
-                    에서 먼저 받아 주세요.
+                    이 동아리 부원이 아니어서 {notMembers.length}명은 저장하지 못했습니다. 「부원」
+                    에서 먼저 참여 신청을 승인해 주세요.
                   </p>
                 </>
               )}
@@ -218,7 +218,7 @@ const S36Crew = () => {
               </Button>
               <div className="cw__gap-14" />
               <p className="cw__note">
-                셋리스트는 「공연 정보 수정」 의 「공연 소개 · 셋리스트」 에 적습니다.
+                셋리스트는 「공연 정보 수정」 의 「공연 소개 · 셋리스트」 에서 입력합니다.
               </p>
             </>
           )}

@@ -134,7 +134,7 @@ const PasteMatch = ({
             )
           })}
           <Button block disabled={busy} onClick={() => void confirmAll()}>
-            {busy ? '올리는 중' : `${found.matches.length}건 입금 확인`}
+            {busy ? '저장 중' : `${found.matches.length}건 입금 확인`}
           </Button>
         </>
       )}

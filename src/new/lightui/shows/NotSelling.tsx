@@ -19,7 +19,7 @@ import './NotSelling.css'
 
 const WORDS: Record<Exclude<Stage, 'selling'>, { title: string; sub?: string }> = {
   draft: {
-    title: '아직 열지 않은 공연입니다',
+    title: '예매 준비 중인 공연입니다',
     sub: '주최 동아리가 준비하는 중입니다.',
   },
   gathering: {
@@ -32,7 +32,7 @@ const WORDS: Record<Exclude<Stage, 'selling'>, { title: string; sub?: string }> 
   },
   today: {
     title: '오늘 공연입니다',
-    sub: '예매는 닫혔습니다.',
+    sub: '예매가 마감됐습니다.',
   },
   settling: {
     title: '끝난 공연입니다',

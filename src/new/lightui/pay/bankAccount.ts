@@ -57,12 +57,12 @@ const ACCOUNT_RE = /^[0-9][0-9-]*$/
  * 틀린 값을 들고 서버까지 다녀와야 알게 되지 않도록 하는 것뿐입니다.
  */
 export function bankProblem(b: BankAccount): string | null {
-  if (!b.name.trim()) return '은행을 적어 주세요.'
-  if (!b.holder.trim()) return '예금주를 적어 주세요.'
+  if (!b.name.trim()) return '은행을 입력해 주세요.'
+  if (!b.holder.trim()) return '예금주를 입력해 주세요.'
   const account = b.account.replace(/\s+/g, '')
-  if (!account) return '계좌번호를 적어 주세요.'
+  if (!account) return '계좌번호를 입력해 주세요.'
   if (!ACCOUNT_RE.test(account) || account.length > 30) {
-    return '계좌번호는 숫자와 - 만 적을 수 있습니다.'
+    return '계좌번호는 숫자와 - 만 입력할 수 있습니다.'
   }
   if (account.replace(/-/g, '').length < 6) return '계좌번호가 너무 짧습니다.'
   return null

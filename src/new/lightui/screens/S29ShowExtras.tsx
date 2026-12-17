@@ -104,7 +104,7 @@ const S29ShowExtras = () => {
       return
     }
     send({ on: next, excluded: encore.excluded }, (saved) =>
-      saved.on ? '투표를 열었습니다. 입장한 티켓에 표시됩니다.' : '투표를 닫았습니다.',
+      saved.on ? '투표를 시작했습니다. 입장한 티켓에 표시됩니다.' : '투표를 종료했습니다.',
     )
   }
 
@@ -145,7 +145,7 @@ const S29ShowExtras = () => {
           <div className="s29__gap-14" />
           <SectionHeader title="굿즈 · 음료" aside={items.length > 0 ? `${items.length}개` : undefined} />
           <p className="s29__lead">
-            등록하시면 공연 화면에 사진 · 가격 · 수량이 표시되고, 관객이 예매할 때 함께 담을 수 있습니다. 담은 값은 티켓 값에 더해 동아리 계좌로 입금받습니다. 수량을 적어 두면 예매할 때마다 줄고, 예매를 취소하면 돌아옵니다. 현장에서 판 것은 직접 빼 주세요.
+            등록하시면 공연 화면에 사진 · 가격 · 수량이 표시되고, 관객이 예매할 때 함께 담을 수 있습니다. 담은 값은 티켓 값에 더해 동아리 계좌로 입금받습니다. 수량을 입력하면 예매할 때마다 줄고, 예매를 취소하면 돌아옵니다. 현장에서 판 것은 직접 빼 주세요.
           </p>
           <div className="s29__gap-10" />
           {loaded ? (
@@ -172,9 +172,9 @@ const S29ShowExtras = () => {
           <div className="s29__gap-14" />
           {encore.all.length === 0 ? (
             <div className="lui-card s29__empty">
-              <p>셋리스트를 적으시면 곡이 여기에 표시됩니다.</p>
+              <p>셋리스트를 입력하시면 곡이 여기에 표시됩니다.</p>
               <button type="button" className="s29__fill" onClick={() => navigate(P.showEdit(showId))}>
-                셋리스트 적기
+                셋리스트 입력
               </button>
             </div>
           ) : (
@@ -218,7 +218,7 @@ const S29ShowExtras = () => {
               })}
             </div>
           )}
-          <p className="s29__hint">셋리스트를 고치시면 후보도 같이 바뀝니다.</p>
+          <p className="s29__hint">셋리스트를 수정하시면 후보도 같이 바뀝니다.</p>
 
           <div className="s29__gap-26" />
         </div>

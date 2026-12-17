@@ -133,9 +133,9 @@ export const COPY: Record<PayState, { pill: string; short: string; guide: string
    */
   refunded: {
     pill: '환불 완료',
-    short: '돌려준 돈이 통장에 들어왔는지 확인해 주세요',
+    short: '환불 금액이 입금됐는지 확인해 주세요',
     guide:
-      '운영진이 돈을 돌려줬다고 표시했습니다. 보낸 계좌로 들어왔는지 확인해 주세요.',
+      '운영진이 환불을 완료했습니다. 입금한 계좌로 들어왔는지 확인해 주세요.',
   },
 }
 

@@ -182,7 +182,7 @@ const S15Invite = () => {
           </div>
 
           <div className="s15__gap-26" />
-          <SectionHeader title="같이 보낼 말" aside={DEMO ? '기본 문구' : undefined} />
+          <SectionHeader title="함께 보낼 문구" aside={DEMO ? '기본 문구' : undefined} />
           <textarea
             className="lui-input s15__message"
             placeholder={`${src.title} 같이 보러 갑니다.`}

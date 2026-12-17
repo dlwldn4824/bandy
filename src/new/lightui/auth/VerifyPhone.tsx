@@ -47,7 +47,7 @@ const VerifyPhone = ({ open, onClose }: { open: boolean; onClose: () => void }) 
 
   const send = async () => {
     setErr('')
-    if (!looksLikeMobile(digits(phone))) return setErr('휴대폰 번호를 다시 봐 주세요.')
+    if (!looksLikeMobile(digits(phone))) return setErr('휴대폰 번호를 다시 확인해 주세요.')
     setBusy(true)
     try {
       const out = await callJoins<{ delivered?: boolean; devCode?: string }>('me-send-phone-code', {
@@ -56,7 +56,7 @@ const VerifyPhone = ({ open, onClose }: { open: boolean; onClose: () => void }) 
       setSent(true)
       setNote(
         out.delivered
-          ? '문자를 보냈습니다. 5분 안에 넣어 주세요.'
+          ? '문자를 보냈습니다. 5분 안에 입력해 주세요.'
           : // 문자 설정이 없는 환경에서는 서버가 코드를 그대로 돌려줍니다
             `문자 설정이 아직 없어서 화면으로 보여 드립니다: ${out.devCode ?? ''}`,
       )
@@ -71,15 +71,15 @@ const VerifyPhone = ({ open, onClose }: { open: boolean; onClose: () => void }) 
           ? // 로그인이 풀렸는데 이 기기에는 아직 로그인한 것으로 남아 있는
             // 경우입니다. 「문자를 못 보냈다」 고 하면 번호를 다시 적어
             // 보게 되는데, 몇 번 해도 안 됩니다
-            '로그인이 풀렸습니다. 다시 로그인하고 해 주세요.'
+            '로그인이 만료됐습니다. 다시 로그인해 주세요.'
           : kind === 'sms_not_configured'
             ? '지금은 번호 확인을 할 수 없습니다. 번호는 그대로 저장되고, 예매도 그대로 됩니다.'
             : kind === 'cooldown'
               ? '방금 보냈습니다. 1분 뒤에 다시 받아 주세요.'
               : kind === 'too_many_requests'
-                ? '너무 여러 번 받았습니다. 한 시간 뒤에 다시 해 주세요.'
+                ? '요청이 너무 많습니다. 한 시간 뒤에 다시 해 주세요.'
                 : kind === 'invalid_phone'
-                  ? '휴대폰 번호를 다시 봐 주세요.'
+                  ? '휴대폰 번호를 다시 확인해 주세요.'
                   : '문자를 보내지 못했습니다.',
       )
     } finally {
@@ -89,7 +89,7 @@ const VerifyPhone = ({ open, onClose }: { open: boolean; onClose: () => void }) 
 
   const check = async () => {
     setErr('')
-    if (!/^\d{6}$/.test(code.trim())) return setErr('여섯 자리를 넣어 주세요.')
+    if (!/^\d{6}$/.test(code.trim())) return setErr('6자리 코드를 입력해 주세요.')
     setBusy(true)
     try {
       await callJoins('me-verify-phone', { phone: digits(phone), code: code.trim() })
@@ -99,7 +99,7 @@ const VerifyPhone = ({ open, onClose }: { open: boolean; onClose: () => void }) 
       const kind = e && typeof e === 'object' && 'code' in e ? String(e.code) : ''
       setErr(
         kind === 'unauthorized'
-          ? '로그인이 풀렸습니다. 다시 로그인하고 해 주세요.'
+          ? '로그인이 만료됐습니다. 다시 로그인해 주세요.'
           : kind === 'expired'
             ? '코드가 만료됐습니다. 다시 받아 주세요.'
             : kind === 'too_many_attempts'
@@ -139,7 +139,7 @@ const VerifyPhone = ({ open, onClose }: { open: boolean; onClose: () => void }) 
               autoComplete="one-time-code"
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              placeholder="여섯 자리 번호"
+              placeholder="6자리 번호"
             />
           </>
         )}
@@ -154,7 +154,7 @@ const VerifyPhone = ({ open, onClose }: { open: boolean; onClose: () => void }) 
 
         {sent && (
           <button type="button" className="vphone__again" onClick={() => setSent(false)}>
-            번호를 잘못 적었습니다
+            번호 다시 입력
           </button>
         )}
 

@@ -42,7 +42,7 @@ const PosterPicker = ({
   const take = (file: File | undefined) => {
     if (!file || busy) return
     if (!file.type.startsWith('image/')) {
-      setFailed('그림 파일만 올릴 수 있습니다.')
+      setFailed('이미지 파일만 올릴 수 있습니다.')
       return
     }
     setPreview(URL.createObjectURL(file))
@@ -130,7 +130,7 @@ const PosterPicker = ({
             }}
             disabled={busy}
           >
-            떼기
+            삭제
           </button>
         </div>
       )}

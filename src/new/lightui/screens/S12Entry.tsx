@@ -153,13 +153,13 @@ const S12Entry = () => {
       return other
         ? {
             tone: live ? 'bad' : 'ok',
-            title: live ? '오늘 공연 티켓이 아닙니다' : '읽혔습니다 · 입장 처리는 공연 당일에',
+            title: live ? '오늘 공연 티켓이 아닙니다' : 'QR 인식 완료 · 입장 처리는 공연 당일에',
             body: `${other.name} · 일반 ${other.headcount}매 · ${other.eventTitle || '다른 공연'} 예매입니다.`,
           }
         : {
             tone: 'bad',
             title: '우리 명단에 없는 QR 입니다',
-            body: '방금 예매한 사람이면 명단을 새로 받아야 합니다. 이름으로도 찾을 수 있습니다.',
+            body: '방금 예매한 사람이면 명단을 새로고침해 주세요. 이름으로도 찾을 수 있습니다.',
           }
     }
     const who = `${row.name} · 일반 ${row.headcount}매`
@@ -173,7 +173,7 @@ const S12Entry = () => {
       return {
         tone: 'bad',
         title: '입금 확인 전입니다',
-        body: `${who}. 입금 관리에서 확인하면 들여보낼 수 있습니다.`,
+        body: `${who}. 입금 관리에서 확인하면 입장 처리할 수 있습니다.`,
       }
     }
     markAttended(row.id, true)
@@ -207,7 +207,7 @@ const S12Entry = () => {
               { label: '입금 관리', to: P.deposits },
               {
                 label: '입장 안내',
-                note: 'QR 이 안 읽히면 이름으로 찾아 들여보내세요. 잘못 들여보냈으면 그 줄의 「입장 취소」 를 누르세요. 인터넷이 끊겨도 입장은 되고, 연결되면 저절로 올라갑니다.',
+                note: 'QR이 인식되지 않으면 이름으로 찾아 입장 처리해 주세요. 잘못 처리했다면 해당 예매의 「입장 취소」를 눌러 주세요. 인터넷이 끊겨도 입장 처리는 되고, 연결되면 자동으로 전송됩니다.',
               },
             ]}
           />
@@ -221,8 +221,8 @@ const S12Entry = () => {
               live
                 ? e.scanHint
                 : next
-                  ? `미리 시험해 볼 수 있습니다. 입장 처리는 공연 당일(${nextDay})에 됩니다.`
-                  : '미리 시험해 볼 수 있습니다. 입장 처리는 공연 당일에 됩니다.'
+                  ? `미리 테스트해 볼 수 있습니다. 입장 처리는 공연 당일(${nextDay})에 됩니다.`
+                  : '미리 테스트해 볼 수 있습니다. 입장 처리는 공연 당일에 됩니다.'
             }
             onCode={onScan}
           />
@@ -250,7 +250,7 @@ const S12Entry = () => {
             </span>
             {live && today.length === 1 && <span className="s12__which">{today[0].title}</span>}
             {live && today.length > 1 && (
-              <span className="s12__which">오늘 공연 {today.length}개를 함께 받습니다</span>
+              <span className="s12__which">오늘 공연 {today.length}개의 입장을 함께 관리합니다</span>
             )}
           </div>
 
@@ -259,12 +259,12 @@ const S12Entry = () => {
             <>
               <div className="s12__gap-14" />
               <div className="lui-card s12__queued">
-                <p className="s12__queued-title">아직 못 올린 입장 {waiting.length}건</p>
+                <p className="s12__queued-title">저장 대기 중인 입장 {waiting.length}건</p>
                 <p className="s12__queued-body">
-                  기기에는 적혔습니다. 연결되면 저절로 올라갑니다. 공연이 끝나기 전에 한 번은 올라가야 정산에 들어갑니다.
+                  기기에 저장되어 있으며, 인터넷에 연결되면 자동으로 전송됩니다. 공연이 끝나기 전에 전송되어야 정산에 반영됩니다.
                 </p>
                 <Button variant="ghost" size="sm" onClick={reload}>
-                  지금 올려 보기
+                  지금 전송하기
                 </Button>
               </div>
             </>
@@ -278,7 +278,7 @@ const S12Entry = () => {
                   ? (rows.find((r) => r.id === p.body.reservationId)?.name ?? '예매 한 건')
                   : '예매 한 건'}
                 {' — '}
-                올리지 못했습니다
+                저장하지 못했습니다
               </p>
               <p className="s12__refused-body">{deskFailMessage(p.error)}</p>
               <div className="s12__refused-acts">
@@ -286,7 +286,7 @@ const S12Entry = () => {
                   입금 관리
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => forget(p.id)}>
-                  목록에서 지우기
+                  목록에서 삭제
                 </Button>
               </div>
             </div>
@@ -297,7 +297,7 @@ const S12Entry = () => {
             <>
               <div className="s12__gap-14" />
               <p className="s12__offline">
-                지금 연결이 안 돼서 마지막으로 받아 둔 명단을 보고 있습니다. 입장 처리는 그대로
+                인터넷에 연결되지 않아 마지막으로 저장된 명단을 보고 있습니다. 입장 처리는 그대로
                 됩니다.
               </p>
             </>
@@ -318,7 +318,7 @@ const S12Entry = () => {
                 key={row.key}
                 avatar={row.initial}
                 title={row.name}
-                sub={row.pending ? `${row.sub} · 아직 안 올라감` : row.sub}
+                sub={row.pending ? `${row.sub} · 저장 대기 중` : row.sub}
                 slotInteractive
                 slot={
                   row.undo ? (
@@ -373,8 +373,8 @@ const S12Entry = () => {
         {q.trim() === '' ? (
           <p className="lui-menu__note">
             {live
-              ? '예매할 때 적은 이름으로 찾습니다. 오늘 공연 예매자만 나옵니다.'
-              : '예매할 때 적은 이름으로 찾습니다.'}
+              ? '예매할 때 입력한 이름으로 찾습니다. 오늘 공연 예매자만 나옵니다.'
+              : '예매할 때 입력한 이름으로 찾습니다.'}
           </p>
         ) : found.length === 0 ? (
           <p className="lui-menu__note">
@@ -387,7 +387,7 @@ const S12Entry = () => {
                   <ListRow
                     key={r.id}
                     title={r.name}
-                    sub={`일반 ${r.headcount}매 · ${COPY[r.payState].pill}${r.pending ? ' · 아직 안 올라감' : ''}`}
+                    sub={`일반 ${r.headcount}매 · ${COPY[r.payState].pill}${r.pending ? ' · 저장 대기 중' : ''}`}
                     slotInteractive
                     slot={
                       r.payState === 'entered' ? (

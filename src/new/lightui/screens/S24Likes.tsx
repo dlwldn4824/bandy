@@ -61,7 +61,7 @@ const S24Likes = () => {
                       <button
                         type="button"
                         className="s24__unlike"
-                        aria-label={`${show.title} 찜 풀기`}
+                        aria-label={`${show.title} 찜 해제`}
                         onClick={() => toggleLike(show.id)}
                       >
                         <Icon name="heart" size={18} />
@@ -79,8 +79,7 @@ const S24Likes = () => {
               */}
               {load.missing > 0 && (
                 <p className="s24__note">
-                  {load.missing}개는 지금 불러오지 못했습니다. 공연이 내려갔거나 잠시 연결이
-                  안 되는 중입니다.
+                  {load.missing}개는 지금 불러오지 못했습니다. 공연이 내려갔거나 일시적으로 연결되지 않은 상태입니다.
                 </p>
               )}
             </>

@@ -682,7 +682,7 @@ async function handleCreate(db, body, uid) {
     .map((r) => r.userId)
   await pushToUsers(db, managerIds, {
     title: `${club.name || clubName} 참여 신청`,
-    body: `${realName}${doc.userName && doc.userName !== realName ? `(${doc.userName})` : ''}님이 ${doc.code ? '초대 링크로 ' : ''}참여를 신청했습니다. 들어온 신청에서 받으실 수 있습니다.`,
+    body: `${realName}${doc.userName && doc.userName !== realName ? `(${doc.userName})` : ''}님이 ${doc.code ? '초대 링크로 ' : ''}참여를 신청했습니다. 들어온 신청에서 승인하실 수 있습니다.`,
     link: '/ui/console/joins',
     tag: `join:${clubId}`,
   })
@@ -950,7 +950,7 @@ async function handleDecide(db, body, uid) {
     // 신청한 사람에게 — 받아들여졌는지 앱을 열어 보지 않아도 알게
     await pushToUsers(db, [req.userId], {
       title: req.clubName || '밴디',
-      body: '참여 신청이 받아들여졌습니다. 이제 부원입니다.',
+      body: '참여 신청이 승인됐습니다. 이제 부원입니다.',
       link: '/ui/clubs',
       tag: `joined:${req.clubId}`,
     })

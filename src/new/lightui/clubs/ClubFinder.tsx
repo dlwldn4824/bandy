@@ -111,7 +111,7 @@ export default function ClubFinder({ myRoles }: { myRoles: Map<string, 'manager'
               onClick={() => navigate(P.clubPick(undefined, typed.toUpperCase()))}
             >
               <span className="cf-act__plus">→</span>
-              <span>참여 코드 {typed.toUpperCase()}로 들어가기</span>
+              <span>참여 코드 {typed.toUpperCase()}로 참여하기</span>
             </button>
           )}
           <button

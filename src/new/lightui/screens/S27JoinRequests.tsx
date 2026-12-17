@@ -78,7 +78,7 @@ const S27JoinRequests = () => {
         {/* 누가 운영진 코드로 왔는지는 받기 전에 보여야 합니다 */}
         {r.invitedRole === 'manager' && <p className="s27-req__real">운영진 코드로 신청했습니다</p>}
         {r.byLink && r.invitedRole !== 'manager' && (
-          <p className="s27-req__real">초대 링크로 신청했습니다. 실명이 맞는지 보고 받아 주세요.</p>
+          <p className="s27-req__real">초대 링크로 신청했습니다. 실명을 확인한 뒤 승인해 주세요.</p>
         )}
 
         {outside && (
@@ -141,7 +141,7 @@ const S27JoinRequests = () => {
                   <div key={r.id} className="s27-done">
                     <span className="s27-done__name">{r.name}</span>
                     <span className="s27-done__state">
-                      {r.state === 'approved' ? '받음' : '거절'} · {t.told}
+                      {r.state === 'approved' ? '승인됨' : '거절'} · {t.told}
                     </span>
                     {r.why && <span className="s27-done__why">{r.why}</span>}
                   </div>

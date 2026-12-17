@@ -124,7 +124,7 @@ const S30OpenDays = () => {
                       className="s30-sent__take"
                       onClick={() => setTaking(a.dayId)}
                     >
-                      지원 거두기
+                      지원 취소
                     </button>
                   </div>
                 ))}
@@ -137,14 +137,14 @@ const S30OpenDays = () => {
           <div className="s30__gap-18" />
           {state === 'loading' ? (
             <div className="lui-card s30-empty">
-              <p className="s30-empty__body">비어 있는 날을 받아오는 중…</p>
+              <p className="s30-empty__body">비어 있는 날을 불러오는 중…</p>
             </div>
           ) : state !== 'ready' ? (
             /* 못 읽은 것을 「공개된 날이 없어요」 라고 하면 거짓말이 됩니다 */
             <div className="lui-card s30-empty">
-              <p className="s30-empty__title">지금은 서버에 연결이 안 됩니다</p>
+              <p className="s30-empty__title">서버에 연결하지 못했습니다</p>
               <p className="s30-empty__body">
-                올라온 날을 아직 못 읽었습니다. 잠시 뒤에 다시 들어와 주세요.
+                올라온 날을 아직 불러오지 못했습니다. 잠시 뒤에 다시 들어와 주세요.
               </p>
             </div>
           ) : rows.length === 0 ? (
@@ -200,7 +200,7 @@ const S30OpenDays = () => {
                           className="s30-day__btn"
                           onClick={() => (done ? setTaking(day.id) : setAsk(day))}
                         >
-                          {done ? '지원함 · 거두기' : t.apply}
+                          {done ? '지원함 · 취소하기' : t.apply}
                         </Button>
                         {sent?.status === 'rejected' && (
                           <p className="s30-day__gear">
@@ -220,7 +220,7 @@ const S30OpenDays = () => {
             <>
               <div className="s30__gap-12" />
               <p className="s30__note">
-                지원은 동아리 운영진이 보냅니다. 부원이면 운영진에게 말해 주세요.
+                지원은 동아리 운영진이 보냅니다. 부원이면 운영진에게 요청해 주세요.
               </p>
             </>
           )}
@@ -283,7 +283,7 @@ const S30OpenDays = () => {
           </>
         )}
       </Sheet>
-      <Sheet open={taking !== null} title="보낸 지원을 거둘까요?" onClose={() => setTaking(null)}>
+      <Sheet open={taking !== null} title="보낸 지원을 취소할까요?" onClose={() => setTaking(null)}>
         <p className="lui-menu__note">
           공연장 쪽 목록에서도 빠집니다. 같은 날로 다시 지원할 수 있습니다.
         </p>
@@ -302,7 +302,7 @@ const S30OpenDays = () => {
               else setFailed(dayErrorText(result.reason))
             }}
           >
-            지원 거두기
+            지원 취소
           </Button>
         </div>
       </Sheet>

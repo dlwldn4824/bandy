@@ -141,5 +141,5 @@ export function inviteText(clubName: string, code: string, role: ClubRole) {
   if (role === 'manager') {
     return `${clubName} 운영진으로 초대합니다. 밴디에서 운영진 코드 ${code} 를 넣고 신청해 주세요. 한 번만 쓸 수 있는 코드입니다.`
   }
-  return `${clubName} 부원으로 초대합니다. 아래 링크로 들어와 실명을 적고 신청해 주세요. (참여 코드 ${code})`
+  return `${clubName} 부원으로 초대합니다. 아래 링크로 들어와 실명을 입력하고 신청해 주세요. (참여 코드 ${code})`
 }

@@ -189,11 +189,11 @@ const S19Run = () => {
     // 시각을 못 읽은 줄을 조용히 버리면, 적은 사람은 저장된 줄 압니다
     const typed = parseSchedule(rowsText)
     if (typed.bad.length > 0) {
-      setSaveError(`시각을 찾지 못한 줄이 있습니다: 「${typed.bad[0]}」. 줄마다 14:00 같은 시각을 적어 주세요.`)
+      setSaveError(`시각을 찾지 못한 줄이 있습니다: 「${typed.bad[0]}」. 줄마다 14:00 같은 시각을 입력해 주세요.`)
       return
     }
     if (typed.rows.length > RUN_SCHEDULE_MAX) {
-      setSaveError(`시간표는 ${RUN_SCHEDULE_MAX}줄까지 적을 수 있습니다.`)
+      setSaveError(`시간표는 ${RUN_SCHEDULE_MAX}줄까지 입력할 수 있습니다.`)
       return
     }
     setSaving(true)
@@ -298,7 +298,7 @@ const S19Run = () => {
               isHost
                 ? DEMO
                   ? '조건 바꾸기'
-                  : '시간표 고치기'
+                  : '시간표 수정'
                 : fixed
                   ? `${rows[0].at}부터`
                   : ready
@@ -311,13 +311,13 @@ const S19Run = () => {
             <div className="lui-card s19__plan">
               <p className="s19__empty">
                 {isHost
-                  ? '정해진 시간표를 그대로 적으시거나, 공연팀과 곡 수를 적어 리허설부터 종료까지 시각을 계산하실 수 있습니다.'
-                  : '주최 동아리가 아직 타임라인을 짜지 않았습니다.'}
+                  ? '정해진 시간표를 그대로 입력하시거나, 공연팀과 곡 수를 입력해 리허설부터 종료까지 시각을 계산하실 수 있습니다.'
+                  : '주최 동아리가 아직 타임라인을 등록하지 않았습니다.'}
               </p>
               {isHost && (
                 <>
                   <Button block variant="ghost" onClick={() => setTune(true)}>
-                    시간표 적기
+                    시간표 입력
                   </Button>
                   <div className="s19__gap-14" />
                 </>
@@ -344,7 +344,7 @@ const S19Run = () => {
               </div>
               <div className="s19__gap-14" />
               <div className="s19__why">
-                <p className="s19__why-line">운영진이 직접 적은 시간표입니다.</p>
+                <p className="s19__why-line">운영진이 직접 입력한 시간표입니다.</p>
               </div>
             </>
           )}
@@ -405,11 +405,11 @@ const S19Run = () => {
             onAside={canPost ? () => setWriting(true) : undefined}
           />
           <div className="lui-card s19__notices">
-            {board.state === 'loading' && <p className="s19__empty">읽는 중…</p>}
+            {board.state === 'loading' && <p className="s19__empty">불러오는 중…</p>}
             {board.state === 'offline' && (
-              <p className="s19__empty">서버에 연결이 안 돼서 공지를 못 읽었습니다.</p>
+              <p className="s19__empty">서버에 연결되지 않아 공지를 불러오지 못했습니다.</p>
             )}
-            {board.state === 'failed' && <p className="s19__empty">공지를 읽지 못했습니다.</p>}
+            {board.state === 'failed' && <p className="s19__empty">공지를 불러오지 못했습니다.</p>}
             {board.state === 'ready' && notices.length === 0 && (
               <p className="s19__empty">{r.empty}</p>
             )}
@@ -441,7 +441,7 @@ const S19Run = () => {
       <Sheet open={tune} title={DEMO ? '타임라인 조건' : '시간표'} onClose={closeTune}>
         {!DEMO && (
           <div className="s19-fixed">
-            <span className="s19-fixed__title">시간표 직접 적기</span>
+            <span className="s19-fixed__title">시간표 직접 입력</span>
             <textarea
               className="lui-input s19-fixed__text"
               rows={7}
@@ -450,8 +450,8 @@ const S19Run = () => {
               placeholder={'14:00-17:30 리허설\n17:30-18:30 저녁\n18:00 관객 입장\n18:30-20:00 1부'}
             />
             <p className="s19-teams__note">
-              한 줄에 하나씩 시각과 내용을 적어 주세요. 노션이나 단톡에 있는 시간표를 그대로
-              붙여 넣으셔도 됩니다. 시간표를 적으시면 아래 계산 대신 이 시간표가 표시됩니다.
+              한 줄에 하나씩 시각과 내용을 입력해 주세요. 노션이나 단체 채팅방에 있는 시간표를 그대로
+              붙여 넣으셔도 됩니다. 시간표를 입력하시면 아래 계산 대신 이 시간표가 표시됩니다.
             </p>
             <span className="s19-fixed__title">곡 수로 계산하기</span>
           </div>
@@ -502,7 +502,7 @@ const S19Run = () => {
                 팀 추가
               </button>
             )}
-            <p className="s19-teams__note">적은 순서가 공연 순서입니다.</p>
+            <p className="s19-teams__note">입력한 순서가 공연 순서입니다.</p>
           </div>
         )}
         <p className="lui-menu__note">
@@ -541,7 +541,7 @@ const S19Run = () => {
         {saveError && <p className="s19__err">{saveError}</p>}
         {DEMO ? (
           <Button block onClick={() => setTune(false)}>
-            이대로 쓰기
+            적용하기
           </Button>
         ) : (
           <Button block disabled={saving} onClick={savePlan}>
@@ -607,7 +607,7 @@ const S19Run = () => {
               await board.remove(id)
             }}
           >
-            이 공지 지우기
+            이 공지 삭제
           </button>
         )}
       </Sheet>

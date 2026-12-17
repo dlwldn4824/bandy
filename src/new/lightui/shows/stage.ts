@@ -39,7 +39,7 @@ export const STAGES: { key: Stage; label: string; what: string }[] = [
   { key: 'gathering', label: '팀 모으는 중', what: '공연만 보입니다. 예매는 아직 받지 않습니다.' },
   { key: 'selling', label: '예매 중', what: '누구나 예매할 수 있습니다.' },
   { key: 'closed', label: '마감', what: '예매를 닫았습니다. 다시 열 수 있습니다.' },
-  { key: 'today', label: '당일', what: '공연 당일입니다. 입구에서 QR을 읽습니다.' },
+  { key: 'today', label: '당일', what: '공연 당일입니다. 입구에서 QR을 스캔합니다.' },
   { key: 'settling', label: '정산', what: '끝났습니다. 정산만 남았습니다.' },
 ]
 
@@ -276,18 +276,18 @@ export async function pushStage(
 /** 못 올린 까닭을 사람 말로 — 무엇을 하면 풀리는지까지 */
 export function stageFailMessage(error: unknown): string {
   if (error instanceof NoServerError) {
-    return '연결이 안 돼서 못 바꿨습니다. 연결되면 다시 눌러 주세요. 그때까지는 예매자에게도 전과 똑같이 보입니다.'
+    return '서버에 연결되지 않아 변경하지 못했습니다. 연결되면 다시 눌러 주세요. 그때까지는 예매자에게도 전과 똑같이 보입니다.'
   }
   const code = error instanceof JoinApiError ? error.code : ''
   if (code === 'not_a_manager') return '운영진만 단계를 바꿀 수 있습니다.'
   if (code === 'club_not_found') {
-    return '서버에서 우리 동아리를 못 찾았습니다. 로그아웃했다가 다시 로그인해 주세요.'
+    return '서버에서 우리 동아리를 찾지 못했습니다. 로그아웃했다가 다시 로그인해 주세요.'
   }
   if (code === 'forbidden') return '우리 동아리 공연이 아닙니다.'
   if (code === 'event_not_found') {
     return '서버에 이 공연이 없습니다. 운영 탭에서 다시 올려 주세요.'
   }
-  return '단계를 못 바꿨습니다. 잠시 뒤 다시 눌러 주세요.'
+  return '상태를 변경하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'
 }
 
 export function useStage(showId: string, at?: string) {

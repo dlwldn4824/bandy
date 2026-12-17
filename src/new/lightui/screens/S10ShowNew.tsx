@@ -159,7 +159,7 @@ const S10ShowNew = () => {
               </p>
               <div className="s10__gap-14" />
               <button type="button" className="s10-more" onClick={() => setMore(true)}>
-                더 적기 (선택) — 포스터 · 공연장 · 가격 · 셋리스트 · 굿즈
+                추가 정보 입력 (선택) — 포스터 · 공연장 · 가격 · 셋리스트 · 굿즈
               </button>
             </>
           )}
@@ -215,7 +215,7 @@ const S10ShowNew = () => {
                   maxLength={160}
                 />
                 <p className="s10__hint">
-                  정해지지 않았으면 비워 두고 예매 전에 입력해 주세요. 도로명 주소를 넣으면 지도에 표시됩니다.
+                  정해지지 않았으면 비워 두고 예매 전에 입력해 주세요. 도로명 주소를 입력하면 지도에 표시됩니다.
                 </p>
 
                 <div className="s10__gap-14" />
@@ -292,7 +292,7 @@ const S10ShowNew = () => {
               <span className="s10__label">굿즈 · 음료</span>
               <ShopEditor items={shop} onChange={setShop} onBusy={setShopBusy} />
               <p className="s10__hint">
-                나중에 「공연 상태」 의 「굿즈 · 음료 · 앵콜 투표」 에서 고치실 수 있습니다. 앵콜 곡 투표도 거기서 켜고 끕니다.
+                나중에 「공연 상태」 의 「굿즈 · 음료 · 앵콜 투표」 에서 수정하실 수 있습니다. 앵콜 곡 투표도 거기서 켜고 끕니다.
               </p>
 
               <div className="s10__gap-26" />
@@ -359,7 +359,7 @@ const S10ShowNew = () => {
                 ? past
                   ? '지난 공연 올리기'
                   : '만들기'
-                : '공연명과 일시를 적어 주세요'}
+                : '공연명과 일시를 입력해 주세요'}
         </Button>
       </div>
     </Phone>

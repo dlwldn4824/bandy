@@ -212,7 +212,7 @@ const S14bProfile = () => {
       <div className="lui-body">
         <div className="ob">
           <div className="ob__gap-14" />
-          <h1 className="ob__title">프로필 고치기</h1>
+          <h1 className="ob__title">프로필 수정</h1>
           <div className="ob__gap-14" />
           <p className="ob__lead">현재 저장된 정보입니다. 수정하시면 다른 기기에도 똑같이 적용됩니다.</p>
 
@@ -245,7 +245,7 @@ const S14bProfile = () => {
                 pushProfile({ profileImage: '' })
               }}
             >
-              사진 지우기
+              사진 삭제
             </button>
           )}
           {err && <p className="pf__err">{err}</p>}
@@ -256,7 +256,7 @@ const S14bProfile = () => {
             className="lui-input"
             value={nickname}
             onChange={(e) => setNickname(e.target.value)}
-            placeholder="공연장에서 불릴 이름"
+            placeholder="닉네임을 입력해주세요"
             maxLength={12}
           />
 
@@ -272,7 +272,7 @@ const S14bProfile = () => {
           />
           <p className="ob__hint">
             {nameBad
-              ? '실명을 적어 주세요. 한 글자나 「이름 없음」 같은 이름은 사용할 수 없습니다.'
+              ? '실명을 입력해 주세요. 한 글자나 「이름 없음」 같은 이름은 사용할 수 없습니다.'
               : '예매자 이름으로 쓰이고, 동아리 부원 명단에서 닉네임 옆에 표시됩니다.'}
           </p>
 
@@ -313,8 +313,8 @@ const S14bProfile = () => {
                 value={school}
                 onChange={setSchool}
                 options={onboardingOptions.schools}
-                placeholder="학교를 골라 주세요"
-                sheetTitle="학교 고르기"
+                placeholder="학교를 선택해 주세요"
+                sheetTitle="학교 선택"
               />
               <div className="ob__gap-26" />
               <PickerField
@@ -322,8 +322,8 @@ const S14bProfile = () => {
                 value={department}
                 onChange={setDepartment}
                 options={departmentOptions(school)}
-                placeholder="학과를 골라 주세요"
-                sheetTitle="학과 고르기"
+                placeholder="학과를 선택해 주세요"
+                sheetTitle="학과 선택"
               />
             </>
           )}

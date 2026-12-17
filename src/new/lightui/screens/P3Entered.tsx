@@ -77,7 +77,7 @@ const P3Entered = () => {
           </div>
 
           <div className="p3__gap-26" />
-          <SectionHeader title="지금 할 것" aside={`${done.filter((id) => todo.some((r) => r.id === id)).length}/${todo.length}`} />
+          <SectionHeader title="지금 할 일" aside={`${done.filter((id) => todo.some((r) => r.id === id)).length}/${todo.length}`} />
           <div className="lui-card p3__list">
             {todo.map((row) => {
               const on = done.includes(row.id)
@@ -90,7 +90,7 @@ const P3Entered = () => {
                     className="p3-check__box"
                     role="checkbox"
                     aria-checked={on}
-                    aria-label={`${row.title} 했음으로 표시`}
+                    aria-label={`${row.title} 완료로 표시`}
                     disabled={!!locked}
                     onClick={() => toggle(row.id)}
                   >
@@ -140,11 +140,11 @@ const P3Entered = () => {
       </div>
 
       <div className="lui-bottombar p3__bottom">
-        {/* 규칙 1 — 기본 버튼은 「사람 만나러 가기」 하나 */}
+        {/* 규칙 1 — 기본 버튼은 「명함 교환하러 가기」 하나 */}
         <Button variant={PEOPLE_ON ? 'ghost' : undefined} onClick={() => navigate(P.live(showId))}>
           공연 정보
         </Button>
-        {PEOPLE_ON && <Button onClick={() => navigate(P.livePeople(showId))}>사람 만나러 가기</Button>}
+        {PEOPLE_ON && <Button onClick={() => navigate(P.livePeople(showId))}>명함 교환하러 가기</Button>}
       </div>
     </Phone>
   )

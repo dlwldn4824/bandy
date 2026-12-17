@@ -236,7 +236,7 @@ const ClubPick = () => {
   const [asked, setAsked] = useState('')
   const askManager = async () => {
     const link = `${window.location.origin}${P.clubPick(undefined, typed)}`
-    const text = `밴디에 우리 동아리 「${typed}」 를 등록해 주세요. 링크를 열면 이름이 적혀 있어 바로 만들 수 있습니다. 등록하고 초대 링크를 보내 주세요.`
+    const text = `밴디에 우리 동아리 「${typed}」 를 등록해 주세요. 링크를 열면 이름이 입력되어 있어 바로 만들 수 있습니다. 등록하고 초대 링크를 보내 주세요.`
     if (canShareHere()) {
       const r = await shareHere('밴디 동아리 등록', text, link)
       if (r === 'done') return setAsked('')
@@ -273,7 +273,7 @@ const ClubPick = () => {
                 '초대받은 동아리를 찾았습니다. 아래 동아리를 누르시면 참여 신청이 전달됩니다.'
               )
             ) : (
-              '동아리 이름이나 받은 참여 코드를 적어 주세요.'
+              '동아리 이름이나 받은 참여 코드를 입력해 주세요.'
             )}
           </p>
 
@@ -356,8 +356,8 @@ const ClubPick = () => {
             (
               <p className="s1c__empty">
                 {matches.length === 0
-                  ? '등록된 동아리가 아직 없습니다. 위에 동아리 이름을 적으면 새로 만들 수 있습니다.'
-                  : '찾는 동아리가 없으면 위에 이름을 적어 새로 만들 수 있습니다.'}
+                  ? '등록된 동아리가 아직 없습니다. 위에 동아리 이름을 입력하면 새로 만들 수 있습니다.'
+                  : '찾는 동아리가 없으면 위에 이름을 입력해 새로 만들 수 있습니다.'}
               </p>
             )}
 
@@ -369,13 +369,13 @@ const ClubPick = () => {
               {coded.state === 'expired'
                 ? '날짜가 지난 운영진 코드입니다. 운영진에게 새 코드를 받아 주세요.'
                 : coded.state === 'limited'
-                  ? '코드를 너무 여러 번 넣었습니다. 잠깐 뒤에 다시 적어 주세요.'
+                  ? '코드를 너무 여러 번 입력했습니다. 잠깐 뒤에 다시 입력해 주세요.'
                   : '그 코드를 가진 동아리가 없습니다. 이미 쓴 운영진 코드일 수도 있습니다. 운영진에게 다시 확인해 주세요.'}
             </p>
           )}
           {asManager && (
             <p className="s1c__empty">
-              신청하면 이 코드는 더 쓸 수 없습니다. 운영진이 받아 주면 운영진이 됩니다.
+              신청하면 이 코드는 더 쓸 수 없습니다. 운영진이 승인하면 운영진이 됩니다.
             </p>
           )}
 
@@ -450,7 +450,7 @@ const ClubPick = () => {
               <div className="lui-card s1c-wait">
                 <p className="s1c-wait__title">운영진이 아니시면 기다려 주세요</p>
                 <p className="s1c-wait__body">
-                  「운영진에게 보내기」 를 누르면 <b>{typed}</b> 이름이 적힌 등록 링크를 보낼 수
+                  「운영진에게 보내기」 를 누르면 <b>{typed}</b> 이름이 입력된 등록 링크를 보낼 수
                   있습니다. 운영진이 등록한 뒤 초대 링크를 보내 주면, 그 링크로 참여 신청을
                   보내실 수 있습니다.
                 </p>

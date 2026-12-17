@@ -173,7 +173,7 @@ export function useNoticeFeed() {
     key: `join:${w.id}`,
     initial: w.name.slice(0, 1),
     title: `${w.name}님이 참여를 신청했습니다`,
-    sub: `${w.clubName} · 들어온 신청에서 받으실 수 있습니다`,
+    sub: `${w.clubName} · 들어온 신청에서 승인하실 수 있습니다`,
     to: P.joinRequests,
     clubId: w.clubId,
   }))

@@ -96,7 +96,7 @@ const DemoProposal = () => {
           </div>
 
           <div className="s6__gap-26" />
-          <SectionHeader title="보낸 말" />
+          <SectionHeader title="보낸 메시지" />
           <div className="lui-card s6__message">{pr.message}</div>
 
           <div className="s6__gap-26" />

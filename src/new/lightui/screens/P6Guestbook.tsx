@@ -119,14 +119,14 @@ const P6Guestbook = () => {
           </div>
 
           <div className="p6__gap-26" />
-          <SectionHeader title="남겨진 말" aside={`${shown.length}개`} />
+          <SectionHeader title="남긴 글" aside={`${shown.length}개`} />
           {loading && <p className="p6__none">불러오는 중…</p>}
           {/* 서버에 못 닿은 것과 아무도 안 적은 것은 다른 일입니다 */}
           {!loading && offline && (
-            <p className="p6__none">서버에 연결이 안 돼서 방명록을 못 불러왔습니다.</p>
+            <p className="p6__none">서버에 연결되지 않아 방명록을 불러오지 못했습니다.</p>
           )}
           {!loading && !offline && shown.length === 0 && (
-            <p className="p6__none">아직 남겨진 말이 없습니다. 첫 줄을 남겨 보세요.</p>
+            <p className="p6__none">아직 작성된 방명록이 없습니다. 첫 글을 남겨 보세요.</p>
           )}
           <div className="p6__entries">
             {shown.map((entry) => (
@@ -168,7 +168,7 @@ const P6Guestbook = () => {
           </Button>
         ) : (
           <>
-            <p className="p6__failed">로그인하면 방명록을 남길 수 있습니다. 읽는 건 로그인 없이도 됩니다.</p>
+            <p className="p6__failed">로그인하면 방명록을 남길 수 있습니다. 로그인하지 않아도 볼 수 있습니다.</p>
             <Button block onClick={() => navigate(P.start())}>
               로그인하기
             </Button>

@@ -50,7 +50,7 @@ const S1dClubSent = () => {
                   ? '이미 부원입니다'
                   : req.code
                     ? '초대로 들어왔습니다'
-                    : '받아 줬습니다'
+                    : '승인됐습니다'
                 : '거절됐습니다'}
             </span>
             <h1 className="s1d__title">
@@ -65,7 +65,7 @@ const S1dClubSent = () => {
                   {' '}
                   신청이
                   <br />
-                  받아들여지지 않았습니다
+                  승인되지 않았습니다
                 </>
               )}
             </h1>
@@ -75,13 +75,13 @@ const S1dClubSent = () => {
                   ? '이미 들어 있는 동아리라 새로 신청하지 않았습니다. 동아리 탭에서 바로 볼 수 있습니다.'
                   : '동아리 탭에 우리 동아리가 표시되고, 공연 소식이 알림으로 전달됩니다.'
                 : req.reason ||
-                  '까닭은 안 적혀 있습니다. 동아리 운영진에게 물어보거나 다시 신청해 주세요.'}
+                  '거절 사유가 입력되지 않았습니다. 동아리 운영진에게 물어보거나 다시 신청해 주세요.'}
             </p>
           </div>
         </div>
         <div className="lui-bottombar lui-bottombar--stack">
           <Button block onClick={() => navigate(ok ? P.home : P.clubPick())}>
-            {ok ? '둘러보러 가기' : '다시 고르기'}
+            {ok ? '둘러보러 가기' : '다시 선택하기'}
           </Button>
           {ok && (
             <button type="button" className="s1d__cancel" onClick={() => forgetClubJoin()}>
@@ -105,7 +105,7 @@ const S1dClubSent = () => {
             참여를 신청했습니다
           </h1>
 
-          <p className="s1d__lead">운영진이 받아 주면 부원이 됩니다.</p>
+          <p className="s1d__lead">운영진이 승인하면 부원이 됩니다.</p>
 
           <div className="s1d__gap" />
           <div className="lui-card s1d-sum">
@@ -143,7 +143,7 @@ const S1dClubSent = () => {
             navigate(P.clubPick())
           }}
         >
-          신청 취소하고 다시 고르기
+          신청 취소하고 다시 선택하기
         </button>
       </div>
     </Phone>

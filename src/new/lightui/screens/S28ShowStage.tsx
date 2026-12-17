@@ -185,7 +185,7 @@ const S28ShowStage = () => {
                 onClick={() => navigate(P.showEdit(mine.id))}
               >
                 <span className="s28-edit__main">
-                  <span className="s28-edit__title">공연 정보 고치기</span>
+                  <span className="s28-edit__title">공연 정보 수정</span>
                   <span className="s28-edit__sub">
                     공연명 · 일시 · 공연장 · 포스터 · 가격 · 셋리스트
                   </span>
@@ -196,7 +196,7 @@ const S28ShowStage = () => {
           )}
 
           <div className="s28__gap-26" />
-          <SectionHeader title="단계" />
+          <SectionHeader title="공연 상태" />
           {/*
             사다리 — 지난 칸·지금 칸·앞으로 올 칸.
 
@@ -235,7 +235,7 @@ const S28ShowStage = () => {
               {stage === 'today' && (
                 <>
                   <Button block onClick={() => navigate(P.entry)}>
-                    입장 받기 · QR 읽기
+                    입장 받기 · QR 스캔
                   </Button>
                   <div className="s28__gap-12" />
                 </>
@@ -253,7 +253,7 @@ const S28ShowStage = () => {
           {!locked && (stage === 'draft' || stage === 'gathering') && (
             <>
               <div className="s28__gap-26" />
-              <SectionHeader title={t.need} aside={ready ? '다 됐습니다' : '빠진 것 있음'} />
+              <SectionHeader title={t.need} aside={ready ? '준비 완료' : '입력할 항목 있음'} />
               <div className="lui-card s28__need">
                 {need.map((n) => (
                   /* 빠진 것을 짚었으면 그 자리에서 메울 수 있어야 합니다 —
@@ -301,7 +301,7 @@ const S28ShowStage = () => {
                 <>
                   <div className="s28__gap-12" />
                   <Button variant="ghost" block onClick={() => navigate(P.entry)}>
-                    입장 관리 · 공연 날 QR 읽기
+                    입장 관리 · 공연 날 QR 스캔
                   </Button>
                 </>
               )}
@@ -336,7 +336,7 @@ const S28ShowStage = () => {
           {/*
             내리기.
 
-            고치는 길이 여기에도 있었습니다. 위 「공연 정보 고치기」 와
+            고치는 길이 여기에도 있었습니다. 위 「공연 정보 수정」 와
             같은 곳으로 가는데 이름과 설명이 달라서(「공연 고치기 — 공연명 ·
             일시 · 공연장 · 포스터」 대 「공연 정보 수정 — 포스터 · 공연장 ·
             가격 · 셋리스트」), 어느 쪽을 눌러야 가격을 고치는지 알 수가

@@ -213,7 +213,7 @@ const D1Show = () => {
       ? { label: '공연이 종료되었습니다', on: false }
       : { label: '아직 예매를 받지 않습니다', on: false }
     : {
-    draft: { label: '아직 열지 않았습니다', on: false },
+    draft: { label: '예매 준비 중입니다', on: false },
     gathering: { label: '함께 공연할 팀을 모으는 중', on: false },
     // 로그인 없이 보고 있으면 누르는 순간 로그인으로 간다는 것을 미리 적습니다
     selling: { label: getSession() ? '예매하기' : '로그인하고 예매하기', on: true },

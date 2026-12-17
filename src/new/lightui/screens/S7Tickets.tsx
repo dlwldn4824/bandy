@@ -115,7 +115,7 @@ const S7Tickets = () => {
      */
     badge: r.pending
       ? r.failed
-        ? '들어가지 못함'
+        ? '입장하지 않음'
         : '서버에 올리는 중'
       : isToday(r.startsAt) && r.payState !== 'waiting'
         ? '오늘'

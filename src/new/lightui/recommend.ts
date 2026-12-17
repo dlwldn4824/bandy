@@ -110,7 +110,7 @@ export function recommendClubs(all: ClubFacts[], me: MyFacts, limit = 3): Sugges
     .sort(() => Math.random() - 0.5)
     .map((s) => ({
       ...s,
-      reasons: s.reasons.length ? s.reasons : ['아직 아는 게 적어서 골라 봤습니다'],
+      reasons: s.reasons.length ? s.reasons : ['새로 둘러볼 만한 동아리입니다'],
     }))
 
   return [...solid.sort((a, b) => b.score - a.score), ...rest].slice(0, limit)

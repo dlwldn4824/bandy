@@ -119,7 +119,7 @@ const P7Card = () => {
             <div className="lui-card p7-empty">
               <p className="p7-empty__title">휴대폰 번호가 필요합니다</p>
               <p className="p7-empty__body">
-                명함은 번호 하나에 하나씩 만듭니다. 번호는 아래에서 열어 둘 때만 상대에게 보입니다.
+                명함은 번호 하나에 하나씩 만듭니다. 번호는 공개로 설정했을 때만 상대에게 보입니다.
               </p>
               <input
                 className="lui-input"
@@ -138,7 +138,7 @@ const P7Card = () => {
                   navigate(0)
                 }}
               >
-                적기
+                입력하기
               </Button>
             </div>
           </div>
@@ -175,13 +175,13 @@ const P7Card = () => {
 
           {state === 'loading' && (
             <div className="lui-card p7-empty">
-              <p className="p7-empty__body">명함을 받아오는 중…</p>
+              <p className="p7-empty__body">명함을 불러오는 중…</p>
             </div>
           )}
 
           {(state === 'offline' || state === 'failed') && (
             <div className="lui-card p7-empty">
-              <p className="p7-empty__title">지금은 서버에 연결이 안 됩니다</p>
+              <p className="p7-empty__title">서버에 연결하지 못했습니다</p>
               <p className="p7-empty__body">
                 명함은 그대로 있습니다. 잠시 뒤에 다시 들어와 주세요.
               </p>
@@ -210,7 +210,7 @@ const P7Card = () => {
                     <span className="p7-card__name">{card.nickname || card.ownerName}</span>
                     <span className="p7-card__sub">
                       {[card.clubName, card.university].filter(Boolean).join(' · ') ||
-                        '동아리를 아직 안 적었습니다'}
+                        '동아리를 아직 입력하지 않았습니다'}
                     </span>
                   </span>
                 </div>
@@ -229,7 +229,7 @@ const P7Card = () => {
                 </div>
                 <p className="p7-card__code">{card.shareCode}</p>
                 <p className="p7-card__hint">
-                  상대가 이 QR 을 찍거나 코드를 적으면 서로 명함이 남습니다.
+                  상대가 이 QR을 스캔하거나 코드를 입력하면 서로의 명함이 저장됩니다.
                 </p>
                 <div className="p7__pair">
                   <Button
@@ -242,7 +242,7 @@ const P7Card = () => {
                     {copied ? '복사했습니다' : '링크 복사'}
                   </Button>
                   <Button variant="ghost" onClick={() => setEditing(true)}>
-                    고치기
+                    수정
                   </Button>
                 </div>
               </div>
@@ -250,8 +250,8 @@ const P7Card = () => {
               <div className="p7__gap-14" />
               <p className="p7__notice">
                 {card.sharePhone
-                  ? '휴대폰 번호를 열어 뒀습니다. 교환한 사람에게 보입니다.'
-                  : '휴대폰 번호는 닫혀 있습니다. 상대에게 보이지 않습니다.'}
+                  ? '휴대폰 번호가 공개되어 있습니다. 교환한 사람에게 보입니다.'
+                  : '휴대폰 번호는 비공개입니다. 상대에게 보이지 않습니다.'}
               </p>
             </>
           )}
@@ -260,11 +260,11 @@ const P7Card = () => {
           <SectionHeader title="코드로 연결하기" />
           <div className="lui-card p7-join">
             <p className="p7-empty__body">
-              상대의 QR 을 찍기 어려우면 코드를 적으셔도 똑같이 연결됩니다.
+              상대의 QR을 스캔하기 어려우면 코드를 입력하셔도 똑같이 연결됩니다.
             </p>
             <input
               className="lui-input"
-              placeholder="상대 코드 여덟 글자"
+              placeholder="상대 코드 8자리"
               maxLength={16}
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
@@ -276,7 +276,7 @@ const P7Card = () => {
                 if (found) navigate(P.cardOf(found) + (showId ? `?show=${showId}` : ''))
               }}
             >
-              그 사람 보기
+              명함 보기
             </Button>
           </div>
 
@@ -295,7 +295,7 @@ const P7Card = () => {
                 title={x.card.nickname || x.card.ownerName}
                 sub={
                   [x.card.clubName, x.card.bio].filter(Boolean).join(' · ') ||
-                  '소개를 안 적은 사람'
+                  '소개를 입력하지 않은 사람'
                 }
                 chevron
                 onClick={() => navigate(P.cardOf(x.card.shareCode))}
@@ -310,17 +310,16 @@ const P7Card = () => {
 
       <Sheet
         open={editing}
-        title={card ? '명함 고치기' : '명함 만들기'}
+        title={card ? '명함 수정' : '명함 만들기'}
         onClose={() => setEditing(false)}
       >
         <p className="lui-menu__note">
-          처음 만난 사람이 보는 한 장입니다. 이름과 한 줄이면 충분하고, 연락처는 열어 둔 것만
-          보입니다.
+          처음 만난 사람이 보는 한 장입니다. 이름과 한 줄이면 충분하고, 연락처는 공개한 것만 보입니다.
         </p>
         <div className="p7-form">
           <input
             className="lui-input"
-            placeholder="불러 줬으면 하는 이름"
+            placeholder="이름 또는 닉네임"
             maxLength={24}
             value={draft.nickname}
             onChange={(e) => setDraft((d) => ({ ...d, nickname: e.target.value }))}
@@ -358,7 +357,7 @@ const P7Card = () => {
           />
           <ListRow
             title="휴대폰 번호 보여 주기"
-            sub="처음 만난 사람에게는 닫아 두길 권합니다"
+            sub="처음 만난 사람에게는 비공개를 권장합니다"
             slot={
               <Toggle
                 on={draft.sharePhone}
@@ -369,7 +368,7 @@ const P7Card = () => {
           />
         </div>
         <Button block disabled={busy || !draft.nickname.trim()} onClick={saveCard}>
-          {busy ? '저장하는 중…' : card ? '이대로 고치기' : '명함 만들기'}
+          {busy ? '저장하는 중…' : card ? '저장하기' : '명함 만들기'}
         </Button>
         {failed && <p className="p7__failed">{failed}</p>}
       </Sheet>

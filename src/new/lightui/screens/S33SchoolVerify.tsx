@@ -22,9 +22,9 @@ import './S33SchoolVerify.css'
 
 const MESSAGES: Record<string, string> = {
   not_a_school_mail: '학교에서 받은 메일 주소여야 합니다.',
-  no_school: '동아리에 학교가 적혀 있지 않아 학교 인증을 할 수 없습니다.',
+  no_school: '동아리에 학교가 등록되어 있지 않아 학교 인증을 할 수 없습니다.',
   school_check_failed: '이 학교의 메일 주소를 지금 확인하지 못했습니다. 잠시 뒤에 다시 해 주세요.',
-  too_many_requests: '너무 여러 번 했습니다. 한 시간쯤 뒤에 다시 해 주세요.',
+  too_many_requests: '요청이 너무 많습니다. 한 시간쯤 뒤에 다시 해 주세요.',
   already_verified: '이미 인증된 동아리입니다.',
   cooldown: '조금 뒤에 다시 받을 수 있습니다.',
   send_failed: '메일을 보내지 못했습니다. 잠시 뒤에 다시 해 주세요.',
@@ -32,7 +32,7 @@ const MESSAGES: Record<string, string> = {
   expired: '코드가 만료됐습니다. 다시 받아 주세요.',
   too_many_attempts: '여러 번 틀렸습니다. 코드를 다시 받아 주세요.',
   wrong_code: '코드가 맞지 않습니다.',
-  invalid_input: '여섯 자리 숫자를 넣어 주세요.',
+  invalid_input: '6자리 숫자를 입력해 주세요.',
   not_manager: '운영진만 인증할 수 있습니다.',
   // 서버에 메일 설정이 아직 없습니다. 「잠시 뒤에」 라고 하면 몇 번을
   // 다시 해도 같은 자리에 섭니다.
@@ -72,7 +72,7 @@ const S33SchoolVerify = () => {
             <h1 className="s33__title">
               <b>{membership.clubName}</b>
               <br />
-              학교 딱지가 붙었습니다
+              학교 인증 배지가 표시됩니다
             </h1>
             {membership.verifiedDomain && (
               <p className="s33__lead">@{membership.verifiedDomain} 메일로 확인했습니다.</p>
@@ -98,17 +98,17 @@ const S33SchoolVerify = () => {
       // 듣고는 무엇을 고쳐야 하는지 알 수 없습니다
       if (e.code === 'school_mismatch') {
         const detail = (e.detail ?? {}) as { school?: string; expected?: string[] }
-        const school = detail.school || '동아리에 적힌 학교'
+        const school = detail.school || '동아리에 등록된 학교'
         const want = (detail.expected ?? []).map((d) => `@${d}`).join(' 또는 ')
         return setErr(
           want
-            ? `${school} 메일이 아닙니다. ${want} 로 끝나는 주소를 넣어 주세요.`
-            : `${school} 메일이 아닙니다. 그 학교에서 받은 메일 주소를 넣어 주세요.`,
+            ? `${school} 메일이 아닙니다. ${want} 로 끝나는 주소를 입력해 주세요.`
+            : `${school} 메일이 아닙니다. 그 학교에서 받은 메일 주소를 입력해 주세요.`,
         )
       }
-      return setErr(MESSAGES[e.code] ?? '하지 못했습니다.')
+      return setErr(MESSAGES[e.code] ?? '처리하지 못했습니다.')
     }
-    setErr('하지 못했습니다.')
+    setErr('처리하지 못했습니다.')
   }
 
   const send = async () => {
@@ -156,8 +156,8 @@ const S33SchoolVerify = () => {
             {objectParticle(membership.clubName)} 확인합니다
           </h1>
           <p className="s13__lead s33__lead">
-            동아리에 적은 학교에서 받은 메일이어야 합니다. 확인되면 동아리 페이지와
-            동아리 찾기에서 학교 이름 옆에 「학교 인증」 이 붙습니다.
+            동아리에 등록한 학교에서 받은 메일이어야 합니다. 확인되면 동아리 페이지와
+            동아리 찾기에서 학교 이름 옆에 「학교 인증」 배지가 표시됩니다.
           </p>
 
           <label className="lui-field">
@@ -194,7 +194,7 @@ const S33SchoolVerify = () => {
           {err && <p className="s33__err">{err}</p>}
 
           <p className="s33__note">
-            학교가 없는 밴드는 인증하지 않아도 됩니다. 딱지만 없고 나머지는 같습니다.
+            학교가 없는 밴드는 인증하지 않아도 됩니다. 배지만 표시되지 않고 다른 기능은 같습니다.
           </p>
         </div>
       </div>

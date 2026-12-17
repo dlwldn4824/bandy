@@ -117,11 +117,11 @@ const S5Recruit = () => {
       })
       .catch((e) => {
         if (e instanceof NoServerError) {
-          setFailed('서버에 연결이 안 돼서 올리지 못했습니다. 적은 것은 그대로 있습니다.')
+          setFailed('서버에 연결되지 않아 올리지 못했습니다. 입력한 내용은 그대로 있습니다.')
         } else if (e instanceof Error && e.message === 'no_club') {
           setFailed('동아리 운영진만 모집 글을 올릴 수 있습니다.')
         } else {
-          setFailed('올리지 못했습니다. 적은 것은 그대로 있으니 잠시 뒤 다시 눌러 주세요.')
+          setFailed('올리지 못했습니다. 입력한 내용은 그대로 있으니 잠시 뒤 다시 눌러 주세요.')
         }
       })
       .finally(() => setPosting(false))
@@ -129,7 +129,7 @@ const S5Recruit = () => {
 
   return (
     <Phone>
-      <TopBar fallback={P.clubOps} title={editing ? '모집 글 고치기' : '모집 글 쓰기'} />
+      <TopBar fallback={P.clubOps} title={editing ? '모집 글 수정' : '모집 글 쓰기'} />
       <div className="lui-body">
         <div className="s5">
           <div className="s5__gap-14" />
@@ -159,7 +159,7 @@ const S5Recruit = () => {
             className="lui-input"
             value={place}
             onChange={(ev) => setPlace(ev.target.value)}
-            placeholder="아직 못 잡았으면 비워 두세요"
+            placeholder="아직 정하지 않았으면 비워 두세요"
             maxLength={60}
           />
 
@@ -217,10 +217,10 @@ const S5Recruit = () => {
             {posting
               ? '올리는 중…'
               : editing
-                ? '고친 것 올리기'
+                ? '수정하기'
                 : ready
                   ? '올리기'
-                  : '제목을 적어 주세요'}
+                  : '제목을 입력해 주세요'}
           </Button>
         </div>
       </div>

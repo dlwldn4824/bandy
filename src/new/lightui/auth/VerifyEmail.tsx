@@ -37,14 +37,14 @@ const VerifyEmail = ({ open, onClose }: { open: boolean; onClose: () => void }) 
 
   const send = async () => {
     setErr('')
-    if (!isEmail(email.trim())) return setErr('메일 주소를 다시 봐 주세요.')
+    if (!isEmail(email.trim())) return setErr('메일 주소를 다시 확인해 주세요.')
     setBusy(true)
     try {
       const out = await sendEmailCode(email)
       setSent(true)
       setNote(
         out.delivered
-          ? '코드를 보냈습니다. 10분 안에 넣어 주세요.'
+          ? '코드를 보냈습니다. 10분 안에 입력해 주세요.'
           : // 메일 설정이 없는 환경에서는 서버가 코드를 그대로 돌려줍니다
             `메일 설정이 아직 없어서 화면으로 보여 드립니다: ${out.code ?? ''}`,
       )
@@ -57,7 +57,7 @@ const VerifyEmail = ({ open, onClose }: { open: boolean; onClose: () => void }) 
 
   const check = async () => {
     setErr('')
-    if (!/^\d{6}$/.test(code.trim())) return setErr('여섯 자리를 넣어 주세요.')
+    if (!/^\d{6}$/.test(code.trim())) return setErr('6자리 코드를 입력해 주세요.')
     setBusy(true)
     try {
       await callJoins('me-verify-email', { email: email.trim().toLowerCase(), code: code.trim() })
@@ -99,7 +99,7 @@ const VerifyEmail = ({ open, onClose }: { open: boolean; onClose: () => void }) 
               autoComplete="one-time-code"
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              placeholder="여섯 자리 코드"
+              placeholder="6자리 코드"
             />
           </>
         )}
@@ -114,7 +114,7 @@ const VerifyEmail = ({ open, onClose }: { open: boolean; onClose: () => void }) 
 
         {sent && (
           <button type="button" className="vmail__again" onClick={() => setSent(false)}>
-            주소를 잘못 적었습니다
+            주소 다시 입력
           </button>
         )}
       </div>

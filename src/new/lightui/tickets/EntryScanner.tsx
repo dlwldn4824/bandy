@@ -91,10 +91,10 @@ const EntryScanner = ({
         const text = String(e)
         setError(
           name === 'NotAllowedError' || /NotAllowed|Permission/i.test(text)
-            ? '카메라가 막혀 있습니다. 주소창의 자물쇠에서 카메라를 허용하면 켜집니다. 그 전에는 아래 「이름으로 찾기」로 들여보낼 수 있습니다.'
+            ? '카메라가 막혀 있습니다. 주소창의 자물쇠에서 카메라를 허용하면 켜집니다. 그 전에는 아래 「이름으로 찾기」로 입장 처리할 수 있습니다.'
             : name === 'NotFoundError' || /NotFound|no camera/i.test(text)
-              ? '이 기기에서 카메라를 찾지 못했습니다. 아래 「이름으로 찾기」로 들여보낼 수 있습니다.'
-              : '카메라를 켜지 못했습니다. 아래 「이름으로 찾기」로 들여보낼 수 있습니다.',
+              ? '이 기기에서 카메라를 찾지 못했습니다. 아래 「이름으로 찾기」로 입장 처리할 수 있습니다.'
+              : '카메라를 켜지 못했습니다. 아래 「이름으로 찾기」로 입장 처리할 수 있습니다.',
         )
         setStarting(false)
         setOn(false)
@@ -131,7 +131,7 @@ const EntryScanner = ({
           setOn(!on)
         }}
       >
-        {on ? '카메라 끄기' : 'QR 읽기 시작'}
+        {on ? '카메라 끄기' : 'QR 스캔 시작'}
       </Button>
     </div>
   )

@@ -32,7 +32,7 @@ const when = (ms: number | null) => {
 function messageFor(e: unknown): string {
   if (e instanceof NoServerError) return '서버에 연결하지 못했습니다. 잠시 뒤 다시 해 주세요.'
   if (e instanceof JoinApiError && e.code === 'not_a_manager') return '운영진만 할 수 있습니다.'
-  return '하지 못했습니다. 잠시 뒤 다시 해 주세요.'
+  return '처리하지 못했습니다. 잠시 뒤 다시 해 주세요.'
 }
 
 /**
@@ -136,7 +136,7 @@ const DepositHook = ({ clubId }: { clubId: string }) => {
         )}
       </div>
       {hook.active && !url && (
-        <p className="dh__note">다시 만들면 전에 쓰던 주소는 더 듣지 않습니다.</p>
+        <p className="dh__note">다시 만들면 이전 주소는 사용할 수 없습니다.</p>
       )}
     </div>
   )

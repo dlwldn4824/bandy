@@ -325,7 +325,7 @@ const L2Clubs = () => {
             <div className="lui-card l2-empty">
               <p className="l2-empty__title">아직 들어간 동아리가 없습니다</p>
               <p className="l2-empty__body">
-                위 칸에 동아리 이름이나 받은 참여 코드를 적고 「가입 신청」 을 누르세요. 찾는
+                위 칸에 동아리 이름이나 받은 참여 코드를 입력하고 「가입 신청」 을 누르세요. 찾는
                 동아리가 없으면 그 자리에서 새로 만들 수 있습니다.
               </p>
             </div>

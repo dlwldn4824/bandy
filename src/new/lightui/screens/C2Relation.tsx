@@ -217,7 +217,7 @@ const RealRelation = () => {
             </Button>
 
             <div className="c2__gap-14" />
-            <p className="c2__notice">교류를 끊는 것은 「우리의 연결」 에서 합니다.</p>
+            <p className="c2__notice">교류 해제는 「우리의 연결」 에서 할 수 있습니다.</p>
           </div>
         </div>
       </Phone>
@@ -239,7 +239,7 @@ const RealRelation = () => {
         <div className="c2">
           <div className="c2__gap-14" />
           {waiting ? (
-            <p className="c2__empty">교류 동아리를 받아오는 중…</p>
+            <p className="c2__empty">교류 동아리를 불러오는 중…</p>
           ) : unread && myClub ? (
             <div className="lui-card c2__none">
               <p className="c2__none-title">교류 기록을 불러오지 못했습니다</p>

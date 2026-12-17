@@ -207,7 +207,7 @@ const S4Club = () => {
                 <span className="s4-door__sub">
                   {idName
                     ? '이름과 학교가 채워진 채로 열립니다 · 바로 내 동아리가 됩니다'
-                    : '이름을 적으면 바로 내 동아리가 됩니다'}
+                    : '이름을 입력하면 바로 내 동아리가 됩니다'}
                 </span>
               </span>
               <Icon name="chevron-right" size={18} className="s4-door__chev" />
@@ -217,8 +217,7 @@ const S4Club = () => {
               <span className="s4-door__main">
                 <span className="s4-door__title">같이 공연한 동아리입니다</span>
                 <span className="s4-door__sub">
-                  등록 화면이 바로 열리는 링크입니다. 받은 쪽이 이름을 다시 적을 일은
-                  없습니다.
+                  등록 화면이 바로 열리는 링크입니다. 받은 사람이 이름을 다시 입력하지 않아도 됩니다.
                 </span>
               </span>
               <span className="s4-door__acts">
@@ -427,7 +426,7 @@ const S4Club = () => {
               <span className="s4-verify__main">
                 <b>학교 메일로 인증하기</b>
                 <span>
-                  {c.schoolUnverified} 메일로 인증하면 이름 옆에 「학교 인증」 딱지가 붙습니다. 부원과
+                  {c.schoolUnverified} 메일로 인증하면 이름 옆에 「학교 인증」 배지가 표시됩니다. 부원과
                   다른 동아리가 진짜 {c.schoolUnverified} 동아리인지 알아보고 찾기 쉬워집니다.
                 </span>
               </span>
@@ -584,7 +583,7 @@ const S4Club = () => {
                   ? `${sender.clubName} 이름으로 신청을 보냈고, 답을 기다리고 있습니다.`
                   : standing.kind === 'incoming'
                     ? `${c.name}이 ${sender.clubName}에 교류를 신청했습니다.`
-                    : '지난 신청은 받아들여지지 않았습니다. 다시 신청할 수 있습니다.'}
+                    : '지난 신청은 수락되지 않았습니다. 다시 신청할 수 있습니다.'}
             </p>
           )}
 
@@ -788,8 +787,8 @@ const S4Club = () => {
             {ahead.length === 0 && (
               <p className="s4__empty">
                 {myClub
-                  ? '잡힌 공연이 아직 없습니다. 「+ 공연 만들기」 를 누르시면 여기에 표시됩니다.'
-                  : '잡힌 공연이 아직 없습니다.'}
+                  ? '예정된 공연이 아직 없습니다. 「+ 공연 만들기」 를 누르시면 여기에 표시됩니다.'
+                  : '예정된 공연이 아직 없습니다.'}
               </p>
             )}
             {ahead.map((show) => (
@@ -889,7 +888,7 @@ const S4Club = () => {
             }}
           >
             <b>운영진으로 교류 신청</b>
-            <span>{sender ? `${sender.clubName} 이름으로 보냅니다. 받아 주면 교류 동아리가 됩니다.` : ''}</span>
+            <span>{sender ? `${sender.clubName} 이름으로 보냅니다. 상대가 수락하면 교류 동아리가 됩니다.` : ''}</span>
           </button>
           <button
             type="button"
@@ -903,14 +902,14 @@ const S4Club = () => {
             <b>{joinPending ? '부원 신청 보냄' : '부원으로 가입 신청'}</b>
             <span>
               {joinPending
-                ? '운영진이 받아 주기를 기다리는 중입니다.'
-                : `나 한 사람이 ${c.name} 부원으로 들어갑니다. 운영진이 실명을 보고 받아 줍니다.`}
+                ? '운영진의 승인을 기다리고 있습니다.'
+                : `나 한 사람이 ${c.name} 부원으로 들어갑니다. 운영진이 실명을 확인하고 승인합니다.`}
             </span>
           </button>
         </div>
       </Sheet>
-      <Sheet open={unfollowAsk} title={`${c.name} 팔로우를 끊을까요?`} onClose={() => setUnfollowAsk(false)}>
-        <p className="lui-menu__note">끊으면 새 공연과 소식 알림이 더 오지 않습니다.</p>
+      <Sheet open={unfollowAsk} title={`${c.name} 팔로우를 취소할까요?`} onClose={() => setUnfollowAsk(false)}>
+        <p className="lui-menu__note">취소하면 새 공연과 소식 알림을 받을 수 없습니다.</p>
         <Button block onClick={() => setUnfollowAsk(false)}>
           계속 팔로우하기
         </Button>
@@ -922,7 +921,7 @@ const S4Club = () => {
             void toggle(clubId, c.name).then((r) => r.ok && setFollowDelta((n) => n + (following ? -1 : 1)))
           }}
         >
-          팔로우 끊기
+          팔로우 취소
         </button>
       </Sheet>
       {sender && !myClub && (
