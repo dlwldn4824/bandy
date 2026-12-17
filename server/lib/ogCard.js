@@ -8,7 +8,7 @@ import { LOGO_PNG_BASE64 } from './ogLogo.js'
  * 주면 가운데만 남고 위아래가 잘립니다. 그래서 포스터를 **통째로** 티켓
  * 왼쪽에 올리고, 남는 자리는 같은 포스터를 흐리게 깔아 채웁니다.
  *
- * 세로 포스터는 **눕혀서**(시계 방향 90°) 넣습니다. 세워 넣으면 가로 칸의
+ * 세로 포스터는 **눕혀서**(시계 반대 방향 90° — 포스터 위가 왼쪽) 넣습니다. 세워 넣으면 가로 칸의
  * 가운데 3분의 1만 차고 양옆이 흐린 바탕이었습니다. 눕히면 칸을 거의 다
  * 채웁니다. 칸과 비율이 조금 다르면(12% 이하) 가장자리를 살짝 잘라 꽉
  * 채우고, 더 다르면 자르지 않고 통째로 넣습니다.
@@ -20,7 +20,7 @@ import { LOGO_PNG_BASE64 } from './ogLogo.js'
 export const CARD = { w: 1200, h: 630 }
 
 /** 카드 모양이 바뀌면 올립니다 — 그림 주소(`?v=`)에 섞여 메신저 · CDN 이 옛 카드를 버립니다 */
-export const CARD_LAYOUT = '2'
+export const CARD_LAYOUT = '3'
 
 /** 칸과 비율이 이만큼까지 다르면 잘라서 꽉 채웁니다 */
 const MAX_CROP = 0.12
@@ -69,7 +69,7 @@ export async function renderShowCard(sharp, posterBytes) {
     .png()
     .toBuffer({ resolveWithObject: true })
   const portrait = upright.info.height > upright.info.width
-  const laid = portrait ? await sharp(upright.data).rotate(90).png().toBuffer() : upright.data
+  const laid = portrait ? await sharp(upright.data).rotate(270).png().toBuffer() : upright.data
   const open = () => sharp(laid)
 
   // 바탕 — 같은 포스터를 흐리고 어둡게
