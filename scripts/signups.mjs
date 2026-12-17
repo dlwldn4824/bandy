@@ -10,7 +10,13 @@ import process from 'node:process'
 
 if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
   const file = process.argv[2] || readdirSync('.').find((f) => /firebase-adminsdk.*\.json$/.test(f))
-  if (file) process.env.FIREBASE_SERVICE_ACCOUNT = readFileSync(file, 'utf8')
+  try {
+    if (file) process.env.FIREBASE_SERVICE_ACCOUNT = readFileSync(file, 'utf8')
+  } catch {
+    console.error(`키 파일을 찾지 못했습니다: ${file}`)
+    console.error('경로를 확인하거나, 키 파일을 bandy 폴더에 두고 npm run signups 만 쳐 주세요.')
+    process.exit(1)
+  }
 }
 const { getAdminDb } = await import('../server/lib/firebaseAdmin.js')
 
