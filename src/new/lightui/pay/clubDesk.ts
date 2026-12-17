@@ -2,6 +2,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { callEvents, JoinApiError, NoServerError } from '../auth/bandyApi.ts'
 import { getMembership, useMembership } from '../auth/membership.ts'
 import { remember, usePending, type Pending } from '../local/outbox.ts'
+import { fetchClubReservations } from '../tickets/clubReservations.ts'
 import { cacheStages } from '../shows/stage.ts'
 import type { PayState } from './ticketState.ts'
 
@@ -202,7 +203,7 @@ export async function loadDesk(force = false): Promise<void> {
 
   try {
     const [res, events] = await Promise.all([
-      callEvents<{ reservations?: ServerReservation[] }>('club-reservations', { clubId }),
+      fetchClubReservations<{ reservations?: ServerReservation[] }>(clubId, true),
       callEvents<{ events?: ServerEvent[] }>('list', { clubId, includePast: true }),
     ])
     const shows = (events.events ?? []).map((e) => ({

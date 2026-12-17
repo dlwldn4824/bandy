@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { callEvents, hasAuthToken } from '../auth/bandyApi.ts'
+import { hasAuthToken } from '../auth/bandyApi.ts'
+import { fetchClubReservations } from '../tickets/clubReservations.ts'
 import { useMembership } from '../auth/membership.ts'
 import { P } from '../paths.ts'
 import type { Notice } from './feed.ts'
@@ -39,7 +40,7 @@ export function useNewBookings(): Omit<Notice, 'unread'>[] {
     const since = Date.now() - RECENT
     void Promise.all(
       key.split(',').map((clubId) =>
-        callEvents<{ reservations?: Row[] }>('club-reservations', { clubId })
+        fetchClubReservations<{ reservations?: Row[] }>(clubId)
           .then((d) => (d.reservations ?? []).map((r) => ({ ...r, clubId })))
           .catch(() => []),
       ),

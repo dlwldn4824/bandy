@@ -72,6 +72,13 @@ const S12Entry = () => {
   const today = useMemo(() => shows.filter((s) => isToday(s.startsAt)), [shows])
   const todayIds = useMemo(() => new Set(today.map((s) => s.id)), [today])
   const live = today.length > 0
+  // 카메라는 공연 당일에만 켜집니다 — 언제 켜지는지 말해 둡니다
+  const next = shows
+    .filter((s) => s.startsAt && s.startsAt > Date.now())
+    .sort((a, b) => (a.startsAt ?? 0) - (b.startsAt ?? 0))[0]
+  const nextDay = next?.startsAt
+    ? new Date(next.startsAt).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' })
+    : ''
 
   const mine = useMemo(
     () => rows.filter((r) => todayIds.has(r.eventId)),
@@ -213,7 +220,11 @@ const S12Entry = () => {
           <div className="s12__scan">
             <img src={scanFrame} alt="" />
             <p className="s12__scan-hint">
-              {mock ? e.scanHint : '오늘 공연이 있으면 이 화면에서 QR 을 확인하실 수 있습니다.'}
+              {mock
+                ? e.scanHint
+                : next
+                  ? `QR 카메라는 공연 당일에 켜집니다. 다음 공연 「${next.title}」 은 ${nextDay}입니다.`
+                  : 'QR 카메라는 공연 당일에 켜집니다. 오늘은 공연이 없습니다.'}
             </p>
           </div>
         )}

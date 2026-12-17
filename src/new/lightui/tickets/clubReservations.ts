@@ -60,6 +60,24 @@ function failMessage(error: unknown): string {
   return '예매자를 불러오지 못했어요. 잠시 뒤 다시 불러오세요.'
 }
 
+/*
+  예매자 명단은 읽을 때마다 그 동아리 예매 수만큼 Firestore 읽기가 듭니다.
+  운영 · 예매자 · 공연 화면과 알림이 저마다 읽어서, 화면을 오갈 때마다 같은
+  명단을 다시 읽었습니다. 1분 동안은 한 번 읽은 것을 같이 씁니다. 「다시
+  불러오기」 · 입금 관리는 새로 읽고, 읽은 것을 여기에 넣어 둡니다.
+*/
+const FRESH_MS = 60_000
+const cached = new Map<string, { at: number; data: Promise<unknown> }>()
+
+export function fetchClubReservations<T>(clubId: string, fresh = false): Promise<T> {
+  const hit = cached.get(clubId)
+  if (!fresh && hit && Date.now() - hit.at < FRESH_MS) return hit.data as Promise<T>
+  const data = callEvents<T & { ok?: boolean; error?: string }>('club-reservations', { clubId })
+  cached.set(clubId, { at: Date.now(), data })
+  data.catch(() => cached.delete(clubId))
+  return data
+}
+
 /**
  * 한 공연의 예매자. 서버는 동아리 단위로 돌려주므로 공연으로 거릅니다
  * (`eventId` 를 비워 두면 그 동아리 공연 전부).
@@ -77,10 +95,10 @@ export function useClubReservations(clubId: string, eventId = '') {
     setLoad({ state: 'loading' })
     const run = async () => {
       try {
-        const data = await callEvents<{
+        const data = await fetchClubReservations<{
           reservations?: ClubReservation[]
           summary?: Partial<ClubSummary>
-        }>('club-reservations', { clubId })
+        }>(clubId, tick > 0)
         if (!alive) return
         const all = data.reservations ?? []
         const rows = eventId ? all.filter((r) => r.eventId === eventId) : all
