@@ -47,6 +47,14 @@ async function handleUpsert(db, body, req) {
   const id = cardId(phone)
   const ref = db.collection(PROFILE_CARDS_COLLECTION).doc(id)
   const existing = await ref.get()
+  /*
+    이미 있는 카드는 **그 이름으로만** 고칩니다. 번호만 보고 덮어쓰면 남의
+    번호로 카드를 내 이름으로 바꾼 뒤, 그 사람이 주고받은 카드 목록
+    (my-exchanges)까지 가져갈 수 있었습니다.
+  */
+  if (existing.exists && normalizeName(existing.data()?.ownerName) !== name) {
+    return { status: 409, json: { ok: false, error: 'card_taken' } }
+  }
 
   let clubName = ''
   let university = normalizeText(body.university, 60)
@@ -239,9 +247,10 @@ async function handleMyExchanges(db, body) {
     const docs = await db.getAll(
       ...partnerIds.map((id) => db.collection(PROFILE_CARDS_COLLECTION).doc(id))
     )
+    // 문서 이름(번호)은 날짜를 찾는 열쇠로만 쓰고, 밖으로는 카드만 내보냅니다
     partners = docs
       .filter((d) => d.exists)
-      .map((d) => serializeProfileCard(d.id, d.data(), { viewerIsOwner: false }))
+      .map((d) => ({ docId: d.id, card: serializeProfileCard(d.id, d.data(), { viewerIsOwner: false }) }))
   }
 
   const metaById = new Map(
@@ -253,13 +262,13 @@ async function handleMyExchanges(db, body) {
   )
 
   const exchanges = partners
-    .map((card) => ({
+    .map(({ docId, card }) => ({
       card,
-      eventId: metaById.get(card.id)?.eventId || '',
+      eventId: metaById.get(docId)?.eventId || '',
       exchangedAt:
-        metaById.get(card.id)?.createdAt?.toMillis?.() ??
-        (metaById.get(card.id)?.createdAt instanceof Date
-          ? metaById.get(card.id).createdAt.getTime()
+        metaById.get(docId)?.createdAt?.toMillis?.() ??
+        (metaById.get(docId)?.createdAt instanceof Date
+          ? metaById.get(docId).createdAt.getTime()
           : null),
     }))
     .sort((a, b) => (b.exchangedAt || 0) - (a.exchangedAt || 0))

@@ -14,7 +14,6 @@ import {
   rememberUniversity,
   serializeClub,
 } from './bandyCore.js'
-import { normalizeName, normalizePhone } from './guestNormalize.js'
 import crypto from 'crypto'
 import { pushToUsers, savePushToken, removePushToken, validPushToken } from './push.js'
 import {
@@ -1329,9 +1328,7 @@ async function handleLeavePreview(db, body, uid) {
  *   부원이 남았는데 내가 마지막 운영진        → 막습니다 (넘길 사람 먼저)
  *   그 밖                                     → 내 소속만 뗍니다
  */
-async function planAccountDeletion(db, uid, body) {
-  const phone = normalizePhone(body.phone)
-  const name = normalizeName(body.name)
+async function planAccountDeletion(db, uid) {
 
   const mineSnap = await db.collection(CLUB_MEMBERS_COLLECTION).where('userId', '==', uid).get()
   const mine = mineSnap.docs.map((d) => d.data() || {}).filter((r) => r.clubId)
@@ -1389,11 +1386,15 @@ async function planAccountDeletion(db, uid, body) {
     solo,
     blocked,
     kept,
-    // 연락처를 모르면 예매를 못 찾습니다 — 화면이 그 사실을 적어 줘야 합니다
-    phoneKnown: Boolean(phone),
+    /*
+      예매는 이제 로그인한 계정(uid)으로 찾습니다 — 연락처가 없어도 찾으니
+      「연락처를 몰라 못 찾았다」 고 말할 일이 없습니다. 로그인 없이 한
+      예매는 계정에 붙지 않아 여기서 지우지 않습니다(이름 · 번호로 취소).
+    */
+    phoneKnown: true,
     joins: joinsSnap.docs,
     follows: followsSnap.docs,
-    reservations: await findMyReservations(db, name, phone),
+    reservations: await findMyReservations(db, uid),
   }
 }
 
@@ -1409,22 +1410,20 @@ async function planAccountDeletion(db, uid, body) {
  * 연락처를 안 보내면 예매는 손대지 않습니다. 모르는 채로 지우는 것보다
  * 남겨 두고 화면에 0건이라고 적는 쪽이 낫습니다.
  */
-async function findMyReservations(db, name, phone) {
-  if (!phone) return []
+async function findMyReservations(db, uid) {
+  /*
+    **로그인한 그 계정이 한 예매만** 찾습니다.
 
+    전에는 몸통에 온 연락처로 찾았습니다. 그러면 버릴 계정으로 로그인해
+    남의 번호를 보내면 그 사람의 다가오는 예매가 입금 확인된 것까지 모두
+    지워졌습니다. 연락처는 몸통에 적힌 값이라 아무것도 증명하지 못합니다.
+  */
+  if (!uid) return []
   const snap = await db
     .collection(EVENT_RESERVATIONS_COLLECTION)
-    .where('phone', '==', phone)
+    .where('userId', '==', uid)
     .get()
-  /*
-    이름은 와도 거르지 않습니다 (몸통에 왔을 때만 씁니다). 예매 문서
-    이름이 `eventId + 연락처` 라서 한 공연에 한 연락처는 한 줄이고,
-    사람이 예매할 때 이름을 다르게 적는 일은 흔합니다 — 이름으로 거르면
-    자기 예매가 안 지워집니다.
-  */
-  const rows = snap.docs
-    .map((d) => ({ id: d.id, data: d.data() || {} }))
-    .filter((r) => !name || normalizeName(r.data.name) === name)
+  const rows = snap.docs.map((d) => ({ id: d.id, data: d.data() || {} }))
 
   /*
     「끝난 공연」 은 공연 문서의 날짜로 봅니다. 예매 줄에도 날짜가 복사돼
@@ -1462,7 +1461,7 @@ function serializeDeletionPlan(plan) {
 }
 
 async function handleDeleteAccountPreview(db, body, uid) {
-  const plan = await planAccountDeletion(db, uid, body)
+  const plan = await planAccountDeletion(db, uid)
   return { status: 200, json: { ok: true, preview: serializeDeletionPlan(plan) } }
 }
 
@@ -1478,7 +1477,7 @@ async function handleDeleteAccountPreview(db, body, uid) {
  * 사이의 기록이라 사람 것이 아닙니다).
  */
 async function handleDeleteAccount(db, body, uid) {
-  const plan = await planAccountDeletion(db, uid, body)
+  const plan = await planAccountDeletion(db, uid)
 
   // 넘길 사람을 안 고르고 지우면 그 동아리는 공연도 못 올리고 정산도 못
   // 받는 채로 남습니다. `leave` 가 막는 것과 같은 자리입니다.

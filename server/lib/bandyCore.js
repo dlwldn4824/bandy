@@ -162,10 +162,25 @@ export function generateShareCode(length = 8) {
 }
 
 /** 동아리 운영진 코드 — 평문은 저장하지 않고 해시만 보관 */
+/**
+ * 밖에 보여 줄 사람 표 — 계정 id 를 그대로 내보내지 않습니다.
+ *
+ * 이메일로 가입한 사람의 계정 id 는 `email:<주소>` 입니다. 방명록처럼
+ * 로그인 없이 읽는 목록에 그대로 실으면 주소가 새어 나갑니다. 차단은
+ * 「같은 사람인가」 만 알면 되니, 서버만 아는 비밀로 섞은 값이면 됩니다.
+ */
+export function publicIdOf(userId) {
+  if (!userId) return ''
+  return 'u_' + crypto.createHmac('sha256', hashSecret()).update(`public-id:${userId}`).digest('hex').slice(0, 20)
+}
+
+function hashSecret() {
+  return process.env.ADMIN_TOKEN_SECRET || process.env.ADMIN_LOGIN_CODE || 'bandy-dev'
+}
+
 export function hashManageCode(clubId, code) {
-  const secret = process.env.ADMIN_TOKEN_SECRET || process.env.ADMIN_LOGIN_CODE || 'bandy-dev'
   return crypto
-    .createHmac('sha256', secret)
+    .createHmac('sha256', hashSecret())
     .update(`${clubId}:${String(code).trim().toUpperCase()}`)
     .digest('hex')
 }
@@ -512,8 +527,13 @@ export function serializeProfileCard(id, data = {}, { viewerIsOwner = false } = 
   const shareInstagram = data.shareInstagram !== false
   const sharePhone = data.sharePhone === true
   return {
-    id,
-    shareCode: data.shareCode || id,
+    /*
+      카드 문서 이름은 **전화번호**입니다. 남의 카드에 그대로 실으면
+      「연락처 공개」 를 끈 사람의 번호도 카드 링크만으로 보였습니다.
+      남이 보는 카드에는 공유 코드를 씁니다.
+    */
+    id: viewerIsOwner ? id : data.shareCode || '',
+    shareCode: data.shareCode || (viewerIsOwner ? id : ''),
     ownerName: data.ownerName || '',
     nickname: data.nickname || '',
     clubId: data.clubId || '',

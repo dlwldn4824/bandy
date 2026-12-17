@@ -57,7 +57,8 @@ const P8Met = () => {
     }
   }, [code])
 
-  const isMine = Boolean(mine && card && mine.id === card.id)
+  // 남의 카드에는 전화번호 id 가 오지 않습니다 — 공유 코드로 같은 카드인지 봅니다
+  const isMine = Boolean(mine && card && mine.shareCode && mine.shareCode === card.shareCode)
   const back = showId ? P.livePeople(showId) : P.card
 
   const swap = async () => {

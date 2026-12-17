@@ -48,6 +48,7 @@ const { handleClubConnectionsRequest } = await import(`${BASE}clubConnectionsApi
 const { handleClubsRequest } = await import(`${BASE}clubsApi.js`)
 const { handleClubRecruitsRequest } = await import(`${BASE}clubRecruitsApi.js`)
 const { handleSafetyRequest } = await import(`${BASE}safetyApi.js`)
+const { handleProfileCardsRequest } = await import(`${BASE}profileCardsApi.js`)
 // 시험은 밖으로 나가지 않습니다 — 유튜브 채널을 읽는 길은 늘 「없음」 으로
 const NO_YOUTUBE = async () => new Response('', { status: 404 })
 ;(await import(`${BASE}youtubeChannel.js`)).setYoutubeFetch(NO_YOUTUBE)
@@ -92,6 +93,11 @@ async function callEv(token, action, body = {}) {
 /** 모집 글 쪽 길 */
 async function callRc(token, action, body = {}) {
   return callAny(handleClubRecruitsRequest, token, action, body)
+}
+
+/** 명함 쪽 길 */
+async function callCard(action, body = {}) {
+  return callAny(handleProfileCardsRequest, null, action, body)
 }
 
 /** 신고 쪽 길 */
@@ -894,9 +900,10 @@ if (!inboxHadC) { console.log('  ✗ 지우기 전에 C 의 신청이 신청함�
 */
 const pastId = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '이미 끝난 공연', startsAt: Date.now() - 30 * 86400000, venueName: '소극장', capacity: 100 })).data.event.id
 await callEv(tokenA, 'club-set-stage', { clubId, eventId: pastId, stage: 'selling' })
-await callEv(null, 'reserve', { eventId: pastId, name: '부원', phone: '01077778888' })
+// C 가 로그인한 채 예매합니다 — 계정 삭제는 그 계정이 한 예매만 지웁니다
+await callEv(tokenC, 'reserve', { eventId: pastId, name: '부원', phone: '01077778888' })
 
-await callEv(null, 'reserve', { eventId: liveId, name: '부원', phone: '01077778888' })
+await callEv(tokenC, 'reserve', { eventId: liveId, name: '부원', phone: '01077778888' })
 /*
   지우기 전 자리 수를 적어 둡니다.
 
@@ -914,6 +921,15 @@ if (preC.data.preview.reservationsRemoved !== 1) { console.log('  ✗ 지워질 
 if (preC.data.preview.reservationsKept !== 1) { console.log('  ✗ 남을 예매가 1건이어야 하는데', preC.data.preview.reservationsKept); fails++ }
 else console.log('  미리 보기: 1건은 지워지고, 끝난 공연 1건은 남는다고 알려 줌')
 
+// 남의 번호를 보내도 그 사람 예매는 안 지워집니다 — 버릴 계정 E2 가 C 의 번호를 보냄
+{
+  const victimRes = await callEv(null, 'reserve', { eventId: liveId, name: '남의관객', phone: '01077770000' })
+  const pre = await call(tokenG, 'delete-account-preview', { phone: '010-7777-0000' })
+  if (pre.data?.preview?.reservationsRemoved !== 0) { console.log('  ✗ 남의 예매가 지워질 목록에 들었습니다', JSON.stringify(pre.data?.preview)); fails++ }
+  else console.log('  계정 삭제에 남의 번호를 넣어도 남의 예매는 0건')
+  await callEv(null, 'cancel', { eventId: liveId, name: '남의관객', phone: '01077770000' })
+  void victimRes
+}
 check('C 가 계정을 지움', await call(tokenC, 'delete-account', { phone: '010-7777-8888' }), 200)
 check('동아리는 그대로 (이름이 아직 잡혀 있습니다)', await call(tokenG, 'claim', { clubName: '테스트동아리', school: '테스트대' }), 409)
 const roster = check('명단에서 C 만 빠짐', await call(tokenA, 'members', { clubId }), 200)
@@ -1420,6 +1436,9 @@ await call(tokenB, 'me-save', { nickname: '세연', school: '테스트대', onbo
 const left = check('이름을 밝히고 남김', await callEv(tokenB, 'guestbook-add', { eventId: liveId, text: '마지막 곡 다 같이 부를 때 소름 돋았어요.' }), 200)
 if (left.data.entry?.name !== '세연') { console.log('  ✗ users 줄의 이름을 써야 합니다:', left.data.entry?.name); fails++ }
 else console.log('  이름:', left.data.entry.name)
+// 계정 id 를 그대로 내보내지 않습니다 — 이메일 계정은 id 에 주소가 들어 있습니다
+if (!left.data.entry?.authorId || left.data.entry.authorId === B || left.data.entry.authorId.includes(B)) { console.log('  ✗ 방명록에 계정 id 가 그대로 나갔습니다:', left.data.entry?.authorId); fails++ }
+else console.log('  방명록의 작성자 표는 섞은 값 (계정 id 아님)')
 // 적어 보낸 이름은 안 씁니다 — 남의 이름으로 적을 수 있습니다
 const faked = await callEv(tokenB, 'guestbook-add', { eventId: liveId, text: '남의 이름으로', name: '유진' })
 if (faked.data.entry?.name !== '세연') { console.log('  ✗ 적어 보낸 이름이 들어갔습니다:', faked.data.entry?.name); fails++ }
@@ -1647,6 +1666,9 @@ const issued = check('밴디가 코드를 새로 내줌', await callClubs(admin,
 check('코드로 신청 (쪽지 없이)', await callConn(null, 'request', { fromClubId: thirdClub, toClubId: otherClub, message: hello, manageCode: issued.data.manageCode }), 200)
 check('틀린 코드', await callConn(null, 'inbox', { clubId: thirdClub, manageCode: 'WRONG9' }), 403)
 check('맞는 코드로 받은함', await callConn(null, 'inbox', { clubId: thirdClub, manageCode: issued.data.manageCode }), 200)
+// 운영진 코드를 계속 넣어 보면 그 동아리의 코드 길이 한 시간 잠깁니다 — 맞는 코드도 안 됩니다
+for (let i = 0; i < 20; i++) await callConn(null, 'inbox', { clubId: thirdClub, manageCode: 'WRONG' + i })
+check('코드 대입 뒤에는 맞는 코드도 막힘', await callConn(null, 'inbox', { clubId: thirdClub, manageCode: issued.data.manageCode }), 403)
 
 
 console.log('\n── 프로필 사진 ──')
@@ -1911,6 +1933,22 @@ console.log('\n── 23. 예매 알림 문자 ──')
   await callEv(null, 'reserve', { eventId: smallShow.id, name: '먼저온', phone: '01043000003' })
   check('자리가 없어 예매가 안 되면', await callEv(null, 'reserve', { eventId: smallShow.id, name: '늦게온', phone: '01043000004', addons: [{ id: smallShow.shop[0].id, qty: 3 }] }), 409)
   says(((await callEv(null, 'get', { eventId: smallShow.id })).data.event?.shop ?? [])[0]?.stock === 5, '가져간 재고를 돌려놓음', '재고가 줄었습니다')
+  await freshLimits()
+
+  console.log('  ── 남의 예매 가로채기 · 확인된 예매 늘리기 ──')
+  const lockShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '잠금 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장', capacity: 100, price: 5000 })).data.event.id
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: lockShow, stage: 'selling' })
+  const owner = (await callEv(null, 'reserve', { eventId: lockShow, name: '진짜주인', phone: '01044000001' })).data.reservation
+  await callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: owner.id })
+  const hijack = await callEv(null, 'reserve', { eventId: lockShow, name: '가로채기', phone: '01044000001' })
+  says(hijack.status === 409 && hijack.data.error === 'reservation_exists' && !hijack.data.reservation, '남의 번호로 다른 이름을 넣으면 거절 · 입장 코드도 안 나감', '가로챘습니다: ' + JSON.stringify(hijack.data))
+  const grow = await callEv(null, 'reserve', { eventId: lockShow, name: '진짜주인', phone: '01044000001', headcount: 5 })
+  says(grow.status === 409 && grow.data.error === 'paid_locked', '입금 확인된 예매는 매수를 늘리지 못함', '늘었습니다: ' + grow.status)
+  const freeLock = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '무료 잠금 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장', capacity: 100 })).data.event.id
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: freeLock, stage: 'selling' })
+  await callEv(null, 'reserve', { eventId: freeLock, name: '무료주인', phone: '01044000002' })
+  const regrow = check('무료 확정 예매는 매수를 고칠 수 있음 (금액이 그대로)', await callEv(null, 'reserve', { eventId: freeLock, name: '무료주인', phone: '01044000002', headcount: 3 }), 200)
+  says(regrow.data.reservation?.payState === 'confirmed', '고친 뒤에도 응답의 상태가 「확정」 — 화면이 입금 화면으로 보내지 않음', '응답 상태가 ' + regrow.data.reservation?.payState)
   await freshLimits()
 
   // 좌석을 정한 무료 공연 — 선착순으로 자리를 셉니다
@@ -3024,6 +3062,25 @@ console.log('\n── 오류 · 문의하기 — 밴디 메일로 ──')
 
   mailer.setMailSenders(null)
   KEYS.forEach((k) => { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k] })
+}
+
+console.log('\n── 명함: 번호 숨기기 · 가로채기 ──')
+{
+  const mine = check('명함 만들기', await callCard('upsert', { name: '명함주인', phone: '01055500001', nickname: '주인', sharePhone: false }), 200)
+  const code = mine.data.card?.shareCode
+  const seen = await callCard('get-by-code', { shareCode: code })
+  if (!seen.data.card || /\d{9,}/.test(String(seen.data.card.id)) || seen.data.card.phone) { console.log('  ✗ 남이 보는 명함에 번호가 나갑니다:', JSON.stringify(seen.data.card)); fails++ }
+  else console.log('  남이 보는 명함에는 번호도, 번호로 된 id 도 없음')
+  check('남의 번호로 다른 이름의 명함을 덮어쓰기', await callCard('upsert', { name: '가로채기', phone: '01055500001', nickname: '가짜' }), 409)
+  const still = await callCard('my-card', { name: '명함주인', phone: '01055500001' })
+  if (still.data.card?.nickname !== '주인') { console.log('  ✗ 명함이 바뀌었습니다:', still.data.card?.nickname); fails++ }
+  else console.log('  주인의 명함은 그대로')
+  check('상대 명함 만들기', await callCard('upsert', { name: '명함상대', phone: '01055500002', nickname: '상대' }), 200)
+  check('명함 주고받기', await callCard('exchange', { name: '명함상대', phone: '01055500002', shareCode: code, eventId: 'ev-card' }), 200)
+  const met = await callCard('my-exchanges', { name: '명함상대', phone: '01055500002' })
+  const row = met.data.exchanges?.[0]
+  if (!row || row.eventId !== 'ev-card' || !row.exchangedAt || /\d{9,}/.test(String(row.card.id))) { console.log('  ✗ 만난 사람 목록이 이상합니다:', JSON.stringify(row)); fails++ }
+  else console.log('  만난 사람 목록: 공연 · 날짜는 그대로, 번호는 안 나감')
 }
 
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)

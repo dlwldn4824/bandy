@@ -1,3 +1,4 @@
+import { manageCodeOk } from './manageCodeGuard.js'
 import { getAdminDb, mapFirestoreError } from './firebaseAdmin.js'
 import { verifyAdminToken, getBearerToken } from './adminToken.js'
 import { verifySessionToken } from './sessionToken.js'
@@ -8,7 +9,6 @@ import {
   CLUB_CONNECTIONS_COLLECTION,
   normalizeText,
   serializeConnection,
-  verifyManageCode,
 } from './bandyCore.js'
 
 /**
@@ -58,7 +58,7 @@ async function requireClubAccess(db, body, uid, clubIdField = 'clubId') {
 
   // 옛 운영진 코드 — 앱이 생기기 전에 등록한 동아리가 쓰던 길입니다
   const code = normalizeText(body.manageCode, 32)
-  if (code && verifyManageCode(clubId, code, club.manageCodeHash)) {
+  if (await manageCodeOk(clubId, code, club.manageCodeHash)) {
     return { clubId, club }
   }
   return { error: { status: 403, json: { ok: false, error: 'invalid_manage_code' } } }

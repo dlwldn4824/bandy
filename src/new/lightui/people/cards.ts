@@ -247,6 +247,7 @@ export const CARD_ERRORS: Record<string, string> = {
   offline: '지금은 서버에 연결이 안 돼요. 잠시 뒤에 다시 눌러 주세요.',
   no_identity: '이름과 휴대폰 번호를 먼저 적어 주세요.',
   card_required: '내 명함을 먼저 만들어야 교환할 수 있어요.',
+  card_taken: '이 휴대폰 번호로 다른 이름의 명함이 이미 있어요. 처음 만든 이름으로 적어 주세요.',
   card_not_found: '그 코드로 된 명함이 없어요. 코드를 다시 확인해 주세요.',
   self_exchange: '내 명함이에요.',
   invalid_share_code: '코드를 적어 주세요.',

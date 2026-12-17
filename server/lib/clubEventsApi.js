@@ -6,6 +6,7 @@ import { bytesFromDataUrl, sniff, putPoster, removePoster, storageUrlFor, MAX_BY
 import { CLUB_MEMBERS_COLLECTION, memberDocId } from './clubJoinsApi.js'
 import { normalizeName, normalizePhone } from './guestNormalize.js'
 import { checkRateLimit, recordRateLimitFailure, getClientIp } from './rateLimit.js'
+import { manageCodeOk } from './manageCodeGuard.js'
 import { geocodeAddress, readCoords } from './geocode.js'
 import { cleanRunPlan } from './runPlan.js'
 import { cleanShop, cleanEncore, encoreOf, shopOf, tallyEncore, stockDelta, takeStock, negate } from './showExtras.js'
@@ -46,10 +47,10 @@ import {
   crewDocId,
   slugify,
   randomId,
-  verifyManageCode,
   toMillis,
   amountOf,
   addonsOf,
+  publicIdOf,
 } from './bandyCore.js'
 
 /**
@@ -523,10 +524,43 @@ async function handleReserve(db, body, req) {
             remindedAt: null,
             remindedFor: null,
           }
-        : {}),
+        : {
+            // 매수만 고친 재예매 — 저장은 merge 라 상태가 그대로 남지만, 이 값이
+            // 응답으로도 나갑니다. 빼 두면 확정된 예매가 「입금 대기」 로 읽혀
+            // 화면이 입금 화면으로 보냈습니다. 같은 값을 다시 적습니다.
+            payState: wasPayState,
+            paidAt: existing?.paidAt ?? null,
+            paidBy: existing?.paidBy ?? null,
+          }),
     }
 
     return payload
+  }
+
+  /*
+    이미 살아 있는 예매를 고치는 길 — **처음 예매한 이름이어야 합니다.**
+
+    예매 문서 이름이 `공연 + 연락처` 라서, 남의 번호로 다시 예매하면 그
+    예매에 닿았습니다. 이름을 안 봐서 남의 예매가 내 이름으로 바뀌고, 입금
+    확인된 티켓의 입장 코드까지 응답으로 받아 갔습니다.
+
+    입금이 확인(또는 「보냈어요」)된 예매는 **금액이 바뀌는 고침**을 받지
+    않습니다. 상태를 그대로 둔 채 매수 · 굿즈만 늘면 낸 적 없는 표가 생깁니다.
+    무료처럼 금액이 그대로인 고침은 됩니다.
+  */
+  const before = await resRef.get()
+  if (before.exists) {
+    const cur = before.data() || {}
+    if (!startsOverFor(cur)) {
+      if (normalizeName(cur.name) !== name) {
+        return { status: 409, json: { ok: false, error: 'reservation_exists', seatsLeft: null } }
+      }
+      const state = normalizePayState(cur.payState, cur.status)
+      const owes = amountOf(eventData.price, { headcount, addonTotal })
+      if (['confirmed', 'reported', 'entered'].includes(state) && owes !== amountOf(eventData.price, cur)) {
+        return { status: 409, json: { ok: false, error: 'paid_locked', seatsLeft: null } }
+      }
+    }
   }
 
   /*
@@ -774,7 +808,7 @@ async function requireClubAccess(db, body, uid) {
   }
 
   const code = normalizeText(body.manageCode, 32)
-  if (code && verifyManageCode(clubId, code, snap.data()?.manageCodeHash)) {
+  if (await manageCodeOk(clubId, code, snap.data()?.manageCodeHash)) {
     return { clubId }
   }
   return { error: { status: 403, json: { ok: false, error: 'not_a_manager' } } }
@@ -1794,7 +1828,8 @@ function serializeGuestbookEntry(id, data = {}) {
     text: data.text || '',
     anonymous,
     /** 이름을 밝힌 줄만. 차단은 사람 단위라 id 가 있어야 합니다 */
-    authorId: anonymous ? '' : data.userId || '',
+    // 계정 id 가 아니라 섞은 값입니다 — 이메일 계정은 id 에 주소가 들어 있습니다 (publicIdOf)
+    authorId: anonymous ? '' : publicIdOf(data.userId),
     at: toMillis(data.createdAt),
   }
 }

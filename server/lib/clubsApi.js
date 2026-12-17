@@ -1,3 +1,4 @@
+import { manageCodeOk } from './manageCodeGuard.js'
 import { getAdminDb, mapFirestoreError } from './firebaseAdmin.js'
 import { verifyAdminToken, getBearerToken } from './adminToken.js'
 import {
@@ -20,7 +21,6 @@ import {
   rememberUniversity,
   generateManageCode,
   hashManageCode,
-  verifyManageCode,
 } from './bandyCore.js'
 import { SEED_CLUBS, SEED_EVENTS, SEED_CONNECTIONS } from './bandySeedData.js'
 import { CLUB_FOLLOWS_COLLECTION, CLUB_MEMBERS_COLLECTION } from './clubJoinsApi.js'
@@ -362,7 +362,7 @@ async function requireClubAccess(db, body) {
 
   const data = snap.data() || {}
   const code = normalizeText(body.manageCode, 32)
-  if (!verifyManageCode(clubId, code, data.manageCodeHash)) {
+  if (!(await manageCodeOk(clubId, code, data.manageCodeHash))) {
     return { error: { status: 403, json: { ok: false, error: 'invalid_manage_code' } } }
   }
 
