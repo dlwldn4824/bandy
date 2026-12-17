@@ -43,10 +43,10 @@ import { formatPhone } from '../phone.ts'
  * 그래서 먼저 묻고, 답에 따라 학교를 묻거나 묻지 않습니다.
  */
 export const WHO = [
-  { key: 'student', label: '대학생', needsSchool: true, hint: '재학 중' },
-  { key: 'alumni', label: '졸업생', needsSchool: true, hint: '동아리에 남아 있어요' },
-  { key: 'worker', label: '직장인', needsSchool: false, hint: '' },
-  { key: 'other', label: '그 외', needsSchool: false, hint: '' },
+  { key: 'student', label: '대학생', needsSchool: true },
+  { key: 'alumni', label: '졸업생', needsSchool: true },
+  { key: 'worker', label: '직장인', needsSchool: false },
+  { key: 'other', label: '그 외', needsSchool: false },
 ] as const
 
 export type WhoKey = (typeof WHO)[number]['key']
@@ -342,8 +342,7 @@ const S1bOnboarding = () => {
                 aria-pressed={w.key === who}
                 onClick={() => setWho(w.key)}
               >
-                <span className="ob-who__label">{w.label}</span>
-                {w.hint && <span className="ob-who__hint">{w.hint}</span>}
+                {w.label}
               </button>
             ))}
           </div>

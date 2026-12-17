@@ -296,8 +296,7 @@ const S14bProfile = () => {
                 aria-pressed={w.key === who}
                 onClick={() => setWho(w.key)}
               >
-                <span className="ob-who__label">{w.label}</span>
-                {w.hint && <span className="ob-who__hint">{w.hint}</span>}
+                {w.label}
               </button>
             ))}
           </div>
