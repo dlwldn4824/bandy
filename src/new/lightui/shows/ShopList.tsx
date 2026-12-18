@@ -11,8 +11,9 @@ const stockText = (stock: number) => (stock > 0 ? `재고 ${stock}개` : '품절
  *
  * 누르면 사진을 자르지 않고 크게 보여 줍니다. 주문이나 결제는 여기서 받지 않습니다.
  * `limit` 을 주면 그만큼만 보이고 나머지는 「전체 보기」 로 폅니다.
+ * `onBuy` 는 이미 예매한 사람에게만 줍니다 — 추가 구매 화면으로 보내는 버튼이 생깁니다.
  */
-const ShopList = ({ items, limit }: { items: ShopItem[]; limit?: number }) => {
+const ShopList = ({ items, limit, onBuy }: { items: ShopItem[]; limit?: number; onBuy?: () => void }) => {
   const [all, setAll] = useState(false)
   const [picked, setPicked] = useState<ShopItem | null>(null)
 
@@ -57,6 +58,12 @@ const ShopList = ({ items, limit }: { items: ShopItem[]; limit?: number }) => {
         </Button>
       )}
 
+      {onBuy && (
+        <Button block variant="ghost" onClick={onBuy}>
+          굿즈 · 음료 추가 구매
+        </Button>
+      )}
+
       <Sheet open={picked !== null} title={picked?.name} onClose={() => setPicked(null)} popup>
         {picked && (
           <div className="shopdetail">
@@ -65,6 +72,11 @@ const ShopList = ({ items, limit }: { items: ShopItem[]; limit?: number }) => {
               <span className="shopdetail__price">{won(picked.price)}</span>
               {picked.stock !== null && <span className="shoplist__stock">{stockText(picked.stock)}</span>}
             </div>
+            {onBuy && (
+              <Button block disabled={picked.stock === 0} onClick={onBuy}>
+                추가 구매하기
+              </Button>
+            )}
           </div>
         )}
       </Sheet>

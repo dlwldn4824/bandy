@@ -401,7 +401,11 @@ const D1Show = () => {
             <>
               <div className="d1__gap-26" />
               <SectionHeader title="굿즈 · 음료" />
-              <ShopList items={sale.shop} limit={4} />
+              <ShopList
+                items={sale.shop}
+                limit={4}
+                onBuy={booked && stage === 'selling' ? () => navigate(P.liveStore(s.id)) : undefined}
+              />
             </>
           )}
 
