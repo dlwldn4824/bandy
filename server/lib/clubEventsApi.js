@@ -50,6 +50,7 @@ import {
   toMillis,
   amountOf,
   addonsOf,
+  addonDueOf,
   publicIdOf,
   isDefaultName,
   looksLikeRealName,
@@ -72,6 +73,8 @@ const PUBLIC_ACTIONS = new Set([
   'list',
   'get',
   'reserve',
+  // 예매한 뒤에 굿즈 · 음료만 더 담습니다. 로그인은 안에서 봅니다(reserve 와 같음)
+  'add-goods',
   'my-reservations',
   'cancel',
   // 관객이 할 수 있는 말은 「보냈어요」 까지입니다. 확인은 운영진이 합니다.
@@ -552,6 +555,7 @@ async function handleReserve(db, body, req) {
             refundedAt: null,
             attendedAt: null,
             cancelledAt: null,
+            dueAddons: [],
             // 알림 문자를 보냈다는 표시도 처음부터입니다 — 새 예매의 입금
             // 확인과 하루 전 문자는 다시 가야 합니다 (bookingSms.js)
             // 무료는 접수 문자가 곧 확정 문자입니다(bookingSms.notifyReceipt) —
@@ -593,7 +597,9 @@ async function handleReserve(db, body, req) {
       }
       const state = normalizePayState(cur.payState, cur.status)
       const owes = amountOf(eventData.price, { headcount, addonTotal })
-      if (['confirmed', 'reported', 'entered'].includes(state) && owes !== amountOf(eventData.price, cur)) {
+      // 추가 구매분이 걸려 있으면 금액이 같아도 받지 않습니다 — 굿즈를 통째로 갈아 끼우면 안 낸 것이 낸 것으로 바뀝니다
+      const dues = addonsOf(cur.dueAddons).length > 0
+      if (['confirmed', 'reported', 'entered'].includes(state) && (dues || owes !== amountOf(eventData.price, cur))) {
         return { status: 409, json: { ok: false, error: 'paid_locked', seatsLeft: null } }
       }
     }
@@ -677,6 +683,119 @@ async function handleReserve(db, body, req) {
       seatsLeft: outcome.seatsLeft,
       updated: outcome.updated,
     },
+  }
+}
+
+const addonSum = (list) => list.reduce((sum, a) => sum + a.price * a.qty, 0)
+
+/** `a` 에서 `b` 를 뺀 것 — 품목별 개수 차이. 0개가 된 품목은 빠집니다 */
+function addonsLess(a, b) {
+  return a
+    .map((x) => ({ ...x, qty: x.qty - (b.find((y) => y.id === x.id)?.qty || 0) }))
+    .filter((x) => x.qty > 0)
+}
+
+/**
+ * 예매한 뒤에 굿즈 · 음료만 더 담습니다 (`add-goods`).
+ *
+ * 입금이 확인된 예매는 금액이 바뀌는 재예매를 받지 않습니다(reserve 의
+ * `paid_locked`). 그래서 무료 공연을 예매해 바로 확정된 사람은 굿즈를 살 길이
+ * 없었습니다.
+ *
+ * 티켓의 입금 상태는 건드리지 않습니다. 확인된 예매에 더 담은 것은
+ * `dueAddons` 에 적고, 그 값만 따로 받습니다(운영진의 「추가 입금 확인」).
+ * 아직 입금 전인 예매면 보낼 금액이 늘 뿐입니다.
+ *
+ * `addons` 는 **담고 싶은 전체 목록**입니다. 이미 값을 낸 것은 줄일 수 없고,
+ * 아직 안 낸 것은 줄이거나 뺄 수 있습니다. 이미 담은 품목은 그때의 값 그대로입니다.
+ */
+async function handleAddGoods(db, body, req) {
+  const eventId = normalizeText(body.eventId, 120)
+  const phone = normalizePhone(body.phone)
+  const bookerId = verifySessionToken(getBearerToken(req)) || ''
+  if (!bookerId) return { status: 401, json: { ok: false, error: 'login_required' } }
+  if (!eventId || phone.length < 9) return { status: 400, json: { ok: false, error: 'invalid_payload' } }
+  const account = await db.collection(USERS_COLLECTION).doc(bookerId).get()
+  const name = normalizeName(account.exists ? account.data()?.realName : '')
+
+  try {
+    const limit = await checkRateLimit(RESERVE_SCOPE, `user:${bookerId}`, { maxFailures: 20, windowMs: 10 * 60 * 1000 })
+    if (!limit.allowed) return { status: 429, json: { ok: false, error: 'rate_limited' } }
+    await recordRateLimitFailure(RESERVE_SCOPE, `user:${bookerId}`, { windowMs: 10 * 60 * 1000 })
+  } catch (error) {
+    console.warn('[add-goods] 횟수를 못 셌습니다', error?.code || error?.message || error)
+  }
+
+  const wanted = Array.isArray(body.addons) ? body.addons.slice(0, 60) : []
+  const wantQty = (id) =>
+    normalizeCount(wanted.find((w) => String(w?.id ?? '') === id)?.qty, { min: 0, max: 10, fallback: 0 })
+  const eventRef = db.collection(CLUB_EVENTS_COLLECTION).doc(eventId)
+  const resRef = db.collection(EVENT_RESERVATIONS_COLLECTION).doc(reservationId(eventId, phone))
+  const fail = (status, error) => ({ fail: { status, json: { ok: false, error } } })
+
+  const out = await db.runTransaction(async (tx) => {
+    const evSnap = await tx.get(eventRef)
+    const rSnap = await tx.get(resRef)
+    if (!evSnap.exists) return fail(404, 'event_not_found')
+    const cur = rSnap.exists ? rSnap.data() || {} : null
+    // 이름까지 맞아야 합니다 — 남의 번호로 남의 예매에 굿즈를 얹게 두지 않습니다
+    if (!cur || !name || normalizeName(cur.name) !== name) return fail(404, 'reservation_not_found')
+    const state = normalizePayState(cur.payState, cur.status)
+    if (state === 'cancelled' || state === 'refunded') return fail(409, 'already_' + state)
+    const ev = evSnap.data() || {}
+    if (ev.status === 'closed') return fail(409, 'event_closed')
+    const stage = normalizeStage(ev.stage)
+    if (stage !== 'selling') return fail(409, `not_selling_${stage}`)
+
+    const shop = shopOf(ev.shop)
+    const had = addonsOf(cur.addons)
+    // 입금 전(waiting)이면 낸 것이 없습니다. 그 밖에는 추가분을 뺀 것이 낸 것입니다
+    const settled = state !== 'waiting'
+    const paid = settled ? addonsLess(had, addonsOf(cur.dueAddons)) : []
+
+    const want = []
+    for (const id of new Set([...had.map((a) => a.id), ...shop.map((s) => s.id)])) {
+      const old = had.find((a) => a.id === id)
+      const item = shop.find((s) => s.id === id)
+      let qty = wantQty(id)
+      // 판매 목록에서 빠진 품목은 더 담을 수 없습니다. 값을 낸 것은 줄일 수 없습니다
+      if (!item) qty = Math.min(qty, old?.qty || 0)
+      qty = Math.max(qty, paid.find((a) => a.id === id)?.qty || 0)
+      if (qty > 0) want.push({ id, name: old?.name ?? item.name, price: old?.price ?? item.price, qty })
+    }
+
+    const moved = takeStock(shop, stockDelta(had, want))
+    if (moved.short) return fail(409, 'addon_sold_out')
+    const due = settled ? addonsLess(want, paid) : []
+    if (moved.changed) tx.set(eventRef, { shop: moved.shop }, { merge: true })
+    tx.set(resRef, { addons: want, addonTotal: addonSum(want), dueAddons: due, updatedAt: new Date() }, { merge: true })
+    return { cur, settled, added: addonSum(due) - addonDueOf(cur) }
+  })
+  if (out.fail) return out.fail
+
+  // 입금 전이면 기다리는 금액이 바뀌었습니다 — 자동 확인 주문도 맞춥니다
+  if (!out.settled) await openInvoice(db, resRef)
+
+  // 받을 돈이 늘었을 때만 운영진 폰으로 알립니다 — 추가분에는 「입금했습니다」 버튼이 따로 없습니다
+  if (out.added > 0 && out.cur.clubId) {
+    try {
+      const members = await db.collection(CLUB_MEMBERS_COLLECTION).where('clubId', '==', out.cur.clubId).get()
+      const managers = members.docs.map((d) => d.data()).filter((m) => m.role === 'manager').map((m) => m.userId)
+      await pushToUsers(db, managers, {
+        title: `${out.cur.eventTitle || '공연'} 굿즈 추가 구매`,
+        body: `${out.cur.name}님이 굿즈 · 음료를 추가로 구매했습니다. 통장을 확인한 뒤 추가 입금 확인을 눌러 주세요.`,
+        link: '/ui/deposits',
+        tag: `deposit:${eventId}`,
+      })
+    } catch (error) {
+      console.warn('[push] 추가 구매 알림을 못 보냈습니다', error?.message || error)
+    }
+  }
+
+  const saved = await resRef.get()
+  return {
+    status: 200,
+    json: { ok: true, reservation: serializeReservation(saved.id, saved.data(), { includePhone: true }) },
   }
 }
 
@@ -779,6 +898,8 @@ async function handleCancel(db, body, req) {
       : null
     applyRelease(tx, release)
     if (restock?.changed) tx.set(eventRef, { shop: restock.shop }, { merge: true })
+    // 값을 안 낸 추가분은 예매에서 뺍니다 — 남겨 두면 환불할 금액에 섞입니다
+    const paidOnly = addonsLess(had, addonsOf(data.dueAddons))
 
     // 두 칸을 같이 적습니다. 한쪽만 적으면 목록에는 취소인데 티켓
     // 화면에는 「입금 확인됨」 이 떠 있습니다.
@@ -791,6 +912,9 @@ async function handleCancel(db, body, req) {
         updatedAt: new Date(),
         // 돌려준 칸은 비웁니다 — 두 번 돌려주지 않게
         seatShards: [],
+        ...(paidOnly.length !== had.length || addonDueOf(data) > 0
+          ? { addons: paidOnly, addonTotal: addonSum(paidOnly), dueAddons: [] }
+          : {}),
       },
       { merge: true }
     )
@@ -1677,6 +1801,19 @@ async function handleClubConfirmPaid(db, body, uid) {
   const now = normalizePayState(snap.data()?.payState, snap.data()?.status)
   if (now === 'cancelled') return { status: 409, json: { ok: false, error: 'already_cancelled' } }
 
+  /*
+    추가 구매분의 입금 확인 — 티켓의 입금 상태는 건드리지 않고 `dueAddons` 만 비웁니다.
+    shortcut: 물리는 길이 없습니다. 잘못 눌렀으면 그 예매자와 직접 맞춰야 합니다. 물려야 할 일이 생기면 낸 것 목록을 따로 적어야 합니다
+  */
+  if (body.addon === true) {
+    await ref.set({ dueAddons: [], addonPaidAt: new Date(), updatedAt: new Date() }, { merge: true })
+    const after = await ref.get()
+    return {
+      status: 200,
+      json: { ok: true, reservation: serializeReservation(after.id, after.data(), { includePhone: true }) },
+    }
+  }
+
   // 되돌릴 수 있어야 합니다 — 잘못 누른 확인을 못 물리면 그 사람은 안
   // 낸 돈으로 들어오거나, 낸 돈으로 못 들어옵니다.
   const paid = body.paid !== false
@@ -2293,6 +2430,9 @@ export async function handleClubEventsRequest(req, res) {
         break
       case 'reserve':
         result = await handleReserve(db, body, req)
+        break
+      case 'add-goods':
+        result = await handleAddGoods(db, body, req)
         break
       case 'my-reservations':
         result = await handleMyReservations(db, body, req)

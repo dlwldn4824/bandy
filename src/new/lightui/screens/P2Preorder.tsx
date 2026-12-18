@@ -12,8 +12,12 @@ import { P } from '../paths.ts'
 import { preorder as pre } from '../../mocks/bandyLight.ts'
 import { DEMO } from '../demo.ts'
 import { usePublicShow } from '../shows/publicShow.ts'
+import { useStage } from '../shows/stage.ts'
 import ShopList from '../shows/ShopList.tsx'
+import PayHere from '../pay/PayHere.tsx'
+import { addGoods, goodsFailMessage, useReservation } from '../tickets/reservations.ts'
 import './P2Preorder.css'
+import './D2Book.css'
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
 
@@ -33,6 +37,179 @@ const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
  * 적어 둔 메뉴는 데모에서만 섭니다 — 무엇을 만들려는 화면인지는 보여야
  * 하니까요. 데모에서도 「담기」 까지이고 결제로는 가지 않습니다.
  */
+/**
+ * 실제 공연의 굿즈 · 음료 — **예매한 사람은 여기서 더 살 수 있습니다.**
+ *
+ * 전에는 목록만 보여 줬습니다. 예매할 때 함께 담지 않으면 살 길이 없었고,
+ * 무료 공연을 예매해 바로 확정된 사람은 다시 예매해도 받아 주지 않았습니다.
+ *
+ * 티켓은 그대로 둡니다. 입금이 확인된 예매에 더 담은 것은 그 값만 따로
+ * 보내고, 운영진이 확인합니다. 이미 값을 낸 것은 줄일 수 없습니다.
+ */
+const GoodsStore = ({ showId }: { showId: string }) => {
+  const navigate = useNavigate()
+  const remote = usePublicShow(showId)
+  const shop = remote.state === 'found' ? remote.sale.shop : []
+  const bank = remote.state === 'found' ? remote.bank : null
+  const { stage } = useStage(showId, remote.state === 'found' ? remote.show.at : undefined)
+  const { reservation } = useReservation(showId)
+  const mine = reservation && !reservation.pending && reservation.payState !== 'cancelled' ? reservation : null
+  const canBuy = mine !== null && stage === 'selling' && shop.length > 0
+
+  // 손대지 않은 품목은 예매에 담긴 개수 그대로입니다
+  const [picked, setPicked] = useState<Record<string, number>>({})
+  const [sending, setSending] = useState(false)
+  const [failed, setFailed] = useState('')
+  const [saved, setSaved] = useState(false)
+
+  const have = (id: string) => mine?.addons?.find((a) => a.id === id)?.qty ?? 0
+  // 입금 전이면 낸 것이 없습니다. 그 밖에는 추가 대기분을 뺀 것이 낸 것입니다
+  const paid = (id: string) =>
+    mine && mine.payState !== 'waiting' ? have(id) - (mine.dueAddons?.find((a) => a.id === id)?.qty ?? 0) : 0
+  const qty = (id: string) => picked[id] ?? have(id)
+  // 이미 담은 품목은 그때의 값 그대로입니다 (서버와 같은 셈)
+  const priceOf = (item: { id: string; price: number }) => mine?.addons?.find((a) => a.id === item.id)?.price ?? item.price
+  const changed = shop.filter((item) => qty(item.id) !== have(item.id))
+  const diff = changed.reduce((sum, item) => sum + priceOf(item) * (qty(item.id) - have(item.id)), 0)
+  const due = mine?.addonDue ?? 0
+
+  const send = async () => {
+    if (!mine || sending) return
+    setSending(true)
+    setFailed('')
+    try {
+      // 전체 목록을 보냅니다 — 판매 목록에서 빠진 품목도 담긴 그대로 둡니다
+      const ids = [...new Set([...(mine.addons ?? []).map((a) => a.id), ...shop.map((item) => item.id)])]
+      await addGoods(showId, ids.map((id) => ({ id, qty: qty(id) })).filter((a) => a.qty > 0))
+      setPicked({})
+      setSaved(true)
+    } catch (e) {
+      setFailed(goodsFailMessage(e))
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <Phone>
+      <TopBar fallback={mine ? P.ticket(showId) : P.live(showId)} title="굿즈 · 음료" />
+      <div className="lui-body">
+        <div className="p2">
+          <div className="p2__gap-14" />
+          {shop.length === 0 ? (
+            <div className="lui-card p2-closed">
+              <p className="p2-closed__title">
+                {remote.state === 'loading' ? '불러오는 중…' : '이 공연에 등록된 굿즈 · 음료가 없습니다'}
+              </p>
+            </div>
+          ) : !canBuy ? (
+            <>
+              <p className="p2__lead">
+                {mine
+                  ? '굿즈 · 음료 추가 구매는 예매 기간에만 할 수 있습니다.'
+                  : '예매하실 때 함께 담을 수 있습니다. 예매한 뒤에도 이 화면에서 추가로 구매할 수 있습니다.'}
+              </p>
+              <div className="p2__gap-14" />
+              <ShopList items={shop} />
+            </>
+          ) : (
+            <>
+              {mine && due > 0 && mine.payState !== 'waiting' && bank && (
+                <>
+                  <SectionHeader title="추가 구매 입금할 곳" aside={mine.clubName || undefined} />
+                  <PayHere bank={bank} amount={due} payerName={mine.name} />
+                  <div className="p2__gap-14" />
+                  <p className="p2__notice">입금하시면 운영진이 확인합니다. 티켓은 그대로 쓰실 수 있습니다.</p>
+                  <div className="p2__gap-26" />
+                </>
+              )}
+              {saved && mine && mine.payState === 'waiting' && (
+                <>
+                  <p className="p2__notice">담은 내용을 저장했습니다. 보낼 금액이 바뀌었으니 내 티켓에서 확인해 주세요.</p>
+                  <div className="p2__gap-14" />
+                </>
+              )}
+              <SectionHeader
+                title="추가 구매"
+                aside={shop.some((item) => paid(item.id) > 0) ? '이미 입금한 상품은 줄일 수 없습니다' : undefined}
+              />
+              <div className="lui-card d2__option d2__option--multi">
+                {shop.map((item, i) => (
+                  <div key={item.id} style={{ display: 'contents' }}>
+                    {i > 0 && <span className="d2__opt-line" />}
+                    <div className="d2__opt-row">
+                      <div className="d2__opt-main">
+                        <span className="d2__opt-name">{item.name}</span>
+                        <span className="d2__opt-sub">
+                          {[
+                            item.kind === 'drink' ? '음료' : '굿즈',
+                            priceOf(item) > 0 ? won(priceOf(item)) : '무료',
+                            item.stock === null ? '' : item.stock > 0 ? `재고 ${item.stock}개` : '품절',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      </div>
+                      <Stepper
+                        value={qty(item.id)}
+                        min={paid(item.id)}
+                        // 한 번에 10개까지, 재고를 적었으면 내가 쥔 것 + 남은 것 안에서
+                        max={Math.min(10, have(item.id) + (item.stock ?? 10))}
+                        onChange={(n) => {
+                          setSaved(false)
+                          setPicked((prev) => ({ ...prev, [item.id]: n }))
+                        }}
+                        label={item.name}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {changed.length > 0 && (
+                <>
+                  <div className="p2__gap-14" />
+                  <SummaryBox
+                    items={[
+                      ...changed.map((item) => ({
+                        k: `${item.name} ${have(item.id)}개 → ${qty(item.id)}개`,
+                        v: `${qty(item.id) > have(item.id) ? '+' : '-'}${won(Math.abs(priceOf(item) * (qty(item.id) - have(item.id))))}`,
+                      })),
+                      {
+                        k: diff >= 0 ? '추가로 보낼 금액' : '줄어드는 금액',
+                        v: won(Math.abs(diff)),
+                        total: true,
+                        accent: true,
+                        divider: true,
+                      },
+                    ]}
+                  />
+                </>
+              )}
+              <div className="p2__gap-26" />
+            </>
+          )}
+        </div>
+      </div>
+      <div className="lui-bottombar lui-bottombar--stack">
+        {failed && (
+          <p className="d2__failed" role="alert">
+            {failed}
+          </p>
+        )}
+        {canBuy && changed.length > 0 ? (
+          <Button block disabled={sending} onClick={() => void send()}>
+            {sending ? '접수하고 있습니다' : diff > 0 ? `${won(diff)} · 추가 구매하기` : '변경 저장하기'}
+          </Button>
+        ) : (
+          <Button block variant="ghost" onClick={() => navigate(mine ? P.ticket(showId) : P.live(showId))}>
+            {mine ? '내 티켓으로' : '공연 화면으로'}
+          </Button>
+        )}
+      </div>
+    </Phone>
+  )
+}
+
 const P2Preorder = () => {
   const navigate = useNavigate()
   /*
@@ -41,9 +218,6 @@ const P2Preorder = () => {
     없으면 없다고 해야 합니다.
   */
   const { showId = '' } = useParams()
-  // 동아리가 이 공연에 등록한 것. 견본 공연은 서버에 없어 묻지 않습니다
-  const remote = usePublicShow(DEMO ? '' : showId)
-  const shop = remote.state === 'found' ? remote.sale.shop : []
   const [filter, setFilter] = useState(pre.filters[0])
   const [drinks, setDrinks] = useState<Record<string, number>>(
     Object.fromEntries(pre.drinks.map((d) => [d.id, d.initialQty])),
@@ -71,37 +245,7 @@ const P2Preorder = () => {
     넣은 것이 없으니 「받지 않는다」 만 말합니다 — 전에는 안내 아래에 견본이
     그대로 나와서 살 수 있는 것처럼 보였습니다.
   */
-  if (!DEMO) {
-    return (
-      <Phone>
-        <TopBar fallback={P.live(showId)} title="굿즈 · 음료" />
-        <div className="lui-body">
-          <div className="p2">
-            <div className="p2__gap-14" />
-            {shop.length > 0 ? (
-              <>
-                <p className="p2__lead">공연 당일 공연장에서 사실 수 있습니다.</p>
-                <div className="p2__gap-14" />
-                <ShopList items={shop} />
-                <div className="p2__gap-26" />
-              </>
-            ) : (
-              <div className="lui-card p2-closed">
-                <p className="p2-closed__title">
-                  {remote.state === 'loading' ? '불러오는 중…' : '이 공연에 등록된 굿즈 · 음료가 없습니다'}
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
-        <div className="lui-bottombar">
-          <Button block variant="ghost" onClick={() => navigate(P.live(showId))}>
-            공연 화면으로
-          </Button>
-        </div>
-      </Phone>
-    )
-  }
+  if (!DEMO) return <GoodsStore showId={showId} />
 
   return (
     <Phone>

@@ -75,7 +75,10 @@ const S35Guests = () => {
         const g = by.get(a.id) ?? { name: a.name, qty: 0, won: 0, who: [] }
         g.qty += a.qty
         g.won += a.price * a.qty
-        g.who.push(`${r.name} · ${a.qty}개${needsPay(r.payState) ? ' · 입금 확인 전' : ''}`)
+        const dueQty = r.dueAddons?.find((d) => d.id === a.id)?.qty ?? 0
+        g.who.push(
+          `${r.name} · ${a.qty}개${needsPay(r.payState) ? ' · 입금 확인 전' : dueQty > 0 ? ` · ${dueQty}개 입금 확인 전` : ''}`,
+        )
         by.set(a.id, g)
       }
     }

@@ -26,6 +26,8 @@ export interface ClubReservation {
   sourceClubName?: string
   /** 예매할 때 함께 산 굿즈 · 음료 */
   addons?: { id: string; name: string; price: number; qty: number }[]
+  /** 그중 예매한 뒤에 더 담아 아직 입금 확인 전인 것 */
+  dueAddons?: { id: string; qty: number }[]
   startsAt: number
   createdAt: number
 }

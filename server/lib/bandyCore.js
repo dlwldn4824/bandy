@@ -503,6 +503,16 @@ export function addonsOf(list) {
 }
 
 /**
+ * 아직 값을 안 낸 추가 굿즈 · 음료의 합 (`dueAddons`).
+ *
+ * 입금이 확인된 예매에 나중에 담은 것입니다. 티켓의 입금 상태는 그대로 두고
+ * 이 값만 따로 받습니다 — 운영진이 「추가 입금 확인」 을 누르면 비워집니다.
+ */
+export function addonDueOf(reservation = {}) {
+  return addonsOf(reservation.dueAddons).reduce((sum, a) => sum + a.price * a.qty, 0)
+}
+
+/**
  * 이 예매로 보낼 돈 — 티켓 값 × 매수 + 담은 굿즈 · 음료.
  *
  * 금액을 세는 자리(입금 안내 문자, 자동 확인, 정산)가 각자 「값 × 매수」 만
@@ -538,6 +548,9 @@ export function serializeReservation(id, data = {}, { includePhone = false } = {
     /** 함께 산 굿즈 · 음료와 그 합계 — 티켓 값과 더해 보낼 금액이 됩니다 */
     addons: addonsOf(data.addons),
     addonTotal: normalizeCount(data.addonTotal, { max: 100000000, fallback: 0 }),
+    /** 입금 확인 뒤에 더 담아 아직 값을 안 낸 것과 그 합계 (addonTotal 안에 들어 있습니다) */
+    dueAddons: addonsOf(data.dueAddons),
+    addonDue: addonDueOf(data),
     /** 교류로 발견한 행사인지 — "기존 인맥 밖 관객 유입" 검증 지표 */
     viaConnection: data.viaConnection === true,
     sourceClubId: data.sourceClubId || '',

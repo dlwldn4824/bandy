@@ -37,7 +37,8 @@ const PasteMatch = ({
   const [failed, setFailed] = useState('')
 
   const amountOf = (row: DeskRow) =>
-    (shows.find((s) => s.id === row.eventId)?.price ?? 0) * row.headcount + (row.addonTotal ?? 0)
+    // 추가 구매분은 따로 확인하므로 이 줄이 기다리는 금액에서 뺍니다
+    (shows.find((s) => s.id === row.eventId)?.price ?? 0) * row.headcount + (row.addonTotal ?? 0) - (row.addonDue ?? 0)
   const rowOf = (id: string) => rows.find((r) => r.id === id)
 
   const look = () => {

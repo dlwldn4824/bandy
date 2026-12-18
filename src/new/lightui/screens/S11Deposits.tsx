@@ -8,6 +8,7 @@ import { P } from '../paths.ts'
 import { deposits as d, type DepositRow } from '../../mocks/bandyLight.ts'
 import { COPY, useTicketStates } from '../pay/ticketState.ts'
 import {
+  confirmAddon,
   confirmPaid,
   deskFailMessage,
   markRefunded,
@@ -66,6 +67,8 @@ function toRow(
   shows: DeskShow[],
 ): DepositRow & { id: string; pending?: boolean; auto?: boolean; hint?: string } {
   const price = shows.find((s) => s.id === row.eventId)?.price ?? 0
+  // 추가 구매분은 아래 「굿즈 추가 구매」 에서 따로 확인합니다 — 이 줄의 금액에서는 뺍니다
+  const owed = price * row.headcount + (row.addonTotal ?? 0) - (row.addonDue ?? 0)
   const when =
     row.payState === 'refunded'
       ? `${mdhm(row.refundedAt)} 환불`
@@ -76,10 +79,7 @@ function toRow(
     id: row.id,
     name: row.name,
     // 티켓값 × 매수 + 굿즈 · 음료. 0원이면 금액 대신 매수를 적습니다 — 모르는 금액을 지어내지 않습니다.
-    amount:
-      price * row.headcount + (row.addonTotal ?? 0) > 0
-        ? won(price * row.headcount + (row.addonTotal ?? 0))
-        : `${row.headcount}매`,
+    amount: owed > 0 ? won(owed) : `${row.headcount}매`,
     sub: [`${row.headcount}매`, row.eventTitle, when].filter(Boolean).join(' · '),
     reported: row.payState === 'reported',
     state: COPY[row.payState].pill,
@@ -193,6 +193,8 @@ const S11Deposits = () => {
     )
     return {
       need: need.sort((a, b) => Number(b.payState === 'reported') - Number(a.payState === 'reported')),
+      // 예매한 뒤에 더 담은 굿즈 · 음료 — 티켓과 따로 받는 돈입니다
+      addon: rows.filter((r) => r.addonDue > 0 && r.payState !== 'cancelled' && r.payState !== 'refunded'),
       paid,
       refund,
     }
@@ -211,7 +213,7 @@ const S11Deposits = () => {
   const mockRefunded = mock ? d.refunded : []
 
   const counts: Record<FilterKey, number> = {
-    need: mock ? mockNeed.length : server.need.length,
+    need: mock ? mockNeed.length : server.need.length + server.addon.length,
     paid: mock ? d.done + mockMoved.length : server.paid.length,
     refund: mock ? mockRefunded.length : server.refund.length,
   }
@@ -309,12 +311,35 @@ const S11Deposits = () => {
                   <div className="s11__gap-24" />
                 </>
               )}
+              {!mock && server.addon.length > 0 && (
+                <>
+                  <div className="s11__sec">
+                    <span className="s11__sec-title">굿즈 추가 구매</span>
+                    <span className="s11__sec-aside">예매한 뒤에 추가로 구매한 금액</span>
+                  </div>
+                  <div className="s11__gap-6" />
+                  {server.addon.map((row, i) => (
+                    <Row
+                      key={row.id}
+                      row={{
+                        name: row.name,
+                        amount: won(row.addonDue),
+                        sub: [row.dueText, row.eventTitle].filter(Boolean).join(' · '),
+                      }}
+                      line={i < server.addon.length - 1}
+                      actLabel={busy === `addon:${row.id}` ? '저장 중' : '추가 입금 확인'}
+                      act={() => void run(`addon:${row.id}`, () => confirmAddon(row.id))}
+                    />
+                  ))}
+                  <div className="s11__gap-24" />
+                </>
+              )}
               <div className="s11__sec">
                 <span className="s11__sec-title">확인 필요한 예매</span>
                 <span className="s11__sec-aside">입금 완료를 알린 예매 먼저</span>
               </div>
               <div className="s11__gap-6" />
-              {counts.need === 0 ? (
+              {(mock ? mockNeed.length : server.need.length) === 0 ? (
                 <p className="s11__empty">{mock ? d.empty.need : freshClub.depositsBody}</p>
               ) : mock ? (
                 mockNeed.map((row, i) => (

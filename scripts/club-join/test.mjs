@@ -96,7 +96,7 @@ async function rawCall(token, action, body = {}) {
 /** 공연 쪽 길. 같은 신원을 쓰는지 보려고 같은 토큰으로 부릅니다 */
 async function callEv(token, action, body = {}) {
   // 예매는 로그인 · 실명 계정만 됩니다 — 쪽지 없이 부르면 적은 이름이 실명인 관객 계정을 만들어 씁니다
-  if (action === 'reserve' && token === null) token = await bookerToken(body.name, body.phone)
+  if ((action === 'reserve' || action === 'add-goods') && token === null) token = await bookerToken(body.name, body.phone)
   return callAny(handleClubEventsRequest, token, action, body)
 }
 
@@ -1991,6 +1991,46 @@ console.log('\n── 23. 예매 알림 문자 ──')
   await callEv(null, 'reserve', { eventId: smallShow.id, name: '먼저온', phone: '01043000003' })
   check('자리가 없어 예매가 안 되면', await callEv(null, 'reserve', { eventId: smallShow.id, name: '늦게온', phone: '01043000004', addons: [{ id: smallShow.shop[0].id, qty: 3 }] }), 409)
   says(((await callEv(null, 'get', { eventId: smallShow.id })).data.event?.shop ?? [])[0]?.stock === 5, '가져간 재고를 돌려놓음', '재고가 줄었습니다')
+  await freshLimits()
+
+  console.log('  ── 예매한 뒤 굿즈만 추가 구매 ──')
+  {
+  const addShow = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '추가 구매 시험', startsAt: Date.now() + 9 * 86400000, venueName: '소극장', shop: [{ name: '핀뱃지', kind: 'goods', price: 1500, stock: 3 }, { name: '현장 굿즈', kind: 'goods', price: 0 }] })).data.event
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: addShow.id, stage: 'selling' })
+  const pin = addShow.shop.find((x) => x.name === '핀뱃지')
+  const gift = addShow.shop.find((x) => x.name === '현장 굿즈')
+  const pinStock = async () => ((await callEv(null, 'get', { eventId: addShow.id })).data.event?.shop ?? []).find((x) => x.id === pin.id)?.stock
+  const who = { eventId: addShow.id, name: '추가관객', phone: '01044000001' }
+  const g0 = (await callEv(null, 'reserve', who)).data.reservation
+  const g1 = await callEv(null, 'add-goods', { ...who, addons: [{ id: pin.id, qty: 2 }] })
+  const r1 = g1.data.reservation
+  check('확정된 무료 예매에 굿즈를 추가', g1, 200)
+  says(r1?.payState === 'confirmed' && r1?.entryCode === g0.entryCode && r1?.addonTotal === 3000 && r1?.addonDue === 3000, '티켓은 확정 그대로, 굿즈 값만 추가 입금 대기', '어긋남: ' + JSON.stringify({ p: r1?.payState, t: r1?.addonTotal, d: r1?.addonDue }))
+  says((await pinStock()) === 1, '추가한 만큼 재고가 줄어듦', '재고: ' + (await pinStock()))
+  const r2 = (await callEv(null, 'add-goods', { ...who, addons: [{ id: pin.id, qty: 1 }] })).data.reservation
+  says(r2?.addonDue === 1500 && (await pinStock()) === 2, '아직 안 낸 것은 줄일 수 있고 재고도 돌아옴', '어긋남: ' + r2?.addonDue + ' / ' + (await pinStock()))
+  check('추가분이 걸린 예매를 재예매로 갈아 끼우면', await callEv(null, 'reserve', { ...who, addons: [{ id: gift.id, qty: 1 }] }), 409)
+  check('남의 번호로 굿즈를 얹으면', await callEv(null, 'add-goods', { ...who, name: '다른사람', addons: [{ id: pin.id, qty: 1 }] }), 404)
+  const r3 = (await callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: r1.id, addon: true })).data.reservation
+  says(r3?.addonDue === 0 && r3?.addonTotal === 1500 && r3?.payState === 'confirmed', '운영진이 추가 입금을 확인하면 대기가 풀림', '어긋남: ' + JSON.stringify({ d: r3?.addonDue, t: r3?.addonTotal, p: r3?.payState }))
+  const r4 = (await callEv(null, 'add-goods', { ...who, addons: [] })).data.reservation
+  says(r4?.addons?.[0]?.qty === 1 && r4?.addonTotal === 1500, '값을 낸 굿즈는 줄일 수 없음', '담긴 것: ' + JSON.stringify(r4?.addons))
+  const r5 = (await callEv(null, 'add-goods', { ...who, addons: [{ id: pin.id, qty: 3 }, { id: gift.id, qty: 1 }] })).data.reservation
+  says(r5?.addonDue === 3000 && r5?.addons?.length === 2 && (await pinStock()) === 0, '더 담으면 그만큼만 대기, 0원 굿즈는 대기 없이 담김', '어긋남: ' + JSON.stringify({ d: r5?.addonDue, a: r5?.addons }))
+  const late = { eventId: addShow.id, name: '늦은관객', phone: '01044000002' }
+  await callEv(null, 'reserve', late)
+  check('다 나간 굿즈를 추가', await callEv(null, 'add-goods', { ...late, addons: [{ id: pin.id, qty: 1 }] }), 409)
+  await callEv(null, 'cancel', who)
+  const gone = ((await callEv(null, 'my-reservations', { name: who.name, phone: who.phone })).data.reservations ?? []).find((r) => r.eventId === addShow.id)
+  says((await pinStock()) === 3 && gone?.addonTotal === 1500 && gone?.addonDue === 0, '취소하면 재고가 돌아오고, 안 낸 추가분은 예매에서 빠짐', '어긋남: ' + (await pinStock()) + ' ' + JSON.stringify({ t: gone?.addonTotal, d: gone?.addonDue }))
+  // 입금 전인 예매 — 보낼 금액만 늘고, 따로 대기는 없습니다
+  const wait = { eventId: addShow.id, name: '입금전관객', phone: '01044000003' }
+  await callEv(null, 'reserve', { ...wait, addons: [{ id: pin.id, qty: 1 }] })
+  const w2 = (await callEv(null, 'add-goods', { ...wait, addons: [{ id: pin.id, qty: 2 }] })).data.reservation
+  says(w2?.payState === 'waiting' && w2?.addonTotal === 3000 && w2?.addonDue === 0, '입금 전 예매는 보낼 금액만 늘어남', '어긋남: ' + JSON.stringify({ p: w2?.payState, t: w2?.addonTotal, d: w2?.addonDue }))
+  await callEv(tokenA, 'club-set-stage', { clubId, eventId: addShow.id, stage: 'closed' })
+  check('예매를 마감한 공연에 굿즈를 추가', await callEv(null, 'add-goods', { ...wait, addons: [{ id: pin.id, qty: 3 }] }), 409)
+  }
   await freshLimits()
 
   console.log('  ── 남의 예매 가로채기 · 확인된 예매 늘리기 ──')

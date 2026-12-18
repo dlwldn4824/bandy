@@ -20,6 +20,7 @@ import PayHere from '../pay/PayHere.tsx'
 import { useReservation } from '../tickets/reservations.ts'
 import CancelBookingSheet from '../tickets/CancelBookingSheet.tsx'
 import { usePublicShow } from '../shows/publicShow.ts'
+import { useStage } from '../shows/stage.ts'
 import EncoreVote from '../shows/EncoreVote.tsx'
 import { useMyCrewShows } from '../shows/crew.ts'
 import Setlist from '../shows/Setlist.tsx'
@@ -96,6 +97,19 @@ const D4Ticket = () => {
   const price = publicShow.state === 'found' ? publicShow.sale.price : 0
   // 보낼 돈 — 티켓 값 × 매수 + 함께 산 굿즈 · 음료 (서버 amountOf 와 같은 셈)
   const owe = reservation ? price * reservation.headcount + (reservation.addonTotal ?? 0) : 0
+  /**
+   * 예매한 뒤에 더 담은 굿즈 · 음료. 티켓의 입금 상태와 따로 받습니다 —
+   * 확정된 티켓은 그대로 쓰고, 추가분만 보낼 곳을 한 번 더 보여 줍니다.
+   */
+  const due = reservation?.addonDue ?? 0
+  const { stage } = useStage(showId, publicShow.state === 'found' ? publicShow.show.at : undefined)
+  const canAddGoods =
+    publicShow.state === 'found' &&
+    publicShow.sale.shop.length > 0 &&
+    stage === 'selling' &&
+    reservation !== null &&
+    !reservation.pending &&
+    reservation.payState !== 'cancelled'
   const [telling, setTelling] = useState(false)
   const [tellMsg, setTellMsg] = useState('')
   const tellPaid = async () => {
@@ -185,6 +199,16 @@ const D4Ticket = () => {
               </>
             )}
 
+            {due > 0 && bank && state !== 'waiting' && state !== 'cancelled' && state !== 'refunded' && (
+              <>
+                <div className="d4__gap-14" />
+                <SectionHeader title="추가 구매 입금할 곳" aside={reservation.clubName || undefined} />
+                <PayHere bank={bank} amount={due} payerName={reservation.name} />
+                <div className="d4__gap-14" />
+                <p className="d4__guide">추가로 구매한 굿즈 · 음료 금액입니다. 입금하시면 운영진이 확인합니다.</p>
+              </>
+            )}
+
             <div className="d4__gap-14" />
             <div className="d4__ticket">
               <div className="d4__ticket-head">
@@ -254,6 +278,30 @@ const D4Ticket = () => {
                 <Button variant="ghost" block onClick={() => navigate(P.club(reservation.clubId))}>
                   {reservation.clubName ? `${reservation.clubName} 페이지 보기` : '동아리 페이지 보기'}
                 </Button>
+              </>
+            )}
+
+            {/* 함께 산 것과, 예매한 뒤에도 더 살 수 있는 길 */}
+            {((reservation.addons ?? []).length > 0 || canAddGoods) && (
+              <>
+                <div className="d4__gap-26" />
+                <SectionHeader title="굿즈 · 음료" aside={due > 0 ? '추가 입금 확인 대기' : undefined} />
+                {(reservation.addons ?? []).length > 0 && (
+                  <SummaryBox
+                    items={(reservation.addons ?? []).map((a) => ({
+                      k: a.qty > 1 ? `${a.name} ×${a.qty}` : a.name,
+                      v: a.price > 0 ? `${(a.price * a.qty).toLocaleString('ko-KR')}원` : '무료',
+                    }))}
+                  />
+                )}
+                {canAddGoods && (
+                  <>
+                    {(reservation.addons ?? []).length > 0 && <div className="d4__gap-14" />}
+                    <Button variant="ghost" block onClick={() => navigate(P.liveStore(showId))}>
+                      굿즈 · 음료 추가 구매
+                    </Button>
+                  </>
+                )}
               </>
             )}
 

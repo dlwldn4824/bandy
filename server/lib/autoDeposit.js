@@ -51,6 +51,7 @@ import {
   statusForPayState,
   toMillis,
   amountOf,
+  addonDueOf,
 } from './bandyCore.js'
 import { notifyPaid } from './bookingSms.js'
 import { pushPaid } from './push.js'
@@ -138,7 +139,8 @@ async function billOf(db, reservation) {
   const bank = club?.exists ? normalizeBank(club.data()?.bank) : null
   return {
     // 굿즈 · 음료를 담았으면 그 값까지 — 티켓 값만 기다리면 맞게 보낸 돈이 어긋납니다
-    amount: amountOf(price, reservation),
+    // shortcut: 추가 구매분(dueAddons)은 자동 확인이 기다리지 않습니다 — 운영진이 눌러 확인합니다. 자동 확인을 켤 때 주문을 따로 열어야 합니다
+    amount: amountOf(price, reservation) - addonDueOf(reservation),
     account: bank ? digits(bank.account) : '',
     startsAt: toMillis(event?.exists ? event.data()?.startsAt : null),
   }

@@ -38,6 +38,8 @@ interface ServerReservation {
   headcount?: number
   addons?: { id?: string; name?: string; price?: number; qty?: number }[]
   addonTotal?: number
+  dueAddons?: { id?: string; qty?: number }[]
+  addonDue?: number
   payState?: string
   autoPay?: string
   startsAt?: number | null
@@ -66,6 +68,12 @@ export interface Reservation {
   addons?: { id: string; name: string; price: number; qty: number }[]
   /** 그 합계 — 티켓 값 × 매수에 더해 보낼 금액이 됩니다 */
   addonTotal?: number
+  /**
+   * 입금이 확인된 뒤에 더 담아 아직 값을 안 낸 것 — 품목별 개수와 그 합계.
+   * 티켓의 입금 상태와 따로 받습니다 (서버 `add-goods`).
+   */
+  dueAddons?: { id: string; qty: number }[]
+  addonDue?: number
   payState: PayState
   /** 공연 시각 (밀리초). 모르면 0 */
   startsAt: number
@@ -124,6 +132,8 @@ function fromServer(r: ServerReservation): Reservation {
       qty: Number(a.qty) || 1,
     })),
     addonTotal: Number(r.addonTotal) || 0,
+    dueAddons: (r.dueAddons ?? []).map((a) => ({ id: a.id ?? '', qty: Number(a.qty) || 0 })),
+    addonDue: Number(r.addonDue) || 0,
     payState: toPayState(r.payState),
     autoPay: r.autoPay === 'pending',
     startsAt: r.startsAt || 0,
@@ -334,6 +344,37 @@ export async function reserve(
     put(copy)
     return { at: 'device', reservation: copy }
   }
+}
+
+/**
+ * 예매한 뒤에 굿즈 · 음료만 더 담습니다.
+ *
+ * `addons` 는 담고 싶은 **전체 목록**입니다 (서버 `add-goods`). 서버가 받아 준
+ * 뒤에만 기기 사본을 바꿉니다 — 재고와 돈이 걸려 있어 못 걸었을 때 적어 두지 않습니다.
+ */
+export async function addGoods(eventId: string, addons: { id: string; qty: number }[]): Promise<Reservation> {
+  const r = snapshot.items.find((x) => x.eventId === eventId && !x.pending)
+  if (!r) throw new JoinApiError('reservation_not_found')
+  const data = await callEvents<{ reservation?: ServerReservation }>('add-goods', {
+    eventId,
+    phone: r.phone,
+    addons,
+  })
+  if (!data.reservation) throw new JoinApiError('no_reservation')
+  const saved = fromServer(data.reservation)
+  put(saved)
+  return saved
+}
+
+export function goodsFailMessage(error: unknown): string {
+  const code = error instanceof JoinApiError ? error.code : ''
+  if (code === 'addon_sold_out') return '재고가 부족한 상품이 있습니다. 수량을 줄여 다시 시도해 주세요.'
+  if (code === 'reservation_not_found') return '이 공연의 예매를 찾지 못했습니다. 예매하신 계정으로 로그인했는지 확인해 주세요.'
+  if (code === 'login_required') return '로그인한 뒤에 추가 구매할 수 있습니다. 다시 로그인해 주세요.'
+  if (code === 'rate_limited') return '요청이 너무 많습니다. 10분 뒤에 다시 해 주세요.'
+  if (code.startsWith('not_selling') || code === 'event_closed') return '예매가 마감되어 굿즈 · 음료를 추가할 수 없습니다.'
+  if (code.startsWith('already_')) return '취소한 예매에는 굿즈 · 음료를 추가할 수 없습니다.'
+  return '추가 구매를 접수하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'
 }
 
 /**

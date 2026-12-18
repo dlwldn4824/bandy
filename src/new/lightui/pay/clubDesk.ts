@@ -39,6 +39,13 @@ export interface DeskRow {
   headcount: number
   /** 함께 산 굿즈 · 음료 값의 합 — 받을 금액은 티켓 값 × 매수 + 이것입니다 */
   addonTotal: number
+  /**
+   * 입금 확인 뒤에 더 담아 아직 값을 안 받은 굿즈 · 음료의 합 (addonTotal 안에 들어 있습니다).
+   * 티켓 값과 따로 확인합니다 — `confirmAddon`.
+   */
+  addonDue: number
+  /** 그 품목들 — 「핀뱃지 2개, 키링 1개」 */
+  dueText: string
   payState: PayState
   /** 운영진이 입금을 확인한 시각 — 환불할 돈이 있는지가 이걸로 갈립니다 */
   paidAt: number | null
@@ -77,6 +84,8 @@ interface ServerReservation {
   name?: string
   headcount?: number
   addonTotal?: number
+  dueAddons?: { name?: string; qty?: number }[]
+  addonDue?: number
   payState?: string
   paidAt?: number | null
   paidBy?: string
@@ -163,6 +172,8 @@ function fromServer(r: ServerReservation): DeskRow {
     name: r.name || '',
     headcount: r.headcount ?? 1,
     addonTotal: Number(r.addonTotal) || 0,
+    addonDue: Number(r.addonDue) || 0,
+    dueText: (r.dueAddons ?? []).map((a) => `${a.name ?? ''} ${a.qty ?? 1}개`).join(', '),
     payState: toPayState(r.payState),
     paidAt: r.paidAt ?? null,
     paidAuto: r.paidBy === 'auto',
@@ -277,6 +288,21 @@ async function send(action: Act, reservationId: string, extra: Record<string, un
 /** 통장을 보고 확인합니다. `paid: false` 로 물릴 수 있습니다 */
 export function confirmPaid(reservationId: string, paid = true) {
   return send('club-confirm-paid', reservationId, { paid })
+}
+
+/**
+ * 추가 구매분의 입금을 확인합니다 — 티켓의 입금 상태는 그대로 둡니다.
+ * 끊겨 있을 때 적어 두지 않습니다. 적어 두는 줄(`overlay`)은 티켓 상태를 바꿔 보여 주는 것이라 여기에 맞지 않습니다.
+ */
+export async function confirmAddon(reservationId: string) {
+  const clubId = myClubId()
+  if (!clubId) throw new JoinApiError('no_club')
+  const data = await callEvents<{ reservation?: ServerReservation }>('club-confirm-paid', {
+    clubId,
+    reservationId,
+    addon: true,
+  })
+  if (data.reservation) put(fromServer(data.reservation))
 }
 
 /** 돌려줬다고 표시합니다. 밴디가 돈을 보내는 것은 아닙니다 */
