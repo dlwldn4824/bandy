@@ -4,7 +4,7 @@ import Sheet from '../components/Sheet.tsx'
 import { KIND_LABEL, won, type ShopItem, type ShopKind } from './extras.ts'
 import './ShopList.css'
 
-const stockText = (stock: number) => (stock > 0 ? `${stock}개 준비` : '품절')
+const stockText = (stock: number) => (stock > 0 ? `재고 ${stock}개` : '품절')
 
 /**
  * 관객이 보는 굿즈 · 음료 — 동아리가 그 공연에 등록한 것 그대로.
