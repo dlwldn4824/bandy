@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import MoreMenu from '../components/MoreMenu.tsx'
 import TopBar from '../components/TopBar.tsx'
@@ -12,9 +12,11 @@ import Icon from '../components/Icon.tsx'
 import Sheet from '../components/Sheet.tsx'
 import DirectionsSheet from '../components/DirectionsSheet.tsx'
 import { P } from '../paths.ts'
+import { getSession } from '../auth/kakao.ts'
+import { rememberReturn } from '../auth/returnTo.ts'
 import { useGoBack } from '../useGoBack.ts'
 import { DEMO } from '../demo.ts'
-import { ticketFor, ticketMissing, showLiveFor } from '../../mocks/bandyLight.ts'
+import { ticketFor, ticketMissing, ticketSignedOut, showLiveFor } from '../../mocks/bandyLight.ts'
 import { QR_LOCKED, useTicketState } from '../pay/ticketState.ts'
 import PayHere from '../pay/PayHere.tsx'
 import { useReservation } from '../tickets/reservations.ts'
@@ -49,6 +51,7 @@ const whenText = (ms: number) => {
 
 const D4Ticket = () => {
   const navigate = useNavigate()
+  const location = useLocation()
   const goBack = useGoBack()
   /*
     주소에 공연이 없을 때 데모 공연으로 떨어지고 있었습니다. 길이
@@ -138,6 +141,9 @@ const D4Ticket = () => {
 
   // 없는 티켓이면 없다고 말합니다 — 남의 티켓을 보여 주지 않습니다
   if (!t && !reservation) {
+    // 로그인 전이면 「없다」 대신 로그인으로 — 마치면 이 티켓으로 돌아옵니다
+    const signedOut = !getSession()
+    const missing = signedOut ? ticketSignedOut : ticketMissing
     return (
       <Phone>
         <TopBar title="내 티켓" />
@@ -145,11 +151,23 @@ const D4Ticket = () => {
           <div className="d4">
             <div className="d4__gap-26" />
             <div className="lui-card d4-missing">
-              <p className="d4-missing__title">{ticketMissing.title}</p>
-              <p className="d4-missing__body">{ticketMissing.body}</p>
-              <Button variant="ghost" onClick={() => navigate(P.tickets)}>
-                {ticketMissing.cta}
-              </Button>
+              <p className="d4-missing__title">{missing.title}</p>
+              <p className="d4-missing__body">{missing.body}</p>
+              {signedOut ? (
+                <Button
+                  block
+                  onClick={() => {
+                    rememberReturn(`${location.pathname}${location.search}`)
+                    navigate(P.start())
+                  }}
+                >
+                  {missing.cta}
+                </Button>
+              ) : (
+                <Button variant="ghost" onClick={() => navigate(P.tickets)}>
+                  {missing.cta}
+                </Button>
+              )}
             </div>
           </div>
         </div>
