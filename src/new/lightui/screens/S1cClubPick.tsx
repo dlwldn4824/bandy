@@ -15,6 +15,7 @@ import { getSession } from '../auth/kakao.ts'
 import { callJoins, hasAuthToken, JoinApiError } from '../auth/bandyApi.ts'
 import { forgetPick, rememberPick } from '../auth/pendingPick.ts'
 import Face from '../components/Face.tsx'
+import JoinAskSheet from '../clubs/JoinAskSheet.tsx'
 import { canShareHere, copyText, shareHere } from '../share/share.ts'
 import './S1cClubPick.css'
 
@@ -169,6 +170,7 @@ const ClubPick = () => {
   /** 부원 코드로 찾았습니다 — 누르면 신청이 가고, 운영진이 실명을 보고 받습니다 */
   const asInvitedMember = coded?.state === 'found' && coded.role === 'member'
   const [joining, setJoining] = useState(false)
+  const [ask, setAsk] = useState<KnownClub | null>(null)
 
   const joinExisting = async (club: KnownClub) => {
     if (needsName) return navigate(P.onboarding('club'))
@@ -312,7 +314,8 @@ const ClubPick = () => {
                     type="button"
                     className="s1c-row"
                     disabled={joining}
-                    onClick={() => void joinExisting(club)}
+                    // 코드로 온 사람에게는 위 안내가 누르면 무슨 일이 생기는지 이미 말해 줍니다
+                    onClick={() => (invited || needsName ? void joinExisting(club) : setAsk(club))}
                   >
                     <span className="s1c-row__avatar">
                       <Face initial={club.name.slice(0, 1)} src={club.logo} />
@@ -534,6 +537,14 @@ const ClubPick = () => {
           동아리 없이 둘러보기
         </Button>
       </div>
+      <JoinAskSheet
+        clubName={ask?.name ?? ''}
+        onClose={() => setAsk(null)}
+        onSend={() => {
+          setAsk(null)
+          if (ask) void joinExisting(ask)
+        }}
+      />
     </Phone>
   )
 }

@@ -244,8 +244,17 @@ export function looksLikeRealName(name: string): boolean {
 
 /** 닉네임 — 두 글자 이상, 카카오 기본값(「밴디 사용자」) · 자음만(「ㄹㅇㅇ」) 은 안 받습니다 */
 export function looksLikeNickname(name: string | undefined): boolean {
+  return nicknameProblem(name) === ''
+}
+
+/** 닉네임이 왜 안 되는지 — 되면 빈 글자 */
+export function nicknameProblem(name: string | undefined): string {
   const compact = String(name || '').replace(/\s/g, '')
-  return compact.length >= 2 && compact !== '밴디사용자' && !/^[ㄱ-ㅎㅏ-ㅣ]+$/.test(compact)
+  if (!compact) return '닉네임을 입력해 주세요.'
+  if (/^[ㄱ-ㅎㅏ-ㅣ]+$/.test(compact)) return '자음이나 모음만 있는 닉네임은 사용할 수 없습니다.'
+  if (compact.length < 2) return '닉네임이 너무 짧습니다. 2자 이상 입력해 주세요.'
+  if (compact === '밴디사용자') return '「밴디 사용자」는 기본 이름이라 사용할 수 없습니다. 다른 닉네임을 입력해 주세요.'
+  return ''
 }
 
 /* 휴대폰 번호처럼 보이는가 — 010-0000-0000 · 010-1111-1111 · 010-1234-5678 같은 자리 채우기는 막습니다 (서버 bandyCore 와 같은 규칙) */

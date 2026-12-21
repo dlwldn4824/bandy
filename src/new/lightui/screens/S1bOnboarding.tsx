@@ -6,7 +6,7 @@ import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
 import Button from '../components/Button.tsx'
 import PickerField from '../components/PickerField.tsx'
-import { looksLikeRealName, looksLikeRealPhone, looksLikeNickname } from '../tickets/reservations.ts'
+import { looksLikeRealName, looksLikeRealPhone, looksLikeNickname, nicknameProblem } from '../tickets/reservations.ts'
 import { P } from '../paths.ts'
 import { useGoBack } from '../useGoBack.ts'
 import { hasAuthToken } from '../auth/bandyApi.ts'
@@ -109,6 +109,21 @@ const form = {
   school: true,
 }
 
+/** 칸 아래 한 줄 — 틀렸으면 그 이유를 빨갛게, 아니면 안내 */
+const Hint = ({ bad, children }: { bad?: string | false; children?: string }) =>
+  bad || children ? <p className={`ob__hint${bad ? ' ob__hint--bad' : ''}`}>{bad || children}</p> : null
+
+const FIELD_NAME: Record<string, string> = {
+  nickname: '닉네임',
+  realName: '실명',
+  birthDate: '생년월일',
+  who: '현재 신분',
+  school: '학교 · 학과',
+  phone: '연락처',
+  email: '이메일',
+  agreed: '약관 동의',
+}
+
 const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())
 
 const S1bOnboarding = () => {
@@ -195,6 +210,9 @@ const S1bOnboarding = () => {
   const phoneBad = phoneDigits.length > 0 && !phoneOk
   const emailOk = looksLikeEmail(email)
   const emailBad = email.trim() !== '' && !emailOk
+  // 한글은 자음부터 찍히므로, 적는 중이 아니라 칸을 벗어난 뒤에 짚습니다
+  const [nickLeft, setNickLeft] = useState(false)
+  const nickBad = (tried || (nickLeft && nickname.trim() !== '')) && nicknameProblem(nickname)
   // 적은 실명은 실명처럼 보여야 합니다 — 예매자 이름으로 그대로 쓰입니다
   const nameBad = realName.trim() !== '' && !looksLikeRealName(realName)
   const ready =
@@ -324,12 +342,14 @@ const S1bOnboarding = () => {
               <div className="ob__gap-26" />
               <span className="ob__label">닉네임</span>
               <input
-                className={`lui-input${tried && !looksLikeNickname(nickname) ? ' lui-input--bad' : ''}`}
+                className={`lui-input${nickBad ? ' lui-input--bad' : ''}`}
                 value={nickname}
                 onChange={(e) => setNickname(e.target.value)}
+                onBlur={() => setNickLeft(true)}
                 placeholder="닉네임을 입력해주세요"
                 maxLength={12}
               />
+              <Hint bad={nickBad}>2자 이상 12자 이하로 입력해 주세요.</Hint>
             </>
           )}
 
@@ -346,11 +366,15 @@ const S1bOnboarding = () => {
                 autoComplete="name"
                 maxLength={20}
               />
-              <p className="ob__hint">
-                {nameBad
-                  ? '실명을 입력해 주세요. 한 글자나 「이름 없음」 같은 이름은 사용할 수 없습니다.'
-                  : '예매자 이름으로 쓰이고, 동아리 부원 명단에서 닉네임 옆에 표시됩니다.'}
-              </p>
+              <Hint
+                bad={
+                  nameBad
+                    ? '실명을 한글이나 영문 2자 이상으로 입력해 주세요. 「이름 없음」 같은 이름은 사용할 수 없습니다.'
+                    : tried && !looksLikeRealName(realName) && '실명을 입력해 주세요.'
+                }
+              >
+                예매자 이름으로 쓰이고, 동아리 부원 명단에서 닉네임 옆에 표시됩니다.
+              </Hint>
             </>
           )}
 
@@ -367,7 +391,11 @@ const S1bOnboarding = () => {
                 max={new Date().toISOString().slice(0, 10)}
                 autoComplete="bday"
               />
-              <p className="ob__hint">{birthBad ? BIRTH_HINT[birthProblem] : birthDate ? '나이대 통계에만 사용됩니다. 동아리나 다른 사람에게는 공개되지 않습니다.' : '칸을 누르면 날짜를 선택할 수 있습니다. 나이대 통계에만 사용됩니다.'}</p>
+              <Hint bad={birthBad ? BIRTH_HINT[birthProblem] : tried && !birthDate && '생년월일을 선택해 주세요.'}>
+                {birthDate
+                  ? '나이대 통계에만 사용됩니다. 동아리나 다른 사람에게는 공개되지 않습니다.'
+                  : '칸을 누르면 날짜를 선택할 수 있습니다. 나이대 통계에만 사용됩니다.'}
+              </Hint>
             </>
           )}
 
@@ -388,6 +416,7 @@ const S1bOnboarding = () => {
                   </button>
                 ))}
               </div>
+              <Hint bad={tried && !who && '현재 신분을 선택해 주세요.'} />
               {who && !needsSchool && form.school && (
                 <p className="ob__hint">
                   학교는 입력하지 않으셔도 됩니다. 가까운 공연은 지도에서 찾을 수 있습니다.
@@ -407,6 +436,7 @@ const S1bOnboarding = () => {
                     placeholder="학교 이름을 입력해 주세요"
                     bad={tried && !school.trim()}
                   />
+                  <Hint bad={tried && !school.trim() && '학교를 선택해 주세요.'} />
 
                   <div className="ob__gap-26" />
                   <PickerField
@@ -418,6 +448,7 @@ const S1bOnboarding = () => {
                     placeholder="학과 이름을 입력해 주세요"
                     bad={tried && !department.trim()}
                   />
+                  <Hint bad={tried && !department.trim() && '학과를 선택해 주세요.'} />
                 </>
               )}
 
@@ -456,11 +487,15 @@ const S1bOnboarding = () => {
                 placeholder="휴대폰 번호를 입력해주세요"
                 maxLength={13}
               />
-              <p className="ob__hint">
-                {!phoneBad
-                  ? '공연이 연기되거나 취소될 때 안내해 드리는 번호입니다. 예매 확인에도 사용됩니다.'
-                  : '실제 쓰는 휴대폰 번호를 입력해 주세요. 010-0000-0000 같은 번호는 사용할 수 없습니다.'}
-              </p>
+              <Hint
+                bad={
+                  phoneBad
+                    ? '실제 쓰는 휴대폰 번호를 입력해 주세요. 010-0000-0000 같은 번호는 사용할 수 없습니다.'
+                    : tried && !phoneOk && '휴대폰 번호를 입력해 주세요.'
+                }
+              >
+                공연이 연기되거나 취소될 때 안내해 드리는 번호입니다. 예매 확인에도 사용됩니다.
+              </Hint>
             </>
           )}
 
@@ -478,9 +513,15 @@ const S1bOnboarding = () => {
                 placeholder="이메일"
                 maxLength={120}
               />
-              <p className="ob__hint">
-                {emailBad ? '이메일 주소를 다시 확인해 주세요.' : '예매 확인과 영수증을 받는 주소입니다.'}
-              </p>
+              <Hint
+                bad={
+                  emailBad
+                    ? '이메일 주소를 다시 확인해 주세요. 예: name@example.com'
+                    : tried && !emailOk && '이메일을 입력해 주세요.'
+                }
+              >
+                예매 확인과 영수증을 받는 주소입니다.
+              </Hint>
             </>
           )}
 
@@ -512,7 +553,7 @@ const S1bOnboarding = () => {
       <div className="lui-bottombar lui-bottombar--stack">
         {tried && !ready && (
           <p className="ob__failed" role="alert">
-            빈 칸이나 빨간 칸을 채워 주세요.
+            다음 항목을 확인해 주세요: {missing.map((key) => FIELD_NAME[key]).join(', ')}
           </p>
         )}
         {failed && (

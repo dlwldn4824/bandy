@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Face from '../components/Face.tsx'
+import JoinAskSheet from './JoinAskSheet.tsx'
 import { P } from '../paths.ts'
 import { clubPlace, findClubs } from '../../mocks/auth.ts'
 import { useClubDirectoryLoad } from './directory.ts'
@@ -27,12 +28,20 @@ export default function ClubFinder({ myRoles }: { myRoles: Map<string, 'manager'
   // 참여 코드처럼 생겼는가 — 영문 · 숫자만, 여섯 글자 이상
   const codeLike = /^[A-Za-z0-9]{6,}$/.test(typed)
 
-  const join = async (club: { id: string; name: string; school: string | null }) => {
+  const [ask, setAsk] = useState<{ id: string; name: string; school: string | null } | null>(null)
+
+  const join = (club: { id: string; name: string; school: string | null }) => {
     if (!hasAuthToken()) return navigate(P.start())
     const me = getSession()
     // 운영진은 신청함에서 실명을 보고 받습니다 — 이름이 없으면 내 정보부터
     if (!me?.nickname?.trim() || !me?.realName?.trim()) return navigate(P.onboarding('club'))
-    if (sending) return
+    setAsk(club)
+  }
+
+  const send = async () => {
+    if (!ask || sending) return
+    const club = ask
+    setAsk(null)
     setSending(club.id)
     const result = await rememberClubJoin({
       kind: 'join',
@@ -90,7 +99,7 @@ export default function ClubFinder({ myRoles }: { myRoles: Map<string, 'manager'
                     type="button"
                     className="cf-row__join"
                     disabled={Boolean(sending)}
-                    onClick={() => void join(c)}
+                    onClick={() => join(c)}
                   >
                     {sending === c.id ? '보내는 중…' : '가입 신청'}
                   </button>
@@ -124,6 +133,8 @@ export default function ClubFinder({ myRoles }: { myRoles: Map<string, 'manager'
           </button>
         </div>
       )}
+
+      <JoinAskSheet clubName={ask?.name ?? ''} onClose={() => setAsk(null)} onSend={() => void send()} />
     </div>
   )
 }
