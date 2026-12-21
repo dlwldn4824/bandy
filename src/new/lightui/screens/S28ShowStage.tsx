@@ -133,7 +133,7 @@ const S28ShowStage = () => {
   if (!show) {
     return (
       <Phone>
-        <TopBar title={t.title} />
+        <TopBar title={t.title} fallback={P.console} />
         <div className="lui-body">
           <div className="s28">
             <div className="s28__gap-26" />
@@ -150,7 +150,7 @@ const S28ShowStage = () => {
 
   return (
     <Phone>
-      <TopBar title={t.title} />
+      <TopBar title={t.title} fallback={P.console} />
       <div className="lui-body">
         <div className="s28">
           <div className="s28__gap-14" />

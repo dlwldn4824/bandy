@@ -40,7 +40,10 @@ function stepsBackTo(to: string): number {
  *
  * `navigate(-1)` 만 쓰면 URL 로 바로 들어온 화면에서는 돌아갈 데가 없어 아무 일도
  * 일어나지 않거나, 엉뚱한 직전 페이지로 튑니다. 라우터가 쌓은 기록이 없으면
- * (`location.key === 'default'`) 정해 둔 곳으로 보냅니다.
+ * (자리 번호가 0) 정해 둔 곳으로 보냅니다.
+ *
+ * `location.key` 로 보면 안 됩니다 — 자리를 바꾸기만 해도(replace) 새 값이 생겨서,
+ * 알림으로 들어와 뒤로를 한 번 누른 화면에서는 두 번째 뒤로가 먹지 않았습니다.
  *
  * 예매 · 저장처럼 **일을 끝내고 나갈 때도** 주소를 주고 이것을 씁니다.
  * `navigate(to)` 로 나가면 다 쓴 양식이 기록에 남아, 휴대폰의 뒤로가기를
@@ -48,7 +51,6 @@ function stepsBackTo(to: string): number {
  */
 export function useGoBack(fallback: string = P.home) {
   const navigate = useNavigate()
-  const location = useLocation()
 
   return (to?: string | false) => {
     if (typeof to === 'string') {
@@ -59,7 +61,7 @@ export function useGoBack(fallback: string = P.home) {
       else navigate(to, { replace: true })
       return
     }
-    if (location.key !== 'default') {
+    if (here() > 0) {
       navigate(-1)
       return
     }
