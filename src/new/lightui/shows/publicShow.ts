@@ -1,6 +1,7 @@
 import type { RunPlan } from './runPlan.ts'
 import { useEffect, useState } from 'react'
 import { getEventShared } from './eventGet.ts'
+import { useCameBack } from '../cameBack.ts'
 import { putBankAccount, type BankAccount } from '../pay/bankAccount.ts'
 import type { MyShow } from './myShows.ts'
 import { shopFrom, encoreFrom, type ShopItem, type Encore } from './extras.ts'
@@ -99,6 +100,7 @@ function toLocalInput(ms: number): string {
 
 export function usePublicShow(showId: string): ShowLoad {
   const [load, setLoad] = useState<ShowLoad>({ state: 'loading' })
+  const back = useCameBack()
 
   useEffect(() => {
     if (!showId) {
@@ -150,14 +152,19 @@ export function usePublicShow(showId: string): ShowLoad {
             : { state: 'missing' },
         )
       } catch {
-        if (alive) setLoad({ state: 'missing' })
+        // 돌아와서 다시 받다 끊긴 것이면 보여 주던 공연을 그대로 둡니다
+        if (alive) {
+          setLoad((cur) =>
+            cur.state === 'found' && cur.show.id === showId ? cur : { state: 'missing' },
+          )
+        }
       }
     }
     void run()
     return () => {
       alive = false
     }
-  }, [showId])
+  }, [showId, back])
 
   return load
 }

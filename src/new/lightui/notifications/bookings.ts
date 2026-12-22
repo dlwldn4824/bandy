@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { hasAuthToken } from '../auth/bandyApi.ts'
 import { fetchClubReservations } from '../tickets/clubReservations.ts'
 import { useMembership } from '../auth/membership.ts'
+import { useCameBack } from '../cameBack.ts'
 import { P } from '../paths.ts'
 import type { Notice } from './feed.ts'
 
@@ -30,6 +31,7 @@ export function useNewBookings(): Omit<Notice, 'unread'>[] {
   const clubIds = memberships.filter((m) => m.role === 'manager').map((m) => m.clubId)
   const key = clubIds.join(',')
   const [rows, setRows] = useState<Omit<Notice, 'unread'>[]>([])
+  const back = useCameBack()
 
   useEffect(() => {
     if (!key || !hasAuthToken()) {
@@ -65,7 +67,7 @@ export function useNewBookings(): Omit<Notice, 'unread'>[] {
     return () => {
       alive = false
     }
-  }, [key])
+  }, [key, back])
 
   return rows
 }

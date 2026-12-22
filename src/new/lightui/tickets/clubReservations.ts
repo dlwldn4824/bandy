@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { onCameBack, useCameBack } from '../cameBack.ts'
 import { callEvents, JoinApiError, NoServerError } from '../auth/bandyApi.ts'
 
 /**
@@ -67,11 +68,13 @@ function failMessage(error: unknown): string {
 /*
   예매자 명단은 읽을 때마다 그 동아리 예매 수만큼 Firestore 읽기가 듭니다.
   운영 · 예매자 · 공연 화면과 알림이 저마다 읽어서, 화면을 오갈 때마다 같은
-  명단을 다시 읽었습니다. 1분 동안은 한 번 읽은 것을 같이 씁니다. 「다시
+  명단을 다시 읽었습니다. 10초 동안은 한 번 읽은 것을 같이 씁니다(1분이던
+  때는 방금 들어온 예매가 늦게 보였습니다). 「다시
   불러오기」 · 입금 관리는 새로 읽고, 읽은 것을 여기에 넣어 둡니다.
 */
-const FRESH_MS = 60_000
+const FRESH_MS = 10_000
 const cached = new Map<string, { at: number; data: Promise<unknown> }>()
+onCameBack(() => cached.clear())
 
 export function fetchClubReservations<T>(clubId: string, fresh = false): Promise<T> {
   const hit = cached.get(clubId)
@@ -89,14 +92,19 @@ export function fetchClubReservations<T>(clubId: string, fresh = false): Promise
 export function useClubReservations(clubId: string, eventId = '') {
   const [load, setLoad] = useState<ClubLoad>({ state: 'loading' })
   const [tick, setTick] = useState(0)
+  const back = useCameBack()
+  const seenBack = useRef(back)
 
   useEffect(() => {
+    // 돌아와서 다시 받는 것은 조용히 — 보던 명단을 「불러오는 중」 으로 지우지 않습니다
+    const quiet = seenBack.current !== back
+    seenBack.current = back
     if (!clubId) {
       setLoad({ state: 'error', message: '어느 동아리의 공연인지 알 수 없습니다.' })
       return
     }
     let alive = true
-    setLoad({ state: 'loading' })
+    if (!quiet) setLoad({ state: 'loading' })
     const run = async () => {
       try {
         const data = await fetchClubReservations<{
@@ -126,14 +134,18 @@ export function useClubReservations(clubId: string, eventId = '') {
           : { ...EMPTY_SUMMARY, ...(data.summary ?? {}) }
         setLoad({ state: 'ready', rows, summary })
       } catch (e) {
-        if (alive) setLoad({ state: 'error', message: failMessage(e) })
+        if (alive) {
+          setLoad((cur) =>
+            quiet && cur.state === 'ready' ? cur : { state: 'error', message: failMessage(e) },
+          )
+        }
       }
     }
     void run()
     return () => {
       alive = false
     }
-  }, [clubId, eventId, tick])
+  }, [clubId, eventId, tick, back])
 
   const reload = useCallback(() => setTick((n) => n + 1), [])
   return { load, reload }

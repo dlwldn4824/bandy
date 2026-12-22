@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { getBank } from '../pay/deposit.ts'
 import { callEvents, JoinApiError, NoServerError } from '../auth/bandyApi.ts'
 import { getEventShared } from './eventGet.ts'
+import { onCameBack, useCameBack } from '../cameBack.ts'
 import { getMembership, useMembership } from '../auth/membership.ts'
 
 /**
@@ -56,6 +57,8 @@ const SET_STAGES: SetStage[] = ['draft', 'gathering', 'selling', 'closed']
 
 /** 이번 세션에 서버에 물어본 공연 — 같은 것을 두 번 묻지 않게 */
 const loaded = new Set<string>()
+// 돌아오면 다시 묻습니다 — 그사이 운영진이 마감했을 수 있습니다
+onCameBack(() => loaded.clear())
 
 function read(): Record<string, SetStage> {
   try {
@@ -294,11 +297,12 @@ export function useStage(showId: string, at?: string) {
   const all = useSyncExternalStore(subscribe, get, get)
   const set = all[showId]
   const stage = resolve(at, set)
+  const back = useCameBack()
 
   // 들어올 때 서버에 한 번 물어봅니다 — 사본이 옛것일 수 있습니다
   useEffect(() => {
     void loadStage(showId)
-  }, [showId])
+  }, [showId, back])
 
   return {
     stage,
@@ -314,11 +318,12 @@ export function useStages() {
   const all = useSyncExternalStore(subscribe, get, get)
   const { membership } = useMembership()
   const clubId = membership?.clubId ?? ''
+  const back = useCameBack()
 
   // 목록 화면은 공연마다 묻지 않고 한 번에 받습니다
   useEffect(() => {
     void loadClubStages(clubId)
-  }, [clubId])
+  }, [clubId, back])
 
   return (show: { id: string; at?: string }) => resolve(show.at, all[show.id])
 }

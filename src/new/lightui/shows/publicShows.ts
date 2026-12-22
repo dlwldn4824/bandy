@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { callEvents, SHOWS_CHANGED } from '../auth/bandyApi.ts'
+import { onCameBack, useCameBack } from '../cameBack.ts'
 
 /**
  * 누구나 읽는 공연 목록.
@@ -68,15 +69,18 @@ function toShow(e: ServerEvent): PublicShow {
 
 /*
   홈 · 지도 · 달력 · 동아리 탭 · 검색 · 티켓이 같은 목록을 각자 받았고, 탭을
-  오갈 때마다 또 받았습니다. 한 번 받은 목록은 1분 동안 같이 쓰고, 받는
-  중이면 그 요청을 같이 기다립니다.
+  오갈 때마다 또 받았습니다. 한 번 받은 목록은 10초 동안 같이 쓰고, 받는
+  중이면 그 요청을 같이 기다립니다. 10초가 지난 목록은 먼저 보여 주고
+  뒤에서 새로 받습니다 — 1분씩 붙잡아 두니 남이 올린 공연이 늦게 보였습니다.
 */
-const SHOWS_TTL = 60 * 1000
+const SHOWS_TTL = 10 * 1000
 const showsCache = new Map<number, { at: number; shows: PublicShow[] }>()
 const showsInFlight = new Map<number, Promise<PublicShow[]>>()
 if (typeof window !== 'undefined') {
   window.addEventListener(SHOWS_CHANGED, () => showsCache.clear())
 }
+// 돌아오면 옛것으로 칩니다. 지우지는 않습니다 — 새로 받는 동안 보여 줄 것입니다
+onCameBack(() => showsCache.forEach((hit) => (hit.at = 0)))
 
 function fetchShows(limit: number): Promise<PublicShow[]> {
   const going = showsInFlight.get(limit)
@@ -98,8 +102,9 @@ function freshShows(limit: number): PublicShow[] | null {
 }
 
 export function usePublicShows(limit = 60): ShowsLoad {
+  const back = useCameBack()
   const [load, setLoad] = useState<ShowsLoad>(() => {
-    const cached = freshShows(limit)
+    const cached = showsCache.get(limit)?.shows
     return cached ? { state: 'ready', shows: cached } : { state: 'loading', shows: [] }
   })
 
@@ -114,14 +119,15 @@ export function usePublicShows(limit = 60): ShowsLoad {
       } catch {
         // 못 읽었을 때 「공연이 없어요」 라고 하면 거짓말이 됩니다.
         // 화면이 상태를 보고 다르게 말할 수 있게 구분해 둡니다.
-        if (alive) setLoad({ state: 'failed', shows: [] })
+        // 보여 주던 목록이 있으면 그대로 둡니다
+        if (alive) setLoad((cur) => (cur.state === 'ready' ? cur : { state: 'failed', shows: [] }))
       }
     }
     void run()
     return () => {
       alive = false
     }
-  }, [limit])
+  }, [limit, back])
 
   return load
 }

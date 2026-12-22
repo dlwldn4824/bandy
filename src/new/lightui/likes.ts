@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { callEvents, getAuthToken, JoinApiError } from './auth/bandyApi.ts'
 import { getSession } from './auth/kakao.ts'
+import { onCameBack } from './cameBack.ts'
 
 /**
  * 찜한 공연.
@@ -335,11 +336,13 @@ if (typeof window !== 'undefined') {
   window.addEventListener('online', () => void syncLikes())
   /*
     화면으로 돌아오면 다시 읽습니다. 그사이 다른 기기에서 찜을 바꿨을 수
-    있습니다. 올릴 것이 없으면 1분에 한 번만 읽습니다.
+    있습니다. 올릴 것이 없으면 10초에 한 번만 읽습니다. 폰은 앱을 오갈 때
+    focus 가 안 올 때가 있어 `onCameBack` 으로도 읽습니다.
   */
   window.addEventListener('focus', () => {
-    if (sync.pending.size > 0 || Date.now() - lastTryAt > 60_000) void syncLikes()
+    if (sync.pending.size > 0 || Date.now() - lastTryAt > 10_000) void syncLikes()
   })
+  onCameBack(() => void syncLikes())
   // 다른 탭이 고친 것을 따라갑니다. 안 따라가면 이 탭이 옛 목록으로 덮어씁니다
   window.addEventListener('storage', (e) => {
     if (e.key !== null && e.key !== KEY && e.key !== SYNC_KEY) return
