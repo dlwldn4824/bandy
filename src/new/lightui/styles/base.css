@@ -483,7 +483,18 @@ html.lui-page[data-lui-theme='dark'],
   background: var(--lui-card);
   flex: none;
   margin-top: 28px;
+  /* 긴 화면에서는 끝까지 내려야 탭이 보였습니다. 화면 맨 아래에 붙여 둡니다 (PC 는 desktop.css 의 사이드 탭) */
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
 }
+/* 버튼 바와 탭이 같이 있는 화면 — 버튼 바를 탭 바로 위에 붙입니다. 둘 다 맨 아래에 두면 탭이 버튼을 가립니다.
+   57px = 위 여백 12 + 아이콘 26 + 틈 5 + 라벨 13 + 윗줄 1 */
+.lui-bottombar:has(~ .lui-tabbar) {
+  bottom: calc(57px + max(18px, calc(env(safe-area-inset-bottom) - 6px)));
+  padding-bottom: 14px;
+}
+.lui-bottombar ~ .lui-tabbar { margin-top: 0; }
 .lui-tabbar__item {
   flex: 1 1 0;
   min-width: 0;

@@ -144,6 +144,8 @@
 
   /* 아래에 붙는 단추 줄은 본문 폭 안에서 */
   .lui-bottombar { border-radius: 16px 16px 0 0; }
+  /* PC 는 탭이 왼쪽에 있어 버튼 바가 비켜 줄 것이 없습니다 */
+  .lui-bottombar:has(~ .lui-tabbar) { bottom: 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
 
   /* 가로로 넘기는 줄은 PC 에서 마우스로도 밀 수 있게 스크롤 막대를 얇게 보입니다 */
   .lui ::-webkit-scrollbar { height: 6px; }
