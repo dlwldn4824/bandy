@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { callEvents, JoinApiError, NoServerError } from '../auth/bandyApi.ts'
 import { bookingNameOf, getSession } from '../auth/kakao.ts'
+import { onCameBack } from '../cameBack.ts'
 import { set as setTicketState, type PayState } from '../pay/ticketState.ts'
 
 /**
@@ -471,6 +472,9 @@ export async function loadMyReservations(force = false) {
     console.warn('[reservations] 조회 실패', e)
   }
 }
+
+// 입금 확인 · 입장 처리는 운영진 쪽에서 바뀝니다. 앱으로 돌아오면 다시 받습니다
+onCameBack(() => void loadMyReservations(true))
 
 /**
  * 예매 취소.
