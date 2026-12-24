@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import MoreMenu from '../components/MoreMenu.tsx'
@@ -48,6 +48,17 @@ const whenText = (ms: number) => {
   const week = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()]
   return `${p(d.getMonth() + 1)}.${p(d.getDate())} (${week}) ${p(d.getHours())}:${p(d.getMinutes())}`
 }
+
+/** 입장이 끝난 티켓은 QR 을 접어 둡니다 — 더 찍을 일이 없고, 아래 앵콜 투표가 가려집니다 */
+const QrSlot = ({ folded, children }: { folded: boolean; children: ReactNode }) =>
+  folded ? (
+    <details className="d4__qr-fold">
+      <summary>QR 다시 보기</summary>
+      {children}
+    </details>
+  ) : (
+    <>{children}</>
+  )
 
 const D4Ticket = () => {
   const navigate = useNavigate()
@@ -235,6 +246,7 @@ const D4Ticket = () => {
               </div>
               <div className="d4__notch" />
               <div className="d4__ticket-body">
+                <QrSlot folded={state === 'entered'}>
                 {canEnter && reservation.entryCode ? (
                   /*
                     진짜 QR 입니다. 전에는 `ticket-qr.svg` 한 장을 모든
@@ -262,6 +274,7 @@ const D4Ticket = () => {
                     )}
                   </div>
                 )}
+                </QrSlot>
                 <div className="d4__facts">
                   <div className="d4__fact">
                     <span className="d4__fact-k">매수</span>
@@ -288,6 +301,14 @@ const D4Ticket = () => {
 
             <div className="d4__gap-26" />
             <p className="d4__guide">{copy.guide}</p>
+
+            {/* 운영진이 열어 둔 공연에서, 입장 확인이 끝난 티켓에만 나옵니다.
+                입장했는지와 투표가 열렸는지는 서버에 묻습니다 — 이 화면은 QR 을
+                찍힌 뒤에도 스스로 새로 읽지 않아서, 여기 값으로 가리면 안 나옵니다.
+                입장한 뒤 첫 화면에 들어오도록 티켓 바로 아래에 둡니다 */}
+            {canEnter && (
+              <EncoreVote showId={showId} name={reservation.name} phone={reservation.phone} />
+            )}
 
             {/* 공연을 연 동아리의 페이지 — 다른 공연 · 소개를 티켓에서 바로 봅니다 */}
             {reservation.clubId && (
@@ -331,13 +352,6 @@ const D4Ticket = () => {
                 <SectionHeader title="셋리스트" aside={`${songCount(setlist)}곡`} />
                 <Setlist rows={setlist} card />
               </>
-            )}
-
-            {/* 운영진이 열어 둔 공연에서, 입장 확인이 끝난 티켓에만 나옵니다.
-                입장했는지와 투표가 열렸는지는 서버에 묻습니다 — 이 화면은 QR 을
-                찍힌 뒤에도 스스로 새로 읽지 않아서, 여기 값으로 가리면 안 나옵니다 */}
-            {canEnter && (
-              <EncoreVote showId={showId} name={reservation.name} phone={reservation.phone} />
             )}
 
             {iAmCrew && (
