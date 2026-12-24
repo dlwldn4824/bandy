@@ -137,15 +137,17 @@ function excludedOf(value, all) {
 }
 
 /**
- * 적어 두는 것은 켰는지와 뺀 곡뿐입니다. 켜려면 남는 곡이 둘은 있어야 합니다.
- * `excluded` 를 안 보내면 전에 뺀 것을 그대로 둡니다 (토글만 누른 때).
+ * 적어 두는 것은 켰는지, 뺀 곡, 결과를 공개했는지입니다. 켜려면 남는 곡이 둘은
+ * 있어야 합니다. `excluded` · `revealed` 를 안 보내면 전에 둔 그대로 둡니다
+ * (토글 하나만 누른 때).
  */
 export function cleanEncore(value, setlist, before) {
   const all = songsOfSetlist(setlist)
   const on = value?.on === true
   const excluded = excludedOf(Array.isArray(value?.excluded) ? value.excluded : before?.excluded, all)
+  const revealed = typeof value?.revealed === 'boolean' ? value.revealed : before?.revealed === true
   if (on && all.length - excluded.length < 2) return { error: 'encore_needs_songs' }
-  return { encore: { on, excluded } }
+  return { encore: { on, excluded, revealed } }
 }
 
 /**
@@ -156,7 +158,7 @@ export function encoreOf(value, setlist) {
   const all = songsOfSetlist(setlist)
   const excluded = excludedOf(value?.excluded, all)
   const songs = all.filter((song) => !excluded.includes(song))
-  return { on: value?.on === true && songs.length >= 2, songs, all, excluded }
+  return { on: value?.on === true && songs.length >= 2, songs, all, excluded, revealed: value?.revealed === true }
 }
 
 /** 표를 셉니다. 후보에서 빠진 곡에 던진 표는 세지 않습니다 */

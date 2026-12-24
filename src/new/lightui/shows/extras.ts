@@ -29,11 +29,23 @@ export interface Encore {
   all: string[]
   /** 운영진이 뺀 곡 */
   excluded: string[]
+  /** 운영진이 결과를 공개했는지 — 공개하면 투표는 마감되고 곡별 결과가 티켓에 표시됩니다 */
+  revealed: boolean
 }
 
 export interface EncoreTally {
   rows: { song: string; count: number }[]
   total: number
+}
+
+/** 투표율 — 입장한 예매 가운데 표를 던진 예매 */
+export interface Turnout {
+  voted: number
+  entered: number
+}
+
+export function turnoutRate(t: Turnout | null): number {
+  return t && t.entered > 0 ? Math.min(100, Math.round((t.voted / t.entered) * 100)) : 0
 }
 
 export const SHOP_MAX = 30
@@ -61,7 +73,7 @@ const strings = (value: unknown) =>
   Array.isArray(value) ? value.filter((s): s is string => typeof s === 'string' && s !== '') : []
 
 export function encoreFrom(value: unknown): Encore {
-  const v = (value ?? {}) as { on?: unknown; songs?: unknown; all?: unknown; excluded?: unknown }
+  const v = (value ?? {}) as { on?: unknown; songs?: unknown; all?: unknown; excluded?: unknown; revealed?: unknown }
   const songs = strings(v.songs)
   const all = strings(v.all)
   return {
@@ -69,6 +81,7 @@ export function encoreFrom(value: unknown): Encore {
     songs,
     all: all.length > 0 ? all : songs,
     excluded: strings(v.excluded),
+    revealed: v.revealed === true,
   }
 }
 
@@ -77,7 +90,7 @@ type Saved = { event?: { shop?: unknown; encore?: unknown } }
 /** 보낸 칸만 고칩니다 */
 export async function saveExtras(
   showId: string,
-  patch: { shop?: ShopItem[]; encore?: { on: boolean; excluded?: string[] } },
+  patch: { shop?: ShopItem[]; encore?: { on: boolean; excluded?: string[]; revealed?: boolean } },
 ): Promise<{ shop: ShopItem[]; encore: Encore }> {
   const clubId = getMembership()?.clubId ?? ''
   if (!clubId) throw new Error('no_club')
@@ -85,18 +98,24 @@ export async function saveExtras(
   return { shop: shopFrom(data.event?.shop), encore: encoreFrom(data.event?.encore) }
 }
 
-export async function loadEncoreTally(showId: string): Promise<EncoreTally> {
+export async function loadEncoreTally(showId: string): Promise<EncoreTally & { turnout: Turnout | null }> {
   const clubId = getMembership()?.clubId ?? ''
   if (!clubId) throw new Error('no_club')
-  const data = await callEvents<{ tally?: EncoreTally }>('club-encore-tally', { clubId, eventId: showId })
-  return data.tally ?? { rows: [], total: 0 }
+  const data = await callEvents<{ tally?: EncoreTally; turnout?: Turnout }>('club-encore-tally', {
+    clubId,
+    eventId: showId,
+  })
+  return { ...(data.tally ?? { rows: [], total: 0 }), turnout: data.turnout ?? null }
 }
 
 export interface EncoreState {
   encore: Encore
   entered: boolean
   vote: string
+  /** 곡별 집계 — 운영진이 결과를 공개한 뒤에만 옵니다 */
   tally: EncoreTally | null
+  /** 투표율 — 표를 던졌거나 결과가 공개된 뒤에 옵니다 */
+  turnout: Turnout | null
 }
 
 type Who = { eventId: string; name: string; phone: string }
@@ -107,6 +126,7 @@ function stateFrom(data: Partial<EncoreState>): EncoreState {
     entered: data.entered === true,
     vote: typeof data.vote === 'string' ? data.vote : '',
     tally: data.tally ?? null,
+    turnout: data.turnout ?? null,
   }
 }
 

@@ -1601,10 +1601,35 @@ async function handleClubSetExtras(db, body, uid) {
   return { status: 200, json: { ok: true, event: serializeClubEvent(saved.id, saved.data()) } }
 }
 
-/** 그 공연의 예매에 적힌 표를 모읍니다 */
-async function encoreVotes(db, eventId) {
+/** 그 공연의 예매에 적힌 표와 입장한 예매 수를 한 번에 읽습니다 */
+async function encoreCount(db, eventId, songs) {
   const snap = await db.collection(EVENT_RESERVATIONS_COLLECTION).where('eventId', '==', eventId).get()
-  return snap.docs.map((d) => d.data()?.encoreVote).filter((v) => typeof v === 'string' && v)
+  const rows = snap.docs.map((d) => d.data() || {})
+  const tally = tallyEncore(
+    songs,
+    rows.map((r) => r.encoreVote).filter((v) => typeof v === 'string' && v)
+  )
+  const entered = rows.filter((r) => normalizePayState(r.payState, r.status) === 'entered').length
+  return { tally, turnout: { voted: tally.total, entered } }
+}
+
+/**
+ * 관객에게 가는 답. 곡별 집계는 운영진이 결과를 공개한 뒤에만 보냅니다 —
+ * 먼저 보이면 앞선 곡으로 표가 쏠립니다. 그 전에는 투표율만 갑니다.
+ */
+async function encoreAnswer(db, mine, vote) {
+  const count =
+    mine.entered && (vote || mine.encore.revealed)
+      ? await encoreCount(db, mine.eventId, mine.encore.songs)
+      : null
+  return {
+    ok: true,
+    encore: mine.encore,
+    entered: mine.entered,
+    vote,
+    tally: count && mine.encore.revealed ? count.tally : null,
+    turnout: count ? count.turnout : null,
+  }
 }
 
 /** 운영진이 보는 집계 */
@@ -1624,7 +1649,7 @@ async function handleClubEncoreTally(db, body, uid) {
   // 꺼 둔 동안에도 모인 표는 보입니다
   return {
     status: 200,
-    json: { ok: true, encore, tally: tallyEncore(encore.songs, await encoreVotes(db, id)) },
+    json: { ok: true, encore, ...(await encoreCount(db, id, encore.songs)) },
   }
 }
 
@@ -1663,22 +1688,13 @@ async function findMyReservation(db, body, req) {
   }
 }
 
-/** 티켓이 투표 칸을 그릴 때 읽는 값. 집계는 표를 던진 사람에게만 보입니다 */
+/** 티켓이 투표 칸을 그릴 때 읽는 값 */
 async function handleEncoreState(db, body, req) {
   const mine = await findMyReservation(db, body, req)
   if (mine.error) return mine.error
 
   const vote = mine.encore.songs.includes(mine.vote) ? mine.vote : ''
-  return {
-    status: 200,
-    json: {
-      ok: true,
-      encore: mine.encore,
-      entered: mine.entered,
-      vote,
-      tally: vote ? tallyEncore(mine.encore.songs, await encoreVotes(db, mine.eventId)) : null,
-    },
-  }
+  return { status: 200, json: await encoreAnswer(db, mine, vote) }
 }
 
 /**
@@ -1692,7 +1708,10 @@ async function handleEncoreVote(db, body, req) {
   const mine = await findMyReservation(db, body, req)
   if (mine.error) return mine.error
 
-  if (!mine.encore.on) return { status: 409, json: { ok: false, error: 'encore_closed' } }
+  // 결과를 공개한 뒤에는 더 받지 않습니다 — 결과를 보고 던지는 표가 됩니다
+  if (!mine.encore.on || mine.encore.revealed) {
+    return { status: 409, json: { ok: false, error: 'encore_closed' } }
+  }
   if (!mine.entered) return { status: 403, json: { ok: false, error: 'not_entered' } }
 
   const song = normalizeText(body.song, 60)
@@ -1701,16 +1720,7 @@ async function handleEncoreVote(db, body, req) {
   }
 
   await mine.ref.set({ encoreVote: song, encoreVotedAt: new Date() }, { merge: true })
-  return {
-    status: 200,
-    json: {
-      ok: true,
-      encore: mine.encore,
-      entered: true,
-      vote: song,
-      tally: tallyEncore(mine.encore.songs, await encoreVotes(db, mine.eventId)),
-    },
-  }
+  return { status: 200, json: await encoreAnswer(db, mine, song) }
 }
 
 /**

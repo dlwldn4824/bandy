@@ -14,6 +14,8 @@ import {
   saveExtras,
   type Encore,
   type EncoreTally,
+  type Turnout,
+  turnoutRate,
   type ShopItem,
 } from '../shows/extras.ts'
 import { P } from '../paths.ts'
@@ -36,14 +38,14 @@ const S29ShowExtras = () => {
   const remote = usePublicShow(showId)
 
   const [items, setItems] = useState<ShopItem[]>([])
-  const [encore, setEncore] = useState<Encore>({ on: false, songs: [], all: [], excluded: [] })
+  const [encore, setEncore] = useState<Encore>({ on: false, songs: [], all: [], excluded: [], revealed: false })
   const [loaded, setLoaded] = useState(false)
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState(false)
   const [switching, setSwitching] = useState(false)
   const [note, setNote] = useState('')
   const [failed, setFailed] = useState('')
-  const [tally, setTally] = useState<EncoreTally | null>(null)
+  const [tally, setTally] = useState<(EncoreTally & { turnout: Turnout | null }) | null>(null)
 
   // 서버에서 읽은 값을 한 번만 채웁니다. 적는 도중에 덮어쓰면 안 됩니다
   useEffect(() => {
@@ -82,7 +84,10 @@ const S29ShowExtras = () => {
   }
 
   /** 투표 설정을 바로 올립니다 — 켜고 끄기와 곡 빼기 */
-  const send = (next: { on: boolean; excluded: string[] }, done: (saved: Encore) => string) => {
+  const send = (
+    next: { on: boolean; excluded: string[]; revealed?: boolean },
+    done: (saved: Encore) => string,
+  ) => {
     setFailed('')
     setNote('')
     setSwitching(true)
@@ -105,6 +110,15 @@ const S29ShowExtras = () => {
     }
     send({ on: next, excluded: encore.excluded }, (saved) =>
       saved.on ? '투표를 시작했습니다. 입장한 티켓에 표시됩니다.' : '투표를 종료했습니다.',
+    )
+  }
+
+  /** 결과 공개 — 켜면 투표가 마감되고, 입장한 티켓에 곡별 결과가 표시됩니다 */
+  const reveal = (next: boolean) => {
+    send({ on: encore.on, excluded: encore.excluded, revealed: next }, (saved) =>
+      saved.revealed
+        ? '결과를 공개했습니다. 투표는 마감됐습니다.'
+        : '결과 공개를 취소했습니다.',
     )
   }
 
@@ -155,7 +169,7 @@ const S29ShowExtras = () => {
           )}
 
           <div className="s29__gap-26" />
-          <SectionHeader title="앵콜 곡 투표" aside={encore.on ? '받는 중' : '꺼짐'} />
+          <SectionHeader title="앵콜 곡 투표" aside={encore.revealed ? '결과 공개됨' : encore.on ? '받는 중' : '꺼짐'} />
           <div className="lui-card s29__switch">
             <span className="s29__switch-text">
               <b>입장한 티켓에서 투표 받기</b>
@@ -165,6 +179,23 @@ const S29ShowExtras = () => {
               on={encore.on}
               onChange={flip}
               label="앵콜 곡 투표"
+              disabled={!loaded || switching || encore.all.length < 2}
+            />
+          </div>
+
+          <div className="s29__gap-14" />
+          <div className="lui-card s29__switch">
+            <span className="s29__switch-text">
+              <b>결과 공개</b>
+              <span>
+                공개 전에는 관객에게 투표율만 표시됩니다. 켜시면 투표를 마감하고, 입장한 관객의 티켓에 곡별
+                결과가 표시됩니다.
+              </span>
+            </span>
+            <Toggle
+              on={encore.revealed}
+              onChange={reveal}
+              label="앵콜 투표 결과 공개"
               disabled={!loaded || switching || encore.all.length < 2}
             />
           </div>
@@ -185,7 +216,7 @@ const S29ShowExtras = () => {
                 </b>
                 {tally && (
                   <button type="button" className="s29__refresh" onClick={readTally}>
-                    {tally.total}표 · 새로고침
+                    {tally.total}표{tally.turnout ? ` · 투표율 ${turnoutRate(tally.turnout)}%` : ''} · 새로고침
                   </button>
                 )}
               </div>
