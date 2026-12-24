@@ -6,7 +6,7 @@ import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
 import Button from '../components/Button.tsx'
 import PickerField from '../components/PickerField.tsx'
-import { looksLikeRealName, looksLikeRealPhone, looksLikeNickname, nicknameProblem } from '../tickets/reservations.ts'
+import { looksLikeRealName, looksLikeRealPhone, looksLikeNickname, looksLikeSchoolName, nicknameProblem } from '../tickets/reservations.ts'
 import { P } from '../paths.ts'
 import { useGoBack } from '../useGoBack.ts'
 import { hasAuthToken } from '../auth/bandyApi.ts'
@@ -219,7 +219,7 @@ const S1bOnboarding = () => {
     looksLikeNickname(nickname) &&
     looksLikeRealName(realName) &&
     who &&
-    (!needsSchool || !ask.who || (school.trim() && department.trim())) &&
+    (!needsSchool || !ask.who || (looksLikeSchoolName(school) && looksLikeSchoolName(department))) &&
     phoneOk &&
     emailOk &&
     !birthProblem &&
@@ -229,7 +229,7 @@ const S1bOnboarding = () => {
     !looksLikeRealName(realName) && 'realName',
     !!birthProblem && 'birthDate',
     !who && 'who',
-    needsSchool && ask.who && !(school.trim() && department.trim()) && 'school',
+    needsSchool && ask.who && !(looksLikeSchoolName(school) && looksLikeSchoolName(department)) && 'school',
     !phoneOk && 'phone',
     !emailOk && 'email',
     !agreed && 'agreed',
@@ -434,9 +434,15 @@ const S1bOnboarding = () => {
                     onChange={setSchool}
                     options={onboardingOptions.schools}
                     placeholder="학교 이름을 입력해 주세요"
-                    bad={tried && !school.trim()}
+                    bad={tried && !looksLikeSchoolName(school)}
                   />
-                  <Hint bad={tried && !school.trim() && '학교를 선택해 주세요.'} />
+                  <Hint
+                    bad={
+                      tried &&
+                      !looksLikeSchoolName(school) &&
+                      (school.trim() ? '학교 이름을 정확히 입력해 주세요.' : '학교를 선택해 주세요.')
+                    }
+                  />
 
                   <div className="ob__gap-26" />
                   <PickerField
@@ -446,9 +452,15 @@ const S1bOnboarding = () => {
                     onChange={setDepartment}
                     options={departmentOptions(school)}
                     placeholder="학과 이름을 입력해 주세요"
-                    bad={tried && !department.trim()}
+                    bad={tried && !looksLikeSchoolName(department)}
                   />
-                  <Hint bad={tried && !department.trim() && '학과를 선택해 주세요.'} />
+                  <Hint
+                    bad={
+                      tried &&
+                      !looksLikeSchoolName(department) &&
+                      (department.trim() ? '학과 이름을 정확히 입력해 주세요.' : '학과를 선택해 주세요.')
+                    }
+                  />
                 </>
               )}
 

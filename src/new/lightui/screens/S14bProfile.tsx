@@ -5,7 +5,7 @@ import TopBar from '../components/TopBar.tsx'
 import Button from '../components/Button.tsx'
 import Face from '../components/Face.tsx'
 import PickerField from '../components/PickerField.tsx'
-import { looksLikeRealName, looksLikeRealPhone } from '../tickets/reservations.ts'
+import { looksLikeRealName, looksLikeRealPhone, looksLikeSchoolName } from '../tickets/reservations.ts'
 import { P } from '../paths.ts'
 import { useGoBack } from '../useGoBack.ts'
 import { getSession, saveProfile, pushProfile, KAKAO_DEFAULT_NAME } from '../auth/kakao.ts'
@@ -128,7 +128,7 @@ const S14bProfile = () => {
     phoneDigits.length >= 10 &&
     !phoneBad &&
     !birthProblem &&
-    (!needsSchool || (school.trim() && department.trim()))
+    (!needsSchool || (looksLikeSchoolName(school) && looksLikeSchoolName(department)))
 
   /**
    * 고른 자리에서 바로 올립니다.
@@ -325,6 +325,11 @@ const S14bProfile = () => {
                 placeholder="학과를 선택해 주세요"
                 sheetTitle="학과 선택"
               />
+              {/* 저장이 왜 안 눌리는지 적습니다 */}
+              {((school.trim() && !looksLikeSchoolName(school)) ||
+                (department.trim() && !looksLikeSchoolName(department))) && (
+                <p className="ob__hint">학교 · 학과 이름을 정확히 입력해 주세요. 두 글자 이상이어야 합니다.</p>
+              )}
             </>
           )}
           {who && !needsSchool && (

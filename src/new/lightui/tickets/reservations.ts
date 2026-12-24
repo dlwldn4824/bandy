@@ -242,6 +242,16 @@ export function looksLikeRealName(name: string): boolean {
   return compact.replace(/[.·'-]/g, '').length >= 2
 }
 
+/*
+  학교 · 학과 이름처럼 보이는가. 목록에 없으면 직접 적게 했더니 「ㅇ」 한
+  글자로 가입이 됐습니다. 두 글자 이상이고 낱자음 · 낱모음이 없어야 합니다.
+  shortcut: 화면에서만 봅니다. 주소를 직접 불러 넣는 것까지 막으려면 서버 me-save 에도 같은 검사를 둡니다.
+*/
+export function looksLikeSchoolName(name: string): boolean {
+  const compact = name.replace(/\s/g, '')
+  return compact.length >= 2 && !/[ㄱ-ㅎㅏ-ㅣ]/.test(compact)
+}
+
 /** 닉네임 — 두 글자 이상, 카카오 기본값(「밴디 사용자」) · 자음만(「ㄹㅇㅇ」) 은 안 받습니다 */
 export function looksLikeNickname(name: string | undefined): boolean {
   return nicknameProblem(name) === ''
