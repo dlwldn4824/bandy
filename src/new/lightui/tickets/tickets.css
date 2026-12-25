@@ -16,7 +16,8 @@
 
 /* 취소 — 조건을 먼저 적고, 막혔으면 그 자리에서 까닭을 말합니다 */
 .tk-rules { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
-.tk-rules li { font-size: 12px; line-height: 1.6; color: var(--lui-sub); }
+/* 줄이 넘어가면 낱말 단위로, 둘째 줄은 「·」 뒤에 맞춥니다 */
+.tk-rules li { font-size: 12px; line-height: 1.6; color: var(--lui-sub); word-break: keep-all; padding-left: 0.9em; text-indent: -0.9em; }
 .tk-blocked { font-size: 12.5px; line-height: 1.6; color: var(--lui-accent); }
 .tk-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 

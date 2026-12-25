@@ -500,9 +500,12 @@ export async function cancelReservation(eventId: string): Promise<void> {
  * 말합니다 — 「문의해 주세요」 로 넘길 창구가 밴디에는 없습니다.
  */
 export const CANCEL_RULES = [
+  // 한 줄에 한 문장 — 두 문장을 붙이면 휴대폰 폭에서 말 중간에 줄이 바뀝니다
   '입장 처리 전이면 언제든 직접 취소할 수 있습니다.',
-  '취소하면 좌석이 바로 반환됩니다. 다시 예매하려면 남은 좌석이 있어야 합니다.',
-  '공연 3일 전까지 취소하면 전액 환불됩니다. 이후에는 환불이 어려울 수 있습니다.',
+  '취소하면 좌석이 바로 반환됩니다.',
+  '다시 예매하려면 남은 좌석이 있어야 합니다.',
+  '공연 3일 전까지 취소하면 전액 환불됩니다.',
+  '그 이후에는 환불이 어려울 수 있습니다.',
 ]
 
 export function cancelBlock(r: Reservation | null): string | null {

@@ -122,4 +122,4 @@
 
 /* 취소 조건 위 — 굿즈만 더 담을 때는 취소할 일이 없다는 안내 */
 .d4__addhint { margin: 0 0 12px; font-size: 13px; line-height: 20px; color: var(--lui-ink); word-break: keep-all; }
-.d4__addhint button { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: var(--lui-accent); text-decoration: underline; cursor: pointer; }
+.d4__addhint button { display: block; margin-top: 2px; padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: var(--lui-accent); text-decoration: underline; cursor: pointer; }

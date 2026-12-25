@@ -127,7 +127,7 @@ const D4Ticket = () => {
   /** 굿즈를 더 담으려고 예매를 취소하는 일이 있었습니다 — 취소하는 자리에서 먼저 알립니다 */
   const addHint = canAddGoods && (
     <p className="d4__addhint">
-      굿즈 · 음료만 더 담으실 때는 예매를 취소하지 않아도 됩니다.{' '}
+      굿즈 · 음료는 취소 없이 추가할 수 있습니다.
       <button type="button" onClick={() => navigate(P.liveStore(showId))}>
         굿즈 · 음료 추가 구매
       </button>
