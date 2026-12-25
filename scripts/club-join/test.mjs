@@ -809,6 +809,19 @@ const qrIn = check('코드로 입장', await callEv(tokenA, 'mark-attended', { c
 if (qrIn.data.reservation?.id !== qrResId || qrIn.data.reservation?.payState !== 'entered') { console.log('  ✗ 그 예매가 입장으로 안 바뀌었습니다'); fails++ }
 else console.log('  코드로 찾은 예매가 입장 처리됨')
 
+// 입구 기기에서 찍은 입장을 운영진의 다른 기기가 받아 봅니다
+check('남은 우리 최근 입장을 못 봄', await callEv(tokenD, 'club-entry-feed', { clubId }), 403)
+check('쪽지 없이 최근 입장 보기', await callEv(null, 'club-entry-feed', { clubId }), 403)
+const feed1 = check('최근 입장 읽기', await callEv(tokenA, 'club-entry-feed', { clubId }), 200).data.feed
+const lastIn = feed1[feed1.length - 1]
+if (lastIn?.code !== qrCode || lastIn?.attended !== true || typeof lastIn?.at !== 'number' || 'name' in lastIn || 'phone' in lastIn) { console.log('  ✗ 최근 입장이 다릅니다: ' + JSON.stringify(lastIn)); fails++ }
+else console.log('  방금 찍은 입장이 코드로만 적힘 — 이름 · 연락처 없음')
+await callEv(tokenA, 'mark-attended', { clubId, entryCode: qrCode, attended: false })
+const feed2 = (await callEv(tokenA, 'club-entry-feed', { clubId })).data.feed
+if (feed2[feed2.length - 1]?.attended !== false || feed2.length > 12) { console.log('  ✗ 입장 취소가 안 적혔습니다: ' + JSON.stringify(feed2.slice(-1))); fails++ }
+else console.log('  입장 취소도 적힘')
+await callEv(tokenA, 'mark-attended', { clubId, entryCode: qrCode })
+
 // 코드가 생기기 전에 들어온 예매도 명단을 열면 채워집니다
 const qrList = await callEv(tokenA, 'club-reservations', { clubId })
 const noCode = (qrList.data.reservations || []).filter((r) => !r.entryCode)

@@ -15,6 +15,13 @@
 
 .s12__body { display: flex; flex-direction: column; padding: 0 20px; margin-top: -18px; position: relative; z-index: 1; }
 
+/* 방금 들어온 사람과 산 물건 — 운영진이 떨어져 앉아서도 읽게 크게 */
+.s12__latest { padding: 18px; border-radius: 22px; display: flex; flex-direction: column; gap: 6px; }
+.s12__latest-when { font-size: 12px; color: var(--lui-sub); }
+.s12__latest-who { font-size: 22px; font-weight: 700; color: var(--lui-ink); }
+.s12__latest-who span { font-size: 14px; font-weight: 500; color: var(--lui-sub); }
+.s12__latest-goods { font-size: 17px; font-weight: 600; color: var(--lui-ink); line-height: 1.4; }
+.s12__latest-due { font-size: 13px; color: var(--lui-accent); }
 .s12__count { padding: 18px; border-radius: 22px; display: flex; flex-direction: column; gap: 14px; }
 .s12__count-top { display: flex; align-items: center; justify-content: space-between; }
 .s12__count-now { font-size: 26px; font-weight: 800; letter-spacing: -0.52px; color: var(--lui-ink); }

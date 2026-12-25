@@ -115,6 +115,7 @@ const CLUB_ACTIONS = new Set([
   'club-reservations',
   'club-set-crew',
   'mark-attended',
+  'club-entry-feed',
   'club-upsert-event',
   'club-delete-event',
   'club-poster-upload',
@@ -965,12 +966,12 @@ async function requireClubAccess(db, body, uid) {
       .get()
     // 부원이 아니라 운영진이어야 합니다. 부원이 공연을 올리고 지우면
     // 승인이라는 게 아무 뜻도 없어집니다.
-    if (member.exists && member.data()?.role === 'manager') return { clubId, uid }
+    if (member.exists && member.data()?.role === 'manager') return { clubId, uid, club: snap.data() }
   }
 
   const code = normalizeText(body.manageCode, 32)
   if (await manageCodeOk(clubId, code, snap.data()?.manageCodeHash)) {
-    return { clubId }
+    return { clubId, club: snap.data() }
   }
   return { error: { status: 403, json: { ok: false, error: 'not_a_manager' } } }
 }
@@ -1063,6 +1064,45 @@ async function handleClubReservations(db, body, uid) {
   return { status: 200, json: { ok: true, reservations, summary } }
 }
 
+/**
+ * 방금 처리한 입장을 동아리 문서에 적어 둡니다 — 입구 기기에서 찍으면
+ * 운영진의 다른 기기가 몇 초 안에 받아 봅니다 (`club-entry-feed`).
+ *
+ * 예매 명단을 몇 초마다 통째로 다시 읽으면 읽기 한도가 공연 중에 바닥납니다.
+ * 동아리 문서는 권한을 볼 때 어차피 읽으니, 여기에 두면 더 읽는 것이 없습니다.
+ * 이름 · 연락처는 적지 않습니다. 뜻 없는 입장 코드와 산 물건만 적습니다.
+ * 못 적어도 입장은 이미 끝났습니다 — 입장을 실패로 만들지 않습니다.
+ */
+const ENTRY_FEED_MAX = 12
+async function noteEntry(db, clubId, reservation, attended) {
+  if (!reservation.entryCode) return
+  const entry = {
+    code: reservation.entryCode,
+    attended,
+    at: Date.now(),
+    goods: reservation.addons.map((a) => `${a.name} ${a.qty}개`).join(', '),
+    due: reservation.addonDue,
+  }
+  const ref = db.collection(CLUBS_COLLECTION).doc(clubId)
+  try {
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref)
+      const feed = Array.isArray(snap.data()?.entryFeed) ? snap.data().entryFeed : []
+      tx.set(ref, { entryFeed: [...feed, entry].slice(-ENTRY_FEED_MAX) }, { merge: true })
+    })
+  } catch (error) {
+    console.warn('[mark-attended] 최근 입장을 못 적었습니다', error?.code || error?.message || error)
+  }
+}
+
+/** 최근 입장 — 입장 관리 화면이 몇 초마다 읽습니다. 권한을 볼 때 읽은 동아리 문서에서 꺼냅니다 */
+async function handleClubEntryFeed(db, body, uid) {
+  const access = await requireClubAccess(db, body, uid)
+  if (access.error) return access.error
+  const feed = access.club?.entryFeed
+  return { status: 200, json: { ok: true, feed: Array.isArray(feed) ? feed : [] } }
+}
+
 async function handleMarkAttended(db, body, uid) {
   const access = await requireClubAccess(db, body, uid)
   if (access.error) return access.error
@@ -1126,10 +1166,9 @@ async function handleMarkAttended(db, body, uid) {
   )
 
   const updated = await ref.get()
-  return {
-    status: 200,
-    json: { ok: true, reservation: serializeReservation(updated.id, updated.data(), { includePhone: true }) },
-  }
+  const reservation = serializeReservation(updated.id, updated.data(), { includePhone: true })
+  await noteEntry(db, access.clubId, reservation, attended)
+  return { status: 200, json: { ok: true, reservation } }
 }
 
 /**
@@ -2470,6 +2509,9 @@ export async function handleClubEventsRequest(req, res) {
         break
       case 'mark-attended':
         result = await handleMarkAttended(db, body, uid)
+        break
+      case 'club-entry-feed':
+        result = await handleClubEntryFeed(db, body, uid)
         break
       case 'club-upsert-event':
         result = await handleClubUpsertEvent(db, body, uid)

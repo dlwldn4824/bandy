@@ -46,6 +46,8 @@ export interface DeskRow {
   addonDue: number
   /** 그 품목들 — 「핀뱃지 2개, 키링 1개」 */
   dueText: string
+  /** 산 굿즈 · 음료 전부 — 입구에서 건네줄 것 */
+  goodsText: string
   payState: PayState
   /** 운영진이 입금을 확인한 시각 — 환불할 돈이 있는지가 이걸로 갈립니다 */
   paidAt: number | null
@@ -84,6 +86,7 @@ interface ServerReservation {
   name?: string
   headcount?: number
   addonTotal?: number
+  addons?: { name?: string; qty?: number }[]
   dueAddons?: { name?: string; qty?: number }[]
   addonDue?: number
   payState?: string
@@ -174,6 +177,7 @@ function fromServer(r: ServerReservation): DeskRow {
     addonTotal: Number(r.addonTotal) || 0,
     addonDue: Number(r.addonDue) || 0,
     dueText: (r.dueAddons ?? []).map((a) => `${a.name ?? ''} ${a.qty ?? 1}개`).join(', '),
+    goodsText: (r.addons ?? []).map((a) => `${a.name ?? ''} ${a.qty ?? 1}개`).join(', '),
     payState: toPayState(r.payState),
     paidAt: r.paidAt ?? null,
     paidAuto: r.paidBy === 'auto',
@@ -283,6 +287,80 @@ async function send(action: Act, reservationId: string, extra: Record<string, un
     }
     throw e
   }
+}
+
+interface FeedEntry {
+  code?: string
+  attended?: boolean
+  at?: number
+  goods?: string
+  due?: number
+}
+
+const FEED_MS = 4000
+let feedSeen = 0
+
+/**
+ * 다른 기기에서 처리한 입장을 받아 옵니다 — 입구 아이패드에서 찍으면 운영진
+ * 컴퓨터에도 몇 초 안에 표시됩니다.
+ *
+ * 명단을 통째로 다시 받지 않습니다. 서버가 적어 둔 최근 입장 몇 건만 읽어
+ * 들고 있는 명단에 반영합니다. 명단에 없는 코드(방금 한 예매)가 오면 그때만
+ * 명단을 다시 받습니다.
+ */
+async function pullEntryFeed() {
+  const clubId = myClubId()
+  if (!clubId || current.clubId !== clubId || current.load === 'loading') return
+  const data = await callEvents<{ feed?: FeedEntry[] }>('club-entry-feed', { clubId })
+  const fresh = (data.feed ?? []).filter((e) => typeof e.at === 'number' && e.at > feedSeen)
+  if (fresh.length === 0 || current.clubId !== clubId) return
+  let unknown = false
+  let rows = current.rows
+  for (const e of fresh) {
+    const at = e.at as number
+    feedSeen = at
+    if (!rows.some((r) => r.entryCode !== '' && r.entryCode === e.code)) {
+      unknown = true
+      continue
+    }
+    rows = rows.map((r) => {
+      if (r.entryCode === '' || r.entryCode !== e.code) return r
+      if (e.attended === false) {
+        return r.payState === 'entered' ? { ...r, payState: 'confirmed' as PayState, attendedAt: null } : r
+      }
+      return {
+        ...r,
+        payState: 'entered' as PayState,
+        attendedAt: at,
+        goodsText: e.goods ?? r.goodsText,
+        addonDue: e.due ?? r.addonDue,
+      }
+    })
+  }
+  current = { ...current, rows }
+  publish()
+  if (unknown) void loadDesk(true)
+}
+
+/** 입장 관리 화면이 켜 두는 동안 최근 입장을 몇 초마다 받습니다. 화면이 가려져 있으면 쉽니다 */
+export function useEntryFeed(on: boolean) {
+  useEffect(() => {
+    if (!on) return
+    const tick = () => {
+      // 끊겨 있으면 다음 차례에 다시 받습니다
+      if (document.visibilityState === 'visible') void pullEntryFeed().catch(() => {})
+    }
+    // 가려져 있던 동안의 것은 최근 몇 건을 넘었을 수 있습니다 — 명단을 다시 받습니다
+    const back = () => {
+      if (document.visibilityState === 'visible') void loadDesk(true)
+    }
+    const id = window.setInterval(tick, FEED_MS)
+    document.addEventListener('visibilitychange', back)
+    return () => {
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', back)
+    }
+  }, [on])
 }
 
 /** 통장을 보고 확인합니다. `paid: false` 로 물릴 수 있습니다 */

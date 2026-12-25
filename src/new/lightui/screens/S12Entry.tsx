@@ -15,6 +15,7 @@ import {
   isToday,
   markAttended,
   useDesk,
+  useEntryFeed,
   type DeskRow,
 } from '../pay/clubDesk.ts'
 import { forget } from '../local/outbox.ts'
@@ -55,6 +56,11 @@ const rowSub = (row: DeskRow) => {
   const when = hhmm(row.attendedAt ?? row.pendingAt)
   return [`일반 ${row.headcount}매`, when].filter(Boolean).join(' · ')
 }
+
+/** 입구에서 건네줄 것 — 「핀뱃지 1개, NFC 키링 1개」 */
+const goodsOf = (row: DeskRow) => row.goodsText || '구매한 굿즈 · 음료 없음'
+
+const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
 
 const S12Entry = () => {
   const navigate = useNavigate()
@@ -101,6 +107,11 @@ const S12Entry = () => {
   const mock = demo && !live
   const [mockIn, setMockIn] = useRemembered<string[]>('entry.mock', [])
 
+  // 입구 기기에서 찍은 입장을 이 화면을 띄워 둔 다른 기기도 받아 봅니다
+  useEntryFeed(live)
+  /** 가장 최근에 들어온 사람 — 무엇을 샀는지 크게 보여 줍니다 */
+  const latest = live ? entered[0] : undefined
+
   const capacity = live ? today.reduce((sum, s) => sum + s.capacity, 0) : mock ? e.capacity : 0
   const count = live ? entered.reduce((sum, r) => sum + r.headcount, 0) : mock ? e.entered + mockIn.length : 0
 
@@ -109,7 +120,7 @@ const S12Entry = () => {
         key: r.id,
         initial: r.name.slice(0, 1),
         name: r.name,
-        sub: rowSub(r),
+        sub: r.goodsText ? `${rowSub(r)} · ${r.goodsText}` : rowSub(r),
         pending: r.pending === true,
         undo: () => markAttended(r.id, false),
       }))
@@ -177,7 +188,7 @@ const S12Entry = () => {
       }
     }
     markAttended(row.id, true)
-    return { tone: 'ok', title: '입장', body: who }
+    return { tone: 'ok', title: '입장', body: `${who} · ${goodsOf(row)}` }
   }
 
   /** 이름으로 찾기 — 오늘 예매한 사람 중에서 */
@@ -236,6 +247,25 @@ const S12Entry = () => {
         )}
 
         <div className="s12__body">
+          {latest && (
+            <>
+              <div className="lui-card s12__latest" role="status">
+                <span className="s12__latest-when">
+                  방금 입장{hhmm(latest.attendedAt ?? latest.pendingAt) && ` · ${hhmm(latest.attendedAt ?? latest.pendingAt)}`}
+                </span>
+                <span className="s12__latest-who">
+                  {latest.name} <span>일반 {latest.headcount}매</span>
+                </span>
+                <span className="s12__latest-goods">{goodsOf(latest)}</span>
+                {latest.addonDue > 0 && (
+                  <span className="s12__latest-due">
+                    추가 구매분 {won(latest.addonDue)}은 입금 확인 전입니다.
+                  </span>
+                )}
+              </div>
+              <div className="s12__gap-14" />
+            </>
+          )}
           <div className="lui-card s12__count">
             <div className="s12__count-top">
               <span>
