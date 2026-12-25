@@ -58,7 +58,7 @@ const D2Book = () => {
    * 이 주소로 바로 들어옵니다. 어제 끝난 공연이 끝까지 팔리고 있었습니다.
    */
   const { at } = showFacts(showId)
-  const { stage } = useStage(showId, at)
+  const { stage, open } = useStage(showId, at)
 
   /*
     가격은 **그 공연 것**을 씁니다.
@@ -168,7 +168,7 @@ const D2Book = () => {
   const seatNote =
     seatsLeft === null ? '' : seatsLeft > 0 ? `${seatsLeft}석 남았습니다` : '매진됐습니다'
 
-  if (stage !== 'selling') return <NotSelling showId={showId} stage={stage} />
+  if (!open && stage !== 'selling') return <NotSelling showId={showId} stage={stage} />
 
   return (
     <Phone>

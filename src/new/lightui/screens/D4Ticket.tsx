@@ -116,14 +116,23 @@ const D4Ticket = () => {
    * 확정된 티켓은 그대로 쓰고, 추가분만 보낼 곳을 한 번 더 보여 줍니다.
    */
   const due = reservation?.addonDue ?? 0
-  const { stage } = useStage(showId, publicShow.state === 'found' ? publicShow.show.at : undefined)
+  const { open } = useStage(showId, publicShow.state === 'found' ? publicShow.show.at : undefined)
   const canAddGoods =
     publicShow.state === 'found' &&
     publicShow.sale.shop.length > 0 &&
-    stage === 'selling' &&
+    open &&
     reservation !== null &&
     !reservation.pending &&
     reservation.payState !== 'cancelled'
+  /** 굿즈를 더 담으려고 예매를 취소하는 일이 있었습니다 — 취소하는 자리에서 먼저 알립니다 */
+  const addHint = canAddGoods && (
+    <p className="d4__addhint">
+      굿즈 · 음료만 더 담으실 때는 예매를 취소하지 않아도 됩니다.{' '}
+      <button type="button" onClick={() => navigate(P.liveStore(showId))}>
+        굿즈 · 음료 추가 구매
+      </button>
+    </p>
+  )
   const [telling, setTelling] = useState(false)
   const [tellMsg, setTellMsg] = useState('')
   const tellPaid = async () => {
@@ -367,6 +376,7 @@ const D4Ticket = () => {
             <SectionHeader title="예매 취소" aside={blocked ? '지금은 취소할 수 없습니다' : '직접 취소할 수 있습니다'} />
             <div className="lui-card" style={{ padding: 16 }}>
               {/* 조건을 먼저 적습니다 — 눌러 보고 나서 막히면 할 수 있는 게 없습니다 */}
+              {addHint}
               <ul className="tk-rules">
                 {CANCEL_RULES.map((rule) => (
                   <li key={rule}>· {rule}</li>
@@ -538,6 +548,7 @@ const D4Ticket = () => {
                 aside={blocked ? '지금은 취소할 수 없습니다' : '직접 취소할 수 있습니다'}
               />
               <div className="lui-card" style={{ padding: 16 }}>
+                {addHint}
                 <ul className="tk-rules">
                   {CANCEL_RULES.map((rule) => (
                     <li key={rule}>· {rule}</li>

@@ -51,10 +51,10 @@ const GoodsStore = ({ showId }: { showId: string }) => {
   const remote = usePublicShow(showId)
   const shop = remote.state === 'found' ? remote.sale.shop : []
   const bank = remote.state === 'found' ? remote.bank : null
-  const { stage } = useStage(showId, remote.state === 'found' ? remote.show.at : undefined)
+  const { open } = useStage(showId, remote.state === 'found' ? remote.show.at : undefined)
   const { reservation } = useReservation(showId)
   const mine = reservation && !reservation.pending && reservation.payState !== 'cancelled' ? reservation : null
-  const canBuy = mine !== null && stage === 'selling' && shop.length > 0
+  const canBuy = mine !== null && open && shop.length > 0
 
   // 손대지 않은 품목은 예매에 담긴 개수 그대로입니다
   const [picked, setPicked] = useState<Record<string, number>>({})

@@ -163,7 +163,7 @@ const D1Show = () => {
   */
   const { load: bookers } = useClubReservations(canEdit && mine?.clubId ? mine.clubId : '', showId)
   const at = mine?.at ?? mapShows.find((show) => show.id === showId)?.at
-  const { stage } = useStage(showId, at)
+  const { stage, open } = useStage(showId, at)
 
   // 아직 물어보는 중입니다. 여기서 「없어요」 라고 하면 있는 공연도 한 번은
   // 없다고 했다가 뒤늦게 바뀝니다. 관객은 그 사이에 닫습니다.
@@ -218,7 +218,10 @@ const D1Show = () => {
     // 로그인 없이 보고 있으면 누르는 순간 로그인으로 간다는 것을 미리 적습니다
     selling: { label: getSession() ? '예매하기' : '로그인하고 예매하기', on: true },
     closed: { label: '예매가 마감됐습니다', on: false },
-    today: { label: '오늘 공연입니다', on: true },
+    // 당일에도 마감 전이면 예매를 받습니다
+    today: open
+      ? { label: getSession() ? '예매하기' : '로그인하고 예매하기', on: true }
+      : { label: '오늘 공연입니다', on: true },
     settling: { label: '끝난 공연입니다', on: false },
       }[stage]
 
@@ -404,7 +407,7 @@ const D1Show = () => {
               <ShopList
                 items={sale.shop}
                 limit={4}
-                onBuy={booked && stage === 'selling' ? () => navigate(P.liveStore(s.id)) : undefined}
+                onBuy={booked && open ? () => navigate(P.liveStore(s.id)) : undefined}
               />
             </>
           )}
@@ -461,7 +464,7 @@ const D1Show = () => {
       <DirectionsSheet venue={s.venue} open={dirs} onClose={() => setDirs(false)} />
       <ShareShowSheet showId={showId} show={mine} open={share} onClose={() => setShare(false)} />
 
-      {booked && stage === 'selling' && (
+      {booked && open && (
         <p className="d1__booked">
           이미 {booked.headcount}매 예매하신 공연입니다.
           <button type="button" className="d1__booked-more" onClick={() => navigate(P.book(s.id))}>
@@ -470,12 +473,12 @@ const D1Show = () => {
         </p>
       )}
       <div className="lui-bottombar">
-        {booked && stage === 'selling' ? (
+        {booked && open ? (
           <Button onClick={() => navigate(P.ticket(s.id))}>내 티켓 보기</Button>
         ) : (
           <Button
             disabled={!BOTTOM.on}
-            onClick={() => navigate(stage === 'today' ? P.live(s.id) : P.book(s.id))}
+            onClick={() => navigate(stage === 'today' && !open ? P.live(s.id) : P.book(s.id))}
           >
             {BOTTOM.label}
           </Button>

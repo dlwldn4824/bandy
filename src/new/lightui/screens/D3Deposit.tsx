@@ -66,7 +66,7 @@ const D3Deposit = () => {
   const load = usePublicShow(showId)
   const found = load.state === 'found' ? load : null
   const at = found?.show.at
-  const { stage } = useStage(showId, at)
+  const { stage, open } = useStage(showId, at)
 
   const bank = found?.bank ?? null
   const BANK_READY = bank !== null
@@ -209,7 +209,7 @@ const D3Deposit = () => {
   }
 
   // 파는 중이 아니면 돈 받는 화면을 열지 않습니다 (D2Book 과 같은 까닭)
-  if (stage !== 'selling') return <NotSelling showId={showId} stage={stage} />
+  if (!open && stage !== 'selling') return <NotSelling showId={showId} stage={stage} />
 
   return (
     <Phone>

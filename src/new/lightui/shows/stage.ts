@@ -306,6 +306,12 @@ export function useStage(showId: string, at?: string) {
 
   return {
     stage,
+    /**
+     * 지금 예매 · 추가 구매를 받는가. 공연 당일에도 운영진이 마감하지 않았으면
+     * 받습니다 — 서버는 날짜로 막지 않는데 화면만 자정에 닫혀서, 당일에 오는
+     * 사람이 예매하지 못했습니다.
+     */
+    open: (stage === 'selling' || stage === 'today') && (set ?? 'selling') === 'selling',
     /** 날짜가 정한 단계는 운영진이 못 바꿉니다 */
     locked: stage === 'today' || stage === 'settling',
     /** 서버에 적습니다. 못 적었으면 까닭을 돌려줍니다 */
