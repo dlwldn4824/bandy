@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import MoreMenu from '../components/MoreMenu.tsx'
@@ -62,6 +62,9 @@ const goodsOf = (row: DeskRow) => row.goodsText || '구매한 굿즈 · 음료 �
 
 const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
 
+/** 「방금 입장」 칸을 띄워 두는 시간 — 지나면 이름이 아래 목록에만 남습니다 */
+const LATEST_MS = 20_000
+
 const S12Entry = () => {
   const navigate = useNavigate()
   const [finding, setFinding] = useState(false)
@@ -109,8 +112,22 @@ const S12Entry = () => {
 
   // 입구 기기에서 찍은 입장을 이 화면을 띄워 둔 다른 기기도 받아 봅니다
   useEntryFeed(live)
-  /** 가장 최근에 들어온 사람 — 무엇을 샀는지 크게 보여 줍니다 */
-  const latest = live ? entered[0] : undefined
+  /**
+   * 가장 최근에 들어온 사람 — 무엇을 샀는지 크게 보여 줍니다. 잠깐만 띄웁니다.
+   * 한 번 들어온 사람의 이름이 다음 사람이 올 때까지 계속 떠 있었습니다.
+   * shortcut: 기기 시계와 서버 시계가 20초 넘게 다르면 안 뜨거나 오래 남습니다, 그런 기기가 나오면 받은 때를 기기에서 재기
+   */
+  const newest = live ? entered[0] : undefined
+  const newestAt = newest ? (newest.attendedAt ?? newest.pendingAt ?? 0) : 0
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const left = newestAt + LATEST_MS - Date.now()
+    if (left <= 0) return
+    // 조금 일찍 울려도 지워지게 여유를 둡니다
+    const id = window.setTimeout(() => setNow(Date.now()), left + 50)
+    return () => window.clearTimeout(id)
+  }, [newestAt])
+  const latest = newest && now - newestAt < LATEST_MS ? newest : undefined
 
   const capacity = live ? today.reduce((sum, s) => sum + s.capacity, 0) : mock ? e.capacity : 0
   const count = live ? entered.reduce((sum, r) => sum + r.headcount, 0) : mock ? e.entered + mockIn.length : 0

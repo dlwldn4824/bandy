@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Button from '../components/Button.tsx'
+import { useRemembered } from '../local/remember.ts'
 import scanFrame from '../assets/scan-frame.svg'
 import './EntryScanner.css'
 
@@ -27,6 +28,27 @@ export interface ScanResult {
 const BOX_ID = 'bandy-entry-scan'
 /** 같은 QR 이 화면에 머무는 동안 초당 열 번씩 읽힙니다. 한 번만 넘깁니다 */
 const SAME_CODE_MS = 4000
+/** 읽은 결과에는 이름이 있습니다. 다음 사람이 보지 않게 잠깐만 띄웁니다 */
+const RESULT_MS = 4000
+
+/** 들여보냈으면 높은 소리 한 번, 아니면 낮은 소리 두 번 — 화면을 안 보고도 압니다 */
+function beep(ctx: AudioContext | null, ok: boolean) {
+  if (!ctx) return
+  try {
+    void ctx.resume()
+    for (const at of ok ? [0] : [0, 0.2]) {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.frequency.value = ok ? 1320 : 330
+      gain.gain.value = 0.25
+      osc.connect(gain).connect(ctx.destination)
+      osc.start(ctx.currentTime + at)
+      osc.stop(ctx.currentTime + at + 0.13)
+    }
+  } catch {
+    /* 소리가 안 나도 입장 처리는 됩니다 */
+  }
+}
 
 type Stoppable = { stop: () => Promise<void>; clear: () => void }
 
@@ -41,7 +63,13 @@ const EntryScanner = ({
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState('')
   const [last, setLast] = useState<ScanResult | null>(null)
+  // 세워 둔 아이패드는 관객 쪽을 보는 전면 카메라로 읽습니다. 고른 쪽을 기억합니다
+  const [front, setFront] = useRemembered('entry.frontCamera', false)
   const seen = useRef({ code: '', at: 0 })
+  // 소리는 사람이 누른 자리에서 만들어 둬야 납니다 (아이폰 · 아이패드)
+  const audio = useRef<AudioContext | null>(null)
+  // 카메라를 바꿀 때, 앞의 것이 다 꺼진 뒤에 켭니다 — 겹치면 새 영상이 같이 지워집니다
+  const stopping = useRef<Promise<void>>(Promise.resolve())
   // 줄 목록이 바뀔 때마다 카메라를 껐다 켜지 않으려고 ref 로 듭니다
   const handler = useRef(onCode)
   handler.current = onCode
@@ -63,23 +91,29 @@ const EntryScanner = ({
 
     void import('html5-qrcode')
       .then(async ({ Html5Qrcode }) => {
+        await stopping.current
+        if (dead) return
         const made = new Html5Qrcode(BOX_ID, { verbose: false })
         await made.start(
-          { facingMode: 'environment' },
+          { facingMode: front ? 'user' : 'environment' },
           { fps: 10, qrbox: { width: 220, height: 220 } },
           (text) => {
             const code = text.trim()
             const now = Date.now()
-            if (code === seen.current.code && now - seen.current.at < SAME_CODE_MS) return
+            // 계속 대고 있는 동안은 같은 한 번입니다 — 「입장」 뒤에 「이미 입장」 이 울리지 않게
+            const same = code === seen.current.code && now - seen.current.at < SAME_CODE_MS
             seen.current = { code, at: now }
-            setLast(handler.current(code))
+            if (same) return
+            const result = handler.current(code)
+            beep(audio.current, result.tone === 'ok')
+            setLast(result)
           },
           () => {
             /* 한 장면에서 못 읽은 것 — 초당 열 번 옵니다. 알릴 일이 아닙니다 */
           },
         )
         if (dead) {
-          void stop(made)
+          stopping.current = stop(made)
           return
         }
         scanner = made
@@ -102,15 +136,21 @@ const EntryScanner = ({
 
     return () => {
       dead = true
-      if (scanner) void stop(scanner)
+      if (scanner) stopping.current = stop(scanner)
     }
-  }, [on])
+  }, [on, front])
+
+  useEffect(() => {
+    if (!last) return
+    const id = window.setTimeout(() => setLast(null), RESULT_MS)
+    return () => window.clearTimeout(id)
+  }, [last])
 
   return (
     <div className="scan">
       <div className="scan__view">
         {/* html5-qrcode 가 이 안에 영상을 넣습니다 */}
-        <div id={BOX_ID} className="scan__video" />
+        <div id={BOX_ID} className={front ? 'scan__video scan__video--front' : 'scan__video'} />
         {!on && <img className="scan__frame" src={scanFrame} alt="" />}
       </div>
 
@@ -123,16 +163,26 @@ const EntryScanner = ({
         <p className="scan__hint">{on ? (starting ? '카메라를 켜는 중…' : hint) : error || hint}</p>
       )}
 
-      <Button
-        variant={on ? 'ghost' : 'primary'}
-        size="sm"
-        onClick={() => {
-          setLast(null)
-          setOn(!on)
-        }}
-      >
-        {on ? '카메라 끄기' : 'QR 스캔 시작'}
-      </Button>
+      <div className="scan__acts">
+        {on && (
+          <Button variant="ghost" size="sm" disabled={starting} onClick={() => setFront(!front)}>
+            {front ? '후면 카메라로 전환' : '전면 카메라로 전환'}
+          </Button>
+        )}
+        <Button
+          variant={on ? 'ghost' : 'primary'}
+          size="sm"
+          onClick={() => {
+            if (!on && !audio.current && typeof AudioContext !== 'undefined') {
+              audio.current = new AudioContext()
+            }
+            setLast(null)
+            setOn(!on)
+          }}
+        >
+          {on ? '카메라 끄기' : 'QR 스캔 시작'}
+        </Button>
+      </div>
     </div>
   )
 }
