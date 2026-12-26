@@ -98,14 +98,16 @@ export async function saveExtras(
   return { shop: shopFrom(data.event?.shop), encore: encoreFrom(data.event?.encore) }
 }
 
-export async function loadEncoreTally(showId: string): Promise<EncoreTally & { turnout: Turnout | null }> {
+export async function loadEncoreTally(
+  showId: string,
+): Promise<EncoreTally & { turnout: Turnout | null; encore: Encore }> {
   const clubId = getMembership()?.clubId ?? ''
   if (!clubId) throw new Error('no_club')
-  const data = await callEvents<{ tally?: EncoreTally; turnout?: Turnout }>('club-encore-tally', {
+  const data = await callEvents<{ tally?: EncoreTally; turnout?: Turnout; encore?: unknown }>('club-encore-tally', {
     clubId,
     eventId: showId,
   })
-  return { ...(data.tally ?? { rows: [], total: 0 }), turnout: data.turnout ?? null }
+  return { ...(data.tally ?? { rows: [], total: 0 }), turnout: data.turnout ?? null, encore: encoreFrom(data.encore) }
 }
 
 export interface EncoreState {

@@ -1,0 +1,12 @@
+/* 운영 탭의 앵콜 투표 현황 */
+.enb { padding: 14px 16px; border-radius: 18px; display: flex; flex-direction: column; gap: 8px; }
+.enb__head { display: flex; align-items: center; justify-content: space-between; font-size: 14px; color: var(--lui-ink); }
+.enb__refresh { font-size: 12px; color: var(--lui-sub); padding: 4px 0; }
+.enb__refresh:disabled { opacity: 0.6; }
+.enb__sum { font-size: 20px; font-weight: 800; letter-spacing: -0.4px; color: var(--lui-ink); font-variant-numeric: tabular-nums; }
+.enb__row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 36px; align-items: center; gap: 10px; font-size: 12.5px; color: var(--lui-ink); }
+.enb__song { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.enb__track { height: 8px; border-radius: 999px; background: var(--lui-soft); overflow: hidden; }
+.enb__fill { display: block; height: 100%; border-radius: 999px; background: var(--lui-ink); }
+.enb__count { text-align: right; color: var(--lui-sub); font-variant-numeric: tabular-nums; }
+.enb__open { align-self: flex-start; margin-top: 2px; padding: 4px 0; font-size: 12.5px; font-weight: 600; color: var(--lui-ink); text-decoration: underline; text-underline-offset: 3px; }

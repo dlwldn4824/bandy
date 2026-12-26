@@ -24,6 +24,7 @@ import VerifyEmail from '../auth/VerifyEmail.tsx'
 import { clubConsole as c } from '../../mocks/bandyLight.ts'
 import OtherClubJoins from '../auth/OtherClubJoins.tsx'
 import BookerBar from '../tickets/BookerBar.tsx'
+import EncoreBoard from '../shows/EncoreBoard.tsx'
 import { useClubReservations } from '../tickets/clubReservations.ts'
 import './S18Console.css'
 
@@ -249,6 +250,13 @@ const S18Console = () => {
                   failed={booked.state === 'error'}
                   onOpen={() => navigate(P.showGuests(show.id))}
                 />
+              </div>
+            ))}
+          {/* 오늘 공연의 앵콜 투표 — 공연 중에 세 번 들어가지 않고 봅니다 */}
+          {club &&
+            today.map((show) => (
+              <div key={show.id} className="s18__booker">
+                <EncoreBoard showId={show.id} onOpen={() => navigate(P.showExtras(show.id))} />
               </div>
             ))}
           <OtherClubJoins />
