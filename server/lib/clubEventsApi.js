@@ -215,6 +215,30 @@ async function isManagerOf(db, clubId, uid) {
   }
 }
 
+/**
+ * 주소는 있는데 좌표가 없는 공연을 다시 찾아봅니다.
+ *
+ * 좌표는 저장할 때 한 번만 찾았습니다. 그때 주소 검색이 늦거나 막히면
+ * 좌표가 빈 채로 남았고, 운영진이 같은 공연을 다시 저장하기 전에는
+ * 지도에 영영 안 꽂혔습니다.
+ */
+// shortcut: 목록 한 번에 한 건만, 읽는 사람이 기다립니다(최대 5초). 빈 좌표가 여러 건씩 쌓이면 따로 도는 작업으로 옮깁니다
+const GEO_RETRY_MS = 6 * 60 * 60 * 1000
+async function retryCoords(db, docs) {
+  const now = Date.now()
+  const doc = docs.find((d) => {
+    const e = d.data()
+    return e.venueAddress && !readCoords(e.venueLat, e.venueLng) && now - (Number(e.geoTriedAt) || 0) > GEO_RETRY_MS
+  })
+  if (!doc) return null
+  const found = await geocodeAddress(doc.data().venueAddress)
+  await db
+    .collection(CLUB_EVENTS_COLLECTION)
+    .doc(doc.id)
+    .set({ geoTriedAt: now, ...(found ? { venueLat: found.lat, venueLng: found.lng } : {}) }, { merge: true })
+  return found ? { id: doc.id, ...found } : null
+}
+
 async function handleList(db, body, uid) {
   const category = body.category ? normalizeCategory(body.category) : ''
   const clubId = normalizeText(body.clubId, 80)
@@ -252,6 +276,8 @@ async function handleList(db, body, uid) {
 
   const snap = await query.limit(limit).get()
   let events = snap.docs.map((d) => serializeClubEvent(d.id, d.data()))
+  const pin = await retryCoords(db, snap.docs).catch(() => null)
+  if (pin) Object.assign(events.find((e) => e.id === pin.id) || {}, { venueLat: pin.lat, venueLng: pin.lng })
 
   /**
    * 초안은 「우리만 봅니다」 입니다. 그 말이 뜻을 가지려면 목록에서

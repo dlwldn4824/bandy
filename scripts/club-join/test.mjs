@@ -632,6 +632,25 @@ console.log('\n── 12.5 공연장 좌표 ──')
   const cleared = await callEv(tokenA, 'club-upsert-event', { ...base, eventId: pinId, venueAddress: '' })
   says(cleared.data.event?.venueLat === null, '주소를 지우면 좌표도 지워짐', '주소를 지웠는데 핀이 남았습니다')
 
+  // 저장할 때 못 찾은 좌표는 목록을 읽을 때 다시 찾습니다. 주소 검색은 가짜로 세웁니다
+  const lost = await callEv(tokenA, 'club-upsert-event', { ...base, eventId: pinId, venueAddress: '서울 어느구 어느로 1' })
+  says(lost.data.event?.venueLat === null, '주소 검색이 안 되면 좌표가 빔', '시험 준비가 틀렸습니다 — 좌표가 이미 있습니다')
+  const realFetch = globalThis.fetch
+  let asked = 0
+  process.env.KAKAO_REST_API_KEY = 'test'
+  globalThis.fetch = async () => { asked++; return { ok: true, json: async () => ({ documents: [{ y: '37.6', x: '127.08' }] }) } }
+  try {
+    const healed = await callEv(tokenA, 'list', { clubId })
+    const row = healed.data.events?.find((e) => e.id === pinId)
+    says(row?.venueLat === 37.6 && row?.venueLng === 127.08, '목록을 읽으면 빈 좌표를 다시 찾아 채움', '빈 좌표가 그대로입니다: ' + row?.venueLat + ',' + row?.venueLng)
+    const before = asked
+    await callEv(tokenA, 'list', { clubId })
+    says(asked === before, '채운 뒤에는 다시 묻지 않음', '좌표가 있는데 주소 검색을 또 불렀습니다')
+  } finally {
+    globalThis.fetch = realFetch
+    delete process.env.KAKAO_REST_API_KEY
+  }
+
   await callEv(tokenA, 'club-delete-event', { clubId, eventId: pinId })
 }
 

@@ -122,7 +122,7 @@ const MapPanel = () => {
             </p>
           ) : (
             <div className="s2__cards">
-              {visible.map((show) => (
+              {listed.map((show) => (
                 <button
                   key={show.id}
                   type="button"
@@ -138,7 +138,7 @@ const MapPanel = () => {
                   <span className="s2-card__meta">
                     <span className="s2-card__title">{show.title}</span>
                     <span className="s2-card__sub">
-                      {show.venue} · {show.distance ?? show.region}
+                      {[show.venue, show.distance ?? show.region].filter(Boolean).join(' · ')}
                     </span>
                   </span>
                 </button>

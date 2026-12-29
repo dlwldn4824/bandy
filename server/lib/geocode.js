@@ -60,12 +60,17 @@ async function ask(query, key) {
       headers: { Authorization: `KakaoAK ${key}` },
       signal: ctrl.signal,
     })
-    if (!res.ok) return null
+    if (!res.ok) {
+      // 못 찾은 까닭이 어디에도 안 남아서, 키가 막힌 것인지 주소가 틀린 것인지 알 수 없었습니다
+      console.warn('[geocode] 카카오 주소 검색 실패', res.status)
+      return null
+    }
     const data = await res.json()
     const hit = Array.isArray(data?.documents) ? data.documents[0] : null
     if (!hit) return null
     return readCoords(hit.y, hit.x)
-  } catch {
+  } catch (err) {
+    console.warn('[geocode] 카카오 주소 검색 실패', err?.name)
     return null
   } finally {
     clearTimeout(timer)
