@@ -1,0 +1,32 @@
+/* 코치마크 — 화면을 덮고 한 군데만 밝힙니다. 덮개가 눌림을 받아 아래 화면은 안 눌립니다 */
+.coach { position: fixed; inset: 0; z-index: 80; touch-action: none; }
+
+/* 밝힌 자리. 바깥쪽 그림자가 나머지 화면을 어둡게 덮습니다 */
+.coach__hole {
+  position: fixed; border-radius: 14px; pointer-events: none;
+  /* 흰 테두리 — 어두운 화면(QR 스캐너) 위에서도 밝힌 자리가 보이게 */
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9), 0 0 0 9999px rgba(17, 17, 17, 0.62);
+  transition: top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease;
+}
+
+.coach__tip {
+  position: fixed; padding: 14px 16px; border-radius: 14px;
+  background: var(--lui-card); color: var(--lui-ink);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+.coach__title { margin: 0 0 4px; font-size: 14px; font-weight: 700; }
+.coach__body {
+  margin: 0; font-size: 13px; line-height: 1.55; color: var(--lui-sub);
+  white-space: pre-line; word-break: keep-all;
+}
+.coach__acts { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.coach__skip { font-size: 12.5px; color: var(--lui-sub); }
+.coach__count { margin-left: auto; font-size: 12px; color: var(--lui-sub); }
+.coach__next {
+  padding: 7px 16px; border-radius: 999px;
+  background: var(--lui-accent); color: #fff; font-size: 13px; font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coach__hole { transition: none; }
+}

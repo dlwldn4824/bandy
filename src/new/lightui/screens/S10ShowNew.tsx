@@ -16,6 +16,9 @@ import CoHosts from '../shows/CoHosts.tsx'
 import type { CoHost } from '../shows/hostLine.ts'
 import NaverFind from '../shows/NaverFind.tsx'
 import SetlistTable from '../shows/SetlistTable.tsx'
+import MoreMenu from '../components/MoreMenu.tsx'
+import CoachMarks, { type CoachStep } from '../components/CoachMarks.tsx'
+import { useRemembered } from '../local/remember.ts'
 import './S10ShowNew.css'
 
 /**
@@ -41,6 +44,26 @@ import './S10ShowNew.css'
  * 무엇을 하는 중인지 글자로 분명히 둡니다. 예매를 열려다 잘못 누른
  * 것이면 거기서 알아채야 합니다.
  */
+/** 공연을 처음 만드는 운영진에게 — 버튼 이름은 화면에 적힌 그대로 씁니다 */
+const COACH: CoachStep[] = [
+  { target: 'title', title: '1. 공연명', body: '관객에게 보이는 공연 이름입니다.\n40자까지 입력할 수 있습니다.' },
+  {
+    target: 'at',
+    title: '2. 일시',
+    body: '공연 날짜와 시작 시간을 고릅니다.\n지난 날짜를 고르면 예매 없이 「지난 공연」 기록으로 올라갑니다.',
+  },
+  {
+    target: 'more',
+    title: '3. 추가 정보',
+    body: '포스터 · 공연장 · 가격 · 굿즈를 지금 입력하려면 누릅니다.\n비워 두어도 만든 뒤 「공연 정보 수정」에서 입력할 수 있습니다.\n가격을 비워 두면 무료 공연이 됩니다.',
+  },
+  {
+    target: 'make',
+    title: '4. 만들기',
+    body: '공연명과 일시를 입력하면 「만들기」 버튼이 켜집니다.\n누르면 공연이 만들어지고 「공연 상태」 화면으로 넘어갑니다.\n처음에는 우리 동아리에만 보이는 초안입니다.\n단계를 「예매 중」으로 바꿔야 누구나 예매할 수 있습니다.',
+  },
+]
+
 const S10ShowNew = () => {
   const navigate = useNavigate()
   const { membership } = useMembership()
@@ -60,6 +83,7 @@ const S10ShowNew = () => {
   const [posterBusy, setPosterBusy] = useState(false)
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState('')
+  const [coached, setCoached] = useRemembered<boolean>('coachShowNew', false)
   const [title, setTitle] = useState('')
   const [at, setAt] = useState('')
   // 적어 둔 렉사·하모닉은 멜로딕이 부른 팀입니다 (clubs/owner.ts)
@@ -95,7 +119,11 @@ const S10ShowNew = () => {
 
   return (
     <Phone>
-      <TopBar fallback={P.console} title={past ? '지난 공연 올리기' : '공연 만들기'} />
+      <TopBar
+        fallback={P.console}
+        title={past ? '지난 공연 올리기' : '공연 만들기'}
+        right={<MoreMenu items={[{ label: '화면 안내 다시 보기', onSelect: () => setCoached(false) }]} />}
+      />
       <div className="lui-body">
         <div className="s10">
           {past ? (
@@ -120,6 +148,7 @@ const S10ShowNew = () => {
           <span className="s10__label">공연명</span>
           <input
             className="lui-input"
+            data-coach="title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={f.titlePlaceholder}
@@ -146,6 +175,7 @@ const S10ShowNew = () => {
               지난 날짜도 그대로 받습니다 — 그게 지난 공연을 올리는 길입니다 */}
           <input
             className="lui-input"
+            data-coach="at"
             type="datetime-local"
             value={at}
             onChange={(e) => setAt(e.target.value)}
@@ -158,7 +188,7 @@ const S10ShowNew = () => {
                 「공연 정보 수정」에서 입력할 수 있고, 빠진 것은 「공연 상태」에 표시됩니다. 가격을 비워 두면 무료로 열립니다.
               </p>
               <div className="s10__gap-14" />
-              <button type="button" className="s10-more" onClick={() => setMore(true)}>
+              <button type="button" className="s10-more" data-coach="more" onClick={() => setMore(true)}>
                 추가 정보 입력 (선택) — 포스터 · 공연장 · 가격 · 셋리스트 · 굿즈
               </button>
             </>
@@ -306,7 +336,7 @@ const S10ShowNew = () => {
         </div>
       </div>
 
-      <div className="lui-bottombar">
+      <div className="lui-bottombar" data-coach="make">
         {failed && <p className="s10__failed">{failed}</p>}
         <Button
           block
@@ -362,6 +392,7 @@ const S10ShowNew = () => {
                 : '공연명과 일시를 입력해 주세요'}
         </Button>
       </div>
+      {!coached && <CoachMarks steps={COACH} onDone={() => setCoached(true)} />}
     </Phone>
   )
 }

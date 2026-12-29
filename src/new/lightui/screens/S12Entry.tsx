@@ -23,6 +23,7 @@ import { useRemembered } from '../local/remember.ts'
 import { COPY } from '../pay/ticketState.ts'
 import scanFrame from '../assets/scan-frame.svg'
 import EntryScanner, { type ScanResult } from '../tickets/EntryScanner.tsx'
+import CoachMarks, { type CoachStep } from '../components/CoachMarks.tsx'
 import './S12Entry.css'
 import { DEMO } from '../demo.ts'
 
@@ -65,9 +66,39 @@ const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
 /** 「방금 입장」 칸을 띄워 두는 시간 — 지나면 이름이 아래 목록에만 남습니다 */
 const LATEST_MS = 20_000
 
+/** QR 을 처음 찍는 운영진에게 — 버튼 이름은 화면에 적힌 그대로 씁니다 */
+const COACH: CoachStep[] = [
+  {
+    target: 'scan',
+    title: '1. QR 스캔 시작',
+    body: '누르면 카메라가 켜집니다.\n처음 한 번은 카메라 사용을 허용해 주세요.\n관객 티켓의 QR을 사각형 안에 맞추면 소리가 나고 입장 처리됩니다.',
+  },
+  {
+    target: 'scan',
+    title: '2. 카메라 전환',
+    body: '카메라를 켜면 「전면 카메라로 전환」이 나옵니다.\n아이패드를 세워 두고 관객이 직접 찍을 때 씁니다.',
+  },
+  {
+    target: 'count',
+    title: '3. 입장 인원',
+    body: '지금까지 입장한 인원입니다.\n입장 처리는 공연 당일에만 됩니다.\n그 전에는 카메라가 잘 읽는지 테스트만 할 수 있습니다.',
+  },
+  {
+    target: 'recent',
+    title: '4. 방금 입장',
+    body: '입장한 사람이 여기에 표시됩니다.\n잘못 처리했으면 「입장 취소」를 누릅니다.\n인터넷이 끊겨도 입장 처리는 되고, 연결되면 자동으로 전송됩니다.',
+  },
+  {
+    target: 'find',
+    title: '5. 이름으로 찾기',
+    body: 'QR이 인식되지 않으면 예매자 이름으로 찾아 「입장」을 누릅니다.\n입금 확인 전인 예매는 입장되지 않습니다.\n그럴 때는 「입금 확인하기」로 먼저 확인합니다.',
+  },
+]
+
 const S12Entry = () => {
   const navigate = useNavigate()
   const [finding, setFinding] = useState(false)
+  const [coached, setCoached] = useRemembered<boolean>('coachEntry', false)
   const [q, setQ] = useState('')
   const { rows, shows, load, why, waiting, refused, reload } = useDesk()
   // 적어 둔 42명은 멜로딕의 11.22 공연 관객입니다 (clubs/owner.ts)
@@ -233,6 +264,7 @@ const S12Entry = () => {
           <MoreMenu
             items={[
               { label: '입금 관리', to: P.deposits },
+              { label: '화면 안내 다시 보기', onSelect: () => setCoached(false) },
               {
                 label: '입장 안내',
                 note: 'QR이 인식되지 않으면 이름으로 찾아 입장 처리해 주세요. 잘못 처리했다면 해당 예매의 「입장 취소」를 눌러 주세요. 인터넷이 끊겨도 입장 처리는 되고, 연결되면 자동으로 전송됩니다.',
@@ -283,7 +315,7 @@ const S12Entry = () => {
               <div className="s12__gap-14" />
             </>
           )}
-          <div className="lui-card s12__count">
+          <div className="lui-card s12__count" data-coach="count">
             <div className="s12__count-top">
               <span>
                 <span className="s12__count-now">{count}</span>
@@ -358,7 +390,7 @@ const S12Entry = () => {
 
           <div className="s12__gap-26" />
           <SectionHeader title="방금 입장" aside={String(recent.length)} />
-          <div className="lui-card s12__recent">
+          <div className="lui-card s12__recent" data-coach="recent">
             {recent.length === 0 && <p className="s12__empty">{freshClub.entryBody}</p>}
             {recent.map((row) => (
               <ListRow
@@ -398,7 +430,7 @@ const S12Entry = () => {
           )}
 
           <div className="s12__gap-14" />
-          <div className="s12__pair">
+          <div className="s12__pair" data-coach="find">
             {/* 규칙 1 — 기본 버튼은 「입장 마감」 하나 */}
             <Button variant="ghost" onClick={() => setFinding(true)}>
               이름으로 찾기
@@ -408,6 +440,7 @@ const S12Entry = () => {
         </div>
       </div>
 
+      {!coached && <CoachMarks steps={COACH} onDone={() => setCoached(true)} />}
       <Sheet open={finding} title="이름으로 찾기" onClose={() => setFinding(false)}>
         <input
           className="lui-input"

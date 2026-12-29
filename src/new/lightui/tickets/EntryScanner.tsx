@@ -163,7 +163,7 @@ const EntryScanner = ({
         <p className="scan__hint">{on ? (starting ? '카메라를 켜는 중…' : hint) : error || hint}</p>
       )}
 
-      <div className="scan__acts">
+      <div className="scan__acts" data-coach="scan">
         {on && (
           <Button variant="ghost" size="sm" disabled={starting} onClick={() => setFront(!front)}>
             {front ? '후면 카메라로 전환' : '전면 카메라로 전환'}

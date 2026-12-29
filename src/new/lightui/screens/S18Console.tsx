@@ -26,6 +26,8 @@ import OtherClubJoins from '../auth/OtherClubJoins.tsx'
 import BookerBar from '../tickets/BookerBar.tsx'
 import EncoreBoard from '../shows/EncoreBoard.tsx'
 import { useClubReservations } from '../tickets/clubReservations.ts'
+import CoachMarks, { type CoachStep } from '../components/CoachMarks.tsx'
+import { useRemembered } from '../local/remember.ts'
 import './S18Console.css'
 
 /**
@@ -44,12 +46,15 @@ const MenuRow = ({
   title,
   value,
   onClick,
+  coach,
 }: {
   title: string
   value?: string
   onClick: () => void
+  /** 화면 안내가 밝힐 자리 이름 */
+  coach?: string
 }) => (
-  <button type="button" className="s18-menu-row" onClick={onClick}>
+  <button type="button" className="s18-menu-row" data-coach={coach} onClick={onClick}>
     <span className="s18-menu-row__title">{title}</span>
     {value && <span className="s18-menu-row__value">{value}</span>}
     <Icon name="chevron-right" size={18} className="s18-menu-row__chev" />
@@ -65,6 +70,48 @@ const ROW = Object.fromEntries(c.menu.map((row) => [row.key, row])) as Record<
   MenuKey,
   (typeof c.menu)[number]
 >
+
+/**
+ * 운영 탭을 처음 연 운영진에게 — 위에서 아래로, 동아리를 만든 뒤 하게 되는 순서입니다.
+ * 버튼 이름은 그 화면에 적힌 그대로 씁니다. 이름이 바뀌면 여기도 고쳐야 합니다.
+ */
+const COACH: CoachStep[] = [
+  {
+    target: 'invite',
+    title: '1. 부원 초대',
+    body: '링크나 코드를 보내 사람을 부릅니다.\n「부원으로」는 계속 쓰는 코드라 단체 채팅방에 올리면 됩니다.\n「운영진으로」는 한 사람만 쓸 수 있는 코드입니다.',
+  },
+  {
+    target: 'joins',
+    title: '2. 들어온 신청',
+    body: '참여 신청이 오면 여기에 대기 인원이 표시됩니다.\n승인하면 부원이 됩니다.',
+  },
+  {
+    target: 'members',
+    title: '3. 운영진 정하기',
+    body: '부원 목록에서 「운영진으로 지정」을 누르면 그 사람이 운영진이 됩니다.\n입금 확인과 QR 입장 처리는 운영진만 할 수 있습니다.\n운영진은 두 명 이상 두는 것이 안전합니다.',
+  },
+  {
+    target: 'shows',
+    title: '4. 공연 만들기',
+    body: '「+ 공연 만들기」로 공연을 올립니다.\n올린 공연을 누르면 단계별로 할 일이 나옵니다.',
+  },
+  {
+    target: 'deposits',
+    title: '5. 입금 관리',
+    body: '통장을 보고 예매자의 입금을 확인하는 곳입니다.\n확인하면 그 관객의 티켓에 QR이 표시됩니다.',
+  },
+  {
+    target: 'entry',
+    title: '6. 입장 관리',
+    body: '공연 당일 입구에서 관객 티켓의 QR을 찍습니다.\n운영진으로 로그인한 휴대폰이나 아이패드에서만 열립니다.\nQR이 인식되지 않으면 이름으로 찾아 입장 처리합니다.',
+  },
+  {
+    target: 'account',
+    title: '7. 입금 계좌',
+    body: '예매자가 입금할 계좌를 등록합니다.\n등록한 계좌는 예매자 화면에 표시됩니다.',
+  },
+]
 
 const S18Console = () => {
   const navigate = useNavigate()
@@ -90,6 +137,8 @@ const S18Console = () => {
   const [inviting, setInviting] = useState(false)
   /** 끝난 공연을 다 펴 볼지 */
   const [allPast, setAllPast] = useState(false)
+  /** 화면 안내를 봤는지 — 한 번 보면 다시 띄우지 않고, ⋯ 에서 다시 볼 수 있습니다 */
+  const [coached, setCoached] = useRemembered<boolean>('coachConsole', false)
   const club = membership?.role === 'manager' ? membership : null
   /** 운영하는 동아리만 — 부원으로 든 동아리를 고르면 이 탭이 열리지 않습니다 */
   const mine = memberships.filter((m) => m.role === 'manager')
@@ -220,7 +269,7 @@ const S18Console = () => {
     keys.map((key) => {
       const dest = to(key)
       return dest ? (
-        <MenuRow key={key} title={ROW[key].title} value={valueOf(key)} onClick={() => navigate(dest)} />
+        <MenuRow key={key} coach={key} title={ROW[key].title} value={valueOf(key)} onClick={() => navigate(dest)} />
       ) : null
     })
 
@@ -235,6 +284,7 @@ const S18Console = () => {
             items={[
               { label: '공연 만들기', to: P.showNew },
               { label: '모집 글 쓰기', sub: '함께 공연할 팀 구하기', to: P.recruitNew },
+              { label: '화면 안내 다시 보기', onSelect: () => setCoached(false) },
             ]}
           />
         }
@@ -313,7 +363,7 @@ const S18Console = () => {
           <div className="s18__gap-14" />
           <div className="s18-quick">
             {club && (
-              <button type="button" className="s18-quick__btn" onClick={() => setInviting(true)}>
+              <button type="button" className="s18-quick__btn" data-coach="invite" onClick={() => setInviting(true)}>
                 <span className="s18-quick__title">부원 초대</span>
                 <span className="s18-quick__sub">링크 보내기</span>
               </button>
@@ -321,6 +371,7 @@ const S18Console = () => {
             <button
               type="button"
               className={`s18-quick__btn${pending.length > 0 ? ' s18-quick__btn--on' : ''}`}
+              data-coach="joins"
               onClick={() => navigate(P.joinRequests)}
             >
               <span className="s18-quick__title">들어온 신청</span>
@@ -328,13 +379,15 @@ const S18Console = () => {
                 {pending.length > 0 ? `${pending.length}명 대기` : '없음'}
               </span>
             </button>
-            <button type="button" className="s18-quick__btn" onClick={() => navigate(P.clubMembers)}>
+            <button type="button" className="s18-quick__btn" data-coach="members" onClick={() => navigate(P.clubMembers)}>
               <span className="s18-quick__title">부원</span>
               <span className="s18-quick__sub">{members.length}명</span>
             </button>
           </div>
 
           <div className="s18__gap-22" />
+          {/* 화면 안내가 머리글의 「+ 공연 만들기」까지 함께 밝히도록 한 칸으로 묶습니다 */}
+          <div data-coach="shows">
           <SectionHeader
             title={`다가오는 공연 ${upcoming.length}`}
             aside="+ 공연 만들기"
@@ -367,6 +420,7 @@ const S18Console = () => {
                 onClick={() => navigate(P.showStage(show.id))}
               />
             ))}
+          </div>
           </div>
 
           <div className="s18__gap-26" />
@@ -407,7 +461,7 @@ const S18Console = () => {
           <div className="lui-card s18__menu">
             {/* 소개·인스타·유튜브·창단 — 찾기 화면에서 두 동아리를 가르는 값입니다 */}
             <MenuRow title="동아리 소개" value="" onClick={() => navigate(P.clubProfile)} />
-            <MenuRow title="입금 계좌" value="" onClick={() => navigate(P.bankAccount)} />
+            <MenuRow coach="account" title="입금 계좌" value="" onClick={() => navigate(P.bankAccount)} />
           </div>
 
           {/*
@@ -479,6 +533,7 @@ const S18Console = () => {
 
       {/* 「공연 만들기」 는 「다가오는 공연」 머리글 오른쪽에 있습니다 — 맨 아래 큰 버튼은 뺐습니다 */}
       <VerifyEmail open={verifyingMail} onClose={() => setVerifyingMail(false)} />
+      {club && !coached && <CoachMarks steps={COACH} onDone={() => setCoached(true)} />}
       <TabBar active="ops" />
     </Phone>
   )
