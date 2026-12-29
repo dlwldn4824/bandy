@@ -34,6 +34,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import '../tickets/tickets.css'
 import '../shows/crew.css'
 import { hostLine } from '../shows/hostLine.ts'
+import AddToHome from '../install/AddToHome.tsx'
 import './D4Ticket.css'
 
 /** D4 티켓 · QR 입장 — Figma 186:2 */
@@ -309,6 +310,9 @@ const D4Ticket = () => {
             </div>
 
             <div className="d4__gap-26" />
+            {/* 관객은 공유받은 링크로 들어와 홈을 거치지 않습니다 — 티켓을 다시 찾기 쉽게 여기서도 알려 줍니다.
+                QR 아래에 둡니다: 입구에서 보여 줄 것이 먼저입니다 */}
+            <AddToHome banner />
             <p className="d4__guide">{copy.guide}</p>
 
             {/* 운영진이 열어 둔 공연에서, 입장 확인이 끝난 티켓에만 나옵니다.
