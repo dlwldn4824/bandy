@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { P } from '../paths.ts'
 import { useRemembered } from '../local/remember.ts'
 import { enablePush, readPushState, syncPushToken, onForegroundPush, type PushState } from './push.ts'
 import { hasAuthToken } from '../auth/bandyApi.ts'
@@ -17,8 +19,13 @@ import '../auth/OtherClubJoins.css'
  *
  * 아이폰은 홈 화면에 추가한 뒤에만 켤 수 있습니다. 못 켜는 기기에는 이 줄이
  * 안 보입니다 (마이 > 「홈 화면에 추가」 에 방법이 있습니다).
+ *
+ * 홈 화면에 추가한 앱은 브라우저와 로그인이 따로라, 처음 열면 로그인이 풀려
+ * 있습니다. 그대로 두면 추가만 하고 알림은 못 켜서, 앱으로 연 사람에게는
+ * 로그인부터 안내합니다.
  */
 const PushAsk = ({ manager }: { manager: boolean }) => {
+  const navigate = useNavigate()
   const [state, setState] = useState<PushState>('unsupported')
   const [busy, setBusy] = useState(false)
   const [later, setLater] = useRemembered<number>('pushAskLater', 0)
@@ -63,8 +70,31 @@ const PushAsk = ({ manager }: { manager: boolean }) => {
 
   // 「나중에」 를 누르면 사흘 동안 묻지 않습니다
   const snoozed = Date.now() - later < 3 * 24 * 60 * 60 * 1000
-  // 로그인한 사람에게만 묻습니다 — 누구 기기인지 모르면 보낼 곳이 없습니다
-  if (!hasAuthToken() || state !== 'off' || snoozed) return null
+  if (state !== 'off' || snoozed) return null
+
+  // 누구 기기인지 모르면 보낼 곳이 없습니다 — 로그인 전에는 앱으로 연 사람에게만 로그인을 안내합니다
+  if (!hasAuthToken()) {
+    const installed =
+      window.matchMedia?.('(display-mode: standalone)').matches === true ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true
+    if (!installed) return null
+    return (
+      <div className="ocj">
+        <div className="ocj__row">
+          <span className="ocj__main">
+            <span className="ocj__title">로그인하고 공연 알림 받기</span>
+            <span className="ocj__sub">예매가 열리거나 일시 · 공연장이 바뀌면 알려 드립니다</span>
+          </span>
+          <button type="button" className="ocj__go" onClick={() => setLater(Date.now())}>
+            나중에
+          </button>
+          <button type="button" className="ocj__go ocj__go--on" onClick={() => navigate(P.start())}>
+            로그인
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="ocj">

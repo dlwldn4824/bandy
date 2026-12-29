@@ -61,10 +61,10 @@ function outside(): { href: string; label: string } | null {
   const url = window.location.href
   if (/KAKAOTALK/i.test(ua)) {
     const ios = /iPhone|iPad|iPod/.test(ua)
-    return { href: `kakaotalk://web/openExternal?url=${encodeURIComponent(url)}`, label: ios ? 'Safari 로 열기' : '브라우저로 열기' }
+    return { href: `kakaotalk://web/openExternal?url=${encodeURIComponent(url)}`, label: ios ? 'Safari로 열기' : '브라우저로 열기' }
   }
   if (/Android/.test(ua)) {
-    return { href: `intent://${url.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;end`, label: 'Chrome 으로 열기' }
+    return { href: `intent://${url.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;end`, label: 'Chrome으로 열기' }
   }
   return null
 }
@@ -79,39 +79,39 @@ function standalone(): boolean {
 
 const STEPS: Record<Where, { lead: string; steps: string[] }> = {
   inapp: {
-    lead: '카카오톡 · 인스타그램 안에서 연 화면에서는 홈 화면에 추가할 수 없습니다. 먼저 Safari(아이폰)나 Chrome(안드로이드)으로 열어 주세요.',
+    lead: '카카오톡 · 인스타그램 안에서는 추가할 수 없습니다.\nSafari나 Chrome으로 먼저 열어 주세요.',
     steps: [
-      '화면 구석의 ⋯ (또는 공유) 버튼을 누릅니다',
-      '「Safari로 열기」 또는 「다른 브라우저로 열기」 를 선택합니다',
-      '열린 화면의 마이에서 「홈 화면에 추가」 를 다시 누릅니다',
+      '화면 구석의 ⋯ 버튼을 누릅니다',
+      '「Safari로 열기」나 「다른 브라우저로 열기」를 고릅니다',
+      '열린 화면의 마이에서 「홈 화면에 추가」를 누릅니다',
     ],
   },
   'ios-safari': {
-    lead: '아이폰은 Safari 의 공유 버튼에서 직접 추가합니다.',
+    lead: '아이폰은 Safari 공유 버튼에서 추가합니다.',
     steps: [
-      'Safari 의 공유 버튼(네모에서 화살표가 올라가는 모양)을 누릅니다',
-      '목록을 내려 「홈 화면에 추가」 를 선택합니다',
-      '오른쪽 위 「추가」 를 누르면 홈 화면에 밴디 아이콘이 생깁니다',
+      '공유 버튼(네모에 위쪽 화살표)을 누릅니다',
+      '목록에서 「홈 화면에 추가」를 고릅니다',
+      '오른쪽 위 「추가」를 누릅니다',
     ],
   },
   'ios-other': {
-    lead: '아이폰은 공유 버튼에서 직접 추가합니다.',
+    lead: '아이폰은 공유 버튼에서 추가합니다.',
     steps: [
-      '주소창 옆의 공유 버튼(네모에서 화살표가 올라가는 모양)을 누릅니다',
-      '목록을 내려 「홈 화면에 추가」 를 선택합니다',
-      '보이지 않으면 같은 주소를 Safari 로 열어 추가해 주세요',
+      '주소창 옆 공유 버튼(네모에 위쪽 화살표)을 누릅니다',
+      '목록에서 「홈 화면에 추가」를 고릅니다',
+      '안 보이면 Safari에서 열어 주세요',
     ],
   },
   android: {
     lead: '브라우저 메뉴에서 추가합니다.',
     steps: [
       '오른쪽 위 ⋮ 메뉴를 누릅니다',
-      '「홈 화면에 추가」 또는 「앱 설치」 를 선택합니다',
-      '「추가」 를 누르면 홈 화면에 밴디 아이콘이 생깁니다',
+      '「홈 화면에 추가」나 「앱 설치」를 고릅니다',
+      '「추가」를 누릅니다',
     ],
   },
   desktop: {
-    lead: '휴대폰에서 hibandy.com 을 여신 뒤 마이에서 이 버튼을 누르시면 홈 화면에 추가하실 수 있습니다.',
+    lead: '휴대폰에서 hibandy.com을 열고 마이의 「홈 화면에 추가」를 눌러 주세요.',
     steps: [],
   },
 }
@@ -160,16 +160,16 @@ const AddToHome = ({ banner = false }: { banner?: boolean }) => {
     setOpen(true)
   }
 
-  const cta = ready ? '앱 추가하기' : (out?.label ?? '방법 보기')
+  const cta = ready ? '추가하기' : (out?.label ?? '방법 보기')
   const how = ready
-    ? '한 번 누르면 홈 화면에 이 아이콘이 생깁니다'
+    ? '한 번만 누르면 됩니다'
     : at === 'inapp'
       ? out
-        ? '카카오톡 · 인스타그램 밖에서 열면 홈 화면에 이 아이콘을 추가할 수 있습니다'
-        : 'Safari 나 Chrome 으로 여시면 홈 화면에 이 아이콘을 추가할 수 있습니다'
+        ? `${out.label.replace(/ 열기$/, '')} 열어야 추가할 수 있습니다`
+        : 'Safari나 Chrome으로 열어야 추가할 수 있습니다'
       : at === 'android'
-        ? '오른쪽 위 ⋮ 에서 「홈 화면에 추가」 를 누르면 이 아이콘이 생깁니다'
-        : '공유 버튼에서 「홈 화면에 추가」 를 누르면 이 아이콘이 생깁니다'
+        ? '오른쪽 위 ⋮ 메뉴에서 「홈 화면에 추가」'
+        : '공유 버튼에서 「홈 화면에 추가」'
 
   return (
     <>
@@ -180,7 +180,7 @@ const AddToHome = ({ banner = false }: { banner?: boolean }) => {
               {/* 추가하면 홈 화면에 생기는 바로 그 아이콘 */}
               <img className="a2h__icon" src="/icon-192.png" alt="" width={44} height={44} />
               <span className="ocj__main">
-                <span className="ocj__title">홈 화면에 밴디 앱 추가하기</span>
+                <span className="ocj__title">홈 화면에 밴디 추가하기</span>
                 <span className="ocj__sub">{how}</span>
               </span>
             </div>
@@ -206,16 +206,14 @@ const AddToHome = ({ banner = false }: { banner?: boolean }) => {
           <img className="a2h__icon" src="/icon-192.png" alt="" width={56} height={56} />
           <span className="a2h__name">밴디</span>
         </div>
-        <p className="lui-menu__note">
-          추가하면 홈 화면의 이 아이콘으로 티켓을 바로 열고, 공연 알림을 받을 수 있습니다.
-        </p>
-        <p className="lui-menu__note">{guide.lead}</p>
+        <p className="lui-menu__note a2h__note">{'아이콘을 누르면 티켓이 바로 열립니다.\n추가한 뒤 아이콘으로 열면 공연 알림을 켤 수 있습니다.'}</p>
+        <p className="lui-menu__note a2h__note">{guide.lead}</p>
         {out && (
           <div className="a2h__out">
             <Button block onClick={() => (window.location.href = out.href)}>
               {out.label}
             </Button>
-            <p className="lui-menu__note">버튼으로 열리지 않으면 아래 차례대로 해 주세요.</p>
+            <p className="lui-menu__note a2h__note">안 열리면 이렇게 해 주세요.</p>
           </div>
         )}
         {guide.steps.length > 0 && (
@@ -236,7 +234,7 @@ const AddToHome = ({ banner = false }: { banner?: boolean }) => {
               setCopied(await copyText('https://www.hibandy.com/ui'))
             }}
           >
-            {copied ? '주소를 복사했습니다' : '주소 복사 · hibandy.com/ui'}
+            {copied ? '주소를 복사했습니다' : '주소 복사'}
           </Button>
         )}
       </Sheet>
