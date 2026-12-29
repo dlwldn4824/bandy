@@ -52,6 +52,23 @@ function where(): Where {
   return 'desktop'
 }
 
+/**
+ * 카카오톡 · 인스타그램 안에서 연 화면을 바깥 브라우저로 넘기는 주소.
+ * 넘길 길이 없는 자리(아이폰의 인스타그램 등)는 null — 차례 안내만 보여 줍니다.
+ */
+function outside(): { href: string; label: string } | null {
+  const ua = navigator.userAgent
+  const url = window.location.href
+  if (/KAKAOTALK/i.test(ua)) {
+    const ios = /iPhone|iPad|iPod/.test(ua)
+    return { href: `kakaotalk://web/openExternal?url=${encodeURIComponent(url)}`, label: ios ? 'Safari 로 열기' : '브라우저로 열기' }
+  }
+  if (/Android/.test(ua)) {
+    return { href: `intent://${url.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;end`, label: 'Chrome 으로 열기' }
+  }
+  return null
+}
+
 /** 이미 홈 화면에서 연 것인가 */
 function standalone(): boolean {
   return (
@@ -126,6 +143,8 @@ const AddToHome = ({ banner = false }: { banner?: boolean }) => {
   // 컴퓨터에서는 추가할 것이 없고, 미룬 사람에게는 두 주 뒤에 다시 보입니다
   if (banner && (at === 'desktop' || Date.now() - later < 14 * 24 * 60 * 60 * 1000)) return null
 
+  const out = at === 'inapp' ? outside() : null
+
   const press = async () => {
     if (ready) {
       const ask = ready
@@ -135,33 +154,44 @@ const AddToHome = ({ banner = false }: { banner?: boolean }) => {
       tick((n) => n + 1)
       return
     }
+    // 바깥 브라우저로 넘깁니다. 안 넘어가는 기기에서도 버튼이 먹통이 되지 않게 차례 안내를 같이 엽니다
+    if (out) window.location.href = out.href
     setCopied(false)
     setOpen(true)
   }
+
+  const cta = ready ? '앱 추가하기' : (out?.label ?? '방법 보기')
+  const how = ready
+    ? '한 번 누르면 홈 화면에 이 아이콘이 생깁니다'
+    : at === 'inapp'
+      ? out
+        ? '카카오톡 · 인스타그램 밖에서 열면 홈 화면에 이 아이콘을 추가할 수 있습니다'
+        : 'Safari 나 Chrome 으로 여시면 홈 화면에 이 아이콘을 추가할 수 있습니다'
+      : at === 'android'
+        ? '오른쪽 위 ⋮ 에서 「홈 화면에 추가」 를 누르면 이 아이콘이 생깁니다'
+        : '공유 버튼에서 「홈 화면에 추가」 를 누르면 이 아이콘이 생깁니다'
 
   return (
     <>
       {banner ? (
         <div className="ocj">
-          <div className="ocj__row">
-            <span className="ocj__main">
-              <span className="ocj__title">밴디를 앱처럼 쓸 수 있습니다</span>
-              <span className="ocj__sub">
-                {ready
-                  ? '홈 화면에 추가하시면 아이콘을 눌러 바로 열립니다'
-                  : at === 'inapp'
-                    ? 'Safari 나 Chrome 으로 여신 뒤 홈 화면에 추가하시면 됩니다'
-                    : at === 'android'
-                      ? '브라우저 메뉴(⋮)에서 「홈 화면에 추가」 를 누르시면 아이콘이 생깁니다'
-                      : '공유 버튼에서 「홈 화면에 추가」 를 누르시면 아이콘이 생깁니다'}
+          <div className="ocj__row a2h__banner">
+            <div className="a2h__top">
+              {/* 추가하면 홈 화면에 생기는 바로 그 아이콘 */}
+              <img className="a2h__icon" src="/icon-192.png" alt="" width={44} height={44} />
+              <span className="ocj__main">
+                <span className="ocj__title">홈 화면에 밴디 앱 추가하기</span>
+                <span className="ocj__sub">{how}</span>
               </span>
-            </span>
-            <button type="button" className="ocj__go" onClick={() => setLater(Date.now())}>
-              나중에
-            </button>
-            <button type="button" className="ocj__go ocj__go--on" onClick={() => void press()}>
-              {ready ? '추가' : '방법 보기'}
-            </button>
+            </div>
+            <div className="a2h__acts">
+              <button type="button" className="ocj__go" onClick={() => setLater(Date.now())}>
+                나중에
+              </button>
+              <button type="button" className="ocj__go ocj__go--on a2h__do" onClick={() => void press()}>
+                {cta}
+              </button>
+            </div>
           </div>
         </div>
       ) : (
@@ -172,7 +202,22 @@ const AddToHome = ({ banner = false }: { banner?: boolean }) => {
         </button>
       )}
       <Sheet open={open} title="홈 화면에 추가" onClose={() => setOpen(false)}>
+        <div className="a2h__preview">
+          <img className="a2h__icon" src="/icon-192.png" alt="" width={56} height={56} />
+          <span className="a2h__name">밴디</span>
+        </div>
+        <p className="lui-menu__note">
+          추가하면 홈 화면의 이 아이콘으로 티켓을 바로 열고, 공연 알림을 받을 수 있습니다.
+        </p>
         <p className="lui-menu__note">{guide.lead}</p>
+        {out && (
+          <div className="a2h__out">
+            <Button block onClick={() => (window.location.href = out.href)}>
+              {out.label}
+            </Button>
+            <p className="lui-menu__note">버튼으로 열리지 않으면 아래 차례대로 해 주세요.</p>
+          </div>
+        )}
         {guide.steps.length > 0 && (
           <ol className="a2h__steps">
             {guide.steps.map((step, i) => (

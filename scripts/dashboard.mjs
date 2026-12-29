@@ -74,6 +74,14 @@ async function render() {
     // 옛 앱(/old)의 기록도 같은 모음에 있습니다 — 새 앱이 남긴 것만 셉니다
     .filter((e) => e.userRole === 'lightui' && now - ms(e.timestamp) < 30 * DAY)
 
+  // 알림을 켠 기기는 서버에 토큰이 남고, 홈 화면에 깔아서 연 기기는 사용 기록의 deviceType 이 '-app' 으로 끝납니다
+  const pushRows = (await db.collection('pushTokens').select('userId').get()).docs.map((d) => d.data().userId)
+  // shortcut: 2만 건까지만 읽습니다, 앱으로 연 기록이 그보다 많아지면 날짜로 끊어 읽기
+  const appRows = (await db.collection('analytics_events').where('deviceType', 'in', ['mobile-app', 'desktop-app']).select('clientId', 'userId', 'userRole').limit(20000).get()).docs
+    .map((d) => d.data())
+    .filter((e) => e.userRole === 'lightui')
+  const uniq = (list) => new Set(list.filter(Boolean)).size
+
   const people = (name) => new Set(events.filter((e) => e.eventName === name).map((e) => e.clientId)).size
   const joined = users.map((u) => ms(u.createdAt))
   const today = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' }) + 'T00:00:00+09:00').getTime()
@@ -90,6 +98,8 @@ async function render() {
     stat('실명 적음', pct(named, users.length), `${named}명`),
     stat('총 로그인', `${logins}번`),
     stat('오늘 방문', `${visitorsToday}명`, '기기 기준'),
+    stat('앱으로 깔아서 연 사람', `${uniq(appRows.map((e) => e.userId))}명`, `기기 ${uniq(appRows.map((e) => e.clientId))}대 · 홈 화면에 추가`),
+    stat('알림 켠 사람', `${uniq(pushRows)}명`, `기기 ${pushRows.length}대`),
   ].join('')}</section>`
 
   const ev = (name) => events.filter((e) => e.eventName === name)
@@ -105,11 +115,21 @@ async function render() {
   const MISSING = { nickname: '닉네임', realName: '실명', birthDate: '생년월일', who: '현재 신분', school: '학교·학과', phone: '휴대폰', email: '이메일', agreed: '약관 동의', name: '이름' }
   const label = (rows) => rows.map(([k, n]) => [MISSING[k] || k, n])
 
+  // 홈의 「홈 화면에 추가」 · 「폰 알림 켜기」 안내가 닿는지 — 휴대폰 브라우저로 온 기기 기준
+  const phones = (list) => new Set(list.filter((e) => e.deviceType === 'mobile').map((e) => e.clientId)).size
+  const ASK = ['방법 보기', '앱 추가하기', 'Safari 로 열기', '브라우저로 열기', 'Chrome 으로 열기', '켜기', '나중에']
+  const askRows = [
+    ['휴대폰 브라우저로 온 기기', phones(ev('page_view'))],
+    ['그중 홈을 본 기기', phones(ev('page_view').filter((e) => normPath(e.pagePath) === '/ui'))],
+    ...ASK.map((l) => [`홈에서 「${l}」 누른 기기`, phones(clicks.filter((e) => normPath(e.pagePath) === '/ui' && e.properties?.label === l))]),
+  ]
+
   const userRows = users
     .sort((a, b) => ms(b.createdAt) - ms(a.createdAt))
     .map((u) => [
       u.nickname || '(없음)',
       u.realName || '',
+      u.phone || '',
       u.birthDate ? `${u.birthDate} (만 ${ageOf(u) ?? '?'}세)` : '',
       u.school || WHO[u.who] || '',
       String(u.id).startsWith('email:') ? '이메일' : '카카오',
@@ -143,9 +163,10 @@ ${bars('학교별', count(users, (u) => u.school || WHO[u.who] || '안 적음'))
 ${bars('현재 신분', count(users, (u) => WHO[u.who] || '안 적음'))}
 ${bars('나이대 (만 나이)', count(users, (u) => ageBand(ageOf(u))))}
 ${bars('일별 가입', count(users, (u) => (ms(u.createdAt) ? new Date(ms(u.createdAt)).toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' }) : '날짜 없음')).sort((a, b) => b[0].localeCompare(a[0])), 30)}
-${table('가입자 명단', ['닉네임', '실명', '생년월일', '학교/구분', '가입 방법', '가입일', '로그인', '마지막 로그인', '가입 정보'], userRows)}
+${table('가입자 명단', ['닉네임', '실명', '전화번호', '생년월일', '학교/구분', '가입 방법', '가입일', '로그인', '마지막 로그인', '가입 정보'], userRows)}
 </div>
 <h2>어디서 막히나 <small class="note">— 사용 기록은 이번 배포부터 쌓입니다</small></h2><div class="grid">
+${bars('설치 · 알림 안내가 닿는가', askRows)}
 ${funnel('가입 흐름', [['앱 방문', people('page_view')], ['로그인 성공', people('login_done')], ['가입 화면 봄', people('signup_view')], ['「다음」 눌렀다 막힘', people('signup_blocked')], ['가입 완료', people('signup_done')]])}
 ${funnel('예매 흐름', [['예매 화면 봄', people('book_view')], ['빈 칸으로 막힘', people('book_blocked')], ['예매 보냄', people('book_try')], ['실패', people('book_failed')], ['예매 완료', people('book_done')]])}
 ${bars('가입에서 빠뜨린 칸', label(missing('signup_blocked')))}

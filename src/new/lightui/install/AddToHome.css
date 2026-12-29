@@ -7,3 +7,16 @@
   display: flex; align-items: center; justify-content: center;
   font-size: 12px; font-weight: 700;
 }
+
+/* 홈의 안내 — 아이콘과 글 한 줄, 그 아래 누를 것 */
+.a2h__banner { flex-direction: column; align-items: stretch; gap: 12px; }
+.a2h__top { display: flex; align-items: center; gap: 12px; }
+.a2h__icon { flex: none; border-radius: 22%; background: #fff; border: 1px solid var(--lui-line); object-fit: cover; }
+.a2h__acts { display: flex; align-items: center; gap: 14px; }
+.a2h__acts .ocj__go:first-child { padding: 0 4px; }
+.a2h__do { flex: 1; padding: 10px 14px; font-size: 13.5px; text-align: center; }
+
+/* 차례 안내 맨 위 — 홈 화면에 생길 모습 */
+.a2h__preview { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 4px 0 14px; }
+.a2h__name { font-size: 12px; color: var(--lui-ink); }
+.a2h__out { display: flex; flex-direction: column; gap: 12px; margin-bottom: 4px; }
