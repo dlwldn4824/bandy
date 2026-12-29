@@ -125,6 +125,15 @@ async function render() {
     ...ASK.map((l) => [`「${l}」 누른 기기`, phones(clicks.filter((e) => ASK_AT.includes(normPath(e.pagePath)) && e.properties?.label === l))]),
   ]
 
+  // 화면 안내(코치마크)를 끝까지 보는가. 「/ui/show/new」 는 normPath 가 :id 로 묶어 버려 원래 주소로 봅니다
+  // shortcut: 버튼 글자로 세서 같은 화면에 「확인」 버튼이 또 생기면 섞입니다, 그때는 앱에서 안내 전용 기록을 보냅니다
+  const coach = [['운영 탭', '/ui/console'], ['공연 만들기', '/ui/show/new'], ['입장 관리', '/ui/entry']]
+    .map(([name, path]) => {
+      const pressed = (...labels) => uniq(clicks.filter((e) => e.pagePath === path && labels.includes(e.properties?.label)).map((e) => e.clientId))
+      return funnel(`화면 안내 · ${name}`, [['안내를 누른 기기', pressed('다음', '건너뛰기', '확인')], ['끝까지 봄 「확인」', pressed('확인')], ['「건너뛰기」로 닫음', pressed('건너뛰기')]])
+    })
+    .join('\n')
+
   const userRows = users
     .sort((a, b) => ms(b.createdAt) - ms(a.createdAt))
     .map((u) => [
@@ -168,6 +177,7 @@ ${table('가입자 명단', ['닉네임', '실명', '전화번호', '생년월�
 </div>
 <h2>어디서 막히나 <small class="note">— 사용 기록은 이번 배포부터 쌓입니다</small></h2><div class="grid">
 ${bars('설치 · 알림 안내가 닿는가', askRows)}
+${coach}
 ${funnel('가입 흐름', [['앱 방문', people('page_view')], ['로그인 성공', people('login_done')], ['가입 화면 봄', people('signup_view')], ['「다음」 눌렀다 막힘', people('signup_blocked')], ['가입 완료', people('signup_done')]])}
 ${funnel('예매 흐름', [['예매 화면 봄', people('book_view')], ['빈 칸으로 막힘', people('book_blocked')], ['예매 보냄', people('book_try')], ['실패', people('book_failed')], ['예매 완료', people('book_done')]])}
 ${bars('가입에서 빠뜨린 칸', label(missing('signup_blocked')))}
