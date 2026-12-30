@@ -17,7 +17,8 @@
     "db:migrate": "node scripts/migrate-to-supabase.mjs",
     "signups": "node --env-file-if-exists=.env.local scripts/signups.mjs",
     "dashboard": "node --env-file-if-exists=.env.local scripts/dashboard.mjs",
-    "test:venue-days": "node --import ./scripts/venue-days/register.mjs scripts/venue-days/test.mjs"
+    "test:venue-days": "node --import ./scripts/venue-days/register.mjs scripts/venue-days/test.mjs",
+    "test:shake": "node --import ./scripts/club-join/register.mjs scripts/shake/test.mjs"
   },
   "dependencies": {
     "@emailjs/browser": "^4.4.1",

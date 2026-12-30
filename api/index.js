@@ -21,6 +21,7 @@ import { handleSafetyRequest } from '../server/lib/safetyApi.js'
 import { handleProfileCardsRequest } from '../server/lib/profileCardsApi.js'
 import { handleVenueDaysRequest } from '../server/lib/venueDaysApi.js'
 import { handleShowNoticesRequest } from '../server/lib/showNoticesApi.js'
+import { handleShakeRequest } from '../server/lib/shakeApi.js'
 import { handleOgTicketRequest, handleShowPreviewRequest } from '../server/lib/ogTicketApi.js'
 import { handleClubPreviewRequest, handleSitemapRequest } from '../server/lib/seoPages.js'
 import { handleKakaoAuthRequest } from '../server/lib/kakaoAuthApi.js'
@@ -127,6 +128,8 @@ export default async function handler(req, res) {
       return handleVenueDaysRequest(req, res)
     case 'show-notices':
       return handleShowNoticesRequest(req, res)
+    case 'shake':
+      return handleShakeRequest(req, res)
     // 하루 전 문자 — Vercel 크론이 하루 한 번 GET 으로 부릅니다 (vercel.json)
     case 'cron/remind':
       return handleRemindCronRequest(req, res)

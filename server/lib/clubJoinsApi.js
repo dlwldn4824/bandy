@@ -30,6 +30,7 @@ import {
 import { readChannel, readAvatar } from './youtubeChannel.js'
 import { getClientIp, checkRateLimit, recordRateLimitFailure } from './rateLimit.js'
 import { baseDomain, checkSchoolMail, isSchoolDomain } from './schoolDomains.js'
+import { removeMeetingsOf } from './shakeApi.js'
 import {
   MAIL_RE,
   CODE_TTL_MS,
@@ -1565,6 +1566,7 @@ async function handleDeleteAccount(db, body, uid) {
   }
 
   await db.collection(NOTICE_READS_COLLECTION).doc(uid).delete()
+  await removeMeetingsOf(db, uid)
 
   // 사람 줄은 마지막에. 이것부터 지우면 중간에 끊겼을 때 「계정은 없는데
   // 소속은 남은」 상태가 되고, 그 줄은 아무도 찾지 못합니다.

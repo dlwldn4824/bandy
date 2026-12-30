@@ -1,5 +1,5 @@
 import { Navigate, Route } from 'react-router-dom'
-import { PEOPLE_ON } from './people/enabled.ts'
+import { PEOPLE_ON, SHAKE_ON } from './people/enabled.ts'
 import { P } from './paths.ts'
 import BackToLive from './people/BackToLive.tsx'
 import ManagerOnly from './components/ManagerOnly.tsx'
@@ -61,6 +61,7 @@ import P2Preorder from './screens/P2Preorder.tsx'
 import S29ShowExtras from './screens/S29ShowExtras.tsx'
 import P3Entered from './screens/P3Entered.tsx'
 import P4People from './screens/P4People.tsx'
+import P5Shake from './screens/P5Shake.tsx'
 import P6Guestbook from './screens/P6Guestbook.tsx'
 import P7Card from './screens/P7Card.tsx'
 import P8Met from './screens/P8Met.tsx'
@@ -229,6 +230,8 @@ export const lightUiRoutes = [
   <Route key="ui-live-people" path="/ui/live/:showId/people" element={PEOPLE_ON ? <P4People /> : <BackToLive />} />,
   // 「명함 맞대기」 화면은 뺐습니다. 옛 주소는 사람 화면을 엽니다
   <Route key="ui-live-tap" path="/ui/live/:showId/tap" element={PEOPLE_ON ? <P4People /> : <BackToLive />} />,
+  // 맞대고 흔들기 — 관객과 공연진이 같은 자리로 들어옵니다
+  <Route key="ui-live-shake" path="/ui/live/:showId/shake" element={SHAKE_ON ? <P5Shake /> : <BackToLive />} />,
   <Route key="ui-live-guestbook" path="/ui/live/:showId/guestbook" element={<P6Guestbook />} />,
   // 명함 — 공연 밖에서도 엽니다. `?show=` 가 붙으면 어느 공연에서 만났는지 같이 남습니다
   <Route key="ui-card" path="/ui/card" element={PEOPLE_ON ? <P7Card /> : <Navigate to={P.home} replace />} />,

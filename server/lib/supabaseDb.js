@@ -68,6 +68,8 @@ export const SUPABASE_TABLES = [
   'venueOpenDays', 'venueDayApplications',
   // 공연 당일 공지 (showNoticesApi.js)
   'showNotices',
+  // 맞대고 흔들기 — 잠깐 쓰는 기록과, 공연에서 만난 사람 (shakeApi.js)
+  'shakeSessions', 'showMeetings',
   /*
     12-13 에 찾은 빠진 모음. 이대로 바꾸면 그 길이 「모르는 모음」 으로
     던졌습니다 — 알림 켜기, 은행 입금 알림 전달, 문자 인증, 예매 자리 세기.

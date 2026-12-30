@@ -7,3 +7,10 @@
  * 이 값만 true 로 바꾸면 됩니다.
  */
 export const PEOPLE_ON = false
+
+/**
+ * 맞대고 흔들기(공연에서 만난 사람 남기기)를 켜고 끄는 스위치입니다.
+ * 명함(PEOPLE_ON)과 따로 돕니다. 끄면 들어가는 줄이 사라지고 주소로 와도
+ * 공연 화면으로 돌려보냅니다.
+ */
+export const SHAKE_ON = true

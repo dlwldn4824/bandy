@@ -190,6 +190,14 @@ export function callRecruits<T extends ApiShape>(
   return post<T>('/api/club-recruits', action, body)
 }
 
+/** 맞대고 흔들기 — 누가 흔들었는지는 로그인 쪽지로만 봅니다 */
+export function callShake<T extends ApiShape>(
+  action: string,
+  body: Record<string, unknown> = {},
+): Promise<T> {
+  return post<T>('/api/shake', action, body, { requireToken: true })
+}
+
 /** 오류 · 문의 — 로그인을 못 하는 사람도 보낼 수 있게 쪽지를 묻지 않습니다 */
 export function sendContact(body: { kind: string; message: string; replyTo?: string; page?: string }) {
   return post<{ ok?: boolean; error?: string }>('/api/safety', 'contact', body)

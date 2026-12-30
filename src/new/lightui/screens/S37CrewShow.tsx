@@ -4,12 +4,14 @@ import TopBar from '../components/TopBar.tsx'
 import TabBar from '../components/TabBar.tsx'
 import SectionHeader from '../components/SectionHeader.tsx'
 import Button from '../components/Button.tsx'
+import ListRow from '../components/ListRow.tsx'
 import { P } from '../paths.ts'
 import { whenText } from '../shows/myTickets.ts'
 import { getSession } from '../auth/kakao.ts'
 import { useEventCrew } from '../shows/crew.ts'
 import Setlist from '../shows/Setlist.tsx'
 import { setlistRows, songCount } from '../shows/setlistRows.ts'
+import { SHAKE_ON } from '../people/enabled.ts'
 import '../shows/crew.css'
 
 /**
@@ -131,6 +133,21 @@ const S37CrewShow = () => {
                   </div>
                 ))}
               </div>
+
+              {SHAKE_ON && (
+                <>
+                  <div className="cw__gap-26" />
+                  <SectionHeader title="공연에서 만난 사람" />
+                  <div className="lui-card cw-meet">
+                    <ListRow
+                      title="맞대고 흔들어 친구 남기기"
+                      sub="휴대폰을 맞대고 같이 흔들면 이 공연에서 만난 사람으로 남습니다"
+                      chevron
+                      onClick={() => navigate(P.liveShake(showId))}
+                    />
+                  </div>
+                </>
+              )}
 
               {load.youAreManager && (
                 <>
