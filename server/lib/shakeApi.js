@@ -4,7 +4,7 @@ import { getBearerToken } from './adminToken.js'
 import { verifySessionToken } from './sessionToken.js'
 import { checkRateLimit, recordRateLimitFailure } from './rateLimit.js'
 import { readUser } from './userRecord.js'
-import { cleanShake, pickPartner, waveOf } from './shakeMatch.js'
+import { cleanTrace, pickPartner, waveOf } from './shakeMatch.js'
 import {
   CLUB_EVENTS_COLLECTION,
   EVENT_CREW_COLLECTION,
@@ -21,8 +21,8 @@ import {
 /**
  * 맞대고 흔들기 — 공연장에서 만난 두 사람을 잇습니다.
  *
- *   start   흔든 기록(길어야 3초)을 보냅니다. 같은 공연에서 같은 때 흔든 사람을 찾습니다
- *   status  아직 짝이 없던 쪽이 1초에 한 번 물어봅니다 (화면이 10번까지만 부릅니다)
+ *   start   흔든 기록(길어야 4초)을 보냅니다. 같은 공연에서 같은 때 흔든 사람을 찾습니다
+ *   status  아직 짝이 없던 쪽이 1초에 한 번 물어봅니다 (한 판에 길어야 18초)
  *   answer  「네, 맞아요 / 아니에요」. **둘 다 네여야** 만남이 남습니다
  *   list    내가 공연에서 만난 사람
  *   remove  그 사람과의 만남 지우기
@@ -55,7 +55,8 @@ const LIST_MAX = 300
  */
 const TEST_MODE = process.env.VERCEL_ENV === 'preview' || process.env.SHAKE_TEST === '1'
 
-const LIMIT = { maxFailures: 30, windowMs: 10 * 60 * 1000 }
+/** 한 판에 많아야 8번 보냅니다 (화면의 SENDS) — 10분에 열다섯 판쯤 */
+const LIMIT = { maxFailures: 120, windowMs: 10 * 60 * 1000 }
 const LIMIT_SCOPE = 'shake-start'
 
 const ACTIONS = new Set(['ready', 'start', 'status', 'answer', 'list', 'remove'])
@@ -113,14 +114,26 @@ async function viewMatch(db, id, match, uid) {
   return done({ state: 'matched', matchId: id, sign: match.sign, answered: match.yes.includes(uid) })
 }
 
+/** 짝이 아직 없는 기록만 지웁니다. 그 사이 짝이 생겼으면 두고 true */
+function dropTry(db, id) {
+  const ref = db.collection(SHAKE_SESSIONS_COLLECTION).doc(id)
+  return db.runTransaction(async (tx) => {
+    const row = await tx.get(ref)
+    if (!row.exists) return false
+    if (row.data().matchId && row.data().expiresAt > Date.now()) return true
+    tx.delete(ref)
+    return false
+  })
+}
+
 async function handleStart(db, body, uid) {
   const eventId = normalizeText(body.eventId, 120)
   if (!eventId) return fail(400, 'invalid_event_id')
 
   const now = Date.now()
-  const shake = cleanShake(body)
+  const trace = cleanTrace(body.trace)
   const endAt = Number(body.endAt)
-  if (!shake || !Number.isFinite(endAt) || endAt < now - TOO_OLD_MS || endAt > now + 2000) {
+  if (!trace || !Number.isFinite(endAt) || endAt < now - TOO_OLD_MS || endAt > now + 2000) {
     return fail(400, 'invalid_trace')
   }
 
@@ -140,23 +153,29 @@ async function handleStart(db, body, uid) {
   */
   const sessions = db.collection(SHAKE_SESSIONS_COLLECTION)
   const tryId = randomId('shake')
-  const mine = { kind: 'try', eventId, uid, here, ...shake, endAt, matchId: '', expiresAt: now + TRY_TTL_MS }
+  const mine = { kind: 'try', eventId, uid, here, trace, endAt, matchId: '', expiresAt: now + TRY_TTL_MS }
   await sessions.doc(tryId).set(mine)
 
   const snap = await sessions.where('eventId', '==', eventId).get()
   const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
   // 지난 줄과 내가 앞서 흔든 줄은 치웁니다 — 흔든 기록을 쌓아 두지 않습니다
-  const stale = rows.filter(
-    (r) => r.expiresAt <= now || (r.kind === 'try' && r.uid === uid && r.id !== tryId && !r.matchId),
-  )
-  await Promise.all(stale.map((r) => sessions.doc(r.id).delete()))
+  const live = (r) => r.expiresAt > now
+  await Promise.all(rows.filter((r) => !live(r)).map((r) => sessions.doc(r.id).delete()))
+  for (const r of rows.filter((x) => live(x) && x.kind === 'try' && x.uid === uid && x.id !== tryId)) {
+    if (!(await dropTry(db, r.id))) continue
+    // 새로 보내는 사이에 앞서 보낸 것이 짝을 찾았습니다. 아직 묻는 중이면 그 짝으로 갑니다
+    const found = await handleStatus(db, { tryId: r.id }, uid)
+    if (found.json.state !== 'matched') continue
+    await dropTry(db, tryId)
+    return done({ ...found.json, tryId: r.id })
+  }
 
   const others = rows.filter((r) => r.kind === 'try' && r.uid !== uid && !r.matchId && r.expiresAt > now)
   const { partner, unclear, best } = pickPartner(mine, others)
   const test = TEST_MODE ? { test: best } : {}
 
   if (unclear || (partner && !here && !partner.here)) {
-    await sessions.doc(tryId).delete()
+    await dropTry(db, tryId)
     return done({ state: unclear ? 'unclear' : 'need_entry', ...test })
   }
 
@@ -172,7 +191,7 @@ async function handleStart(db, body, uid) {
         kind: 'match',
         eventId,
         uids: [uid, partner.uid],
-        waves: [waveOf(mine, best.kind), waveOf(partner, best.kind)],
+        waves: [waveOf(trace), waveOf(partner.trace)],
         sign: crypto.randomInt(SIGN_COUNT),
         yes: [],
         state: 'asking',
@@ -181,7 +200,7 @@ async function handleStart(db, body, uid) {
       })
       // 짝을 찾았으니 흔든 기록은 여기서 지웁니다
       for (const id of ids) {
-        tx.update(sessions.doc(id), { matchId, turn: [], push: [], expiresAt: Date.now() + MATCH_TTL_MS })
+        tx.update(sessions.doc(id), { matchId, trace: [], expiresAt: Date.now() + MATCH_TTL_MS })
       }
     })
   }
@@ -205,14 +224,8 @@ async function handleStatus(db, body, uid) {
   }
   // 화면이 그만 기다릴 때도 여기로 옵니다 — 흔든 기록을 바로 지웁니다
   if (body.stop === true || row.expiresAt <= Date.now()) {
-    const matched = await db.runTransaction(async (tx) => {
-      const again = await tx.get(sessions.doc(tryId))
-      if (!again.exists || again.data().matchId) return again.exists
-      tx.delete(sessions.doc(tryId))
-      return false
-    })
     // 지우려는 사이에 짝이 생겼으면 그 짝을 보여 줍니다
-    return matched ? handleStatus(db, { tryId }, uid) : done({ state: 'expired' })
+    return (await dropTry(db, tryId)) ? handleStatus(db, { tryId }, uid) : done({ state: 'expired' })
   }
   return done({ state: 'waiting', tryId })
 }

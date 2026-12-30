@@ -1,133 +1,142 @@
 /**
- * 두 휴대폰이 **같이 흔들렸는지** 견주는 셈.
+ * 두 휴대폰이 **같이 흔들렸는지** 견주는 셈. 저장도 요청도 모릅니다.
  *
- * 맞댄 채 흔들면 두 폰은 한 덩어리로 돕니다. 한 덩어리로 도는 것은 어디를
- * 재도, 폰을 어느 쪽으로 들었어도 **도는 빠르기가 같습니다.** 그래서 방향은
- * 버리고 회전 빠르기의 크기만 봅니다. 모양뿐 아니라 세기도 같아야 하므로
- * 상관계수 대신 일치계수(Lin)를 씁니다 — 옆 사람이 비슷한 박자로 더 세게
- * 흔든 것은 여기서 떨어집니다.
+ * 사람이 흔드는 모양은 다 비슷합니다. 세기 하나로만 견주면 남남도 짝으로
+ * 보입니다 — 실제로 흔든 기록에 돌려 보니 열에 넷이 그랬습니다. 그래서
  *
- * 회전 센서가 없는 폰(저가형 일부)도 있어 가속도도 같이 받습니다. 둘 중 한
- * 대라도 회전이 없으면 가속도끼리 견줍니다. 가속도는 두 폰의 센서 자리가
- * 몇 cm 떨어진 만큼 달라져서 회전보다 덜 닮습니다 — 되면 회전을 씁니다.
+ *  - 가속도 세 축을 다 씁니다. 두 폰을 어느 쪽으로 겹쳐 쥐었든, 한 덩어리로
+ *    움직였으면 한 폰의 세 축을 돌려 다른 폰의 세 축을 만들 수 있습니다.
+ *    남남은 한 방향쯤만 우연히 맞습니다. (정준상관의 제곱 평균)
+ *  - 1초에 4번보다 느린 움직임은 버립니다. 팔을 크게 흔드는 박자는 누구나
+ *    비슷하고, 사람마다 다른 것은 그 위에 얹힌 잔떨림입니다.
  *
- * 저장도 요청도 모르는 순수한 셈만 둡니다. 기준값은
- * `scripts/shake/simulate.mjs` 로 정했습니다. **흉내 낸 값이라, 실제 폰으로
- * 재 보고 다시 맞춰야 합니다.**
+ * 기준값은 「Shake Well Before Use」(Mayrhofer · Gellersen, 2007) 저자가 공개한
+ * 실제 흔들기 기록으로 정했습니다 (`scripts/shake/replay.mjs`). 그 기록은 폰이
+ * 아니라 센서를 넣은 공으로 잰 것이라, 폰으로 한 번 더 맞춰야 합니다.
  */
 
 /** 1초에 몇 칸 */
 export const RATE = 50
 const STEP_MS = 1000 / RATE
-/** 한 번에 받는 길이 — 길면 3초, 늦게 누른 쪽은 더 짧습니다 */
-export const TRACE_LENGTH = 150
-/** 두 기록이 이만큼은 겹쳐야 견줍니다 — 1.2초 */
-const MIN_OVERLAP = 60
-/** 견주는 토막 0.5초, 0.2초씩 옮겨 가며. 흔들던 토막이 셋은 있어야 합니다 */
-const PIECE = 25
-const PIECE_STEP = 10
-const MIN_PIECES = 3
-/** 두 폰의 시계가 어긋날 수 있는 폭 — 앞뒤 0.2초 */
-const MAX_LAG = 10
-/** 이보다 닮아야 같이 흔든 것으로 봅니다. 가속도는 남끼리도 더 닮아 보여 높게 잡습니다 */
-export const MATCH_AT = { turn: 0.65, push: 0.7 }
+/** 한 번에 받는 길이 — 4초. 두 폰이 잘라 보내는 때가 1초까지 어긋나서, 겹칠 만큼 깁니다 */
+export const TRACE_LENGTH = 200
+/** 두 기록이 이만큼은 겹쳐야 견줍니다 — 2.6초. 짧으면 남남도 닮아 보입니다 */
+const MIN_OVERLAP = 130
+/** 두 폰의 시계가 어긋날 수 있는 폭 — 앞뒤 0.1초 */
+const MAX_LAG = 5
+/** 이보다 느린 움직임은 버립니다 (1초에 몇 번) */
+const SLOWEST = 4
+/** 이보다 닮아야 같이 흔든 것으로 봅니다 */
+export const MATCH_AT = 0.52
 /** 2등이 이만큼 가까이 붙으면 고르지 않습니다 */
-export const CLEAR_BY = 0.1
-/** 가만히 둔 폰의 가속도 — 중력 9.8m/s² 를 0.1 단위로 적은 값 */
-const GRAVITY = 98
-/** 그 칸에서 얼마나 세게 움직였나. turn 은 도/초, push 는 0.1m/s² */
-const LOUD = { turn: (v) => v, push: (v) => Math.abs(v - GRAVITY) }
-/** 가만히 있던 폰끼리 닮았다고 하지 않게 — 기록 전체의 평균 세기 */
-const MIN_ENERGY = { turn: 15, push: 8 }
-/** 센서가 낼 수 있는 값의 끝 */
+export const CLEAR_BY = 0.04
+/** 센서가 떨리는 만큼 (0.1m/s² 의 제곱) — 거의 안 움직인 축이 닮았다고 하지 않게 */
+const NOISE = 50
+/** 가만히 있던 기록은 받지 않습니다 — 평균에서 벗어난 크기 (0.1m/s²) */
+const MIN_ENERGY = 4
+/** 센서가 낼 수 있는 값의 끝 (0.1m/s²) */
 const MAX_VALUE = 4000
 
-/** 받은 기록 하나를 다듬습니다. 쓸 수 없으면 null */
-function cleanTrace(value, kind) {
-  if (!Array.isArray(value) || value.length < MIN_OVERLAP || value.length > TRACE_LENGTH) return null
-  const out = []
-  for (const v of value) {
-    if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > MAX_VALUE) return null
-    out.push(Math.round(v))
+const AXES = [0, 1, 2]
+const mean = (list) => list.reduce((s, v) => s + v, 0) / list.length
+
+/** 한 줄로 온 기록 [x…, y…, z…] 을 축마다 나누고 평균(중력)을 뺍니다 */
+function axesOf(trace) {
+  const n = trace.length / 3
+  return AXES.map((k) => {
+    const axis = trace.slice(k * n, (k + 1) * n)
+    const m = mean(axis)
+    return axis.map((v) => v - m)
+  })
+}
+
+/** 폰이 보낸 기록 — 세 축을 이어 붙인 정수. 쓸 수 없으면 null */
+export function cleanTrace(value) {
+  if (!Array.isArray(value) || value.length % 3 || value.length > TRACE_LENGTH * 3) return null
+  if (value.length < MIN_OVERLAP * 3) return null
+  if (value.some((v) => typeof v !== 'number' || !Number.isFinite(v) || Math.abs(v) > MAX_VALUE)) return null
+  const trace = value.map(Math.round)
+  const [x, y, z] = axesOf(trace)
+  return mean(x.map((v, i) => Math.hypot(v, y[i], z[i]))) >= MIN_ENERGY ? trace : null
+}
+
+/** 느린 움직임을 덜어 냅니다 */
+function quick(axis) {
+  const n = axis.length
+  const out = [...axis]
+  for (let f = 1; (f * RATE) / n < SLOWEST; f++) {
+    const w = (2 * Math.PI * f) / n
+    let c = 0
+    let s = 0
+    for (let i = 0; i < n; i++) {
+      c += axis[i] * Math.cos(w * i)
+      s += axis[i] * Math.sin(w * i)
+    }
+    for (let i = 0; i < n; i++) out[i] -= (2 / n) * (c * Math.cos(w * i) + s * Math.sin(w * i))
   }
-  const mean = out.reduce((s, v) => s + LOUD[kind](v), 0) / out.length
-  return mean >= MIN_ENERGY[kind] ? out : null
+  return out
 }
 
-/** 폰이 보낸 회전(turn)과 가속도(push). 쓸 것이 하나도 없으면 null */
-export function cleanShake(body) {
-  const turn = cleanTrace(body?.turn, 'turn')
-  const push = cleanTrace(body?.push, 'push')
-  return turn || push ? { turn: turn || [], push: push || [] } : null
-}
-
-/** 한 토막의 일치계수 — 똑같으면 1, 남남이면 0 언저리 */
-function agreement(a, b, from, to, shift, loudness) {
+/** 두 기록에서 겹친 칸끼리의 공분산 3×3 */
+function covariance(a, b, from, to, shift) {
   const n = to - from
-  let sa = 0
-  let sb = 0
-  let loud = 0
-  for (let i = from; i < to; i++) {
-    sa += a[i]
-    sb += b[i - shift]
-    loud += loudness(a[i]) + loudness(b[i - shift])
-  }
-  const ma = sa / n
-  const mb = sb / n
-  let va = 0
-  let vb = 0
-  let cov = 0
-  for (let i = from; i < to; i++) {
-    const da = a[i] - ma
-    const db = b[i - shift] - mb
-    va += da * da
-    vb += db * db
-    cov += da * db
-  }
-  const under = va + vb + n * (ma - mb) ** 2
-  return { score: under > 0 ? (2 * cov) / under : 0, loud }
+  return a.map((p) =>
+    b.map((q) => {
+      let sp = 0
+      let sq = 0
+      let spq = 0
+      for (let i = from; i < to; i++) {
+        sp += p[i]
+        sq += q[i - shift]
+        spq += p[i] * q[i - shift]
+      }
+      return spq / n - (sp / n) * (sq / n)
+    }),
+  )
+}
+
+function inverse(m) {
+  const [[a, b, c], [d, e, f], [g, h, i]] = m
+  const det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g)
+  return [
+    [e * i - f * h, c * h - b * i, b * f - c * e],
+    [f * g - d * i, a * i - c * g, c * d - a * f],
+    [d * h - e * g, b * g - a * h, a * e - b * d],
+  ].map((row) => row.map((v) => v / det))
+}
+const times = (a, b) => a.map((row) => AXES.map((k) => row.reduce((s, v, j) => s + v * b[j][k], 0)))
+const noisy = (m) => m.map((row, i) => row.map((v, k) => (i === k ? v + NOISE : v)))
+
+/** 겹친 구간이 얼마나 한 덩어리로 움직였나 (0~1) */
+function together(a, b, from, to, shift) {
+  const cross = covariance(a, b, from, to, shift)
+  const flipped = AXES.map((i) => AXES.map((k) => cross[k][i]))
+  const left = times(inverse(noisy(covariance(a, a, from, to, 0))), cross)
+  const right = times(inverse(noisy(covariance(b, b, from - shift, to - shift, 0))), flipped)
+  const both = times(left, right)
+  return (both[0][0] + both[1][1] + both[2][2]) / 3
 }
 
 /**
- * 겹친 구간을 0.5초 토막으로 잘라, 흔들고 있던 토막끼리만 견줍니다.
- *
- * 통째로 견주면 남남이라도 「가만히 있다가 동시에 흔들기 시작함」 이라는
- * 큰 모양이 같아서 짝으로 보입니다. 흉내로 재 보니 셋 중 하나가 그랬습니다.
- */
-function piecewise(a, b, from, to, shift, loudness) {
-  const pieces = []
-  for (let i = from; i + PIECE <= to; i += PIECE_STEP) {
-    pieces.push(agreement(a, b, i, i + PIECE, shift, loudness))
-  }
-  const top = Math.max(...pieces.map((p) => p.loud))
-  const loud = pieces.filter((p) => p.loud >= top / 2)
-  if (loud.length < MIN_PIECES) return 0
-  return loud.reduce((s, p) => s + p.score, 0) / loud.length
-}
-
-/**
- * 두 기록이 얼마나 닮았는지 (score 0~1) 와 무엇으로 견줬는지 (kind).
+ * 두 기록이 얼마나 닮았는지 (0~1).
  * `endAt` 은 기록의 마지막 칸을 서버 시계로 적은 때입니다.
  */
 export function likeness(a, b) {
-  const kind = a.turn.length && b.turn.length ? 'turn' : 'push'
-  const x = a[kind]
-  const y = b[kind]
+  const x = axesOf(a.trace).map(quick)
+  const y = axesOf(b.trace).map(quick)
+  const n = x[0].length
+  const m = y[0].length
   const base = Math.round((b.endAt - a.endAt) / STEP_MS)
-  let score = 0
+  let best = 0
   for (let lag = -MAX_LAG; lag <= MAX_LAG; lag++) {
     // y 의 0번 칸이 x 의 몇 번 칸에 놓이는지
-    const shift = base + lag + x.length - y.length
+    const shift = base + lag + n - m
     const from = Math.max(0, shift)
-    const to = Math.min(x.length, y.length + shift)
-    if (to - from < MIN_OVERLAP) continue
-    score = Math.max(score, piecewise(x, y, from, to, shift, LOUD[kind]))
+    const to = Math.min(n, m + shift)
+    if (to - from >= MIN_OVERLAP) best = Math.max(best, together(x, y, from, to, shift))
   }
-  return { score, kind }
+  return best
 }
-
-/** 같이 흔든 것으로 볼 만큼 닮았나 */
-export const isMatch = ({ score, kind }) => score >= MATCH_AT[kind]
 
 /**
  * 후보 중에서 짝을 고릅니다. `best` 는 가장 닮은 사람과의 점수입니다.
@@ -137,27 +146,30 @@ export const isMatch = ({ score, kind }) => score >= MATCH_AT[kind]
  */
 export function pickPartner(mine, others) {
   const ranked = others
-    .map((other) => ({ other, like: likeness(mine, other) }))
-    .sort((x, y) => y.like.score - x.like.score)
-  const best = ranked[0]?.like ?? null
-  const [first, second] = ranked.filter((row) => isMatch(row.like))
+    .map((other) => ({ other, score: likeness(mine, other) }))
+    .sort((x, y) => y.score - x.score)
+  const best = ranked[0]?.score ?? null
+  const [first, second] = ranked.filter((row) => row.score >= MATCH_AT)
   if (!first) return { partner: null, unclear: false, best }
-  if (second && first.like.score - second.like.score < CLEAR_BY) return { partner: null, unclear: true, best }
+  if (second && first.score - second.score < CLEAR_BY) return { partner: null, unclear: true, best }
   return { partner: first.other, unclear: false, best }
 }
 
-/** 카드에 남길 흔들림 — 가장 크게 흔든 구간(길면 2초)을 50칸, 0~100 으로 */
-export function waveOf(shake, kind) {
-  const trace = shake[kind].map(LOUD[kind])
-  const size = Math.min(100, trace.length)
-  const sum = (from) => trace.slice(from, from + size).reduce((s, v) => s + v, 0)
-  let from = 0
-  for (let i = 1; i + size <= trace.length; i++) if (sum(i) > sum(from)) from = i
-  const half = Array.from({ length: 50 }, (_, i) => {
-    const a = from + Math.floor((i * size) / 50)
-    const part = trace.slice(a, Math.max(a + 1, from + Math.floor(((i + 1) * size) / 50)))
-    return part.reduce((s, v) => s + v, 0) / part.length
-  })
-  const top = Math.max(...half, 1)
-  return half.map((v) => Math.round((v / top) * 100))
+/**
+ * 카드에 남길 파동 — 가장 많이 움직인 방향으로 본 흔들림을 50칸, −100~100 으로.
+ * 0 이 가만히 있던 자리라 줄로 이으면 그대로 출렁이는 선이 됩니다.
+ */
+export function waveOf(trace) {
+  const axes = axesOf(trace)
+  const spread = covariance(axes, axes, 0, axes[0].length, 0)
+  let way = [1, 1, 1]
+  for (let i = 0; i < 20; i++) {
+    way = spread.map((row) => row.reduce((s, v, k) => s + v * way[k], 0))
+    const size = Math.hypot(...way) || 1
+    way = way.map((v) => v / size)
+  }
+  const line = axes[0].map((_, i) => AXES.reduce((s, k) => s + axes[k][i] * way[k], 0))
+  const picked = Array.from({ length: 50 }, (_, i) => line[Math.round((i * (line.length - 1)) / 49)])
+  const top = Math.max(...picked.map(Math.abs), 1)
+  return picked.map((v) => Math.round((v / top) * 100))
 }

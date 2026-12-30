@@ -59,7 +59,7 @@ const P5Shake = () => {
           </h1>
           <div className="p5__gap-14" />
           <p className="p5__lead">
-            두 사람 모두 시작을 누른 뒤, 한 사람이 두 휴대폰을 뒷면끼리 겹쳐 꽉 쥐고 3초쯤 흔듭니다.
+            두 사람 모두 시작을 누른 뒤, 한 사람이 두 휴대폰을 뒷면끼리 겹쳐 꽉 쥐고 그림이 나올 때까지 흔듭니다.
           </p>
 
           <div className="p5__gap-26" />
@@ -97,9 +97,7 @@ const P5Shake = () => {
             {/* 폰으로 재 볼 때만 서버가 보내 줍니다 — 실제 서비스에서는 뜨지 않습니다 */}
             {test !== undefined && (
               <p className="p5-now__body">
-                {test
-                  ? `테스트: 닮은 정도 ${test.score.toFixed(2)} (${test.kind === 'turn' ? '회전' : '가속도'})`
-                  : '테스트: 점수는 상대 화면에 나옵니다'}
+                {test === null ? '테스트: 점수는 상대 화면에 나옵니다' : `테스트: 닮은 정도 ${test.toFixed(2)}`}
               </p>
             )}
           </div>

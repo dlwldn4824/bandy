@@ -5,12 +5,12 @@ import { createShakeCatcher, type Caught } from './shakeSense.ts'
 /**
  * 맞대고 흔들기 — 공연장에서 만난 두 사람을 잇습니다.
  *
- * 단추를 누르면 그때만 움직임 센서를 켭니다. 흔들림이 잡히면 1초만 더
- * 듣고, **마지막 3초**를 한 번 보낸 뒤 바로 끕니다. 15초 안에 안 흔들면 그냥
- * 끕니다. 짝을 찾고 기억하는 일은 서버가 합니다 (`server/lib/shakeApi.js`).
+ * 단추를 누르면 그때만 움직임 센서를 켭니다. 짝을 찾거나 15초가 지날 때까지
+ * 듣고, 흔들림이 잡힐 때마다 **마지막 4초**를 보냅니다 (많아야 8번).
+ * 짝을 찾고 기억하는 일은 서버가 합니다 (`server/lib/shakeApi.js`).
  *
- * 회전 센서가 없는 폰이 있어 가속도도 같이 보냅니다. 무엇으로 견줄지는 두
- * 기록을 다 가진 서버가 정합니다.
+ * 가속도만 씁니다. 회전 센서가 없는 폰도 있고, 가속도 센서는 거의 모든 폰에
+ * 있습니다.
  *
  * 웹에서는 화면이 켜져 있고 이 화면이 떠 있을 때만 센서를 읽을 수 있습니다.
  * 두 사람 다 이 화면을 열고 있어야 합니다.
@@ -19,8 +19,10 @@ import { createShakeCatcher, type Caught } from './shakeSense.ts'
 /** 누르고, 한 사람에게 폰을 건네 겹쳐 쥐고, 흔들 때까지 */
 const LISTEN_MS = 15_000
 const SENSOR_WAIT_MS = 1500
-/** 짝을 기다리며 묻는 횟수 — 1초에 한 번 */
-const WAIT_ASKS = 10
+/** 다 들은 뒤에도 상대가 보내기를 기다리는 시간 */
+const LATE_MS = 3000
+/** 한 판에 보내는 횟수의 끝 */
+const SENDS = 8
 /** 상대의 답을 기다리며 묻는 횟수 — 1.5초에 한 번 */
 const ANSWER_ASKS = 40
 
@@ -37,7 +39,7 @@ export const SIGNS = [
 ] as const
 
 /**
- * 공연에서 만난 한 사람. **카드 그림은 이 값으로 그립니다** — 파동(0~100,
+ * 공연에서 만난 한 사람. **카드 그림은 이 값으로 그립니다** — 파동(−100~100,
  * 50칸) 둘과 포스터 주소가 다 들어 있습니다.
  */
 export interface Meeting {
@@ -72,7 +74,7 @@ type Reply = {
  * 폰으로 재 볼 때만 오는 점수 (미리보기 배포나 SHAKE_TEST=1). null 이면 아직
  * 견줄 상대가 없던 것 — 먼저 보낸 쪽이라, 점수는 상대 화면에 나옵니다.
  */
-export type ShakeTest = { score: number; kind: 'turn' | 'push' }
+export type ShakeTest = number
 
 export type Shake =
   | { step: 'idle' }
@@ -131,44 +133,20 @@ async function clockGap(): Promise<number> {
   return best.gap
 }
 
-/** 세 축의 크기 하나로. 센서가 없어 한 축이라도 비면 null */
-function sizeOf(x?: number | null, y?: number | null, z?: number | null): number | null {
-  return x == null || y == null || z == null ? null : Math.hypot(x, y, z)
-}
-
-/** 흔들림이 잡힐 때까지 듣습니다. 끝나면 센서를 반드시 끕니다 */
-function listen(signal: AbortSignal): Promise<Caught> {
-  return new Promise((resolve, reject) => {
-    const catcher = createShakeCatcher()
-    let heard = false
-
-    const finish = (after: () => void) => {
-      window.removeEventListener('devicemotion', onMotion)
-      signal.removeEventListener('abort', onAbort)
-      clearTimeout(silent)
-      clearTimeout(limit)
-      after()
-    }
-    const onAbort = () => finish(() => reject(new Stop('')))
-    const onMotion = (e: DeviceMotionEvent) => {
-      const r = e.rotationRate
-      // 중력을 뺀 값은 폰마다 셈이 달라 센서가 잰 그대로를 씁니다
-      const a = e.accelerationIncludingGravity
-      const turn = sizeOf(r?.alpha, r?.beta, r?.gamma)
-      const push = sizeOf(a?.x, a?.y, a?.z)
-      if (turn === null && push === null) return
-      heard = true
-      const caught = catcher(performance.now(), { turn, push: push === null ? null : push * 10 })
-      if (caught) finish(() => resolve(caught))
-    }
-    const silent = setTimeout(() => {
-      if (!heard) finish(() => reject(new Stop(SAY.noSensor)))
-    }, SENSOR_WAIT_MS)
-    const limit = setTimeout(() => finish(() => reject(new Stop(SAY.noShake))), LISTEN_MS)
-
-    signal.addEventListener('abort', onAbort)
-    window.addEventListener('devicemotion', onMotion)
-  })
+/** 멈출 때까지 듣고, 흔든 구간이 잡힐 때마다 알립니다. 돌려준 함수로 반드시 끕니다 */
+function listen(onCaught: (caught: Caught) => void): { heard: () => boolean; stop: () => void } {
+  const catcher = createShakeCatcher()
+  let heard = false
+  const onMotion = (e: DeviceMotionEvent) => {
+    // 중력을 뺀 값은 폰마다 셈이 달라 센서가 잰 그대로를 씁니다
+    const a = e.accelerationIncludingGravity
+    if (a?.x == null || a.y == null || a.z == null) return
+    heard = true
+    const caught = catcher(performance.now(), [a.x * 10, a.y * 10, a.z * 10])
+    if (caught) onCaught(caught)
+  }
+  window.addEventListener('devicemotion', onMotion)
+  return { heard: () => heard, stop: () => window.removeEventListener('devicemotion', onMotion) }
 }
 
 /** 흔들기 한 판. 화면을 떠나면 센서도 묻기도 멈춥니다 */
@@ -249,36 +227,76 @@ export function useShake(showId: string, onMade: () => void) {
       if (signal.aborted) return
       setTest(undefined)
       setShake({ step: 'listening' })
-      // 시계 맞추기는 흔드는 동안 같이 합니다. 실패는 기다릴 때 드러납니다
+      // 시계 맞추기는 흔드는 동안 같이 합니다. 실패는 보낼 때 드러납니다
       const gap = clockGap()
       gap.catch(() => {})
-      const { turn, push, endAt } = await listen(signal)
-      navigator.vibrate?.(80)
-      setShake({ step: 'finding' })
-      const reply = await callShake<Reply>('start', {
-        eventId: showId,
-        turn,
-        push,
-        endAt: Math.round(endAt + (await gap)),
-      })
-      if (signal.aborted) return
-      setTest(reply.test)
 
-      let last = reply
-      if (reply.state === 'waiting') {
-        tryId.current = reply.tryId ?? ''
-        for (let i = 1; i <= WAIT_ASKS && last.state === 'waiting'; i++) {
-          await pause(1000)
+      // 가장 최근에 흔든 것만 보냅니다 — 보내는 사이에 또 잡히면 새것으로 바꿉니다
+      let next: Caught | null = null
+      let sent = 0
+      let unclear = false
+      tryId.current = ''
+      const ear = listen((caught) => (next = caught))
+      signal.addEventListener('abort', ear.stop)
+      const from = performance.now()
+      try {
+        for (;;) {
+          const spent = performance.now() - from
+          if (!ear.heard() && spent > SENSOR_WAIT_MS) throw new Stop(SAY.noSensor)
+          if (spent > LISTEN_MS) ear.stop()
+          if (spent > LISTEN_MS + LATE_MS) break
+
+          let reply: Reply | null = null
+          const caught = next as Caught | null
+          if (caught && sent < SENDS) {
+            next = null
+            sent++
+            const { trace, endAt } = caught
+            // 덜 흔들려 서버가 받지 않은 기록이면 끝내지 않고 계속 듣습니다
+            const refused = (e: unknown) => {
+              if (e instanceof JoinApiError && e.code === 'invalid_trace') return null
+              throw e
+            }
+            const at = Math.round(endAt + (await gap))
+            reply = await callShake<Reply>('start', { eventId: showId, trace, endAt: at }).catch(refused)
+            if (reply) {
+              tryId.current = reply.tryId ?? ''
+              unclear = reply.state === 'unclear'
+            }
+            const score = reply?.test
+            if (score !== undefined && !signal.aborted) {
+              setTest((top) => (score === null ? (top ?? null) : Math.max(score, top ?? 0)))
+            }
+          } else if (tryId.current) {
+            reply = await callShake<Reply>('status', { tryId: tryId.current })
+          }
           if (signal.aborted) return
-          // 마지막에는 그만 기다린다고 알려 흔든 기록을 바로 지웁니다
-          last = await callShake<Reply>('status', { tryId: tryId.current, stop: i === WAIT_ASKS })
+          // 짝이 없으면(waiting · unclear · expired) 계속 듣습니다
+          if (reply && (reply.state === 'matched' || reply.state === 'made' || reply.state === 'need_entry')) {
+            ear.stop()
+            navigator.vibrate?.(80)
+            if (show(reply)) await follow(signal)
+            return
+          }
+          if (performance.now() - from > LISTEN_MS) setShake({ step: 'finding' })
+          for (let i = 0; i < 5 && !next && !signal.aborted; i++) await pause(200)
           if (signal.aborted) return
         }
-        if (last.state === 'expired') throw new Stop(SAY.noPartner)
-      } else {
-        tryId.current = reply.tryId ?? ''
+      } finally {
+        ear.stop()
+        signal.removeEventListener('abort', ear.stop)
       }
-      if (show(last)) await follow(signal)
+      if (sent === 0) throw new Stop(SAY.noShake)
+      // 그만 기다린다고 알려 흔든 기록을 바로 지웁니다. 그 사이 짝이 생겼으면 이어 갑니다
+      if (tryId.current) {
+        const last = await callShake<Reply>('status', { tryId: tryId.current, stop: true })
+        if (signal.aborted) return
+        if (last.state !== 'expired') {
+          if (show(last)) await follow(signal)
+          return
+        }
+      }
+      throw new Stop(unclear ? SAY.unclear : SAY.noPartner)
     })
   }, [follow, guard, open, show, showId])
 

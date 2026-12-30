@@ -38,7 +38,7 @@ async function call(uid, action, body = {}) {
   return { code: out.status, ...out.data }
 }
 /** 한 번의 흔들림을 여러 사람이 보냅니다 */
-const shaken = (move, gyro = true) => ({ ...record(move, r, { slip: 0.03, gyro }), endAt: Date.now() })
+const shaken = (move) => ({ trace: record(move, r), endAt: Date.now() })
 const start = (uid, move, eventId = 'show1') => call(uid, 'start', { eventId, ...shaken(move) })
 const tries = async () => (await db.collection('shakeSessions').get()).docs.map((d) => d.data())
 const clear = async () => {
@@ -76,7 +76,7 @@ console.log('\n공연진과 관객이 같이 흔듭니다')
   const a2 = await call(crew, 'status', { tryId: a.tryId })
   ok('두 화면의 그림이 같다', a2.sign === b.sign && b.sign >= 0 && b.sign < SIGN_COUNT, [a2, b])
   ok('수락 전에는 이름이 없다', !JSON.stringify([a2, b]).match(/민지|서윤|kakao_/), [a2, b])
-  ok('짝을 찾으면 흔든 기록은 지워진다', (await tries()).every((t) => !t.turn?.length && !t.push?.length), await tries())
+  ok('짝을 찾으면 흔든 기록은 지워진다', (await tries()).every((t) => !t.trace?.length), await tries())
   const y1 = await call(crew, 'answer', { matchId: b.matchId, yes: true })
   ok('한 사람만 수락하면 만남이 없다', y1.state === 'matched' && y1.answered && (await call(crew, 'list')).meetings.length === 0, y1)
   const y1again = await call(crew, 'answer', { matchId: b.matchId, yes: true })
@@ -87,8 +87,9 @@ console.log('\n공연진과 관객이 같이 흔듭니다')
   ok('둘 다 수락하면 상대 이름이 나온다', y2.state === 'made' && y2.meeting.friendName === '민지' && y2.meeting.myName === '서윤', y2)
   const a3 = await call(crew, 'status', { tryId: a.tryId })
   ok('먼저 수락한 쪽에도 나온다', a3.state === 'made' && a3.meeting.friendName === '서윤', a3)
-  ok('파동은 50칸, 0~100', y2.meeting.myWave.length === 50 && Math.max(...y2.meeting.friendWave) === 100, y2.meeting)
+  ok('파동은 50칸, −100~100', y2.meeting.myWave.length === 50 && Math.max(...y2.meeting.friendWave.map(Math.abs)) === 100, y2.meeting)
   ok('내 파동과 상대 파동이 서로 바뀌지 않는다', `${a3.meeting.myWave}` === `${y2.meeting.friendWave}`, [a3, y2])
+  ok('실제 서비스에서는 점수를 내주지 않는다', !('test' in b), b)
   ok('상대의 로그인 id 는 안 나간다', !JSON.stringify([a3, y2]).includes('kakao_'), y2)
 }
 
@@ -105,22 +106,18 @@ console.log('\n동시에 보냅니다')
   ok('30번 모두 같은 짝 하나로 이어진다', both === 30, both)
 }
 
-console.log('\n회전 센서가 없는 폰')
+console.log('\n한 판에 여러 번 보냅니다')
 {
   await clear()
+  await start(crew, motion(r))
   const m = motion(r)
-  await call(crew, 'start', { eventId: 'show2', ...shaken(m, false) })
-  const b = await start(guest, m, 'show2')
-  ok('회전 센서가 있는 폰과 이어진다', b.state === 'matched', b)
-  ok('실제 서비스에서는 점수를 내주지 않는다', !('test' in b), b)
-  await call(crew, 'answer', { matchId: b.matchId, yes: true })
-  const made = await call(guest, 'answer', { matchId: b.matchId, yes: true })
-  ok('파동도 둘 다 남는다', [made.meeting.myWave, made.meeting.friendWave].every((w) => w.length === 50 && Math.max(...w) === 100), made)
-  await db.collection('showMeetings').doc(made.meeting.id).delete()
-  await clear()
-  await call(crew, 'start', { eventId: 'show2', ...shaken(motion(r), false) })
-  const c = await start(guest, motion(r), 'show2')
-  ok('따로 흔들었으면 안 잇는다', c.state === 'waiting', c)
+  const a = await start(crew, m)
+  ok('앞서 보낸 것은 지우고 새것만 둔다', (await tries()).length === 1 && a.state === 'waiting', await tries())
+  const b = await start(guest, m)
+  const again = await start(crew, motion(r))
+  ok('짝이 생긴 뒤에 또 보내도 그 짝으로 간다', again.state === 'matched' && again.matchId === b.matchId, again)
+  await call(crew, 'answer', { matchId: b.matchId, yes: false })
+  ok('끝난 짝에는 매이지 않는다', (await start(crew, motion(r))).state === 'waiting')
 }
 
 console.log('\n이으면 안 되는 경우')
@@ -158,16 +155,16 @@ console.log('\n잘못된 요청')
   const good = shaken(motion(r))
   ok('로그인하지 않으면 401', (await call('', 'start', { eventId: 'show1', ...good })).code === 401)
   ok('없는 공연은 404', (await call(crew, 'start', { eventId: 'nope', ...good })).code === 404)
-  ok('가만히 있던 기록은 거절', (await call(crew, 'start', { eventId: 'show1', turn: Array(150).fill(1), push: Array(150).fill(98), endAt: Date.now() })).code === 400)
-  ok('길이가 다른 기록은 거절', (await call(crew, 'start', { eventId: 'show1', turn: [500], push: [500], endAt: Date.now() })).code === 400)
+  ok('가만히 있던 기록은 거절', (await call(crew, 'start', { eventId: 'show1', trace: Array(450).fill(57), endAt: Date.now() })).code === 400)
+  ok('길이가 다른 기록은 거절', (await call(crew, 'start', { eventId: 'show1', trace: [500, 0, 0], endAt: Date.now() })).code === 400)
   ok('오래된 기록은 거절', (await call(crew, 'start', { eventId: 'show1', ...good, endAt: Date.now() - 60000 })).code === 400)
   const mine = await start(crew, motion(r))
   ok('남의 기록 상태는 못 본다', (await call(guest, 'status', { tryId: mine.tryId })).state === 'expired')
   const stopped = await call(crew, 'status', { tryId: mine.tryId, stop: true })
   ok('그만 기다리면 흔든 기록이 지워진다', stopped.state === 'expired' && (await tries()).length === 0, await tries())
   let last
-  for (let i = 0; i < 31; i++) last = await start(crew, motion(r))
-  ok('10분에 30번을 넘기면 막는다', last.code === 429, last)
+  for (let i = 0; i < 121; i++) last = await start(crew, motion(r))
+  ok('10분에 120번을 넘기면 막는다', last.code === 429, last)
 }
 
 console.log('\n만난 사람')
@@ -190,31 +187,26 @@ console.log('\n만난 사람')
 console.log('\n흔든 두 사람을 가려내는가 (화면 코드 그대로)')
 {
   const { createShakeCatcher } = await import('../../src/new/lightui/people/shakeSense.ts')
-  const { isMatch, likeness } = await import(`${BASE}shakeMatch.js`)
-  const { listenTo } = await import('./fake.mjs')
-  const count = (n, second, late, gyro = true) => {
+  const { cleanTrace, likeness, MATCH_AT } = await import(`${BASE}shakeMatch.js`)
+  const { everMatched, listenTo } = await import('./fake.mjs')
+  const count = (n, second, one, two = one) => {
     let hit = 0
     for (let i = 0; i < n; i++) {
       const m = motion(r)
-      const a = listenTo(createShakeCatcher, m, r, { press: -3 })
-      const b = listenTo(createShakeCatcher, second(m), r, { press: late, gyro })
-      if (a && b && isMatch(likeness(a, b))) hit++
+      const a = listenTo(createShakeCatcher, m, r, one)
+      const b = listenTo(createShakeCatcher, second(m), r, two)
+      if (everMatched(a, b, (x, y) => likeness(x, y) >= MATCH_AT)) hit++
     }
     return hit
   }
-  const late = count(200, (m) => m, 0)
-  ok('한 명이 흔들기 시작할 때 눌러도 이어진다 (200번 중 190번 이상)', late >= 190, late)
-  const wrong = count(1000, () => motion(r), -3)
-  ok('남남이 동시에 흔들기 시작해도 안 잇는다 (1000번 중 3번 이하)', wrong <= 3, wrong)
-  const plain = count(200, (m) => m, -1.5, false)
-  ok('한 대에 회전 센서가 없어도 이어진다 (200번 중 160번 이상)', plain >= 160, plain)
-  const plainWrong = count(1000, () => motion(r), -1.5, false)
-  ok('회전 센서가 없어도 남남은 안 잇는다 (1000번 중 5번 이하)', plainWrong <= 5, plainWrong)
-  const zero = createShakeCatcher()
-  const still = record(motion(r), r)
-  let got = null
-  for (let i = 0; i < 400 && !got; i++) got = zero(i * 20, { turn: 0, push: still.push[i % 100] })
-  ok('회전을 0 으로만 주는 폰은 가속도로 본다', got && got.turn.length === 0 && got.push.length > 0, got)
+  const heard = Array.from({ length: 20 }, () => listenTo(createShakeCatcher, motion(r), r, { press: 0 })).flat()
+  ok('흔드는 중에 눌러도 서버가 받을 만큼 모아 보낸다', heard.length > 20 && heard.every((x) => cleanTrace(x.trace)), heard.length)
+  const late = count(60, (m) => m, { press: -3 }, { press: 0 })
+  ok('한 명이 흔들기 시작할 때 눌러도 이어진다 (60번 중 57번 이상)', late >= 57, late)
+  const handed = count(60, (m) => m, { press: -4, hand: 120 })
+  ok('폰을 건넨 뒤에 흔들어도 이어진다 (60번 중 57번 이상)', handed >= 57, handed)
+  const wrong = count(200, () => motion(r), { press: -3 })
+  ok('남남이 동시에 흔들기 시작해도 안 잇는다 (200번 중 0번)', wrong === 0, wrong)
 }
 
 console.log('\n화면과 서버가 같은 값을 쓰는가')
