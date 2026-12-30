@@ -1,0 +1,17 @@
+/* P5 맞대고 흔들기 — 카드 그림은 따로 만듭니다. 여기는 뼈대만 */
+.p5 { display: flex; flex-direction: column; padding: 0 20px; }
+.p5__gap-14 { height: 14px; }
+.p5__gap-26 { height: 26px; }
+.p5__headline { font-size: 21px; font-weight: 800; line-height: 1.38; letter-spacing: -0.525px; color: var(--lui-ink); }
+.p5__lead { font-size: 13px; line-height: 1.7; color: var(--lui-sub); word-break: keep-all; }
+
+.p5-now { padding: 26px 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.p5-now__sign { font-size: 72px; line-height: 1.1; }
+.p5-now__title { font-size: 16px; font-weight: 800; letter-spacing: -0.2px; color: var(--lui-ink); word-break: keep-all; }
+.p5-now__body { font-size: 13px; line-height: 1.7; color: var(--lui-sub); word-break: keep-all; }
+.p5-now__pair { display: flex; gap: 8px; width: 100%; padding-top: 6px; }
+.p5-now__pair .lui-btn { flex: 1; min-width: 0; }
+
+.p5-list { padding: 4px 16px; }
+.p5-list .lui-row { padding: 12px 0; }
+.p5-list__none { padding: 14px 0; font-size: 12.5px; line-height: 1.75; color: var(--lui-sub); word-break: keep-all; }

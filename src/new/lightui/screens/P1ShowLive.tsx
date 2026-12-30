@@ -16,7 +16,7 @@ import ShopList from '../shows/ShopList.tsx'
 import { showWhen } from '../calendar.ts'
 import ShareShowSheet from '../share/ShareShowSheet.tsx'
 import './P1ShowLive.css'
-import { PEOPLE_ON } from '../people/enabled.ts'
+import { PEOPLE_ON, SHAKE_ON } from '../people/enabled.ts'
 
 /**
  * P1 공연 정보 (예매 후) — Figma 293:2
@@ -259,6 +259,21 @@ const P1ShowLive = () => {
             })}
           </div>
 
+            </>
+          )}
+
+          {SHAKE_ON && fresh && (
+            <>
+              <div className="p1__gap-26" />
+              <SectionHeader title="공연에서 만난 사람" />
+              <div className="lui-card p1__cando">
+                <ListRow
+                  title="맞대고 흔들어 친구 남기기"
+                  sub="휴대폰을 맞대고 같이 흔들면 이 공연에서 만난 사람으로 남습니다"
+                  chevron
+                  onClick={() => navigate(P.liveShake(showId))}
+                />
+              </div>
             </>
           )}
 

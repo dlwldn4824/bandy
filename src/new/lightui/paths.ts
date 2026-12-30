@@ -125,6 +125,8 @@ export const P = {
   liveStore: (id: string) => `/ui/live/${id}/store`,           // P2
   liveEntered: (id: string) => `/ui/live/${id}/entered`,       // P3
   livePeople: (id: string) => `/ui/live/${id}/people`,         // P4
+  /** 맞대고 흔들기 — 만난 사람 남기기 */
+  liveShake: (id: string) => `/ui/live/${id}/shake`,           // P5
   liveGuestbook: (id: string) => `/ui/live/${id}/guestbook`,   // P6
 
   /**

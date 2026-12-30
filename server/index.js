@@ -26,6 +26,7 @@ import { handleSafetyRequest } from './lib/safetyApi.js'
 import { handleProfileCardsRequest } from './lib/profileCardsApi.js'
 import { handleVenueDaysRequest } from './lib/venueDaysApi.js'
 import { handleShowNoticesRequest } from './lib/showNoticesApi.js'
+import { handleShakeRequest } from './lib/shakeApi.js'
 import { handleKakaoAuthRequest } from './lib/kakaoAuthApi.js'
 import { handleEmailAuthRequest } from './lib/emailAuthApi.js'
 
@@ -68,6 +69,7 @@ app.post('/api/safety', handleSafetyRequest)
 app.post('/api/profile-cards', handleProfileCardsRequest)
 app.post('/api/venue-days', handleVenueDaysRequest)
 app.post('/api/show-notices', handleShowNoticesRequest)
+app.post('/api/shake', handleShakeRequest)
 /**
  * 로그인 — 배포(api/index.js)에는 있는데 여기에는 없었습니다.
  *
