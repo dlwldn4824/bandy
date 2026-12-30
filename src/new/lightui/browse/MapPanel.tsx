@@ -138,7 +138,7 @@ const MapPanel = () => {
                   <span className="s2-card__meta">
                     <span className="s2-card__title">{show.title}</span>
                     <span className="s2-card__sub">
-                      {[show.venue, show.distance ?? show.region].filter(Boolean).join(' · ')}
+                      {[show.venue, show.rough ? '대략적인 위치' : (show.distance ?? show.region)].filter(Boolean).join(' · ')}
                     </span>
                   </span>
                 </button>

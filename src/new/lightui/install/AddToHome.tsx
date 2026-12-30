@@ -120,8 +120,11 @@ const STEPS: Record<Where, { lead: string; steps: string[] }> = {
  * `banner` 는 홈 맨 위에 두는 안내입니다 — 아직 홈 화면에 추가하지 않은 휴대폰에만
  * 보입니다. 마이까지 들어가야 보이던 줄이라 있는 줄 모르는 사람이 많았습니다.
  * 「나중에」 를 누르면 두 주 동안 다시 묻지 않습니다.
+ *
+ * `ticket` 은 티켓 화면의 안내입니다. 「추가하세요」 만으로는 아무도 누르지 않아서,
+ * 얻는 것을 말합니다 — 티켓 화면에서는 공연 날 QR 을 바로 여는 것, 홈에서는 알림.
  */
-const AddToHome = ({ banner = false }: { banner?: boolean }) => {
+const AddToHome = ({ banner = false, ticket = false }: { banner?: boolean; ticket?: boolean }) => {
   const [, tick] = useState(0)
   const [later, setLater] = useRemembered<number>('addToHomeLater', 0)
   const [open, setOpen] = useState(false)
@@ -160,16 +163,18 @@ const AddToHome = ({ banner = false }: { banner?: boolean }) => {
     setOpen(true)
   }
 
-  const cta = ready ? '추가하기' : (out?.label ?? '방법 보기')
-  const how = ready
-    ? '한 번만 누르면 됩니다'
-    : at === 'inapp'
+  const cta = ready ? '추가하기' : (out?.label ?? (ticket ? '홈 화면에 두기' : '알림 받기'))
+  // 어디를 누르는지는 버튼을 누르면 나오는 차례 안내가 말합니다. 여기서는 얻는 것만 말합니다
+  const how =
+    at === 'inapp'
       ? out
         ? `${out.label.replace(/ 열기$/, '')} 열어야 추가할 수 있습니다`
         : 'Safari나 Chrome으로 열어야 추가할 수 있습니다'
-      : at === 'android'
-        ? '오른쪽 위 ⋮ 메뉴에서 「홈 화면에 추가」'
-        : '공유 버튼에서 「홈 화면에 추가」'
+      : ticket
+        ? '홈 화면에 두면 아이콘 한 번으로 QR이 열립니다'
+        : ready
+          ? '한 번만 누르면 됩니다'
+          : '추가하면 공연 알림을 받을 수 있습니다'
 
   return (
     <>
@@ -180,7 +185,7 @@ const AddToHome = ({ banner = false }: { banner?: boolean }) => {
               {/* 추가하면 홈 화면에 생기는 바로 그 아이콘 */}
               <img className="a2h__icon" src="/icon-192.png" alt="" width={44} height={44} />
               <span className="ocj__main">
-                <span className="ocj__title">홈 화면에 밴디 추가하기</span>
+                <span className="ocj__title">{ticket ? '공연 날 이 티켓 바로 열기' : '홈 화면에 밴디 추가하기'}</span>
                 <span className="ocj__sub">{how}</span>
               </span>
             </div>
@@ -225,6 +230,16 @@ const AddToHome = ({ banner = false }: { banner?: boolean }) => {
               </li>
             ))}
           </ol>
+        )}
+        {at === 'ios-safari' && (
+          // 웹은 Safari 의 공유 버튼이 어디 있는지 알 수 없어 화면 아래쪽만 가리킵니다
+          <p className="a2h__point">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 15V3M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" />
+            </svg>
+            <span>{'공유 버튼은 화면 맨 아래 막대에 있습니다.\n안 보이면 ⋯ 를 먼저 눌러 주세요.'}</span>
+            <span className="a2h__arrow" aria-hidden="true">↓</span>
+          </p>
         )}
         {(at === 'inapp' || at === 'desktop') && (
           <Button

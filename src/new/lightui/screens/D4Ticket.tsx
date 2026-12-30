@@ -312,7 +312,7 @@ const D4Ticket = () => {
             <div className="d4__gap-26" />
             {/* 관객은 공유받은 링크로 들어와 홈을 거치지 않습니다 — 티켓을 다시 찾기 쉽게 여기서도 알려 줍니다.
                 QR 아래에 둡니다: 입구에서 보여 줄 것이 먼저입니다 */}
-            <AddToHome banner />
+            <AddToHome banner ticket />
             <p className="d4__guide">{copy.guide}</p>
 
             {/* 운영진이 열어 둔 공연에서, 입장 확인이 끝난 티켓에만 나옵니다.

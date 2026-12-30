@@ -23,3 +23,13 @@
 /* 한 줄에 한 문장 — 낱말 중간에서 끊기지 않게 */
 .a2h__note { white-space: pre-line; word-break: keep-all; }
 .a2h__step { word-break: keep-all; }
+/* 아이폰 — 공유 버튼이 있는 화면 아래쪽을 가리킵니다 */
+.a2h__point {
+  display: flex; align-items: center; gap: 10px; margin: 0;
+  padding: 12px 14px; border-radius: 12px; background: var(--lui-soft);
+  font-size: 13px; line-height: 1.5; color: var(--lui-ink);
+  white-space: pre-line; word-break: keep-all;
+}
+.a2h__point svg { flex: none; }
+.a2h__point span:first-of-type { flex: 1; }
+.a2h__arrow { font-size: 22px; font-weight: 700; color: var(--lui-accent); }

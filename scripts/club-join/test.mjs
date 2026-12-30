@@ -651,6 +651,32 @@ console.log('\n── 12.5 공연장 좌표 ──')
     delete process.env.KAKAO_REST_API_KEY
   }
 
+  // 정확한 자리를 못 찾으면 길 · 구까지만 물어 대략 위치를 따로 둡니다. 지도 탭만 쓰는 값입니다
+  const { roughCandidates } = await import('../../server/lib/geocode.js')
+  says(JSON.stringify(roughCandidates('서울 중랑구 동일로 711 지하1층')) === JSON.stringify(['서울 중랑구 동일로', '서울 중랑구']), '대략 위치는 길과 구까지만 물음', '대략 위치를 물을 말이 다릅니다: ' + JSON.stringify(roughCandidates('서울 중랑구 동일로 711 지하1층')))
+  says(roughCandidates('학생회관 3층').length === 0, '주소가 아니면 대략 위치를 묻지 않음', '주소가 아닌 말로 위치를 물었습니다')
+  let osm = 0
+  process.env.KAKAO_REST_API_KEY = 'test'
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('kakao')) return { ok: false, status: 403 }
+    osm++
+    return { ok: true, json: async () => [{ lat: '37.59', lon: '127.08' }] }
+  }
+  try {
+    const near = await callEv(tokenA, 'club-upsert-event', { ...base, title: '대략 위치 공연', venueAddress: '서울 중랑구 동일로 711' })
+    const nearId = near.data.event?.id
+    says(near.data.event?.venueLat === null && near.data.event?.aroundLat === 37.59 && near.data.event?.aroundLng === 127.08, '정확한 자리를 못 찾으면 대략 위치를 따로 적음', '대략 위치가 없습니다: ' + near.data.event?.venueLat + ' / ' + near.data.event?.aroundLat)
+    const asked2 = osm
+    const again = await callEv(tokenA, 'club-upsert-event', { ...base, eventId: nearId, title: '대략 위치 공연 둘', venueAddress: '서울 중랑구 동일로 711' })
+    says(osm === asked2 && again.data.event?.aroundLat === 37.59, '주소가 그대로면 대략 위치를 다시 묻지 않음', '주소가 그대로인데 대략 위치를 또 물었습니다')
+    const exact = await callEv(tokenA, 'club-upsert-event', { ...base, eventId: nearId, venueAddress: '서울 중랑구 동일로 711', venueLat: 37.5525, venueLng: 126.919 })
+    says(exact.data.event?.venueLat === 37.5525 && exact.data.event?.aroundLat === null, '정확한 좌표가 생기면 대략 위치를 지움', '정확한 좌표와 대략 위치가 같이 남았습니다')
+    await callEv(tokenA, 'club-delete-event', { clubId, eventId: nearId })
+  } finally {
+    globalThis.fetch = realFetch
+    delete process.env.KAKAO_REST_API_KEY
+  }
+
   await callEv(tokenA, 'club-delete-event', { clubId, eventId: pinId })
 }
 

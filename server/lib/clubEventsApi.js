@@ -7,7 +7,7 @@ import { CLUB_MEMBERS_COLLECTION, memberDocId } from './clubJoinsApi.js'
 import { normalizeName, normalizePhone } from './guestNormalize.js'
 import { checkRateLimit, recordRateLimitFailure, getClientIp } from './rateLimit.js'
 import { manageCodeOk } from './manageCodeGuard.js'
-import { geocodeAddress, readCoords } from './geocode.js'
+import { geocodeAddress, geocodeRough, readCoords } from './geocode.js'
 import { cleanRunPlan } from './runPlan.js'
 import { cleanShop, cleanEncore, encoreOf, shopOf, tallyEncore, stockDelta, takeStock, negate } from './showExtras.js'
 import { readUser, readLikes, changeLikes, LIKES_MAX, USERS_COLLECTION } from './userRecord.js'
@@ -231,12 +231,20 @@ async function retryCoords(db, docs) {
     return e.venueAddress && !readCoords(e.venueLat, e.venueLng) && now - (Number(e.geoTriedAt) || 0) > GEO_RETRY_MS
   })
   if (!doc) return null
-  const found = await geocodeAddress(doc.data().venueAddress)
+  const e = doc.data()
+  const found = await geocodeAddress(e.venueAddress)
+  // 정확한 자리를 못 구했고 대략 위치도 아직 없으면 그것만이라도 구합니다
+  const near = found || readCoords(e.aroundLat, e.aroundLng) ? null : await geocodeRough(e.venueAddress)
+  const patch = found
+    ? { venueLat: found.lat, venueLng: found.lng, aroundLat: null, aroundLng: null }
+    : near
+      ? { aroundLat: near.lat, aroundLng: near.lng }
+      : null
   await db
     .collection(CLUB_EVENTS_COLLECTION)
     .doc(doc.id)
-    .set({ geoTriedAt: now, ...(found ? { venueLat: found.lat, venueLng: found.lng } : {}) }, { merge: true })
-  return found ? { id: doc.id, ...found } : null
+    .set({ geoTriedAt: now, ...patch }, { merge: true })
+  return patch ? { id: doc.id, patch } : null
 }
 
 async function handleList(db, body, uid) {
@@ -277,7 +285,7 @@ async function handleList(db, body, uid) {
   const snap = await query.limit(limit).get()
   let events = snap.docs.map((d) => serializeClubEvent(d.id, d.data()))
   const pin = await retryCoords(db, snap.docs).catch(() => null)
-  if (pin) Object.assign(events.find((e) => e.id === pin.id) || {}, { venueLat: pin.lat, venueLng: pin.lng })
+  if (pin) Object.assign(events.find((e) => e.id === pin.id) || {}, pin.patch)
 
   /**
    * 초안은 「우리만 봅니다」 입니다. 그 말이 뜻을 가지려면 목록에서
@@ -1296,19 +1304,25 @@ function buildEventPayload(body, club) {
  *   다시 물어볼 까닭이 없습니다
  * - 주소가 새로 생겼거나 바뀌었으면 찾아보고, 못 찾으면 비웁니다.
  *   옛 주소의 핀이 새 주소에 남는 쪽이 더 나쁩니다
+ * - 정확한 자리를 못 찾으면 대략 위치(`aroundLat` · `aroundLng`)를 따로 적습니다.
+ *   지도 탭만 쓰는 값이고, 정확한 좌표가 생기면 지웁니다
  */
 async function venueCoords(body, payload, before) {
+  const none = { aroundLat: null, aroundLng: null }
   const given = readCoords(body.venueLat, body.venueLng)
-  if (given) return { venueLat: given.lat, venueLng: given.lng }
+  if (given) return { venueLat: given.lat, venueLng: given.lng, ...none }
 
   const address = payload.venueAddress
-  if (!address) return { venueLat: null, venueLng: null }
+  if (!address) return { venueLat: null, venueLng: null, ...none }
 
-  const had = before ? readCoords(before.venueLat, before.venueLng) : null
-  if (had && (before.venueAddress || '') === address) return {}
+  const same = Boolean(before) && (before.venueAddress || '') === address
+  if (same && readCoords(before.venueLat, before.venueLng)) return {}
 
   const found = await geocodeAddress(address)
-  return { venueLat: found ? found.lat : null, venueLng: found ? found.lng : null }
+  if (found) return { venueLat: found.lat, venueLng: found.lng, ...none }
+
+  const near = (same && readCoords(before.aroundLat, before.aroundLng)) || (await geocodeRough(address))
+  return { venueLat: null, venueLng: null, aroundLat: near ? near.lat : null, aroundLng: near ? near.lng : null }
 }
 
 /** 함께 여는 동아리는 여덟 곳까지 — 화면 한 줄에 읽히는 만큼입니다 */

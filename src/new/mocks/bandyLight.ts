@@ -384,6 +384,8 @@ export interface MapShow {
   distance?: string
   lat: number
   lng: number
+  /** 길 · 구까지만 맞는 대략 위치 */
+  rough?: boolean
   poster?: string
   real?: boolean
   /**

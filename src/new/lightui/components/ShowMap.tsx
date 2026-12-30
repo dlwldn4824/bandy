@@ -26,10 +26,10 @@ interface ShowMapProps {
   height?: number
 }
 
-const markerIcon = (selected: boolean) =>
+const markerIcon = (selected: boolean, rough = false) =>
   L.divIcon({
     className: 'lui-map__pin-wrap',
-    html: `<span class="lui-map__pin${selected ? ' lui-map__pin--on' : ''}"></span>`,
+    html: `<span class="lui-map__pin${selected ? ' lui-map__pin--on' : ''}${rough ? ' lui-map__pin--rough' : ''}"></span>`,
     iconSize: [selected ? 30 : 22, selected ? 30 : 22],
     iconAnchor: [selected ? 15 : 11, selected ? 15 : 11],
   })
@@ -108,8 +108,8 @@ const ShowMap = ({
 
     shows.forEach((show) => {
       L.marker([show.lat, show.lng], {
-        icon: markerIcon(show.id === selectedId),
-        title: show.title,
+        icon: markerIcon(show.id === selectedId, show.rough),
+        title: show.rough ? `${show.title} (대략적인 위치)` : show.title,
       })
         .on('click', () => onSelect?.(show))
         .addTo(layer)

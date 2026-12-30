@@ -24,6 +24,8 @@ export interface PublicShow {
   /** 공연장 좌표. 모르면 0 이고, 지도는 0 인 공연에 핀을 안 꽂습니다 */
   lat: number
   lng: number
+  /** 좌표가 길 · 구까지만 맞는 대략 위치입니다. 지도 탭에서만 쓰고 그렇게 적어 줍니다 */
+  rough: boolean
   poster: string
   price: number
   seatsLeft: number | null
@@ -39,6 +41,8 @@ interface ServerEvent {
   venueName?: string
   venueLat?: number | null
   venueLng?: number | null
+  aroundLat?: number | null
+  aroundLng?: number | null
   poster?: string
   price?: number
   seatsLeft?: number | null
@@ -51,6 +55,8 @@ export type ShowsLoad =
   | { state: 'failed'; shows: PublicShow[] }
 
 function toShow(e: ServerEvent): PublicShow {
+  const exact = typeof e.venueLat === 'number' && typeof e.venueLng === 'number' ? { lat: e.venueLat, lng: e.venueLng } : null
+  const near = typeof e.aroundLat === 'number' && typeof e.aroundLng === 'number' ? { lat: e.aroundLat, lng: e.aroundLng } : null
   return {
     id: e.id,
     clubId: e.clubId || '',
@@ -58,8 +64,9 @@ function toShow(e: ServerEvent): PublicShow {
     title: e.title || '',
     startsAt: Number(e.startsAt || 0),
     venueName: e.venueName || '',
-    lat: typeof e.venueLat === 'number' ? e.venueLat : 0,
-    lng: typeof e.venueLng === 'number' ? e.venueLng : 0,
+    lat: (exact ?? near)?.lat ?? 0,
+    lng: (exact ?? near)?.lng ?? 0,
+    rough: !exact && Boolean(near),
     poster: e.poster || '',
     price: Number(e.price ?? 0),
     seatsLeft: e.seatsLeft === null || e.seatsLeft === undefined ? null : Number(e.seatsLeft),
@@ -174,6 +181,7 @@ export interface BrowseShow {
   date: string
   lat: number
   lng: number
+  rough?: boolean
   poster?: string
   at: string
   when: 'today' | 'week' | 'later'
@@ -207,6 +215,7 @@ export function toBrowseShow(s: PublicShow, now = Date.now()): BrowseShow {
     date: `${d.getMonth() + 1}.${d.getDate()} (${WEEKDAY[d.getDay()]}) ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
     lat: s.lat,
     lng: s.lng,
+    rough: s.rough,
     poster: s.poster || undefined,
     at: localAt(s.startsAt),
     when: sameDay ? 'today' : s.startsAt <= now + 7 * day ? 'week' : 'later',

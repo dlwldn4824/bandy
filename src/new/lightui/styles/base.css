@@ -614,6 +614,8 @@ textarea.lui-input { height: auto; padding: 14px; line-height: 1.5; resize: none
   background: var(--lui-ink);
   box-shadow: 0 2px 6px rgba(23, 24, 28, 0.3);
 }
+/* 대략 위치 — 속을 비워 정확한 핀과 구별합니다 */
+.lui-map__pin--rough { background: #fff; border: 3px dashed var(--lui-ink); }
 .lui-map__pin--on {
   width: 30px; height: 30px;
   background: var(--lui-accent);
