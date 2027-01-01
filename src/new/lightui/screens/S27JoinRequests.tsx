@@ -218,7 +218,7 @@ const S27JoinRequests = () => {
 
         <div className="s27__ask">
           <Button variant="ghost" onClick={close}>
-            그대로 두기
+            취소
           </Button>
           {ask?.to === 'accept' ? (
             <Button

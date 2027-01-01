@@ -90,7 +90,7 @@ const CancelBookingSheet = ({
       <div style={{ height: 14 }} />
       <div className="tk-pair">
         <Button variant="ghost" onClick={close}>
-          그대로 두기
+          닫기
         </Button>
         <Button variant="danger" disabled={busy || blocked !== null} onClick={run}>
           {busy ? '취소하는 중' : pending ? '기록 삭제' : '예매 취소'}

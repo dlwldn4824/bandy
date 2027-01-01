@@ -118,6 +118,18 @@ const RealSettlement = () => {
             />
           </div>
 
+          {/* 끝난 공연이면 남은 일이 있는지부터 — 숫자만 보고는 정산이 끝난 것인지 알 수 없었습니다 */}
+          {ended && (
+            <>
+              <div className="s13__gap-14" />
+              <p className={`s13__state${s.dueCount > 0 ? ' s13__state--due' : ''}`}>
+                {s.dueCount > 0
+                  ? `입금 확인 전 예매가 ${s.dueCount}건 남았습니다. 확인하면 정산이 끝납니다.`
+                  : '정산이 끝났습니다. 더 하실 일은 없습니다.'}
+              </p>
+            </>
+          )}
+
           <div className="s13__gap-26" />
           <div className="s13__payout">
             <span className="s13__payout-k">입금 확인된 금액</span>
@@ -334,7 +346,7 @@ const S13Settlement = () => {
         </p>
         <div className="s13__pair">
           <Button variant="ghost" onClick={() => setAsking(false)}>
-            그대로 두기
+            취소
           </Button>
           <Button
             onClick={() => {
@@ -353,7 +365,7 @@ const S13Settlement = () => {
         </p>
         <div className="s13__pair">
           <Button variant="ghost" onClick={() => setTaking(false)}>
-            그대로 두기
+            닫기
           </Button>
           <Button
             variant="danger"

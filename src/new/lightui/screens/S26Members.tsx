@@ -244,7 +244,7 @@ const S26Members = () => {
         </p>
         <div className="s26__ask">
           <Button variant="ghost" onClick={() => setAsk(null)}>
-            그대로 두기
+            취소
           </Button>
           <Button
             /* 규칙 7 — 내리는 쪽만 빨강. 올리는 건 되돌릴 수 있습니다 */
@@ -311,7 +311,7 @@ const S26Members = () => {
         </div>
         <div className="s26__ask">
           <Button variant="ghost" onClick={() => setTitling(null)}>
-            그대로 두기
+            취소
           </Button>
           <Button
             onClick={() => {
@@ -348,7 +348,7 @@ const S26Members = () => {
         </p>
         <div className="s26__ask">
           <Button variant="ghost" onClick={() => setRemoving(null)}>
-            그대로 두기
+            취소
           </Button>
           <Button
             variant="danger"
@@ -410,7 +410,7 @@ const S26Members = () => {
 
         <div className="s26__ask">
           <Button variant="ghost" onClick={closeHandOver}>
-            그대로 두기
+            취소
           </Button>
           {!lastOne && !heir ? (
             /* 운영진이 더 있으면 넘기지 않고 물러날 수 있습니다 */

@@ -374,7 +374,7 @@ const S4Club = () => {
                         sub:
                           sender?.clubId === clubId && exchange.pendingReceived.length > 0
                             ? `받은 신청 ${exchange.pendingReceived.length}건`
-                            : '다른 동아리와 교류 맺기',
+                            : '다른 동아리에 교류 신청',
                         onSelect: () => enterOps(P.connections),
                       },
                     ]

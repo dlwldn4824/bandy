@@ -179,7 +179,7 @@ const S35Guests = () => {
               </p>
               <div className="s35__gap-14" />
               <Button variant="ghost" block onClick={reload}>
-                다시 불러오기
+                다시 시도
               </Button>
             </>
           )}
@@ -402,7 +402,7 @@ const S35Guests = () => {
 
               <div className="s35__gap-26" />
               <Button variant="ghost" block onClick={reload}>
-                새로 불러오기
+                새로고침
               </Button>
             </>
           )}

@@ -238,7 +238,7 @@ const RecruitCard = ({
         </p>
         <div className="l2-sheet__actions">
           <Button variant="ghost" onClick={() => setAsking(null)}>
-            그대로 두기
+            취소
           </Button>
           <Button
             variant="danger"
@@ -255,7 +255,7 @@ const RecruitCard = ({
                 .finally(() => setBusy(false))
             }}
           >
-            {asking === 'delete' ? '지우기' : '모집 마감'}
+            {asking === 'delete' ? '삭제' : '모집 마감'}
           </Button>
         </div>
       </Sheet>
@@ -703,7 +703,7 @@ const SentTab = () => {
         </p>
         <div className="l2-sheet__actions">
           <Button variant="ghost" onClick={() => setConfirming(null)}>
-            그대로 두기
+            닫기
           </Button>
           <Button
             variant="danger"

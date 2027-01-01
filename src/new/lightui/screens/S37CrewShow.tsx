@@ -57,7 +57,7 @@ const S37CrewShow = () => {
               </p>
               <div className="cw__gap-14" />
               <Button variant="ghost" block onClick={reload}>
-                다시 불러오기
+                다시 시도
               </Button>
             </>
           )}

@@ -552,7 +552,7 @@ const S19Run = () => {
           className="s19-tune__reset"
           onClick={() => setOpt((o) => ({ ...DEFAULT_OPTIONS, startAt: DEMO ? DEFAULT_OPTIONS.startAt : o.startAt }))}
         >
-          기본값으로 되돌리기
+          기본값으로 초기화
         </button>
       </Sheet>
 

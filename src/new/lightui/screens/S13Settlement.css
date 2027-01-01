@@ -38,3 +38,7 @@
 .s13__others { padding: 2px 14px; }
 .s13__others .lui-row + .lui-row { border-top: 1px solid var(--lui-line-2); }
 .s13__other-v { font-size: 13px; font-weight: 700; color: var(--lui-ink); }
+
+/* 끝난 공연의 정산 상태 한 줄 */
+.s13__state { font-size: 13px; line-height: 20px; font-weight: 600; color: var(--lui-ink); word-break: keep-all; }
+.s13__state--due { color: var(--lui-accent); }

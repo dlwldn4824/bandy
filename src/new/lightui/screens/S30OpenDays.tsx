@@ -261,7 +261,7 @@ const S30OpenDays = () => {
             </div>
             <div className="s30__pair">
               <Button variant="ghost" onClick={close}>
-                그대로 두기
+                취소
               </Button>
               <Button
                 disabled={pick === null || busy !== null}
@@ -289,7 +289,7 @@ const S30OpenDays = () => {
         </p>
         <div className="s30__pair">
           <Button variant="ghost" onClick={() => setTaking(null)}>
-            그대로 두기
+            취소
           </Button>
           <Button
             variant="danger"

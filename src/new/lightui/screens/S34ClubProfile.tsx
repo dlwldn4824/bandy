@@ -517,7 +517,7 @@ const S34ClubProfile = () => {
       <div className="lui-bottombar lui-bottombar--stack">
         {loadFailed && (
           <p className="s34__loadfail" role="alert">
-            저장된 소개를 불러오지 못했습니다. 다시 불러오기 전에는 저장할 수 없습니다.{' '}
+            저장된 소개를 불러오지 못했습니다. 다시 불러온 뒤에 저장할 수 있습니다.{' '}
             <button
               type="button"
               className="s34__retry"
@@ -526,7 +526,7 @@ const S34ClubProfile = () => {
                 setTries((n) => n + 1)
               }}
             >
-              다시 불러오기
+              다시 시도
             </button>
           </p>
         )}

@@ -118,7 +118,7 @@ async function render() {
   // 홈의 「홈 화면에 추가」 · 「폰 알림 켜기」 안내가 닿는지 — 휴대폰 브라우저로 온 기기 기준
   const phones = (list) => new Set(list.filter((e) => e.deviceType === 'mobile').map((e) => e.clientId)).size
   const ASK_AT = ['/ui', '/ui/ticket/:id']
-  const ASK = ['방법 보기', '알림 받기', '홈 화면에 두기', '추가하기', 'Safari로 열기', '브라우저로 열기', 'Chrome으로 열기', '켜기', '나중에']
+  const ASK = ['방법 보기', '알림 받기', '홈 화면에 두기', '홈 화면에 추가', '추가하기', 'Safari로 열기', '브라우저로 열기', 'Chrome으로 열기', '켜기', '나중에']
   const askRows = [
     ['휴대폰 브라우저로 온 기기', phones(ev('page_view'))],
     ['그중 안내가 있는 화면(홈 · 티켓)을 본 기기', phones(ev('page_view').filter((e) => ASK_AT.includes(normPath(e.pagePath))))],

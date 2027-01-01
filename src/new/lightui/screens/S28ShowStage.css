@@ -58,9 +58,7 @@
 }
 
 /* 초안으로 되돌리기 — 글자 링크 (규칙 1) */
-.s28__back { font-size: 12.5px; color: var(--lui-sub); text-decoration: underline; align-self: flex-start; }
 
-.s28__bottom > .lui-btn { width: 100%; }
 .s28__bottom .s28__pair { width: 100%; }
 .s28__pair { display: flex; gap: 8px; }
 .s28__pair .lui-btn { flex: 1; min-width: 0; height: 46px; border-radius: 13px; font-size: 14px; }
@@ -72,7 +70,6 @@
 .s28-edit__sub { font-size: 11.5px; color: var(--lui-sub); }
 .s28-edit__chev { color: var(--lui-sub-2); flex: none; }
 /* 삭제 · 마감 — 되돌리기 어려운 동작은 빨간 글자로 */
-.s28-edit--danger .s28-edit__title { color: var(--lui-accent); }
 .s28__pair .s28__more {
   flex: 0 0 46px; height: 46px; border-radius: 13px;
   border: 1px solid var(--lui-ghost-line); background: var(--lui-card); color: var(--lui-ink);

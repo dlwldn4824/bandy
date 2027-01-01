@@ -163,7 +163,7 @@ const AddToHome = ({ banner = false, ticket = false }: { banner?: boolean; ticke
     setOpen(true)
   }
 
-  const cta = ready ? '추가하기' : (out?.label ?? (ticket ? '홈 화면에 두기' : '알림 받기'))
+  const cta = ready ? '추가하기' : (out?.label ?? (ticket ? '홈 화면에 추가' : '알림 받기'))
   // 어디를 누르는지는 버튼을 누르면 나오는 차례 안내가 말합니다. 여기서는 얻는 것만 말합니다
   const how =
     at === 'inapp'

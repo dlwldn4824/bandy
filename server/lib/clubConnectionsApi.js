@@ -181,9 +181,35 @@ async function handleInbox(db, body, uid) {
     db.collection(CLUB_CONNECTIONS_COLLECTION).where('fromClubId', '==', clubId).get(),
   ])
 
+  /*
+    기다리는 신청의 상대 동아리도 내가 운영하면, 수락할 사람이 본인입니다 — 목록을
+    여는 이 자리에서 맺습니다. 신청할 때 바로 맺기 전에 보낸 신청은 「대기」 로 남아
+    있었고, 다시 신청해도 「이미 신청함」 이라 풀 길이 없었습니다.
+  */
+  const healed = new Set()
+  if (uid) {
+    const waiting = [...receivedSnap.docs, ...sentSnap.docs].filter((d) => d.data()?.status === 'pending')
+    await Promise.all(
+      waiting.map(async (d) => {
+        const data = d.data()
+        const other = data.toClubId === clubId ? data.fromClubId : data.toClubId
+        const seat = await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(other, uid)).get()
+        if (!seat.exists || seat.data()?.role !== 'manager') return
+        await db.collection(CLUB_CONNECTIONS_COLLECTION).doc(d.id).set({ status: 'accepted', respondedAt: new Date(), updatedAt: new Date() }, { merge: true })
+        await Promise.all([
+          recountAcceptedConnections(db, data.fromClubId),
+          recountAcceptedConnections(db, data.toClubId),
+        ])
+        healed.add(d.id)
+      }),
+    )
+  }
+  const read = (d) =>
+    serializeConnection(d.id, healed.has(d.id) ? { ...d.data(), status: 'accepted', respondedAt: new Date() } : d.data())
+
   const byNewest = (a, b) => (b.createdAt || 0) - (a.createdAt || 0)
-  const received = receivedSnap.docs.map((d) => serializeConnection(d.id, d.data())).sort(byNewest)
-  const sent = sentSnap.docs.map((d) => serializeConnection(d.id, d.data())).sort(byNewest)
+  const received = receivedSnap.docs.map(read).sort(byNewest)
+  const sent = sentSnap.docs.map(read).sort(byNewest)
 
   const answered = received.filter((c) => c.status !== 'pending')
   const summary = {

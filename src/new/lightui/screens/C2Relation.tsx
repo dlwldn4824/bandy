@@ -248,7 +248,7 @@ const RealRelation = () => {
                 수 있습니다.
               </p>
               <Button block variant="ghost" onClick={() => void exchange.reload()}>
-                다시 불러오기
+                다시 시도
               </Button>
               <Button block variant="ghost" onClick={() => navigate(P.club(myClub.id))}>
                 {myClub.name} 페이지 보기

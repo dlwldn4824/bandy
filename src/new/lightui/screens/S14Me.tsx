@@ -543,7 +543,7 @@ const S14Me = () => {
             </p>
             <div className="s14__leave">
               <Button variant="ghost" onClick={() => setLeaveOpen(false)}>
-                그대로 두기
+                취소
               </Button>
               <Button
                 variant="danger"
@@ -581,7 +581,7 @@ const S14Me = () => {
             )}
             <div className="s14__leave">
               <Button variant="ghost" onClick={() => setLeaveOpen(false)}>
-                그대로 두기
+                취소
               </Button>
               {heirs.length > 0 && (
                 <Button
@@ -607,7 +607,7 @@ const S14Me = () => {
             </p>
             <div className="s14__leave">
               <Button variant="ghost" onClick={() => setLeaveOpen(false)}>
-                그대로 두기
+                취소
               </Button>
               <Button
                 variant="danger"

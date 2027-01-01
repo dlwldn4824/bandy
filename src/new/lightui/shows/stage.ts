@@ -41,7 +41,9 @@ export const STAGES: { key: Stage; label: string; what: string }[] = [
   { key: 'selling', label: '예매 중', what: '누구나 예매할 수 있습니다.' },
   { key: 'closed', label: '마감', what: '예매가 마감됐습니다. 다시 열 수 있습니다.' },
   { key: 'today', label: '당일', what: '공연 당일입니다. 입구에서 QR을 스캔합니다.' },
-  { key: 'settling', label: '정산', what: '끝났습니다. 정산만 남았습니다.' },
+  /* 이름이 「정산」 이어서 끝난 공연이 전부 할 일이 남은 것처럼 보였습니다. 티켓 값은 동아리
+     계좌로 바로 들어와서 따로 넘길 단계가 없습니다 — 남은 일이 있는지는 정산 화면이 말합니다 */
+  { key: 'settling', label: '끝남', what: '공연이 끝났습니다. 받은 금액은 정산에서 볼 수 있습니다.' },
 ]
 
 export const STAGE = Object.fromEntries(STAGES.map((s) => [s.key, s])) as Record<

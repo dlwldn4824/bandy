@@ -164,7 +164,7 @@ const P6Guestbook = () => {
             disabled={text.trim().length === 0 || sending}
             onClick={leave}
           >
-            {sending ? '남기는 중…' : '남기기'}
+            {sending ? '등록 중…' : '등록'}
           </Button>
         ) : (
           <>

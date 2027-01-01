@@ -5,7 +5,7 @@ import TopBar from '../components/TopBar.tsx'
 import TabBar from '../components/TabBar.tsx'
 import SectionHeader from '../components/SectionHeader.tsx'
 import Button from '../components/Button.tsx'
-import MoreMenu from '../components/MoreMenu.tsx'
+import MoreMenu, { type MoreItem } from '../components/MoreMenu.tsx'
 import Sheet from '../components/Sheet.tsx'
 import Icon from '../components/Icon.tsx'
 import { P } from '../paths.ts'
@@ -133,6 +133,43 @@ const S28ShowStage = () => {
       .finally(() => setRemoving(false))
   }
 
+  /*
+    ⋯ 안 — 가끔 쓰거나 이름만으로는 무엇인지 알기 어려운 것. 그래서 줄마다 설명을
+    붙입니다. 되돌리기 번거로운 것(마감 · 되돌리기 · 삭제)은 맨 아래에 빨강으로 둡니다.
+  */
+  const more: MoreItem[] = show
+    ? [
+        ...(stage === 'today'
+          ? []
+          : [
+              {
+                label: '타임라인 · 공지',
+                sub: '리허설과 공연 순서를 짜고, 함께하는 동아리에 공지를 올립니다',
+                to: P.run(show.id),
+              },
+              {
+                label: '굿즈 · 음료 · 앵콜 투표',
+                sub: '예매할 때 함께 팔 품목과 앵콜 곡 투표를 정합니다',
+                to: P.showExtras(show.id),
+              },
+            ]),
+        {
+          label: '공연진 정하기',
+          sub: '이 공연에 출연하는 부원을 고릅니다',
+          to: P.showCrew(show.id),
+        },
+        ...(stage === 'gathering'
+          ? [{ label: t.back, sub: '둘러보기에서 내려가고 우리 동아리에만 보입니다', danger: true, onSelect: () => setAsk('back') }]
+          : []),
+        ...(stage === 'selling'
+          ? [{ label: t.close, sub: '새 예매를 받지 않습니다. 다시 열 수 있습니다', danger: true, onSelect: () => setAsk('close') }]
+          : []),
+        ...(mine
+          ? [{ label: '공연 삭제', sub: '포스터와 방명록도 함께 삭제됩니다', danger: true, onSelect: () => setAsk('remove') }]
+          : []),
+      ]
+    : []
+
   if (!show) {
     return (
       <Phone>
@@ -226,30 +263,11 @@ const S28ShowStage = () => {
             })}
           </div>
 
-          {/* 날짜가 정한 단계에서는 바꿀 것이 없습니다 — 버튼 대신 까닭 */}
+          {/* 날짜가 정한 단계에서는 바꿀 것이 없습니다 — 까닭만 적고, 그날 할 일은 맨 아래 기본 버튼입니다 */}
           {locked && (
             <>
               <div className="s28__gap-22" />
               <p className="s28__locked">{stage === 'today' ? t.lockedToday : t.lockedDone}</p>
-              <div className="s28__gap-14" />
-              {/* 공연 날 운영진이 제일 먼저 할 일은 입구에서 사람을 들이는 것입니다.
-                  QR 읽는 화면이 마이 > 운영 안에만 있어서, 공연을 보고 있다가
-                  거기까지 돌아 나가야 했습니다 */}
-              {stage === 'today' && (
-                <>
-                  <Button block onClick={() => navigate(P.entry)}>
-                    입장 관리 · QR 스캔
-                  </Button>
-                  <div className="s28__gap-12" />
-                </>
-              )}
-              <Button
-                variant="ghost"
-                block
-                onClick={() => navigate(stage === 'today' ? P.run(show.id) : P.settlement)}
-              >
-                {stage === 'today' ? '공연 당일 화면' : '정산 보기'}
-              </Button>
             </>
           )}
 
@@ -290,17 +308,20 @@ const S28ShowStage = () => {
             </>
           )}
 
-          {/* 예매가 열린 뒤에는 **누가 예매했는지**가 제일 궁금합니다.
-              서버에는 예매자가 쌓이는데 그걸 보는 길이 없었습니다 */}
+          {/*
+            밖에는 자주 쓰는 것만 둡니다 — 예매자와 입장. 이름만 보고 무엇인지 알기
+            어렵거나 가끔 쓰는 것(공연진 · 굿즈 · 타임라인 · 되돌리기 · 마감 · 삭제)은
+            아래 ⋯ 안에 한 줄 설명과 함께 있습니다. 버튼이 여섯 줄로 쌓여서 어느 것이
+            지금 눌러야 하는 것인지 알 수 없었습니다.
+          */}
           {stage !== 'draft' && stage !== 'gathering' && (
             <>
               <div className="s28__gap-22" />
               <Button variant="ghost" block onClick={() => navigate(P.showGuests(show.id))}>
                 예매자 보기
               </Button>
-              {/* 공연 날이 되기 전에도 어디서 입장을 받는지는 보여야 합니다.
-                  당일에는 위에 큰 버튼으로 따로 있습니다 */}
-              {stage !== 'today' && stage !== 'settling' && (
+              {/* 당일에는 입장이 아래 기본 버튼이고, 끝난 뒤에는 쓸 일이 없습니다 */}
+              {!locked && (
                 <>
                   <div className="s28__gap-12" />
                   <Button variant="ghost" block onClick={() => navigate(P.entry)}>
@@ -308,60 +329,19 @@ const S28ShowStage = () => {
                   </Button>
                 </>
               )}
-            </>
-          )}
-
-          {/* 이 공연에 서는 부원. 고른 사람은 셋리스트와 시간·공연장을
-              보고, 예매자 명단과 입금 확인은 운영진 자리에 그대로 둡니다 —
-              공연 하나에 서려고 운영진이 되면 그 권한이 공연 뒤에도 남습니다 */}
-          <div className="s28__gap-12" />
-          <Button variant="ghost" block onClick={() => navigate(P.showCrew(show.id))}>
-            공연진 정하기
-          </Button>
-
-          {/* 무엇을 파는지와 앵콜 곡 투표. 투표는 공연 중에 여기서 켜고 끕니다 */}
-          <div className="s28__gap-12" />
-          <Button variant="ghost" block onClick={() => navigate(P.showExtras(show.id))}>
-            굿즈 · 음료 · 앵콜 투표
-          </Button>
-
-          {/* 예매 중일 때만 되돌리는 길을 둡니다. 초안으로 내리는 건
-              둘러보기에서 공연이 사라지는 일이라 조용히 두면 안 됩니다 */}
-          {!locked && stage === 'gathering' && (
-            <>
-              <div className="s28__gap-22" />
-              <button type="button" className="s28__back" onClick={() => setAsk('back')}>
-                {t.back}
-              </button>
-            </>
-          )}
-
-          {/*
-            내리기.
-
-            고치는 길이 여기에도 있었습니다. 위 「공연 정보 수정」 와
-            같은 곳으로 가는데 이름과 설명이 달라서(「공연 고치기 — 공연명 ·
-            일시 · 공연장 · 포스터」 대 「공연 정보 수정 — 포스터 · 공연장 ·
-            가격 · 셋리스트」), 어느 쪽을 눌러야 가격을 고치는지 알 수가
-            없었습니다. 실은 둘 다 같은 화면이고 거기서 다 고칩니다.
-            위에 하나만 둡니다.
-
-            내리는 길은 여기 둡니다 — 되돌릴 수 없는 일은 눌러야 하는 것
-            옆에 있으면 안 됩니다.
-          */}
-          {mine && (
-            <>
-              <div className="s28__gap-26" />
-              <SectionHeader title="이 공연" />
-              {/* 위의 「공연 정보 수정」 줄과 같은 모양입니다 — 없는 클래스를 써서
-                  제목과 설명이 한 글씨였고 화살표가 글 옆에 붙어 있었습니다 */}
-              <button type="button" className="lui-card s28-edit s28-edit--danger" onClick={() => setAsk('remove')}>
-                <span className="s28-edit__main">
-                  <span className="s28-edit__title">공연 삭제</span>
-                  <span className="s28-edit__sub">포스터와 방명록도 함께 삭제됩니다</span>
-                </span>
-                <Icon name="chevron-right" size={16} className="s28-edit__chev" />
-              </button>
+              {/* 공연 날에는 순서표와 앵콜 투표를 바로 씁니다 — 이날만 밖에 둡니다 */}
+              {stage === 'today' && (
+                <>
+                  <div className="s28__gap-12" />
+                  <Button variant="ghost" block onClick={() => navigate(P.run(show.id))}>
+                    타임라인 · 공지
+                  </Button>
+                  <div className="s28__gap-12" />
+                  <Button variant="ghost" block onClick={() => navigate(P.showExtras(show.id))}>
+                    굿즈 · 음료 · 앵콜 투표
+                  </Button>
+                </>
+              )}
             </>
           )}
 
@@ -369,26 +349,26 @@ const S28ShowStage = () => {
         </div>
       </div>
 
-      {/* 규칙 1 — 이 화면의 기본 버튼은 하나. 열거나, 닫거나 */}
-      {!locked && (
-        <div className="lui-bottombar s28__bottom">
-          {stage === 'selling' ? (
+      {/* 규칙 1 — 이 화면의 기본 버튼은 하나. 단계마다 지금 할 일이 그 자리에 옵니다 */}
+      <div className="lui-bottombar s28__bottom">
+        <div className="s28__pair">
+          {stage === 'today' ? (
+            <Button onClick={() => navigate(P.entry)}>입장 관리 · QR 스캔</Button>
+          ) : stage === 'settling' ? (
+            <Button onClick={() => navigate(`${P.settlement}?show=${encodeURIComponent(show.id)}`)}>
+              정산 보기
+            </Button>
+          ) : stage === 'selling' ? (
             /* 열었으면 다음에 할 일은 알리는 것입니다 — 열어 두고 아무도 모르면 안 팝니다 */
-            <div className="s28__pair">
-              <Button onClick={() => setShare(true)}>공유하기</Button>
-              {/* 마감은 되돌리기 번거로운 동작입니다 — 기본 버튼 옆에 같은 무게로 두지 않고 ⋯ 안에 둡니다 */}
-              <MoreMenu
-                className="s28__more"
-                items={[{ label: t.close, danger: true, onSelect: () => setAsk('close') }]}
-              />
-            </div>
+            <Button onClick={() => setShare(true)}>공유하기</Button>
           ) : (
-            <Button block disabled={!ready} onClick={() => setAsk('open')}>
+            <Button disabled={!ready} onClick={() => setAsk('open')}>
               {stage === 'closed' ? t.reopen : t.open}
             </Button>
           )}
+          <MoreMenu className="s28__more" items={more} />
         </div>
-      )}
+      </div>
 
       <ShareShowSheet
         showId={show.id}
@@ -422,7 +402,7 @@ const S28ShowStage = () => {
         {removeFail && <p className="s28__removefail">{removeFail}</p>}
         <div className="s28__pair">
           <Button variant="ghost" onClick={close}>
-            그대로 두기
+            취소
           </Button>
           {ask === 'open' && (
             <Button disabled={moving} onClick={() => void go('selling')}>

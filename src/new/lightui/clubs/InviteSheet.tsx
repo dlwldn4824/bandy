@@ -159,7 +159,7 @@ const InviteSheet = ({
       {/* 엉뚱한 곳에 보냈으면 그 코드를 죽일 수 있어야 합니다 */}
       {asManager && (shown || stuck) && (
         <button type="button" className="inv__renew" onClick={() => void getManagerCode(Boolean(shown))}>
-          {shown ? '새 코드로 바꾸기' : '다시 받기'}
+          {shown ? '코드 재발급' : '다시 시도'}
         </button>
       )}
 
@@ -167,7 +167,7 @@ const InviteSheet = ({
           운영진에게만 보입니다 — 서버가 코드를 준 사람이 운영진입니다 */}
       {!asManager && invite.memberCode && !asking && (
         <button type="button" className="inv__renew" onClick={() => setAsking(true)}>
-          새 코드로 바꾸기
+          코드 재발급
         </button>
       )}
       {!asManager && asking && (
@@ -177,7 +177,7 @@ const InviteSheet = ({
           </p>
           <div className="inv__ask-row">
             <button type="button" onClick={() => setAsking(false)}>
-              그대로 두기
+              취소
             </button>
             <button
               type="button"

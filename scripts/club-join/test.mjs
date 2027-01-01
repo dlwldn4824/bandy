@@ -1750,6 +1750,12 @@ if (countOf(clubId) !== 1 || countOf(otherClub) !== 1) {
   const seenTo = (await callConn(tokenA, 'inbox', { clubId: mine2 })).data.received?.find((x) => x.fromClubId === clubId)
   if (own.data.connection?.status !== 'accepted' || seenFrom?.status !== 'accepted' || seenTo?.status !== 'accepted') { console.log('  ✗ 양쪽 다 운영하는데 바로 안 맺어졌습니다:', own.data.connection?.status, seenFrom?.status, seenTo?.status); fails++ }
   else console.log('  양쪽 다 운영하면 바로 맺어짐 — 두 동아리 목록에 모두 있음')
+  // 바로 맺기 전에 보낸 신청은 「대기」 로 남아 있었습니다 — 목록을 열면 맺어져야 합니다
+  await stubDb().collection('clubConnections').doc(own.data.connection.id).update({ status: 'pending', respondedAt: null })
+  const healedTo = (await callConn(tokenA, 'inbox', { clubId: mine2 })).data.received?.find((x) => x.fromClubId === clubId)
+  const healedFrom = (await callConn(tokenA, 'inbox', { clubId })).data.sent?.find((x) => x.toClubId === mine2)
+  if (healedTo?.status !== 'accepted' || healedFrom?.status !== 'accepted') { console.log('  ✗ 남아 있던 내 신청이 안 맺어졌습니다:', healedTo?.status, healedFrom?.status); fails++ }
+  else console.log('  대기로 남아 있던 내 두 동아리 사이의 신청 — 목록을 열면 맺어짐')
   // 다음 집계 시험이 숫자를 세므로 끊어 둡니다
   await callConn(tokenA, 'withdraw', { clubId, connectionId: own.data.connection.id })
 }

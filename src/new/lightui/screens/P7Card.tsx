@@ -345,23 +345,23 @@ const P7Card = () => {
             onChange={(e) => setDraft((d) => ({ ...d, instagram: e.target.value }))}
           />
           <ListRow
-            title="인스타그램 보여 주기"
+            title="인스타그램 공개"
             sub="교환한 사람에게만 보입니다"
             slot={
               <Toggle
                 on={draft.shareInstagram}
-                label="인스타그램 보여 주기"
+                label="인스타그램 공개"
                 onChange={(next) => setDraft((d) => ({ ...d, shareInstagram: next }))}
               />
             }
           />
           <ListRow
-            title="휴대폰 번호 보여 주기"
+            title="휴대폰 번호 공개"
             sub="처음 만난 사람에게는 비공개를 권장합니다"
             slot={
               <Toggle
                 on={draft.sharePhone}
-                label="휴대폰 번호 보여 주기"
+                label="휴대폰 번호 공개"
                 onChange={(next) => setDraft((d) => ({ ...d, sharePhone: next }))}
               />
             }
