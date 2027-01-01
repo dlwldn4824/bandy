@@ -701,6 +701,10 @@ console.log('\n── 12.5 공연장 좌표 ──')
   ]
   says(pickPlace(places, '긱하우스', gig)?.id === '77', '이름과 주소가 함께 맞는 장소를 고름', '고른 장소가 다릅니다: ' + pickPlace(places, '긱하우스', gig)?.id)
   says(pickPlace(places.slice(0, 2), '긱하우스', gig) === null, '이름만 같거나 주소만 같은 곳은 받지 않음', '맞지 않는 장소를 받았습니다')
+  // 실제 카카오에는 「긱라이브하우스」 로 등록돼 있었습니다 — 줄여 적은 이름도 같은 주소면 맞춥니다
+  const live = [{ id: '12729676', place_name: '긱라이브하우스', road_address_name: '서울 서대문구 연세로5길 26-17', address_name: '서울 서대문구 창천동 62-15', x: '126.93', y: '37.55' }]
+  says(pickPlace(live, '긱하우스', gig)?.id === '12729676', '줄여 적은 이름도 주소가 같으면 맞춤', '줄여 적은 이름을 못 맞췄습니다')
+  says(pickPlace(live, '라하우스', gig) === null && pickPlace(live, '라이브클럽', gig) === null, '첫 글자가 다르거나 글자가 안 맞는 이름은 받지 않음', '다른 이름을 받았습니다')
   process.env.KAKAO_REST_API_KEY = 'test'
   globalThis.fetch = async (url) => ({
     ok: true,
@@ -709,7 +713,7 @@ console.log('\n── 12.5 공연장 좌표 ──')
   try {
     const placed = await callEv(tokenA, 'club-upsert-event', { ...base, title: '장소를 찾는 공연', venueName: '긱하우스', venueAddress: gig })
     const ev = placed.data.event
-    says(ev?.venueLat === 37.5571 && ev?.venuePlaceId === '77', '공연장을 이름과 주소로 찾아 그 장소의 자리와 번호를 적음', '장소를 못 맞췄습니다: ' + ev?.venueLat + ' / ' + ev?.venuePlaceId)
+    says(ev?.venueLat === 37.5571 && ev?.venuePlaceId === '77' && ev?.venuePlaceName === '긱 하우스 신촌', '공연장을 이름과 주소로 찾아 그 장소의 자리와 번호를 적음', '장소를 못 맞췄습니다: ' + ev?.venueLat + ' / ' + ev?.venuePlaceId)
     const renamed2 = await callEv(tokenA, 'club-upsert-event', { ...base, eventId: ev?.id, title: '장소를 찾는 공연', venueName: '없는 이름의 가게', venueAddress: gig })
     says(renamed2.data.event?.venueLat === 37.5569 && renamed2.data.event?.venuePlaceId === '', '이름이 안 맞으면 주소의 자리만 쓰고 장소 번호는 비움', '이름이 다른데 장소가 남았습니다: ' + renamed2.data.event?.venueLat + ' / ' + renamed2.data.event?.venuePlaceId)
     await callEv(tokenA, 'club-delete-event', { clubId, eventId: ev?.id })

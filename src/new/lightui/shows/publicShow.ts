@@ -32,6 +32,7 @@ interface ServerEvent {
   venueLat?: number | null
   venueLng?: number | null
   venuePlaceId?: string
+  venuePlaceName?: string
   doorsAt?: string
   setlist?: string
   price?: number
@@ -83,6 +84,8 @@ export interface ShowSale {
   venueLng: number | null
   /** 이름과 주소가 함께 맞은 카카오 장소 번호. 없으면 빈 값 */
   venuePlaceId: string
+  /** 그 장소의 등록된 이름. 줄여 적은 공연장 이름 대신 지도 검색에 씁니다 */
+  venuePlaceName: string
   doorsAt: string
   /** 공연 당일 타임라인의 재료. 운영진이 아직 안 짰으면 `null` */
   runPlan: RunPlan | null
@@ -144,6 +147,7 @@ export function usePublicShow(showId: string): ShowLoad {
                   venueLat: typeof data.event.venueLat === 'number' ? data.event.venueLat : null,
                   venueLng: typeof data.event.venueLng === 'number' ? data.event.venueLng : null,
                   venuePlaceId: data.event.venuePlaceId || '',
+                  venuePlaceName: data.event.venuePlaceName || '',
                   doorsAt: data.event.doorsAt || '',
                   runPlan: data.event.runPlan ?? null,
                   coHosts: Array.isArray(data.event.coHosts) ? data.event.coHosts : [],

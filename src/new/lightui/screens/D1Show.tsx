@@ -133,6 +133,7 @@ const D1Show = () => {
           lat: sale?.venueLat ?? 0,
           lng: sale?.venueLng ?? 0,
           placeId: sale?.venuePlaceId ?? '',
+          placeName: sale?.venuePlaceName ?? '',
         },
         // 소개는 없어도 셋리스트를 적어 둔 공연이면 올린 것이 있는 것입니다
         notice: sale?.description || sale?.setlist ? '' : '아직 자세한 내용을 올리지 않았습니다.',

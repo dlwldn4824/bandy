@@ -128,9 +128,27 @@ export function roadKey(address) {
   return at > 0 ? `${squash(words[at - 1])} ${words[at]}` : ''
 }
 
+/** `a` 의 글자가 `b` 안에 차례대로 다 있는가 — 「긱하우스」 는 「긱라이브하우스」 안에 있습니다 */
+const within = (a, b) => {
+  let i = 0
+  for (const ch of b) if (ch === a[i]) i++
+  return i === a.length
+}
+
+/**
+ * 이름이 같은 곳을 가리키는가. 한쪽이 다른 쪽을 품거나(「긱하우스」 ↔ 「긱하우스 신촌점」),
+ * 첫 글자가 같고 글자가 차례대로 들어 있으면 같은 곳으로 봅니다. 사람들은 가게 이름을
+ * 줄여 부릅니다 — 실제로 「긱하우스」 의 등록 이름은 「긱라이브하우스」 였습니다.
+ * 주소가 같은 곳끼리만 견주니, 틀려도 같은 건물의 다른 가게입니다.
+ */
+function sameName(want, got) {
+  if (got.includes(want) || want.includes(got)) return true
+  const [short, long] = want.length <= got.length ? [want, got] : [got, want]
+  return short.length >= 3 && short[0] === long[0] && within(short, long)
+}
+
 /**
  * 이름으로 찾은 장소들 가운데 **이름도 주소도 맞는 것**. 없으면 `null` 입니다.
- * 이름은 한쪽이 다른 쪽을 품으면 같은 곳으로 봅니다(「긱하우스」 ↔ 「긱하우스 신촌점」).
  */
 export function pickPlace(docs, name, address) {
   const want = squash(name)
@@ -139,7 +157,7 @@ export function pickPlace(docs, name, address) {
   return (
     docs.find((d) => {
       const got = squash(d?.place_name)
-      if (got.length < 2 || !(got.includes(want) || want.includes(got))) return false
+      if (got.length < 2 || !sameName(want, got)) return false
       return [d.road_address_name, d.address_name].some((a) => roadKey(a) === key)
     }) || null
   )
@@ -153,19 +171,22 @@ async function findPlace(name, address, near, key) {
   const data = await getJson(`${KAKAO_KEYWORD_URL}?size=15&query=${encodeURIComponent(q)}${around}`, { Authorization: `KakaoAK ${key}` }, '카카오 장소')
   const hit = pickPlace(Array.isArray(data?.documents) ? data.documents : [], q, address)
   const coords = hit ? readCoords(hit.y, hit.x) : null
-  return coords ? { ...coords, placeId: /^\d+$/.test(String(hit.id)) ? String(hit.id) : '' } : null
+  // 등록된 이름도 같이 돌려줍니다 — 줄여 적은 이름으로는 다른 지도 앱이 못 찾습니다
+  return coords
+    ? { ...coords, placeId: /^\d+$/.test(String(hit.id)) ? String(hit.id) : '', placeName: String(hit.place_name || '').slice(0, 80) }
+    : null
 }
 
 /**
- * 공연장을 이름과 주소로 찾습니다. `{ lat, lng, placeId }` — 이름까지 맞는 장소를 찾았으면
- * 그 자리와 카카오 장소 번호, 주소만 찾았으면 건물 자리에 `placeId` 는 빈 값입니다.
+ * 공연장을 이름과 주소로 찾습니다. `{ lat, lng, placeId, placeName }` — 이름까지 맞는 장소를
+ * 찾았으면 그 자리와 카카오 장소 번호 · 등록된 이름, 주소만 찾았으면 건물 자리에 둘은 빈 값입니다.
  */
 export async function geocodeVenue(name, address) {
   const key = process.env.KAKAO_REST_API_KEY
   if (!key) return null
   const at = await geocodeAddress(address)
   const place = await findPlace(name, address, at, key)
-  return place || (at ? { ...at, placeId: '' } : null)
+  return place || (at ? { ...at, placeId: '', placeName: '' } : null)
 }
 
 export async function geocodeAddress(address) {

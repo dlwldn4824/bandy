@@ -238,7 +238,7 @@ async function retryCoords(db, docs) {
   // 정확한 자리를 못 구했고 대략 위치도 아직 없으면 그것만이라도 구합니다
   const near = found || readCoords(e.aroundLat, e.aroundLng) ? null : await geocodeRough(e.venueAddress)
   const patch = found
-    ? { venueLat: found.lat, venueLng: found.lng, venuePlaceId: found.placeId || null, aroundLat: null, aroundLng: null }
+    ? { venueLat: found.lat, venueLng: found.lng, venuePlaceId: found.placeId || null, venuePlaceName: found.placeName || null, aroundLat: null, aroundLng: null }
     : near
       ? { aroundLat: near.lat, aroundLng: near.lng }
       : null
@@ -1448,11 +1448,12 @@ function buildEventPayload(body, club) {
  */
 async function venueCoords(body, payload, before) {
   const none = { aroundLat: null, aroundLng: null }
+  const noPlace = { venuePlaceId: null, venuePlaceName: null }
   const given = readCoords(body.venueLat, body.venueLng)
-  if (given) return { venueLat: given.lat, venueLng: given.lng, venuePlaceId: null, ...none }
+  if (given) return { venueLat: given.lat, venueLng: given.lng, ...noPlace, ...none }
 
   const address = payload.venueAddress
-  if (!address) return { venueLat: null, venueLng: null, venuePlaceId: null, ...none }
+  if (!address) return { venueLat: null, venueLng: null, ...noPlace, ...none }
 
   const same = Boolean(before) && (before.venueAddress || '') === address
   const had = same ? readCoords(before.venueLat, before.venueLng) : null
@@ -1460,12 +1461,12 @@ async function venueCoords(body, payload, before) {
   if (had && (before.venueName || '') === (payload.venueName || '')) return {}
 
   const found = await geocodeVenue(payload.venueName, address)
-  if (found) return { venueLat: found.lat, venueLng: found.lng, venuePlaceId: found.placeId || null, ...none }
+  if (found) return { venueLat: found.lat, venueLng: found.lng, venuePlaceId: found.placeId || null, venuePlaceName: found.placeName || null, ...none }
   // 이름만 바뀌었는데 못 찾았으면, 주소로 찾아 둔 자리는 그대로 둡니다
-  if (had) return { venuePlaceId: null }
+  if (had) return noPlace
 
   const near = (same && readCoords(before.aroundLat, before.aroundLng)) || (await geocodeRough(address))
-  return { venueLat: null, venueLng: null, venuePlaceId: null, aroundLat: near ? near.lat : null, aroundLng: near ? near.lng : null }
+  return { venueLat: null, venueLng: null, ...noPlace, aroundLat: near ? near.lat : null, aroundLng: near ? near.lng : null }
 }
 
 /** 함께 여는 동아리는 여덟 곳까지 — 화면 한 줄에 읽히는 만큼입니다 */

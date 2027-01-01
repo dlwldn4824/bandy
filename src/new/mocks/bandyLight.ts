@@ -54,6 +54,8 @@ export interface VenuePlace {
   lng: number
   /** 이름과 주소가 함께 맞은 카카오 장소 번호 — 있으면 길찾기가 그 장소로 갑니다 */
   placeId?: string
+  /** 그 장소의 등록된 이름 — 「긱하우스」 로 적은 곳의 등록 이름은 「긱라이브하우스」 였습니다 */
+  placeName?: string
 }
 
 export const radioGaga: VenuePlace = {

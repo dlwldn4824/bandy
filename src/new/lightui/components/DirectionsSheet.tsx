@@ -37,7 +37,7 @@ const located = (v: VenuePlace) => v.lat !== 0 && v.lng !== 0
  *
  * 주소만 넘기면 지도 앱이 건물이나 길 위에 핀을 꽂고 「도로명 주소」 로 보여 줍니다.
  * 장소를 찾아 둔 곳은 그 가게가 뜨도록, 카카오맵은 장소 번호로, 네이버 지도는
- * 「이름 + 시 · 구」 로 찾게 넘깁니다.
+ * 「등록된 이름 + 시 · 구」 로 찾게 넘깁니다.
  */
 const placed = (v: VenuePlace) => Boolean(v.placeId)
 const district = (v: VenuePlace) => v.address.split(' ').slice(0, 2).join(' ')
@@ -59,7 +59,7 @@ const APPS: App[] = [
     label: '네이버 지도',
     icon: naverIcon,
     href: (v) =>
-      `https://map.naver.com/p/search/${encodeURIComponent(placed(v) ? `${v.name} ${district(v)}`.trim() : v.address || v.name)}`,
+      `https://map.naver.com/p/search/${encodeURIComponent(placed(v) ? `${v.placeName || v.name} ${district(v)}`.trim() : v.address || v.name)}`,
   },
   {
     key: 'google',

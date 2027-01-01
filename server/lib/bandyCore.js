@@ -324,6 +324,8 @@ export function serializeClubEvent(id, data = {}) {
     venueLng: coordOrNull(data.venueLng),
     /** 이름과 주소가 함께 맞은 카카오 장소 번호. 없으면 빈 값이고, 길찾기는 좌표나 주소로 갑니다 */
     venuePlaceId: typeof data.venuePlaceId === 'string' ? data.venuePlaceId : '',
+    /** 그 장소의 등록된 이름 — 공연장 이름을 줄여 적었을 때 다른 지도 앱이 찾을 말 */
+    venuePlaceName: typeof data.venuePlaceName === 'string' ? data.venuePlaceName : '',
     /** 정확한 좌표를 못 구했을 때의 대략 위치. 지도 탭의 핀에만 씁니다 */
     aroundLat: coordOrNull(data.aroundLat),
     aroundLng: coordOrNull(data.aroundLng),
@@ -395,6 +397,8 @@ export function serializeCrewShow(id, data = {}) {
     venueLng: coordOrNull(data.venueLng),
     /** 이름과 주소가 함께 맞은 카카오 장소 번호. 없으면 빈 값이고, 길찾기는 좌표나 주소로 갑니다 */
     venuePlaceId: typeof data.venuePlaceId === 'string' ? data.venuePlaceId : '',
+    /** 그 장소의 등록된 이름 — 공연장 이름을 줄여 적었을 때 다른 지도 앱이 찾을 말 */
+    venuePlaceName: typeof data.venuePlaceName === 'string' ? data.venuePlaceName : '',
     /** 정확한 좌표를 못 구했을 때의 대략 위치. 지도 탭의 핀에만 씁니다 */
     aroundLat: coordOrNull(data.aroundLat),
     aroundLng: coordOrNull(data.aroundLng),
