@@ -14,7 +14,7 @@
 .s30-day__been {
   font-size: 10px; font-weight: 700;
   padding: 2px 6px; border-radius: var(--lui-r-pill);
-  background: var(--lui-tint); color: var(--lui-accent-soft);
+  background: var(--lui-card); box-shadow: inset 0 0 0 1px var(--lui-ghost-line); color: var(--lui-ink);
 }
 .s30-day__venue { font-size: 13.5px; font-weight: 700; color: var(--lui-ink); }
 .s30-day__region { font-weight: 500; color: var(--lui-sub); }

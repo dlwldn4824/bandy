@@ -227,7 +227,7 @@
   background: var(--lui-chip);
   color: var(--lui-sub);
 }
-.l2-news__from--mine { background: var(--lui-tint); color: var(--lui-accent-soft); }
+.l2-news__from--mine { background: var(--lui-card); box-shadow: inset 0 0 0 1px var(--lui-ghost-line); color: var(--lui-ink); }
 
 /* ── 추천 — 작은 타일.
    격자로 두면 셋이 두 칸에 안 맞아 하나가 혼자 남습니다. 옆으로 흐르게 두면

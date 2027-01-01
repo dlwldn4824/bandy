@@ -7,7 +7,11 @@ import glossSpec from '../assets/gloss-spec.svg'
  * 규칙 6 — 글로스(그라데이션 + 광택 + 그림자)는 primary 에만, 좁은 버튼은 약하게.
  */
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'ghost' | 'danger'
+  /**
+   * danger  되돌릴 수 있는 위험한 동작 (마감 · 거절 · 그만두기) — 흰 버튼에 빨간 글자
+   * destroy 되돌릴 수 없는 동작 (삭제 · 내보내기 · 예매 취소) — 빨간 버튼에 흰 글자
+   */
+  variant?: 'primary' | 'ghost' | 'danger' | 'destroy'
   size?: 'md' | 'sm'
   block?: boolean
   /** Figma 가 글로스 없이 평평하게 그린 자리 (S1 204:20) */

@@ -241,7 +241,7 @@ const RecruitCard = ({
             취소
           </Button>
           <Button
-            variant="danger"
+            variant={asking === 'delete' ? 'destroy' : 'danger'}
             disabled={busy}
             onClick={() => {
               const which = asking

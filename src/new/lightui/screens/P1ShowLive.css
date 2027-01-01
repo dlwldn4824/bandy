@@ -48,8 +48,7 @@
 .p1-slot__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .p1-slot__now {
   align-self: flex-start;
-  background: var(--lui-tint);
-  color: var(--lui-accent-soft);
+  background: var(--lui-card); box-shadow: inset 0 0 0 1px var(--lui-ghost-line); color: var(--lui-ink);
   font-size: 10px;
   font-weight: 700;
   padding: 3px 8px;

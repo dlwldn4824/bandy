@@ -1,5 +1,5 @@
-import { useEffect, useSyncExternalStore } from 'react'
-import { useMembership, getMembership } from '../auth/membership.ts'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useMembership, getMembership, getMemberships } from '../auth/membership.ts'
 import { callEvents, NoServerError, JoinApiError } from '../auth/bandyApi.ts'
 import { setStage, type SetStage } from './stage.ts'
 import { shrink } from '../photos.ts'
@@ -322,6 +322,43 @@ export async function deleteShow(id: string) {
   }
   current = current.filter((s) => s.id !== id)
   publish()
+}
+
+/**
+ * 만든 공연 하나 — 베껴 둔 것에 없으면 서버에서 받아 온 뒤 다시 찾습니다.
+ *
+ * `getMyShow` 만 보던 공연 상태 화면은, 운영 탭을 거치지 않고 주소로 바로 열거나
+ * 다른 운영진이 만든 공연을 처음 열면 「그 공연을 찾을 수 없습니다」 로 끝났습니다.
+ * 받아 오는 동안에는 `loading` 이 참이라, 없다는 말을 먼저 띄우지 않습니다.
+ */
+export function useMyShow(id: string): { show: MyShow | null; loading: boolean } {
+  const all = useSyncExternalStore(subscribe, get, get)
+  const show = all.find((s) => s.id === id) ?? null
+  const [loading, setLoading] = useState(!show)
+
+  useEffect(() => {
+    let live = true
+    void (async () => {
+      await loadMyShows()
+      // 지금 보고 있는 동아리 것이 아닐 수 있습니다 — 내가 운영하는 다른 동아리 공연이면 그것도 받아 둡니다
+      if (id && !getMyShow(id)) {
+        try {
+          const data = await callEvents<{ event?: ServerEvent }>('get', { eventId: id })
+          const owner = data.event?.clubId
+          const mine = getMemberships().some((m) => m.clubId === owner && m.role === 'manager')
+          if (data.event && mine) noteServerEvent(data.event)
+        } catch (e) {
+          if (!(e instanceof NoServerError)) console.warn('[myShows] 공연 하나 조회 실패', e)
+        }
+      }
+      if (live) setLoading(false)
+    })()
+    return () => {
+      live = false
+    }
+  }, [id])
+
+  return { show, loading }
 }
 
 export function useMyShows() {

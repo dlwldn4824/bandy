@@ -92,7 +92,7 @@ const CancelBookingSheet = ({
         <Button variant="ghost" onClick={close}>
           닫기
         </Button>
-        <Button variant="danger" disabled={busy || blocked !== null} onClick={run}>
+        <Button variant="destroy" disabled={busy || blocked !== null} onClick={run}>
           {busy ? '취소하는 중' : pending ? '기록 삭제' : '예매 취소'}
         </Button>
       </div>

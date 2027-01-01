@@ -3,7 +3,7 @@ import { getAdminDb, mapFirestoreError } from './firebaseAdmin.js'
 import { verifyAdminToken, getBearerToken } from './adminToken.js'
 import { verifySessionToken } from './sessionToken.js'
 import { bytesFromDataUrl, sniff, putPoster, removePoster, storageUrlFor, MAX_BYTES } from './posterUpload.js'
-import { CLUB_MEMBERS_COLLECTION, memberDocId } from './clubJoinsApi.js'
+import { CLUB_MEMBERS_COLLECTION, CLUB_FOLLOWS_COLLECTION, memberDocId } from './clubJoinsApi.js'
 import { normalizeName, normalizePhone } from './guestNormalize.js'
 import { checkRateLimit, recordRateLimitFailure, getClientIp } from './rateLimit.js'
 import { manageCodeOk } from './manageCodeGuard.js'
@@ -1483,11 +1483,16 @@ function whenText(ms) {
  * 로그인 없이 예매한 사람은 누구 기기인지 알 길이 없어 문자로만 갑니다
  * (`notifyChanged`). 바꾼 사람 자신에게는 보내지 않습니다.
  */
-async function showAudience(db, { clubId, eventId, bookers, except }) {
+async function showAudience(db, { clubId, eventId, bookers, followers, except }) {
   const ids = new Set()
   if (clubId) {
     const members = await db.collection(CLUB_MEMBERS_COLLECTION).where('clubId', '==', clubId).get()
     for (const d of members.docs) if (d.data()?.userId) ids.add(d.data().userId)
+  }
+  // 그 동아리를 팔로우한 사람 — 새 공연 소식을 받으려고 누른 것입니다
+  if (followers && clubId) {
+    const fans = await db.collection(CLUB_FOLLOWS_COLLECTION).where('clubId', '==', clubId).get()
+    for (const d of fans.docs) if (d.data()?.userId) ids.add(d.data().userId)
   }
   if (bookers && eventId) {
     const booked = await db.collection(EVENT_RESERVATIONS_COLLECTION).where('eventId', '==', eventId).get()
@@ -1528,15 +1533,18 @@ async function pushShowChanged(db, { eventId, before, after, actor }) {
   }
 }
 
-/** 예매가 열리면 그 동아리 부원에게 알립니다 */
+/**
+ * 예매가 열리면 그 동아리 부원과 팔로우한 사람에게 알립니다. 팔로우한 사람은
+ * 어느 동아리 공연인지부터 알아야 해서 동아리 이름을 앞에 적습니다.
+ */
 async function pushShowOpened(db, { eventId, event, actor }) {
   try {
     const startsAt = toMillis(event?.startsAt)
     if (!startsAt || startsAt <= Date.now()) return
-    const to = await showAudience(db, { clubId: event.clubId, eventId, bookers: false, except: actor })
+    const to = await showAudience(db, { clubId: event.clubId, eventId, bookers: false, followers: true, except: actor })
     await pushToUsers(db, to, {
       title: `${event.title} 예매가 열렸습니다`,
-      body: [whenText(startsAt), event.venueName].filter(Boolean).join(' · '),
+      body: [event.clubName, whenText(startsAt), event.venueName].filter(Boolean).join(' · '),
       link: `/ui/show/${encodeURIComponent(eventId)}`,
       tag: `show:${eventId}`,
     })

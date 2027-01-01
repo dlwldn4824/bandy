@@ -12,7 +12,7 @@ import { P } from '../paths.ts'
 import { useGoBack } from '../useGoBack.ts'
 import { STAGES, openChecklist, useStage, type SetStage } from '../shows/stage.ts'
 import { useBankAccount } from '../pay/bankAccount.ts'
-import { getMyShow, deleteShow, ShowHasReservations } from '../shows/myShows.ts'
+import { useMyShow, deleteShow, ShowHasReservations } from '../shows/myShows.ts'
 import { usePublicShow } from '../shows/publicShow.ts'
 import { showWhen } from '../calendar.ts'
 import ShareShowSheet from '../share/ShareShowSheet.tsx'
@@ -39,7 +39,8 @@ const S28ShowStage = () => {
   */
   const { showId = '' } = useParams()
   // 모르는 공연이면 첫 공연으로 대신하지 않습니다 — 남의 공연 단계를 바꾸게 됩니다
-  const mine = getMyShow(showId)
+  // 베껴 둔 목록에 없으면 서버에서 받아 옵니다 — 주소로 바로 열어도 공연을 찾습니다
+  const { show: mine, loading: finding } = useMyShow(showId)
   const show = mine
     ? { id: mine.id, title: mine.title, when: `${showWhen(mine.at)} · ${mine.venue}`, at: mine.at }
     : [...c.upcoming, ...c.past].find((row) => row.id === showId)
@@ -178,8 +179,8 @@ const S28ShowStage = () => {
           <div className="s28">
             <div className="s28__gap-26" />
             <div className="lui-card s28-alone">
-              <p className="s28-alone__title">{showMissing.title}</p>
-              <p className="s28-alone__body">{showMissing.body}</p>
+              <p className="s28-alone__title">{finding ? '불러오는 중입니다' : showMissing.title}</p>
+              {!finding && <p className="s28-alone__body">{showMissing.body}</p>}
             </div>
           </div>
         </div>
@@ -433,7 +434,7 @@ const S28ShowStage = () => {
                 마감으로 바꾸기
               </Button>
             ) : (
-              <Button variant="danger" disabled={removing} onClick={remove}>
+              <Button variant="destroy" disabled={removing} onClick={remove}>
                 {removing ? '삭제하는 중…' : '삭제'}
               </Button>
             ))}

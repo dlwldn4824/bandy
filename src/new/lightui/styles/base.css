@@ -251,9 +251,16 @@ html.lui-page[data-lui-theme='dark'],
   border: 1px solid var(--lui-ghost-line);
   color: var(--lui-ink);
 }
+/* 분홍 배경은 눌리지 않는 버튼처럼 흐렸습니다. 다시 돌릴 수 있는 것은 흰 버튼에 빨간 글자,
+   되돌릴 수 없는 것(destroy)만 빨간 버튼입니다 */
 .lui-btn--danger {
-  background: var(--lui-tint);
-  color: var(--lui-accent-soft);
+  background: var(--lui-card);
+  border: 1px solid var(--lui-ghost-line);
+  color: var(--lui-accent);
+}
+.lui-btn--destroy {
+  background: var(--lui-accent);
+  color: #fff;
 }
 .lui-btn:disabled, .lui-btn--dim { opacity: 0.4; box-shadow: none; cursor: default; }
 
@@ -291,15 +298,41 @@ html.lui-page[data-lui-theme='dark'],
   align-items: center;
   padding: 4px 9px;
   border-radius: var(--lui-r-pill);
-  background: var(--lui-tint);
-  color: var(--lui-accent-soft);
+  background: var(--lui-card);
+  box-shadow: inset 0 0 0 1px var(--lui-ghost-line);
+  color: var(--lui-ink);
   font-size: 10.5px;
   font-weight: 700;
   line-height: normal;
   white-space: nowrap;
 }
-.lui-pill--soft { background: var(--lui-soft); color: var(--lui-sub); }
-.lui-pill--ink { background: var(--lui-inverse-bg); color: var(--lui-inverse-fg); }
+.lui-pill--soft { background: var(--lui-soft); color: var(--lui-sub); box-shadow: none; }
+.lui-pill--ink { background: var(--lui-inverse-bg); color: var(--lui-inverse-fg); box-shadow: none; }
+/*
+  강조 배지 — 분홍 배경에 빨간 글자였습니다. 이름표(동아리 · 장르)와 「우리 공연」 같은
+  강조가 같은 분홍이라 구별이 안 됐고, 빨강이 화면 곳곳에 번졌습니다. 이름표는 회색 칩
+  (--soft)으로 두고, 강조는 흰 칩에 빨간 점 하나만 찍습니다.
+*/
+.lui-pill::before,
+.d1-badge--accent::before,
+.l2-news__from--mine::before,
+.s1d__badge::before,
+.s30-day__been::before,
+.p1-slot__now::before,
+.s19-slot__mine::before,
+.s19-notice__pin::before,
+.s11__reported::before {
+  content: '';
+  display: inline-block;
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--lui-accent);
+  vertical-align: middle;
+}
+.lui-pill--soft::before, .lui-pill--ink::before, .lui-pill--outline::before { content: none; }
 
 /* ── 리스트 행 ───────────────────────────────────────── */
 .lui-row {
@@ -780,7 +813,7 @@ textarea.lui-input {
 
 /* 조금 큰 알약 (S6 209:32 · S10 213:93) */
 .lui-pill--lg { padding: 7px 12px; font-size: 12px; }
-.lui-pill--outline { background: var(--lui-card); border: 1px solid var(--lui-field-line); color: var(--lui-body); font-weight: 400; }
+.lui-pill--outline { background: var(--lui-card); box-shadow: none; border: 1px solid var(--lui-field-line); color: var(--lui-body); font-weight: 400; }
 
 /* ── 포스터 업로드 자리 — S10 213:39 ─────────────────── */
 .lui-upload {

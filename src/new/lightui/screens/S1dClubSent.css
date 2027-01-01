@@ -5,7 +5,7 @@
 
 .s1d__badge {
   align-self: flex-start; padding: 5px 11px; border-radius: var(--lui-r-pill);
-  background: var(--lui-tint); color: var(--lui-accent);
+  background: var(--lui-card); box-shadow: inset 0 0 0 1px var(--lui-ghost-line); color: var(--lui-ink);
   font-size: 11px; font-weight: 800;
 }
 .s1d__title {

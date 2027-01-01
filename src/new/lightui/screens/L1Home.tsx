@@ -271,7 +271,7 @@ const L1Home = () => {
                     {show.poster && <img src={show.poster} alt="" />}
                   </span>
                   <span className="l1-show__meta">
-                    <span className="lui-pill">{show.genre}</span>
+                    <span className="lui-pill lui-pill--soft">{show.genre}</span>
                     <span className="l1-show__name">{show.title}</span>
                     <span className="l1-show__where">
                       {show.venue} · {show.date}

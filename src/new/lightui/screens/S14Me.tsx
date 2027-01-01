@@ -546,7 +546,7 @@ const S14Me = () => {
                 취소
               </Button>
               <Button
-                variant="danger"
+                variant="destroy"
                 onClick={() => {
                   setMembership(null)
                   setLeaveOpen(false)

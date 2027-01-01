@@ -591,7 +591,18 @@ const victim = await callEv(tokenA, 'club-upsert-event', { clubId, title: '우�
 const victimId = victim.data.event.id
 
 check('남이 우리 공연을 덮어쓰기', await callEv(tokenD, 'club-upsert-event', { clubId: otherClub, eventId: victimId, title: '가로챈 공연', startsAt: Date.now() + 86400000 }), 403)
+// 그 동아리를 팔로우한 사람에게도 예매 열림 알림이 갑니다 (부원이 아니어도)
+const fanDevice = 'device-token-of-follower-D-0009'
+await call(tokenD, 'push-token', { token: fanDevice })
+await call(tokenD, 'follow', { clubId, clubName: '테스트동아리' })
+const beforeOpen = pushed.length
 await callEv(tokenA, 'club-set-stage', { clubId, eventId: victimId, stage: 'selling' })
+{
+  const told = pushed.slice(beforeOpen).find((x) => x.tokens.includes(fanDevice) && x.message.title.includes('예매가 열렸습니다'))
+  if (!told) { console.log('  ✗ 팔로우한 사람에게 예매 열림 알림이 안 갔습니다:', JSON.stringify(pushed.slice(beforeOpen))); fails++ }
+  else console.log('  팔로우한 사람에게 예매 열림 알림:', told.message.title, '/', told.message.body)
+  await call(tokenD, 'unfollow', { clubId })
+}
 const still = await callEv(null, 'get', { eventId: victimId })
 if (still.data.event?.title !== '우리 정기공연') { console.log('  ✗ 제목이 바뀌었습니다:', still.data.event?.title); fails++ }
 else console.log('  제목 그대로:', still.data.event.title)

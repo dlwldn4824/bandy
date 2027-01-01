@@ -351,7 +351,7 @@ const S26Members = () => {
             취소
           </Button>
           <Button
-            variant="danger"
+            variant="destroy"
             onClick={() => {
               if (removing) remove(removing.id)
               setRemoving(null)

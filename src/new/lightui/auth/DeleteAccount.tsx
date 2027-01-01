@@ -159,7 +159,7 @@ const DeleteAccount = ({ open, onClose }: { open: boolean; onClose: () => void }
 
           {error && <p className="delacct__error">{error}</p>}
 
-          <Button block variant="danger" disabled={busy} onClick={remove}>
+          <Button block variant="destroy" disabled={busy} onClick={remove}>
             {busy ? '삭제하는 중…' : '삭제하기'}
           </Button>
           <button type="button" className="delacct__back" onClick={() => setConfirming(false)}>
