@@ -889,6 +889,8 @@ async function handleInbox(db, body, uid) {
         userName: nick || r.userName,
         userInitial: nick ? nick.slice(0, 1) : r.userInitial,
         realName: r.realName || String(who.realName || '').trim(),
+        // 신청 문서의 school 은 동아리의 학교입니다 — 사람 옆에는 그 사람이 적은 학교를 씁니다
+        school: String(who.school || '').trim() || r.school,
       }
     })
     .filter((r) => r.state !== 'removed')
@@ -1059,6 +1061,12 @@ async function handleMembers(db, body, uid) {
           받기 전에 들어온 부원) 프로필 것을 씁니다.
         */
         realName: String(r.realName || '').trim() || String(who.realName || '').trim(),
+        /*
+          명단 줄의 school 은 가입할 때 넘어온 **동아리의** 학교입니다. 그것을 사람 옆에
+          적어서, 다른 학교 학생이 들어오면 그 사람이 동아리 학교 학생으로 보였습니다.
+          본인이 프로필에 적은 학교가 먼저이고, 안 적었을 때만 동아리 학교를 씁니다.
+        */
+        sub: String(who.school || '').trim() || r.school || '',
         me: r.userId === uid,
       }
     })

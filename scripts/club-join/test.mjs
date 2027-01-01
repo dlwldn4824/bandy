@@ -219,6 +219,15 @@ const mA = check('membership(A)', await call(tokenA, 'membership'), 200)
 console.log('  →', JSON.stringify(mA.data.membership))
 const list = check('members(B)', await call(tokenB, 'members', { clubId }), 200)
 console.log('  명단:', list.data.members.map((m) => `${m.name}/${m.role}`).join(', '))
+{
+  // 다른 학교 학생이 들어와도 명단에는 본인이 적은 학교가 나옵니다 (동아리 학교가 아니라)
+  const clubSchool = list.data.members.find((m) => m.userId === A).sub
+  check('A 가 다른 학교를 적으면', await call(tokenA, 'me-save', { school: '한국교통대학교' }), 200)
+  const again = (await call(tokenB, 'members', { clubId })).data.members.find((m) => m.userId === A)
+  if (again.sub !== '한국교통대학교') { fails += 1; console.log('  ✗ 명단의 학교가 본인 것이 아님:', again.sub) }
+  else console.log('  ✓ 명단의 학교는 본인이 적은 학교')
+  check('되돌리기', await call(tokenA, 'me-save', { school: clubSchool }), 200)
+}
 
 console.log('\n── 5.5 동아리 소개 ──')
 check('부원이 고치려 들면', await call(tokenA, 'profile-save', { clubId, intro: '남이 고침' }), 403)

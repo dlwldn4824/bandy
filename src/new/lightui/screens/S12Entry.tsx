@@ -52,6 +52,9 @@ const hhmm = (ms: number | null | undefined) => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
+/** 전화번호 끝 네 자리. 네 자리가 다 있을 때만 씁니다 */
+const tailOf = (row: DeskRow) => (row.phoneTail?.length === 4 ? row.phoneTail : '')
+
 /** 「일반 2매 · 19:02」 */
 const rowSub = (row: DeskRow) => {
   const when = hhmm(row.attendedAt ?? row.pendingAt)
@@ -244,8 +247,10 @@ const S12Entry = () => {
     const needle = q.trim()
     if (!needle) return []
     if (live) {
+      // 숫자만 적으면 전화번호 뒷자리로 찾습니다 — 같은 이름이 둘일 때 가릅니다
+      const byTail = /^\d{2,4}$/.test(needle)
       return mine
-        .filter((r) => r.name.includes(needle) && r.payState !== 'cancelled' && r.payState !== 'refunded')
+        .filter((r) => (byTail ? tailOf(r).endsWith(needle) : r.name.includes(needle)) && r.payState !== 'cancelled' && r.payState !== 'refunded')
         .slice(0, 20)
     }
     if (!mock) return []
@@ -446,14 +451,14 @@ const S12Entry = () => {
           className="lui-input"
           value={q}
           onChange={(ev) => setQ(ev.target.value)}
-          placeholder="예매자 이름"
+          placeholder="이름 또는 전화번호 뒷자리"
           maxLength={20}
           autoFocus
         />
         {q.trim() === '' ? (
           <p className="lui-menu__note">
             {live
-              ? '예매할 때 입력한 이름으로 찾습니다. 오늘 공연 예매자만 나옵니다.'
+              ? '예매할 때 입력한 이름이나 전화번호 뒷자리로 찾습니다. 오늘 공연 예매자만 나옵니다.'
               : '예매할 때 입력한 이름으로 찾습니다.'}
           </p>
         ) : found.length === 0 ? (
@@ -467,7 +472,7 @@ const S12Entry = () => {
                   <ListRow
                     key={r.id}
                     title={r.name}
-                    sub={`일반 ${r.headcount}매 · ${COPY[r.payState].pill}${r.pending ? ' · 저장 대기 중' : ''}`}
+                    sub={`일반 ${r.headcount}매${tailOf(r) ? ` · 뒷자리 ${tailOf(r)}` : ''} · ${COPY[r.payState].pill}${r.pending ? ' · 저장 대기 중' : ''}`}
                     slotInteractive
                     slot={
                       r.payState === 'entered' ? (

@@ -11,7 +11,7 @@ import { getMyShow } from '../shows/myShows.ts'
 import { getMembership } from '../auth/membership.ts'
 import { showWhen } from '../calendar.ts'
 import { addGuests, removeGuest, useClubReservations } from '../tickets/clubReservations.ts'
-import { parseGuestLines } from '../tickets/pastedGuests.ts'
+import { parseGuestLines, tableToText } from '../tickets/pastedGuests.ts'
 import { COPY } from '../pay/ticketState.ts'
 import '../tickets/tickets.css'
 
@@ -128,13 +128,28 @@ const S35Guests = () => {
     if (!file) return
     setNote(null)
     try {
-      if (/\.csv$/i.test(file.name)) {
-        setPasted(await file.text())
-        return
-      }
       const XLSX = await import('xlsx')
-      const book = XLSX.read(await file.arrayBuffer(), { type: 'array' })
-      setPasted(XLSX.utils.sheet_to_csv(book.Sheets[book.SheetNames[0]], { FS: '\t', blankrows: false }))
+      const bytes = await file.arrayBuffer()
+      let book
+      if (/\.csv$/i.test(file.name)) {
+        // 엑셀에서 저장한 CSV 는 한글이 EUC-KR 입니다 — UTF-8 로 못 읽으면 그쪽으로 읽습니다
+        let text: string
+        try {
+          text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+        } catch {
+          text = new TextDecoder('euc-kr').decode(bytes)
+        }
+        book = XLSX.read(text, { type: 'string', raw: true })
+      } else {
+        book = XLSX.read(bytes, { type: 'array' })
+      }
+      // 칸 단위로 읽습니다 — 글로 바꿔 읽으면 여러 줄로 적은 답이 줄마다 한 사람이 됩니다
+      const rows = XLSX.utils.sheet_to_json<string[]>(book.Sheets[book.SheetNames[0]], { header: 1, raw: false, defval: '', blankrows: false })
+      const text = tableToText(rows)
+      setPasted(text)
+      if (parseGuestLines(text).length === 0) {
+        setNote({ bad: true, text: '파일에서 예매자를 읽지 못했습니다. 첫 줄에 「이름」 칸이 있는지 확인해 주세요.' })
+      }
     } catch {
       setNote({ bad: true, text: '파일을 읽지 못했습니다. 엑셀(.xlsx) 또는 CSV 파일인지 확인해 주세요.' })
     }
@@ -224,10 +239,11 @@ const S35Guests = () => {
                 <>
                   <div className="s35__gap-14" />
                   <div className="lui-card s35__paste">
-                    <p className="s35__from-none">
-                      엑셀 · CSV 파일을 선택하거나, 응답 시트에서 이름 · 매수 · 전화번호 뒷자리 칸을 복사해
-                      붙여 넣어 주세요. 직접 입력해도 됩니다. 한 줄에 한 명입니다. 입금을 확인한 사람만
-                      넣어 주세요. 「입금 확인됨」으로 등록되고, 입장 관리에서 이름으로 찾을 수 있습니다.
+                    <p className="s35__from-none s35__lines">
+                      {'엑셀 · CSV 파일을 선택하거나 응답 시트를 복사해 붙여 넣어 주세요.\n' +
+                        '첫 줄에 「이름」 「매수」 「연락처」 제목이 있으면 그 칸을 찾아 읽습니다. 다른 칸은 있어도 됩니다.\n' +
+                        '제목 없이 직접 입력할 때는 한 줄에 한 명씩 이름 · 매수 · 전화번호 뒷자리 순서로 적어 주세요.\n' +
+                        '입금을 확인한 사람만 넣어 주세요. 「입금 확인됨」으로 등록되고, 입장 관리에서 이름이나 전화번호 뒷자리로 찾을 수 있습니다.'}
                     </p>
                     <label className="lui-btn lui-btn--ghost lui-btn--block s35__file">
                       엑셀 · CSV 파일 선택
@@ -255,7 +271,7 @@ const S35Guests = () => {
                     {pasted.trim() && (
                       <p className={read.length > 0 ? 's35__from-none' : 's35__bad'}>
                         {read.length > 0
-                          ? `${read.length}명 · ${readSeats}매를 읽었습니다.`
+                          ? `${read.length}명 · ${readSeats}매를 읽었습니다. 첫 줄은 ${read[0].name} · ${read[0].headcount}매${read[0].phoneTail ? ` · 뒷자리 ${read[0].phoneTail}` : ''}입니다.`
                           : '읽은 예매자가 없습니다. 한 줄에 이름이 하나씩 있는지 확인해 주세요.'}
                       </p>
                     )}

@@ -36,6 +36,8 @@ export interface DeskRow {
   eventId: string
   eventTitle: string
   name: string
+  /** 전화번호 끝 네 자리 — 같은 이름이 둘일 때 입구에서 가릅니다. 번호 전체는 기기에 두지 않습니다 */
+  phoneTail?: string
   headcount: number
   /** 함께 산 굿즈 · 음료 값의 합 — 받을 금액은 티켓 값 × 매수 + 이것입니다 */
   addonTotal: number
@@ -84,6 +86,8 @@ interface ServerReservation {
   eventId?: string
   eventTitle?: string
   name?: string
+  phone?: string
+  phoneTail?: string
   headcount?: number
   addonTotal?: number
   addons?: { name?: string; qty?: number }[]
@@ -173,6 +177,7 @@ function fromServer(r: ServerReservation): DeskRow {
     eventId: r.eventId || '',
     eventTitle: r.eventTitle || '',
     name: r.name || '',
+    phoneTail: String(r.phoneTail || r.phone || '').replace(/\D/g, '').slice(-4),
     headcount: r.headcount ?? 1,
     addonTotal: Number(r.addonTotal) || 0,
     addonDue: Number(r.addonDue) || 0,
