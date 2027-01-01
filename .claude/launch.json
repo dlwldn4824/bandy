@@ -69,6 +69,16 @@
         "--strictPort"
       ],
       "port": 5198
+    },
+    {
+      "name": "bandy-stub-api",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--import",
+        "./scripts/club-join/register.mjs",
+        "scripts/venue-days/dev-stub-server.mjs"
+      ],
+      "port": 3001
     }
   ]
 }

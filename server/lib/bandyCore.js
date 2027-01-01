@@ -550,6 +550,9 @@ export function serializeReservation(id, data = {}, { includePhone = false } = {
     clubName: data.clubName || '',
     name: data.name || '',
     phone: includePhone ? data.phone || '' : maskPhone(data.phone),
+    /** 밴디 밖에서 받아 운영진이 넣은 예매 — 전화번호 대신 뒷자리만 있습니다 (운영진 명단에만 나갑니다) */
+    external: data.external === true,
+    phoneTail: includePhone ? data.phoneTail || '' : '',
     headcount: normalizeCount(data.headcount, { min: 1, max: 20, fallback: 1 }),
     /** 함께 산 굿즈 · 음료와 그 합계 — 티켓 값과 더해 보낼 금액이 됩니다 */
     addons: addonsOf(data.addons),

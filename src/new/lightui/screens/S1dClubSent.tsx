@@ -4,6 +4,7 @@ import TopBar from '../components/TopBar'
 import Button from '../components/Button'
 import { P } from '../paths'
 import { useClubJoin, forgetClubJoin } from '../auth/clubJoin'
+import { useMembership } from '../auth/membership'
 import './S1dClubSent.css'
 
 /**
@@ -18,6 +19,7 @@ import './S1dClubSent.css'
 const S1dClubSent = () => {
   const navigate = useNavigate()
   const req = useClubJoin()
+  const { memberships } = useMembership()
 
   if (!req) {
     return (
@@ -38,6 +40,8 @@ const S1dClubSent = () => {
   // 받아 줬거나 거절당했으면 「확인 중」 을 계속 보여 줄 수 없습니다
   if (req.state !== 'pending') {
     const ok = req.state === 'approved'
+    // 운영진 코드로 왔으면 승인 없이 운영진입니다 — 「부원이 되었습니다」 라고 하면 틀린 말입니다
+    const runs = ok && memberships.some((m) => m.clubId === req.clubId && m.role === 'manager')
     return (
       <Phone>
         <TopBar title="참여 신청" />
@@ -48,9 +52,11 @@ const S1dClubSent = () => {
               {ok
                 ? req.already
                   ? '이미 부원입니다'
-                  : req.code
-                    ? '초대로 가입했습니다'
-                    : '승인됐습니다'
+                  : runs
+                    ? '운영진으로 가입했습니다'
+                    : req.code
+                      ? '초대로 가입했습니다'
+                      : '승인됐습니다'
                 : '거절됐습니다'}
             </span>
             <h1 className="s1d__title">
@@ -58,7 +64,7 @@ const S1dClubSent = () => {
               {ok ? (
                 <>
                   <br />
-                  {req.already ? '부원입니다' : '부원이 되었습니다'}
+                  {runs ? '운영진이 되었습니다' : req.already ? '부원입니다' : '부원이 되었습니다'}
                 </>
               ) : (
                 <>
@@ -71,17 +77,19 @@ const S1dClubSent = () => {
             </h1>
             <p className="s1d__lead">
               {ok
-                ? req.already
-                  ? '이미 가입한 동아리입니다. 동아리 탭에서 바로 볼 수 있습니다.'
-                  : '동아리 탭에 우리 동아리가 표시되고, 공연 소식이 알림으로 전달됩니다.'
+                ? runs
+                  ? '운영 탭에서 공연과 부원을 관리할 수 있습니다.'
+                  : req.already
+                    ? '이미 가입한 동아리입니다. 동아리 탭에서 바로 볼 수 있습니다.'
+                    : '동아리 탭에 우리 동아리가 표시되고, 공연 소식이 알림으로 전달됩니다.'
                 : req.reason ||
                   '거절 사유가 입력되지 않았습니다. 동아리 운영진에게 물어보거나 다시 신청해 주세요.'}
             </p>
           </div>
         </div>
         <div className="lui-bottombar lui-bottombar--stack">
-          <Button block onClick={() => navigate(ok ? P.home : P.clubPick())}>
-            {ok ? '둘러보러 가기' : '다시 선택하기'}
+          <Button block onClick={() => navigate(runs ? P.console : ok ? P.home : P.clubPick())}>
+            {runs ? '운영 탭으로 가기' : ok ? '둘러보러 가기' : '다시 선택하기'}
           </Button>
           {ok && (
             <button type="button" className="s1d__cancel" onClick={() => forgetClubJoin()}>

@@ -153,7 +153,7 @@ export async function hydrateClubJoin() {
 
 /**
  * 보낸 결과 — 신청(`sent`), 이미 부원(`already`), 프로필에 실명이 없어 못 보냄(`need_name`).
- * `joined` 는 예전 서버가 초대 링크로 바로 들였을 때의 답입니다.
+ * `joined` 는 초대 링크(부원 코드)나 운영진 코드로 와서 그 자리에서 들어갔을 때의 답입니다.
  */
 export type JoinSent = 'joined' | 'sent' | 'already' | 'need_name'
 

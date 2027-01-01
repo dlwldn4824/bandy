@@ -17,6 +17,7 @@
     "db:migrate": "node scripts/migrate-to-supabase.mjs",
     "signups": "node --env-file-if-exists=.env.local scripts/signups.mjs",
     "dashboard": "node --env-file-if-exists=.env.local scripts/dashboard.mjs",
+    "test:pasted-guests": "node --experimental-strip-types --no-warnings scripts/pasted-guests/test.mjs",
     "test:venue-days": "node --import ./scripts/venue-days/register.mjs scripts/venue-days/test.mjs"
   },
   "dependencies": {

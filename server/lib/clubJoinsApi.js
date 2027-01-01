@@ -575,18 +575,21 @@ async function handleCreate(db, body, uid) {
   /*
     코드를 같이 보냈으면 어느 코드인지 봅니다.
 
-    운영진 코드면 이 신청에 「운영진으로 불렀다」 를 적고 **코드를 그 자리에서
-    버립니다.** 한 번 쓴 코드로 다음 사람이 또 운영진 자리를 얻으면 안 됩니다.
-    그래도 자동으로 운영진이 되지는 않습니다 — 받는 것은 여전히 운영진이
-    「들어온 신청」 에서 합니다. 코드가 새어 나가도 그 한 걸음이 남습니다.
+    운영진 코드면 **그 자리에서 운영진**이고(2027-01-01 결정), **코드를 그
+    자리에서 버립니다.** 한 번 쓴 코드로 다음 사람이 또 운영진 자리를 얻으면
+    안 됩니다. 승인을 한 번 더 거치게 했더니, 페이지를 만들어 넘겨주려는
+    동아리에서 받는 사람이 기다려야 했습니다. 한 사람에게 직접 보내는
+    한 번짜리 코드라 이미 아는 사람입니다. 전에 거절했거나 내보낸 사람만
+    지금처럼 「들어온 신청」 에서 받습니다.
 
     신청 문서에는 코드를 적지 않습니다. 이미 버린 값이고, 남겨 봐야 쓸 데가
     없습니다.
   */
   const entered = normalizeCode(body.code)
   const live = liveManagerInvite(club)
+  const byManagerCode = Boolean(entered && live && entered === live.code)
   let invitedRole = ''
-  if (entered && live && entered === live.code) {
+  if (byManagerCode) {
     invitedRole = 'manager'
     await clubRef.update({ managerInviteCode: '', managerInviteExpiresAt: 0, managerInviteUsedAt: Date.now() })
   } else if (prev.state === 'pending' && prev.invitedRole === 'manager') {
@@ -629,11 +632,12 @@ async function handleCreate(db, body, uid) {
     decidedAt: null,
     decidedBy: '',
   }
-  const instant = byMemberCode && !turnedAway && !invitedRole
+  const asManager = byManagerCode && !turnedAway
+  const instant = asManager || (byMemberCode && !turnedAway && !invitedRole)
   if (instant) {
     doc.state = 'approved'
     doc.decidedAt = Date.now()
-    doc.decidedBy = 'invite-link'
+    doc.decidedBy = asManager ? 'manager-code' : 'invite-link'
   }
   // 같은 동아리로 다시 신청하면 덮어씁니다 — 거절당한 뒤 다시 보내는 길입니다
   await joinRef.set(doc)
@@ -648,17 +652,17 @@ async function handleCreate(db, body, uid) {
       school: doc.school || '',
       realName,
       kind: 'club',
-      role: 'member',
+      role: asManager ? 'manager' : 'member',
       joinedAt: Date.now(),
-      via: 'invite-link',
+      via: asManager ? 'manager-code' : 'invite-link',
     }
     await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, uid)).set(row)
     const managers = (await listMembers(db, clubId).catch(() => []))
       .filter((r) => r.role === 'manager' && r.userId !== uid)
       .map((r) => r.userId)
     await pushToUsers(db, managers, {
-      title: `${club.name || clubName} 새 부원`,
-      body: `${realName}${doc.userName && doc.userName !== realName ? `(${doc.userName})` : ''}님이 초대 링크로 가입했습니다. 모르는 사람이면 부원 관리에서 내보낼 수 있습니다.`,
+      title: `${club.name || clubName} ${asManager ? '새 운영진' : '새 부원'}`,
+      body: `${realName}${doc.userName && doc.userName !== realName ? `(${doc.userName})` : ''}님이 ${asManager ? '운영진 코드로 운영진이 됐습니다' : '초대 링크로 가입했습니다'}. 모르는 사람이면 부원 관리에서 내보낼 수 있습니다.`,
       link: '/ui/console/members',
       tag: `joined-link:${clubId}`,
     })
@@ -2082,7 +2086,8 @@ async function handleAdminVerifications(db) {
  *
  * 그래서 「운영진으로」 를 코드에 묶습니다. 그 코드를 넣고 신청한 사람의
  * 신청에만 적히고(`invitedRole`), 쓴 코드는 그 자리에서 사라집니다.
- * 받는 것은 여전히 운영진이 합니다. 자동으로 운영진이 되는 길은 없습니다.
+ * 그 코드로 신청하면 승인 없이 그 자리에서 운영진입니다 (2027-01-01 결정).
+ * 전에 거절했거나 내보낸 사람만 「들어온 신청」 을 거칩니다.
  *
  * 새 모음을 만들지 않고 동아리 문서에 칸으로 둡니다. 이 칸들은
  * `serializeClub` 이 내보내지 않으니 밖으로 나가지 않습니다.

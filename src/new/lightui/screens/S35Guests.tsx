@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
@@ -9,7 +10,8 @@ import { P } from '../paths.ts'
 import { getMyShow } from '../shows/myShows.ts'
 import { getMembership } from '../auth/membership.ts'
 import { showWhen } from '../calendar.ts'
-import { useClubReservations } from '../tickets/clubReservations.ts'
+import { addGuests, removeGuest, useClubReservations } from '../tickets/clubReservations.ts'
+import { parseGuestLines } from '../tickets/pastedGuests.ts'
 import { COPY } from '../pay/ticketState.ts'
 import '../tickets/tickets.css'
 
@@ -86,6 +88,72 @@ const S35Guests = () => {
   })()
   const goodsWon = goods.reduce((sum, g) => sum + g.won, 0)
 
+  /*
+    밴디 밖에서 받은 예매자 넣기 — 구글 폼으로 먼저 예매를 받은 공연은 명단이
+    둘이라, 입구에서 밴디 명단과 폼 시트를 번갈아 봐야 했습니다.
+  */
+  const [pasteOpen, setPasteOpen] = useState(false)
+  const [pasted, setPasted] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<{ bad: boolean; text: string } | null>(null)
+  /** 삭제를 한 번 더 묻는 줄 */
+  const [asking, setAsking] = useState('')
+  const read = parseGuestLines(pasted)
+  const readSeats = read.reduce((sum, g) => sum + g.headcount, 0)
+
+  const add = async () => {
+    if (busy || read.length === 0) return
+    setBusy(true)
+    setNote(null)
+    try {
+      const r = await addGuests(clubId, showId, read)
+      setNote({
+        bad: r.full > 0,
+        text:
+          `${r.added}명을 추가했습니다.` +
+          (r.already > 0 ? ` 이미 있는 ${r.already}명은 건너뛰었습니다.` : '') +
+          (r.full > 0 ? ` 좌석이 부족해 ${r.full}명은 추가하지 못했습니다.` : ''),
+      })
+      if (r.full === 0) setPasted('')
+      reload()
+    } catch {
+      setNote({ bad: true, text: '추가하지 못했습니다. 잠시 뒤 다시 시도해 주세요.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** 엑셀 · CSV 파일을 붙여 넣는 칸에 풉니다 — 읽는 길은 붙여 넣기와 하나입니다 */
+  const openFile = async (file?: File) => {
+    if (!file) return
+    setNote(null)
+    try {
+      if (/\.csv$/i.test(file.name)) {
+        setPasted(await file.text())
+        return
+      }
+      const XLSX = await import('xlsx')
+      const book = XLSX.read(await file.arrayBuffer(), { type: 'array' })
+      setPasted(XLSX.utils.sheet_to_csv(book.Sheets[book.SheetNames[0]], { FS: '\t', blankrows: false }))
+    } catch {
+      setNote({ bad: true, text: '파일을 읽지 못했습니다. 엑셀(.xlsx) 또는 CSV 파일인지 확인해 주세요.' })
+    }
+  }
+
+  const remove = async (id: string) => {
+    if (asking !== id) {
+      setAsking(id)
+      return
+    }
+    setAsking('')
+    try {
+      await removeGuest(clubId, id)
+      reload()
+    } catch {
+      setNote({ bad: true, text: '삭제하지 못했습니다. 잠시 뒤 다시 시도해 주세요.' })
+    }
+  }
+
   return (
     <Phone>
       <TopBar fallback={P.showStage(showId)} title="예매자" />
@@ -147,6 +215,64 @@ const S35Guests = () => {
               >
                 {needPay > 0 ? `입금 확인하러 가기 · ${needPay}건` : '입금 관리'}
               </Button>
+
+              <div className="s35__gap-14" />
+              <Button variant="ghost" block onClick={() => setPasteOpen((v) => !v)}>
+                구글 폼 등에서 받은 예매자 추가
+              </Button>
+              {pasteOpen && (
+                <>
+                  <div className="s35__gap-14" />
+                  <div className="lui-card s35__paste">
+                    <p className="s35__from-none">
+                      엑셀 · CSV 파일을 선택하거나, 응답 시트에서 이름 · 매수 · 전화번호 뒷자리 칸을 복사해
+                      붙여 넣어 주세요. 직접 입력해도 됩니다. 한 줄에 한 명입니다. 입금을 확인한 사람만
+                      넣어 주세요. 「입금 확인됨」으로 등록되고, 입장 관리에서 이름으로 찾을 수 있습니다.
+                    </p>
+                    <label className="lui-btn lui-btn--ghost lui-btn--block s35__file">
+                      엑셀 · CSV 파일 선택
+                      <input
+                        type="file"
+                        accept=".xlsx,.xls,.csv"
+                        onChange={(e) => {
+                          void openFile(e.target.files?.[0])
+                          // 같은 파일을 다시 골라도 읽히게 비웁니다
+                          e.target.value = ''
+                        }}
+                      />
+                    </label>
+                    <textarea
+                      className="lui-input s35__paste-area"
+                      aria-label="붙여 넣을 예매자 명단"
+                      value={pasted}
+                      rows={6}
+                      onChange={(e) => {
+                        setPasted(e.target.value)
+                        setNote(null)
+                      }}
+                      placeholder={'홍길동  2  1234\n김하나  1  5678'}
+                    />
+                    {pasted.trim() && (
+                      <p className={read.length > 0 ? 's35__from-none' : 's35__bad'}>
+                        {read.length > 0
+                          ? `${read.length}명 · ${readSeats}매를 읽었습니다.`
+                          : '읽은 예매자가 없습니다. 한 줄에 이름이 하나씩 있는지 확인해 주세요.'}
+                      </p>
+                    )}
+                    <Button block onClick={add} disabled={busy || read.length === 0}>
+                      {busy ? '추가하는 중…' : read.length > 0 ? `${read.length}명 추가` : '추가'}
+                    </Button>
+                  </div>
+                </>
+              )}
+              {note && (
+                <>
+                  <div className="s35__gap-14" />
+                  <p className={note.bad ? 's35__bad' : 's35__empty'} role="status">
+                    {note.text}
+                  </p>
+                </>
+              )}
 
               {/*
                 어느 동아리에서 왔는지. 예매할 때 그 사람이 든 동아리를 적어
@@ -233,8 +359,9 @@ const S35Guests = () => {
                           {row.name} · {row.headcount}매
                         </span>
                         <span className="s35-row__sub">
-                          {phoneText(row.phone)}
-                          {row.createdAt ? ` · ${bookedAt(row.createdAt)}` : ''}
+                          {row.external
+                            ? `${row.phoneTail ? `뒷자리 ${row.phoneTail}` : '연락처 없음'} · 직접 추가`
+                            : `${phoneText(row.phone)}${row.createdAt ? ` · ${bookedAt(row.createdAt)}` : ''}`}
                         </span>
                         {(row.addons ?? []).length > 0 && (
                           <span className="s35-row__sub">
@@ -263,6 +390,11 @@ const S35Guests = () => {
                       className={`lui-card s35-row${row.payState === 'cancelled' ? ' s35-row--off' : ''}`}
                     >
                       {body}
+                      {row.external && (
+                        <button type="button" className="s35-row__del" onClick={() => remove(row.id)}>
+                          {asking === row.id ? '삭제 확인' : '삭제'}
+                        </button>
+                      )}
                     </div>
                   )
                 })}

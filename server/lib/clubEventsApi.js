@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto'
+import { createHash, randomInt } from 'node:crypto'
 import { getAdminDb, mapFirestoreError } from './firebaseAdmin.js'
 import { verifyAdminToken, getBearerToken } from './adminToken.js'
 import { verifySessionToken } from './sessionToken.js'
@@ -126,6 +126,8 @@ const CLUB_ACTIONS = new Set([
   'club-confirm-paid',
   'club-deposit-hook',
   'club-mark-refunded',
+  'club-add-guests',
+  'club-remove-guest',
 ])
 const ADMIN_ACTIONS = new Set(['upsert', 'delete', 'all-reservations', 'stats'])
 
@@ -1203,6 +1205,141 @@ async function handleMarkAttended(db, body, uid) {
   const reservation = serializeReservation(updated.id, updated.data(), { includePhone: true })
   await noteEntry(db, access.clubId, reservation, attended)
   return { status: 200, json: { ok: true, reservation } }
+}
+
+/**
+ * 밴디 밖에서 받은 예매자를 운영진이 명단에 넣습니다 (구글 폼 등).
+ *
+ * 밴디를 쓰기 전에 폼으로 예매를 받은 공연은 명단이 둘이었습니다. 입구에서
+ * 밴디 명단과 폼 시트를 번갈아 봐야 했습니다. 이름 · 매수 · 연락처 뒷자리만
+ * 받아 「입금 확인됨」 으로 넣습니다 — 돈은 운영진이 폼에서 이미 확인한
+ * 사람들입니다. 전화번호가 없어 문자는 가지 않고, 입구에서는 이름으로 찾습니다.
+ *
+ * 문서 이름이 `공연 + 이름 + 뒷자리` 라서 같은 명단을 두 번 붙여도 늘지 않습니다.
+ */
+const EXTERNAL_MAX = 100
+
+function externalId(eventId, name, tail) {
+  return `${eventId}__ext_${createHash('sha256').update(`${name}|${tail}`).digest('hex').slice(0, 16)}`
+}
+
+const gone = (data) => ['cancelled', 'refunded'].includes(normalizePayState(data?.payState, data?.status))
+
+async function handleClubAddGuests(db, body, uid) {
+  const access = await requireClubAccess(db, body, uid)
+  if (access.error) return access.error
+
+  const eventId = normalizeText(body.eventId, 120)
+  if (!eventId) return { status: 400, json: { ok: false, error: 'invalid_payload' } }
+  const eventSnap = await db.collection(CLUB_EVENTS_COLLECTION).doc(eventId).get()
+  if (!eventSnap.exists) return { status: 404, json: { ok: false, error: 'event_not_found' } }
+  const eventData = eventSnap.data() || {}
+  if (eventData.clubId !== access.clubId) return { status: 403, json: { ok: false, error: 'forbidden' } }
+
+  // 같은 사람이 폼을 두 번 냈으면 한 줄로 합칩니다
+  const guests = new Map()
+  for (const g of Array.isArray(body.guests) ? body.guests.slice(0, EXTERNAL_MAX) : []) {
+    const name = normalizeName(g?.name)
+    if (!name) continue
+    const tail = String(g?.phoneTail ?? '').replace(/\D/g, '').slice(-4)
+    const headcount = normalizeCount(g?.headcount, { min: 1, max: 20, fallback: 1 })
+    const id = externalId(eventId, name, tail)
+    const had = guests.get(id)
+    guests.set(id, { name, tail, headcount: Math.min(20, (had?.headcount || 0) + headcount) })
+  }
+  if (guests.size === 0) return { status: 400, json: { ok: false, error: 'invalid_payload' } }
+
+  const capacity = normalizeCount(eventData.capacity, { fallback: 0 })
+  const base = seatBaseOf(eventData)
+  let added = 0
+  let already = 0
+  let full = 0
+  const list = [...guests.entries()]
+  // 한꺼번에 다 적으면 자리 칸 여덟 개에 쓰기가 몰립니다 — 여덟 명씩 적습니다
+  for (let i = 0; i < list.length; i += 8) {
+    await Promise.all(
+      list.slice(i, i + 8).map(async ([id, g]) => {
+        const resRef = db.collection(EVENT_RESERVATIONS_COLLECTION).doc(id)
+        const before = await resRef.get()
+        // 이미 넣은 사람은 건드리지 않습니다 — 입장 처리한 줄이 되돌아가면 안 됩니다
+        if (before.exists && !gone(before.data())) {
+          already += 1
+          return
+        }
+        const seated = await reserveSeats(db, {
+          eventId,
+          resRef,
+          capacity,
+          base,
+          headcount: g.headcount,
+          payloadFor: (existing, seatShards) => ({
+            eventId,
+            eventTitle: eventData.title || '',
+            clubId: eventData.clubId || '',
+            clubName: eventData.clubName || '',
+            name: g.name,
+            phone: '',
+            phoneTail: g.tail,
+            external: true,
+            headcount: g.headcount,
+            addons: [],
+            addonTotal: 0,
+            dueAddons: [],
+            seatShards,
+            viaConnection: false,
+            sourceClubId: '',
+            status: 'reserved',
+            payState: 'confirmed',
+            paidAt: new Date(),
+            paidBy: 'external',
+            refundedAt: null,
+            attendedAt: null,
+            cancelledAt: null,
+            startsAt: eventData.startsAt || null,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            entryCode: existing?.entryCode || makeEntryCode(),
+          }),
+        })
+        if (seated.error) full += 1
+        else added += 1
+      })
+    )
+  }
+  if (added > 0) await syncSeatCount(db, eventId, { force: true })
+  return { status: 200, json: { ok: true, added, already, full } }
+}
+
+/**
+ * 운영진이 넣은 예매자를 명단에서 지웁니다 — 잘못 붙여 넣었을 때.
+ *
+ * 관객이 밴디에서 직접 한 예매는 여기서 지우지 못합니다. 돈이 오간 예매라
+ * 취소 · 환불의 길로 가야 합니다.
+ */
+async function handleClubRemoveGuest(db, body, uid) {
+  const access = await requireClubAccess(db, body, uid)
+  if (access.error) return access.error
+
+  const id = normalizeText(body.reservationId, 200)
+  if (!id) return { status: 400, json: { ok: false, error: 'invalid_reservation_id' } }
+
+  const resRef = db.collection(EVENT_RESERVATIONS_COLLECTION).doc(id)
+  const outcome = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(resRef)
+    if (!snap.exists) return { status: 404, error: 'reservation_not_found' }
+    const data = snap.data() || {}
+    if (data.clubId !== access.clubId) return { status: 403, error: 'forbidden' }
+    if (data.external !== true) return { status: 409, error: 'not_external' }
+    // 앉았던 칸에서 자리를 뺍니다 — 읽기는 쓰기보다 먼저 합니다 (seats.js)
+    const release = gone(data) ? null : await readRelease(tx, db, data.eventId, data)
+    if (release) applyRelease(tx, release)
+    tx.delete(resRef)
+    return { eventId: data.eventId }
+  })
+  if (outcome.error) return { status: outcome.status, json: { ok: false, error: outcome.error } }
+
+  await syncSeatCount(db, outcome.eventId, { force: true })
+  return { status: 200, json: { ok: true, removed: true } }
 }
 
 /**
@@ -2552,6 +2689,12 @@ export async function handleClubEventsRequest(req, res) {
         break
       case 'club-entry-feed':
         result = await handleClubEntryFeed(db, body, uid)
+        break
+      case 'club-add-guests':
+        result = await handleClubAddGuests(db, body, uid)
+        break
+      case 'club-remove-guest':
+        result = await handleClubRemoveGuest(db, body, uid)
         break
       case 'club-upsert-event':
         result = await handleClubUpsertEvent(db, body, uid)

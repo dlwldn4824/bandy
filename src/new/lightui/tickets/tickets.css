@@ -43,6 +43,12 @@
 .s35-row__sub { font-size: 12px; color: var(--lui-sub); }
 .s35__empty { font-size: 12.5px; line-height: 1.6; color: var(--lui-sub); }
 .s35__bad { font-size: 12.5px; line-height: 1.6; color: var(--lui-accent); }
+/* 밴디 밖에서 받은 예매자 붙여 넣기 */
+.s35__paste { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.s35__paste-area { min-height: 132px; }
+.s35__file { position: relative; cursor: pointer; }
+.s35__file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.s35-row__del { flex: none; padding: 6px 2px; border: 0; background: none; font: inherit; font-size: 12px; color: var(--lui-sub); cursor: pointer; }
 
 /* 예매자 명단 — 다른 동아리에서 온 관객 */
 .s35__from { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }

@@ -17,7 +17,7 @@ import CalendarPanel from '../browse/CalendarPanel.tsx'
 import { P } from '../paths.ts'
 import { useLikes } from '../likes.ts'
 import { weekShows, nearby } from '../../mocks/bandyLight.ts'
-import { usePublicShows, thisWeek, upcoming, shortDate } from '../shows/publicShows.ts'
+import { usePublicShows, upcoming, shortDate } from '../shows/publicShows.ts'
 import { DEMO } from '../demo.ts'
 import { useMembership } from '../auth/membership.ts'
 import OpsStrip from '../clubs/OpsStrip.tsx'
@@ -52,13 +52,11 @@ const L1Home = () => {
   const feed = usePublicShows()
   const runsClub = useMembership().membership?.role === 'manager'
   /*
-    이번 주에 공연이 있으면 그것을, 없으면 가장 가까운 공연 다섯을 보여
-    줍니다. 「이번 주엔 없어요」 로 끝내면 2주 뒤 공연이 올라와 있어도
-    홈이 비어 보였습니다. 제목도 같이 바뀝니다 (아래 `soon`).
+    예정된 공연을 가까운 날 순으로 전부 보여 줍니다 — 이번 주 공연이 맨 앞에
+    옵니다. 이번 주 것만 보여 주면 공연이 하나 있는 주에는 다음 주 공연이
+    올라와 있어도 홈에 그 하나만 떴고, 보고 예매하기에는 날이 너무 가까웠습니다.
   */
-  const week = thisWeek(feed.shows)
-  const soon = week.length === 0
-  const live = (soon ? upcoming(feed.shows).slice(0, 5) : week).map((s) => ({
+  const live = upcoming(feed.shows).map((s) => ({
     id: s.id,
     genre: s.clubName,
     title: s.title,
@@ -239,9 +237,8 @@ const L1Home = () => {
             공연 · 동아리 · 공연장 찾기
           </button>
 
-          {/* 이번 주만 보여 주면 다음 달 공연을 찾을 곳이 없습니다 */}
           <SectionHeader
-            title={!DEMO && soon && live.length > 0 ? '곧 열리는 공연' : '이번 주 공연'}
+            title={DEMO ? '이번 주 공연' : '곧 열리는 공연'}
             aside="달력으로"
             onAside={() => goView('calendar')}
           />

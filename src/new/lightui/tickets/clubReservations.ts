@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { onCameBack, useCameBack } from '../cameBack.ts'
 import { callEvents, JoinApiError, NoServerError } from '../auth/bandyApi.ts'
+import type { PastedGuest } from './pastedGuests.ts'
 
 /**
  * 운영진이 보는 예매자 — **누가 몇 장 예매했는가.**
@@ -19,6 +20,9 @@ export interface ClubReservation {
   eventTitle: string
   name: string
   phone: string
+  /** 운영진이 넣은 예매자(구글 폼 등) — 전화번호 대신 뒷자리만 있습니다 */
+  external?: boolean
+  phoneTail?: string
   headcount: number
   payState: 'waiting' | 'reported' | 'confirmed' | 'entered' | 'cancelled'
   viaConnection: boolean
@@ -83,6 +87,34 @@ export function fetchClubReservations<T>(clubId: string, fresh = false): Promise
   cached.set(clubId, { at: Date.now(), data })
   data.catch(() => cached.delete(clubId))
   return data
+}
+
+/** 서버가 한 번에 받는 수 (clubEventsApi.js 의 EXTERNAL_MAX) */
+const ADD_CHUNK = 100
+
+/**
+ * 밴디 밖에서 받은 예매자를 이 공연 명단에 넣습니다. 이미 넣은 사람은 서버가
+ * 건너뛰므로 같은 명단을 다시 붙여도 늘지 않습니다.
+ */
+export async function addGuests(clubId: string, eventId: string, guests: PastedGuest[]) {
+  const sum = { added: 0, already: 0, full: 0 }
+  for (let i = 0; i < guests.length; i += ADD_CHUNK) {
+    const r = await callEvents<{ ok?: boolean; error?: string; added?: number; already?: number; full?: number }>(
+      'club-add-guests',
+      { clubId, eventId, guests: guests.slice(i, i + ADD_CHUNK) },
+    )
+    sum.added += r.added ?? 0
+    sum.already += r.already ?? 0
+    sum.full += r.full ?? 0
+  }
+  cached.delete(clubId)
+  return sum
+}
+
+/** 운영진이 넣은 예매자를 명단에서 지웁니다 */
+export async function removeGuest(clubId: string, reservationId: string) {
+  await callEvents('club-remove-guest', { clubId, reservationId })
+  cached.delete(clubId)
 }
 
 /**

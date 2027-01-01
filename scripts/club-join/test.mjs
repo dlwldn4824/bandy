@@ -805,6 +805,33 @@ if (ent.data.reservation?.payState !== 'entered') { console.log('  ✗ entered �
 if (ent.data.reservation?.status !== 'attended') { console.log('  ✗ 옛 칸도 같이 적혀야 합니다:', ent.data.reservation?.status); fails++ }
 else console.log('  두 칸이 같이 적힘')
 
+console.log('  ── 밴디 밖에서 받은 예매자 넣기 ──')
+{
+  const formGuests = [{ name: '폼관객', headcount: 2, phoneTail: '1234' }, { name: '폼둘' }, { name: '' }]
+  check('부원은 못 넣음', await callEv(tokenC, 'club-add-guests', { clubId, eventId: liveId, guests: formGuests }), 403)
+  check('남의 공연에는 못 넣음', await callEv(tokenD, 'club-add-guests', { clubId: otherClub, eventId: liveId, guests: formGuests }), 403)
+  const put = check('운영진이 넣음', await callEv(tokenA, 'club-add-guests', { clubId, eventId: liveId, guests: formGuests }), 200)
+  if (put.data.added !== 2) { console.log('  ✗ 이름 있는 두 명만 들어가야 합니다:', put.data); fails++ }
+  const again = check('같은 명단을 다시 붙임', await callEv(tokenA, 'club-add-guests', { clubId, eventId: liveId, guests: formGuests }), 200)
+  if (again.data.added !== 0 || again.data.already !== 2) { console.log('  ✗ 늘면 안 됩니다:', again.data); fails++ }
+  const rows = (await callEv(tokenA, 'club-reservations', { clubId })).data.reservations || []
+  const form = rows.find((r) => r.name === '폼관객')
+  if (!form || !form.external || form.payState !== 'confirmed' || form.phoneTail !== '1234' || form.phone !== '' || form.headcount !== 2) {
+    console.log('  ✗ 넣은 줄이 다릅니다:', form); fails++
+  } else console.log('  입금 확인됨 · 뒷자리만 있는 줄로 들어감')
+  const formIn = check('이름으로 찾아 입장', await callEv(tokenA, 'mark-attended', { clubId, reservationId: form?.id }), 200)
+  if (formIn.data.reservation?.payState !== 'entered') { console.log('  ✗ entered 여야 합니다'); fails++ }
+  const kept = check('입장한 뒤 다시 붙여도 그대로', await callEv(tokenA, 'club-add-guests', { clubId, eventId: liveId, guests: formGuests }), 200)
+  const still = ((await callEv(tokenA, 'club-reservations', { clubId })).data.reservations || []).find((r) => r.id === form?.id)
+  if (kept.data.added !== 0 || still?.payState !== 'entered') { console.log('  ✗ 입장이 되돌아갔습니다:', still?.payState); fails++ }
+  check('관객이 직접 한 예매는 못 지움', await callEv(tokenA, 'club-remove-guest', { clubId, reservationId: resId }), 409)
+  check('부원은 못 지움', await callEv(tokenC, 'club-remove-guest', { clubId, reservationId: form?.id }), 403)
+  check('운영진이 지움', await callEv(tokenA, 'club-remove-guest', { clubId, reservationId: form?.id }), 200)
+  const left = ((await callEv(tokenA, 'club-reservations', { clubId })).data.reservations || []).filter((r) => r.external)
+  if (left.length !== 1 || left[0].name !== '폼둘') { console.log('  ✗ 한 명만 남아야 합니다:', left.map((r) => r.name)); fails++ }
+  else console.log('  지운 줄만 사라짐')
+}
+
 check('취소', await callEv(null, 'cancel', { eventId: liveId, name: '늦은관객', phone: '01055556666' }), 200)
 const after = await callEv(null, 'my-reservations', { name: '늦은관객', phone: '01055556666' })
 const one = after.data.reservations?.[0]
@@ -1099,7 +1126,7 @@ console.log('\n── 15. 초대 — 부원 코드는 여러 번, 운영진 코�
  *
  * 여기서 보는 것 — 남은 못 만든다, 코드로 동아리를 찾는다, 운영진 코드로
  * 신청한 사람에게만 표시가 붙는다, **쓴 코드는 다음 사람에게 안 통한다**,
- * 날짜가 지나면 못 쓴다, 그래도 받는 것은 운영진이 한다.
+ * 날짜가 지나면 못 쓴다, 코드로 오면 승인 없이 그 자리에서 운영진이다.
  */
 const lead = 'kakao_invite_lead'
 const called = 'kakao_invited'
@@ -1141,15 +1168,15 @@ if (foundManager.data.role !== 'manager' || foundManager.data.club?.id !== invit
 if ((await call(tokenLead, 'invite', { clubId: inviteClub })).data.managerCode !== managerCode) { console.log('  ✗ 찾기만 했는데 코드가 버려졌습니다'); fails++ }
 else console.log('  찾는 것만으로는 안 버려짐')
 
-check('운영진 코드로 신청', await joinAs(tokenCalled, '불려온사람', managerCode), 200)
-const pendingCalled = await pendingOf(called)
-if (pendingCalled?.invitedRole !== 'manager') { console.log('  ✗ 신청에 운영진 표시가 없습니다:', pendingCalled?.invitedRole); fails++ }
-else console.log('  신청에 「운영진 코드로 옴」 이 붙음')
+const joinedCalled = check('운영진 코드로 신청', await joinAs(tokenCalled, '불려온사람', managerCode), 200)
+// 운영진 코드로 오면 승인 없이 그 자리에서 운영진입니다 (2027-01-01)
+if (joinedCalled.data.joined !== true || joinedCalled.data.membership?.role !== 'manager' || (await readMemberRole(inviteClub, called)) !== 'manager') { console.log('  ✗ 운영진 코드로 왔는데 바로 운영진이 안 됐습니다:', JSON.stringify(joinedCalled.data)); fails++ }
+else console.log('  코드로 오면 그 자리에서 운영진')
+if (joinedCalled.data.request?.state !== 'approved' || joinedCalled.data.request?.invitedRole !== 'manager' || (await pendingOf(called))) { console.log('  ✗ 받은 줄로 안 남았거나 기다리는 신청이 남았습니다:', JSON.stringify(joinedCalled.data.request)); fails++ }
+else console.log('  신청은 받은 줄로 남고, 기다리는 신청은 없음')
 if ((await call(tokenLead, 'invite', { clubId: inviteClub })).data.managerCode !== '') { console.log('  ✗ 쓴 코드가 남아 있습니다'); fails++ }
 else console.log('  쓴 코드는 버려짐')
 check('쓴 코드로 다시 찾으면', await call(tokenA, 'find-code', { code: managerCode }), 404)
-if ((await readMemberRole(inviteClub, called)) !== null) { console.log('  ✗ 받기도 전에 들어와 있습니다'); fails++ }
-else console.log('  코드만으로는 안 들어옴 — 받는 것은 운영진이 함')
 
 // 같은 코드를 본 두 번째 사람 — 단톡에 잘못 올라간 경우입니다
 const secondIn = 'kakao_invited_second'
@@ -1201,14 +1228,28 @@ console.log('  부원 코드는 두 사람이 써도 그대로, 둘 다 승인 �
   else console.log('  들어올 때마다 운영진 기기로 알림')
 }
 
-// 코드 없이 다시 보내도 기다리는 운영진 신청은 그대로
-await joinAs(tokenCalled, '불려온사람')
-if ((await pendingOf(called))?.invitedRole !== 'manager') { console.log('  ✗ 다시 보냈더니 운영진 표시가 사라졌습니다'); fails++ }
-else console.log('  다시 보내도 표시는 그대로')
-
-check('운영진으로 받기', await call(tokenLead, 'decide', { requestId: (await pendingOf(called)).id, state: 'approved', role: 'manager' }), 200)
 if ((await call(tokenCalled, 'membership')).data.membership?.role !== 'manager') { console.log('  ✗ 운영진으로 안 들어갔습니다'); fails++ }
 else console.log('  called 는 운영진으로 들어감')
+{
+  // 다른 운영진 기기로 알립니다 — 모르는 사람이면 바로 내보낼 수 있어야 합니다
+  const more = 'kakao_invite_more'
+  const codeMore = (await call(tokenLead, 'invite', { clubId: inviteClub, role: 'manager' })).data.managerCode
+  await joinAs(issueSessionToken(more), '또온사람', codeMore)
+  const told = pushed.filter((x) => x.tokens.includes(leadDevice) && x.message.body.includes('운영진 코드로 운영진이 됐습니다'))
+  if ((await readMemberRole(inviteClub, more)) !== 'manager' || told.length !== 1 || !told[0].message.body.startsWith('또온사람') || told[0].message.link !== '/ui/console/members') { console.log('  ✗ 운영진 코드로 들어온 알림이 다릅니다:', JSON.stringify(told)); fails++ }
+  else console.log('  운영진 코드로 들어오면 운영진 기기로 알림')
+}
+{
+  // 내보낸 사람은 운영진 코드를 받아도 승인을 거칩니다
+  const back = 'kakao_invite_back'
+  const tkBack = issueSessionToken(back)
+  await joinAs(tkBack, '돌아온사람', memberCode)
+  await call(tokenLead, 'remove-member', { clubId: inviteClub, userId: back })
+  const codeBack = (await call(tokenLead, 'invite', { clubId: inviteClub, role: 'manager' })).data.managerCode
+  const r = await joinAs(tkBack, '돌아온사람', codeBack)
+  if (r.data.joined === true || (await readMemberRole(inviteClub, back)) !== null || (await pendingOf(back))?.invitedRole !== 'manager') { console.log('  ✗ 내보낸 사람이 운영진 코드로 바로 들어왔습니다:', JSON.stringify(r.data)); fails++ }
+  else console.log('  내보낸 사람은 운영진 코드로 와도 승인을 거침')
+}
 await call(tokenLead, 'decide', { requestId: (await pendingOf(secondIn)).id, state: 'approved' })
 if ((await readMemberRole(inviteClub, secondIn)) !== 'member') { console.log('  ✗ 두 번째 사람이 운영진이 됐습니다'); fails++ }
 else console.log('  두 번째 사람은 부원')
