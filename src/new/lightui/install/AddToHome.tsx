@@ -123,8 +123,12 @@ const STEPS: Record<Where, { lead: string; steps: string[] }> = {
  *
  * `ticket` 은 티켓 화면의 안내입니다. 「추가하세요」 만으로는 아무도 누르지 않아서,
  * 얻는 것을 말합니다 — 티켓 화면에서는 공연 날 QR 을 바로 여는 것, 홈에서는 알림.
+ *
+ * `paid` 는 입금을 알린 뒤의 티켓 화면입니다(`PaidPushAsk`). 입금 확인 알림을 받으려면
+ * 이 기기에서는 홈 화면에 추가해야 한다고 말합니다. 확인되면 사라지는 안내라 「나중에」 가
+ * 없고, 다른 곳에서 미뤄 둔 것과 상관없이 보입니다.
  */
-const AddToHome = ({ banner = false, ticket = false }: { banner?: boolean; ticket?: boolean }) => {
+const AddToHome = ({ banner = false, ticket = false, paid = false }: { banner?: boolean; ticket?: boolean; paid?: boolean }) => {
   const [, tick] = useState(0)
   const [later, setLater] = useRemembered<number>('addToHomeLater', 0)
   const [open, setOpen] = useState(false)
@@ -144,7 +148,7 @@ const AddToHome = ({ banner = false, ticket = false }: { banner?: boolean; ticke
   const at = where()
   const guide = STEPS[at]
   // 컴퓨터에서는 추가할 것이 없고, 미룬 사람에게는 두 주 뒤에 다시 보입니다
-  if (banner && (at === 'desktop' || Date.now() - later < 14 * 24 * 60 * 60 * 1000)) return null
+  if (banner && (at === 'desktop' || (!paid && Date.now() - later < 14 * 24 * 60 * 60 * 1000))) return null
 
   const out = at === 'inapp' ? outside() : null
 
@@ -170,6 +174,8 @@ const AddToHome = ({ banner = false, ticket = false }: { banner?: boolean; ticke
       ? out
         ? `${out.label.replace(/ 열기$/, '')} 열어야 추가할 수 있습니다`
         : 'Safari나 Chrome으로 열어야 추가할 수 있습니다'
+      : paid
+        ? '홈 화면에 추가하면 알림을 켤 수 있습니다'
       : ticket
         ? '홈 화면에 두면 아이콘 한 번으로 QR이 열립니다'
         : ready
@@ -185,14 +191,16 @@ const AddToHome = ({ banner = false, ticket = false }: { banner?: boolean; ticke
               {/* 추가하면 홈 화면에 생기는 바로 그 아이콘 */}
               <img className="a2h__icon" src="/icon-192.png" alt="" width={44} height={44} />
               <span className="ocj__main">
-                <span className="ocj__title">{ticket ? '공연 날 이 티켓 바로 열기' : '홈 화면에 밴디 추가하기'}</span>
+                <span className="ocj__title">{paid ? '입금이 확인되면 알림 받기' : ticket ? '공연 날 이 티켓 바로 열기' : '홈 화면에 밴디 추가하기'}</span>
                 <span className="ocj__sub">{how}</span>
               </span>
             </div>
             <div className="a2h__acts">
-              <button type="button" className="ocj__go" onClick={() => setLater(Date.now())}>
-                나중에
-              </button>
+              {!paid && (
+                <button type="button" className="ocj__go" onClick={() => setLater(Date.now())}>
+                  나중에
+                </button>
+              )}
               <button type="button" className="ocj__go ocj__go--on a2h__do" onClick={() => void press()}>
                 {cta}
               </button>

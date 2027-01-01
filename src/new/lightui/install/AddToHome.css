@@ -13,7 +13,8 @@
 .a2h__top { display: flex; align-items: center; gap: 12px; }
 .a2h__icon { flex: none; border-radius: 22%; background: #fff; border: 1px solid var(--lui-line); object-fit: cover; }
 .a2h__acts { display: flex; align-items: center; gap: 14px; }
-.a2h__acts .ocj__go:first-child { padding: 0 4px; }
+/* 「나중에」 만 좁게 — 「나중에」 없이 버튼 하나만 있을 때는 그 버튼이 첫째라 빼 둡니다 */
+.a2h__acts .ocj__go:first-child:not(.a2h__do) { padding: 0 4px; }
 .a2h__do { flex: 1; padding: 10px 14px; font-size: 13.5px; text-align: center; }
 
 /* 차례 안내 맨 위 — 홈 화면에 생길 모습 */

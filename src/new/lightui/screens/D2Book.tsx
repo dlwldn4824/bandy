@@ -12,11 +12,10 @@ import { useGoBack } from '../useGoBack.ts'
 import { getSession, pullProfile, saveSession } from '../auth/kakao.ts'
 import { callJoins, hasAuthToken } from '../auth/bandyApi.ts'
 import { getMembership } from '../auth/membership.ts'
-import { looksLikeRealName, looksLikeRealPhone, reserve, reserveFailMessage } from '../tickets/reservations.ts'
+import { looksLikeRealName, looksLikeRealPhone, reserve, reserveFailMessage, useReservation } from '../tickets/reservations.ts'
+import { addMore, BOOK_MAX } from '../tickets/addMore.ts'
 import { booking } from '../../mocks/bandyLight.ts'
 
-/** 서버(`clubEventsApi` reserve)가 한 번에 받는 매수 상한과 같습니다 */
-const SERVER_TICKET_MAX = 10
 import { useStage } from '../shows/stage.ts'
 import { usePublicShow } from '../shows/publicShow.ts'
 import { showFacts } from '../shows/showFacts.ts'
@@ -74,6 +73,20 @@ const D2Book = () => {
   const unitPrice = load.state === 'found' ? load.sale.price : 0
   const seatsLeft = load.state === 'found' ? load.sale.seatsLeft : null
 
+  /*
+    이미 살아 있는 내 예매. 있으면 이 화면은 **그 위에 더합니다** — 서버는 다시 보낸
+    매수로 갈아 끼우기 때문에, 고른 매수만 보내면 1매 + 1매가 1매로 남았습니다(addMore.ts).
+  */
+  const { reservation: mineBooked } = useReservation(showId)
+  const had =
+    mineBooked && !mineBooked.pending && mineBooked.payState !== 'cancelled' && mineBooked.payState !== 'refunded'
+      ? mineBooked
+      : null
+  const hadTickets = had?.headcount ?? 0
+  const hadQty = (id: string) => had?.addons?.find((a) => a.id === id)?.qty ?? 0
+  // 입금을 알렸거나 확인된 예매인가 — 그 돈은 다시 받지 않습니다
+  const hadPaid = !!had && had.payState !== 'waiting'
+
   // 공연을 만든 쪽이 판매 목록에 올린 것만 팝니다
   const offered = (load.state === 'found' ? load.sale.shop : [])
     .filter((item) => item.stock !== 0)
@@ -82,8 +95,8 @@ const D2Book = () => {
       name: item.name,
       price: item.price,
       sub: `${item.kind === 'drink' ? '음료' : '굿즈'} · ${item.price > 0 ? won(item.price) : '무료'}`,
-      // 한 번에 10개까지, 준비한 수량을 적었으면 그 안에서
-      max: Math.min(10, item.stock ?? 10),
+      // 한 예매에 10개까지(이미 담은 것 포함), 준비한 수량을 적었으면 그 안에서
+      max: Math.max(0, Math.min(BOOK_MAX - hadQty(item.id), item.stock ?? BOOK_MAX)),
     }))
 
   const [tickets, setTickets] = useState(booking.initialTickets)
@@ -143,7 +156,9 @@ const D2Book = () => {
     이 화면은 5,500원을 보내라고 하고 티켓 · 입금 관리 · 자동 확인은 5,000원을
     기다렸습니다. 서버에 수수료 칸이 생기기 전에는 어느 화면도 더하지 않습니다.
   */
-  const total = ticketTotal + addonTotal
+  // 아직 입금 전인 예매에 더하면, 보낼 돈은 먼저 것까지 합친 금액입니다
+  const hadOwed = had && !hadPaid ? hadTickets * unitPrice + (had.addons ?? []).reduce((sum, a) => sum + a.price * a.qty, 0) : 0
+  const total = hadOwed + ticketTotal + addonTotal
   /*
     무료 공연 — 서버가 예매하는 순간 확정합니다(선착순). 보낼 돈이 없으니
     입금자명 칸 · 「계좌 받기」 를 두지 않고, 예매하면 바로 티켓으로 갑니다.
@@ -164,7 +179,18 @@ const D2Book = () => {
 
   // 자리를 정해 둔 공연만 남은 수를 말합니다 (capacity 가 0 이면 무제한)
   // 한 번에 받는 매수는 서버가 정한 10장까지, 자리가 정해진 공연이면 남은 자리까지
-  const ticketMax = Math.max(1, Math.min(SERVER_TICKET_MAX, seatsLeft ?? SERVER_TICKET_MAX))
+  const ticketMax = Math.max(1, Math.min(BOOK_MAX - hadTickets, seatsLeft ?? BOOK_MAX))
+  /*
+    더할 수 없는 예매 — 누르기 전에 말합니다. 입금을 알렸거나 확인된 예매는 서버가
+    금액이 바뀌는 고침을 받지 않습니다(paid_locked). 다 적고 누른 뒤에야 알면 늦습니다.
+  */
+  const cannotAdd = !had
+    ? ''
+    : hadPaid && (unitPrice > 0 || (had.dueAddons?.length ?? 0) > 0)
+      ? '입금을 알렸거나 확인된 예매는 매수를 늘릴 수 없습니다. 더 필요하시면 운영진에게 문의해 주세요.'
+      : hadTickets >= BOOK_MAX
+        ? `한 번에 ${BOOK_MAX}매까지 예매할 수 있습니다.`
+        : ''
   const seatNote =
     seatsLeft === null ? '' : seatsLeft > 0 ? `${seatsLeft}석 남았습니다` : '매진됐습니다'
 
@@ -199,7 +225,8 @@ const D2Book = () => {
             「1인 최대 4매」 가 늘 떠 있었습니다. 운영진이 정한 적 없는, 견본에
             적힌 4였습니다. 정하지 않은 제한은 말하지 않습니다.
           */}
-          <SectionHeader title="매수" aside={seatNote || undefined} />
+          <SectionHeader title={had ? '추가 매수' : '매수'} aside={seatNote || undefined} />
+          {had && <p className="d2__hint d2__had">이미 {hadTickets}매 예매하셨습니다. 추가할 매수를 선택해 주세요.</p>}
           <div className="lui-card d2__option">
             <div className="d2__opt-row">
               <div className="d2__opt-main">
@@ -298,7 +325,9 @@ const D2Book = () => {
           <div className="d2__gap" />
           <SummaryBox
             items={[
-              { k: `티켓 ${tickets}매`, v: won(ticketTotal) },
+              // 먼저 한 예매가 입금 전이면 그 금액도 같이 보내야 해서 따로 적습니다
+              ...(hadOwed > 0 ? [{ k: `이미 예매한 ${hadTickets}매${(had?.addons?.length ?? 0) > 0 ? ' · 굿즈' : ''}`, v: won(hadOwed) }] : []),
+              { k: `${had ? '추가 ' : ''}티켓 ${tickets}매`, v: won(ticketTotal) },
               ...offered
                 .filter((a) => (addons[a.id] ?? 0) > 0)
                 .map((a) => ({
@@ -314,14 +343,14 @@ const D2Book = () => {
       <div className="lui-bottombar lui-bottombar--stack">
         {/* 막힌 까닭은 그 자리에서 — 자리가 찼는지, 마감됐는지, 서버가
             안 받았는지를 말해 줘야 다음에 할 일이 생깁니다 */}
-        {failed && (
+        {(cannotAdd || failed) && (
           <p className="d2__failed" role="alert">
-            {failed}
+            {cannotAdd || failed}
           </p>
         )}
         <Button
           block
-          disabled={sending}
+          disabled={sending || cannotAdd !== ''}
           onClick={() => {
             if (!ready) {
               setTried(true)
@@ -357,11 +386,12 @@ const D2Book = () => {
               eventId: showId,
               name: name.trim(),
               phone,
-              headcount: tickets,
-              // 담은 굿즈 · 음료 — 값은 보내지 않습니다. 서버가 공연의 값으로 셉니다
-              addons: offered
-                .filter((o) => (addons[o.id] ?? 0) > 0)
-                .map((o) => ({ id: o.id, qty: addons[o.id] ?? 0 })),
+              // 이미 한 예매가 있으면 그 위에 더한 값 — 값(가격)은 보내지 않습니다. 서버가 공연의 값으로 셉니다
+              ...addMore(
+                had,
+                tickets,
+                offered.filter((o) => (addons[o.id] ?? 0) > 0).map((o) => ({ id: o.id, qty: addons[o.id] ?? 0 })),
+              ),
               // 교류로 들어온 관객인지 세는 값입니다 (관객이 든 동아리)
               sourceClubId: getMembership()?.clubId ?? '',
               eventTitle: show?.title ?? '',

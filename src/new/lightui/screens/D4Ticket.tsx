@@ -35,6 +35,7 @@ import '../tickets/tickets.css'
 import '../shows/crew.css'
 import { hostLine } from '../shows/hostLine.ts'
 import AddToHome from '../install/AddToHome.tsx'
+import PaidPushAsk from '../push/PaidPushAsk.tsx'
 import './D4Ticket.css'
 
 /** D4 티켓 · QR 입장 — Figma 186:2 */
@@ -215,6 +216,14 @@ const D4Ticket = () => {
               </>
             )}
 
+            {/* 입금을 알린 바로 뒤 — 확인됐는지 보려고 다시 열지 않아도 되게, 여기서 알림을 묻습니다 */}
+            {state === 'reported' && !reservation.pending && (
+              <>
+                <div className="d4__gap-14" />
+                <PaidPushAsk />
+              </>
+            )}
+
             {state === 'waiting' && !reservation.pending && owe > 0 && bank && (
               <>
                 <div className="d4__gap-14" />
@@ -312,7 +321,8 @@ const D4Ticket = () => {
             <div className="d4__gap-26" />
             {/* 관객은 공유받은 링크로 들어와 홈을 거치지 않습니다 — 티켓을 다시 찾기 쉽게 여기서도 알려 줍니다.
                 QR 아래에 둡니다: 입구에서 보여 줄 것이 먼저입니다 */}
-            <AddToHome banner ticket />
+            {/* 입금을 알린 뒤에는 위쪽의 알림 안내가 이 자리를 대신합니다 */}
+            {!(state === 'reported' && !reservation.pending) && <AddToHome banner ticket />}
             <p className="d4__guide">{copy.guide}</p>
 
             {/* 운영진이 열어 둔 공연에서, 입장 확인이 끝난 티켓에만 나옵니다.
