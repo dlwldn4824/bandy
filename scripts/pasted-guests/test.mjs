@@ -1,6 +1,6 @@
 /** `npm run test:pasted-guests` — 붙여 넣은 명단을 제대로 읽는지 */
 import assert from 'node:assert/strict'
-import { parseGuestLines, tableToGuests, tableToText } from '../../src/new/lightui/tickets/pastedGuests.ts'
+import { parseGuestLines, tableToGuests, tableToText, TEMPLATE_HEAD, TEMPLATE_SAMPLE } from '../../src/new/lightui/tickets/pastedGuests.ts'
 
 // 구글 폼 응답 시트를 그대로 복사한 모양 (제목 줄 · 응답 시각 · 동의 칸 포함)
 const sheet = [
@@ -86,4 +86,10 @@ assert.deepEqual(parseGuestLines('  \n\n'), [])
 assert.deepEqual(parseGuestLines('타임스탬프\t이메일 주소\t성함\t매수\n12/25/26\ta@example.com\t홍길동\t2'), [{ name: '홍길동', headcount: 2, phoneTail: '' }])
 // 제목 없이 붙여 넣어도 날짜 · 이메일은 이름이 되지 않습니다
 assert.deepEqual(parseGuestLines('12/25/26\ta@example.com\t홍길동\t2\t1234'), [{ name: '홍길동', headcount: 2, phoneTail: '1234' }])
+// 내려받는 양식 — 빈 채로 올리면 0명, 예시 줄을 채우면 그대로 읽힙니다
+assert.deepEqual(tableToGuests([TEMPLATE_HEAD]), [])
+assert.deepEqual(tableToGuests([TEMPLATE_HEAD, ...TEMPLATE_SAMPLE.map((r) => r.map(String))]), [
+  { name: '홍길동', headcount: 2, phoneTail: '5678' },
+  { name: '김하나', headcount: 1, phoneTail: '5678' },
+])
 console.log('pasted-guests ok')

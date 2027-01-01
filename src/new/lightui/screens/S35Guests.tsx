@@ -11,7 +11,7 @@ import { getMyShow } from '../shows/myShows.ts'
 import { getMembership } from '../auth/membership.ts'
 import { showWhen } from '../calendar.ts'
 import { addGuests, removeGuest, useClubReservations } from '../tickets/clubReservations.ts'
-import { parseGuestLines, tableToText } from '../tickets/pastedGuests.ts'
+import { parseGuestLines, tableToText, TEMPLATE_HEAD, TEMPLATE_SAMPLE } from '../tickets/pastedGuests.ts'
 import { COPY } from '../pay/ticketState.ts'
 import '../tickets/tickets.css'
 
@@ -155,6 +155,22 @@ const S35Guests = () => {
     }
   }
 
+  /** 채워서 올릴 빈 양식. 첫 시트는 제목 줄만, 예시는 둘째 시트에 둡니다 */
+  const getTemplate = async () => {
+    try {
+      const XLSX = await import('xlsx')
+      const book = XLSX.utils.book_new()
+      const blank = XLSX.utils.aoa_to_sheet([TEMPLATE_HEAD])
+      const sample = XLSX.utils.aoa_to_sheet([TEMPLATE_HEAD, ...TEMPLATE_SAMPLE])
+      blank['!cols'] = sample['!cols'] = [{ wch: 14 }, { wch: 8 }, { wch: 18 }]
+      XLSX.utils.book_append_sheet(book, blank, '예매자')
+      XLSX.utils.book_append_sheet(book, sample, '작성 예시')
+      XLSX.writeFile(book, '밴디_예매자_양식.xlsx')
+    } catch {
+      setNote({ bad: true, text: '양식을 내려받지 못했습니다. 잠시 뒤 다시 시도해 주세요.' })
+    }
+  }
+
   const remove = async (id: string) => {
     if (asking !== id) {
       setAsking(id)
@@ -240,10 +256,9 @@ const S35Guests = () => {
                   <div className="s35__gap-14" />
                   <div className="lui-card s35__paste">
                     <p className="s35__from-none s35__lines">
-                      {'엑셀 · CSV 파일을 선택하거나 응답 시트를 복사해 붙여 넣어 주세요.\n' +
-                        '첫 줄에 「이름」 「매수」 「연락처」 제목이 있으면 그 칸을 찾아 읽습니다. 다른 칸은 있어도 됩니다.\n' +
-                        '제목 없이 직접 입력할 때는 한 줄에 한 명씩 이름 · 매수 · 전화번호 뒷자리 순서로 적어 주세요.\n' +
-                        '입금을 확인한 사람만 넣어 주세요. 「입금 확인됨」으로 등록되고, 입장 관리에서 이름이나 전화번호 뒷자리로 찾을 수 있습니다.'}
+                      {'엑셀에 이름 · 매수 · 연락처 칸이 있으면 됩니다.\n' +
+                        '직접 적을 때는 한 줄에 한 명씩 적어 주세요.\n' +
+                        '입금을 확인한 사람만 넣어 주세요.'}
                     </p>
                     <label className="lui-btn lui-btn--ghost lui-btn--block s35__file">
                       엑셀 · CSV 파일 선택
@@ -257,6 +272,9 @@ const S35Guests = () => {
                         }}
                       />
                     </label>
+                    <button type="button" className="lui-link s35__tpl" onClick={() => void getTemplate()}>
+                      빈 엑셀 양식 내려받기
+                    </button>
                     <textarea
                       className="lui-input s35__paste-area"
                       aria-label="붙여 넣을 예매자 명단"

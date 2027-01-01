@@ -27,6 +27,8 @@ import Setlist from '../shows/Setlist.tsx'
 import { setlistRows, songCount } from '../shows/setlistRows.ts'
 import mapVenue from '../assets/map-venue.svg'
 import { hostLine } from '../shows/hostLine.ts'
+import Face from '../components/Face.tsx'
+import { useClubLogos } from '../clubs/logos.ts'
 import { useReservation } from '../tickets/reservations.ts'
 import './D1Show.css'
 import BookerBar from '../tickets/BookerBar.tsx'
@@ -100,6 +102,7 @@ const D1Show = () => {
     만든 사람 화면에는 영영 안 보였습니다 — 포스터 자리가 비고 가격은
     「가격 미정」 이었습니다. 베껴 둔 것은 서버가 답하기 전까지만 씁니다.
   */
+  const logoOf = useClubLogos()
   const cached = getMyShow(showId)
   const remote = usePublicShow(showId)
   const fresh = remote.state === 'found' ? remote.show : null
@@ -156,6 +159,12 @@ const D1Show = () => {
     sale && sale.setlist && sale.setlist !== sale.description ? setlistRows(sale.setlist) : []
   const SONGS_SHOWN = 6
   const longSetlist = setlist.length > SONGS_SHOWN + 2
+  // 여는 동아리들 — 프로필 원과 이름을 누르면 그 동아리 페이지로 갑니다
+  const hosts = mine
+    ? [{ clubId: mine.clubId ?? '', clubName: mine.clubName }, ...(sale?.coHosts ?? [])].filter((h) => h.clubName)
+    : s?.host
+      ? [{ clubId: '', clubName: s.host }]
+      : []
   const canEdit = !!mine?.clubId && memberships.some(
     (m) => m.clubId === mine.clubId && m.role === 'manager',
   )
@@ -307,7 +316,33 @@ const D1Show = () => {
           </h1>
 
           <div className="d1__gap-14" />
-          <p className="d1__host">{s.host}</p>
+          {/*
+            동아리 이름이 회색 글자 한 줄이라 누를 수 없었습니다. 공연을 보고 그 동아리가
+            궁금해져도 갈 길이 「출연 팀」 까지 내려가야 나왔습니다.
+          */}
+          <div className="d1__host">
+            {hosts.map((h) => {
+              const inner = (
+                <>
+                  <span className="d1__host-face">
+                    <Face initial={h.clubName.slice(0, 1)} src={logoOf(h.clubId)} />
+                  </span>
+                  {h.clubName}
+                </>
+              )
+              // 밴디에 등록되지 않은 동아리는 갈 페이지가 없습니다 — 누르는 모양을 하지 않습니다
+              return h.clubId ? (
+                <button key={h.clubName} type="button" className="d1__host-chip" onClick={() => navigate(P.club(h.clubId))}>
+                  {inner}
+                  <Icon name="chevron-right" size={14} />
+                </button>
+              ) : (
+                <span key={h.clubName} className="d1__host-chip d1__host-chip--flat">
+                  {inner}
+                </span>
+              )
+            })}
+          </div>
 
           <div className="d1__gap-26" />
           <div className="d1__info">

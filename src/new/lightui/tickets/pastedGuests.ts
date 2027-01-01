@@ -29,6 +29,14 @@ const PAYER_H = /입금자/
 const COUNT_H = /매수|인원|수량|장수|티켓|몇\s*(명|매|장|분)|예매\s*수/
 const PHONE_H = /연락처|전화|휴대|핸드폰|폰\s*번호|뒷\s*자리|phone|tel|h\.?p/i
 
+/** 내려받는 양식의 제목 줄 — 이 제목 그대로면 어느 칸인지 헷갈릴 일이 없습니다 */
+export const TEMPLATE_HEAD = ['이름', '매수', '연락처']
+/** 양식 둘째 시트에 적어 두는 예시. 읽는 것은 첫 시트뿐이라 예매자로 들어가지 않습니다 */
+export const TEMPLATE_SAMPLE = [
+  ['홍길동', 2, '010-1234-5678'],
+  ['김하나', 1, '5678'],
+]
+
 /** 「2매」 「1인 2매」 「2명 (본인 포함)」 「2」 → 2. 못 읽으면 1 */
 function countOf(cell: string): number {
   const m = cell.match(/(\d+)\s*(매|장)/) ?? cell.match(/(\d+)\s*(명|인|개|분)/) ?? cell.match(/(\d+)/)
