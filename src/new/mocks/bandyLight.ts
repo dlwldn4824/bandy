@@ -52,6 +52,8 @@ export interface VenuePlace {
   address: string
   lat: number
   lng: number
+  /** 이름과 주소가 함께 맞은 카카오 장소 번호 — 있으면 길찾기가 그 장소로 갑니다 */
+  placeId?: string
 }
 
 export const radioGaga: VenuePlace = {

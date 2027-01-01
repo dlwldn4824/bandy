@@ -12,8 +12,10 @@
  * 못 찾았을 때 근처 아무 데나 꽂지 않습니다. 핀이 없는 것보다 틀린 데
  * 꽂힌 쪽이 나쁩니다.
  *
- * 공연장 **이름** 으로는 찾지 않습니다. 같은 이름의 가게가 다른 동네에
- * 있으면 거기에 꽂힙니다.
+ * 공연장 **이름만** 으로는 찾지 않습니다. 같은 이름의 가게가 다른 동네에
+ * 있으면 거기에 꽂힙니다. 이름으로 찾은 장소는 **주소(길 이름 + 건물 번호)까지
+ * 같을 때만** 받습니다(`pickPlace`). 주소만으로는 건물 한가운데나 길 위에 찍혀서,
+ * 이름과 주소가 함께 맞는 장소가 있으면 그 자리와 그 장소 번호를 씁니다.
  *
  * 정확한 자리를 못 구하면 길이나 구까지만 물어 **대략 위치** 를 따로 둡니다
  * (`geocodeRough`). 지도 탭에 공연이 보이게 하려는 것이고, 길찾기와 공연
@@ -21,6 +23,7 @@
  */
 
 const KAKAO_ADDRESS_URL = 'https://dapi.kakao.com/v2/local/search/address.json'
+const KAKAO_KEYWORD_URL = 'https://dapi.kakao.com/v2/local/search/keyword.json'
 const OSM_SEARCH_URL = 'https://nominatim.openstreetmap.org/search'
 const TIMEOUT_MS = 2500
 
@@ -45,6 +48,7 @@ export function readCoords(latRaw, lngRaw) {
 /**
  * 주소 검색은 건물까지만 압니다. 「지하1층」 「3층」 「B1」 「201호」 나
  * 괄호 안의 동 이름이 붙어 있으면 못 찾아서, 뗀 것도 한 번 더 물어봅니다.
+ * 층 없이 「지하」 만 적은 주소(「연세로5길 26-17 지하」)도 같습니다.
  */
 export function addressCandidates(address) {
   const full = String(address || '').replace(/\s+/g, ' ').trim()
@@ -52,6 +56,8 @@ export function addressCandidates(address) {
   const bare = full
     .replace(/\([^)]*\)/g, ' ')
     .replace(/(지하\s*\d+\s*층|지상\s*\d+\s*층|\bB\d+\b|\d+\s*층|\d+\s*호)/gi, ' ')
+    // 낱말로 떨어져 있을 때만 — 「지하철로」 같은 길 이름은 건드리지 않습니다
+    .replace(/(^|\s)(반?지하|지상)(?=\s|$)/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
   return bare && bare !== full ? [full, bare] : [full]
@@ -110,6 +116,56 @@ export async function geocodeRough(address) {
     if (found) return found
   }
   return null
+}
+
+/** 이름을 견줄 때 띄어쓰기 · 기호 · 대소문자는 보지 않습니다 */
+const squash = (s) => String(s || '').toLowerCase().replace(/[^0-9a-z가-힣]/g, '')
+
+/** 주소에서 「길(동) 이름 + 건물 번호」 만 — 「서울 서대문구 연세로5길 26-17 지하」 → 「연세로5길 26-17」 */
+export function roadKey(address) {
+  const words = (addressCandidates(address).at(-1) || '').split(' ')
+  const at = words.findIndex((w, i) => i > 0 && /^\d+(-\d+)?$/.test(w))
+  return at > 0 ? `${squash(words[at - 1])} ${words[at]}` : ''
+}
+
+/**
+ * 이름으로 찾은 장소들 가운데 **이름도 주소도 맞는 것**. 없으면 `null` 입니다.
+ * 이름은 한쪽이 다른 쪽을 품으면 같은 곳으로 봅니다(「긱하우스」 ↔ 「긱하우스 신촌점」).
+ */
+export function pickPlace(docs, name, address) {
+  const want = squash(name)
+  const key = roadKey(address)
+  if (want.length < 2 || !key) return null
+  return (
+    docs.find((d) => {
+      const got = squash(d?.place_name)
+      if (got.length < 2 || !(got.includes(want) || want.includes(got))) return false
+      return [d.road_address_name, d.address_name].some((a) => roadKey(a) === key)
+    }) || null
+  )
+}
+
+async function findPlace(name, address, near, key) {
+  const q = String(name || '').replace(/\s+/g, ' ').trim()
+  if (q.length < 2 || !roadKey(address)) return null
+  // 주소의 자리를 알면 그 둘레에서 찾습니다. 같은 이름이 전국에 많아도 가까운 것부터 옵니다
+  const around = near ? `&x=${near.lng}&y=${near.lat}&radius=500&sort=distance` : ''
+  const data = await getJson(`${KAKAO_KEYWORD_URL}?size=15&query=${encodeURIComponent(q)}${around}`, { Authorization: `KakaoAK ${key}` }, '카카오 장소')
+  const hit = pickPlace(Array.isArray(data?.documents) ? data.documents : [], q, address)
+  const coords = hit ? readCoords(hit.y, hit.x) : null
+  return coords ? { ...coords, placeId: /^\d+$/.test(String(hit.id)) ? String(hit.id) : '' } : null
+}
+
+/**
+ * 공연장을 이름과 주소로 찾습니다. `{ lat, lng, placeId }` — 이름까지 맞는 장소를 찾았으면
+ * 그 자리와 카카오 장소 번호, 주소만 찾았으면 건물 자리에 `placeId` 는 빈 값입니다.
+ */
+export async function geocodeVenue(name, address) {
+  const key = process.env.KAKAO_REST_API_KEY
+  if (!key) return null
+  const at = await geocodeAddress(address)
+  const place = await findPlace(name, address, at, key)
+  return place || (at ? { ...at, placeId: '' } : null)
 }
 
 export async function geocodeAddress(address) {

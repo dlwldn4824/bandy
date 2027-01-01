@@ -7,7 +7,7 @@ import { CLUB_MEMBERS_COLLECTION, CLUB_FOLLOWS_COLLECTION, memberDocId } from '.
 import { normalizeName, normalizePhone } from './guestNormalize.js'
 import { checkRateLimit, recordRateLimitFailure, getClientIp } from './rateLimit.js'
 import { manageCodeOk } from './manageCodeGuard.js'
-import { geocodeAddress, geocodeRough, readCoords } from './geocode.js'
+import { geocodeRough, geocodeVenue, readCoords } from './geocode.js'
 import { cleanRunPlan } from './runPlan.js'
 import { cleanShop, cleanEncore, encoreOf, shopOf, tallyEncore, stockDelta, takeStock, negate } from './showExtras.js'
 import { readUser, readLikes, changeLikes, LIKES_MAX, USERS_COLLECTION } from './userRecord.js'
@@ -234,11 +234,11 @@ async function retryCoords(db, docs) {
   })
   if (!doc) return null
   const e = doc.data()
-  const found = await geocodeAddress(e.venueAddress)
+  const found = await geocodeVenue(e.venueName, e.venueAddress)
   // 정확한 자리를 못 구했고 대략 위치도 아직 없으면 그것만이라도 구합니다
   const near = found || readCoords(e.aroundLat, e.aroundLng) ? null : await geocodeRough(e.venueAddress)
   const patch = found
-    ? { venueLat: found.lat, venueLng: found.lng, aroundLat: null, aroundLng: null }
+    ? { venueLat: found.lat, venueLng: found.lng, venuePlaceId: found.placeId || null, aroundLat: null, aroundLng: null }
     : near
       ? { aroundLat: near.lat, aroundLng: near.lng }
       : null
@@ -1443,23 +1443,29 @@ function buildEventPayload(body, club) {
  *   옛 주소의 핀이 새 주소에 남는 쪽이 더 나쁩니다
  * - 정확한 자리를 못 찾으면 대략 위치(`aroundLat` · `aroundLng`)를 따로 적습니다.
  *   지도 탭만 쓰는 값이고, 정확한 좌표가 생기면 지웁니다
+ * - 이름과 주소가 함께 맞는 장소를 찾으면 그 장소 번호(`venuePlaceId`)도 적습니다.
+ *   길찾기가 주소가 아니라 그 장소로 갑니다
  */
 async function venueCoords(body, payload, before) {
   const none = { aroundLat: null, aroundLng: null }
   const given = readCoords(body.venueLat, body.venueLng)
-  if (given) return { venueLat: given.lat, venueLng: given.lng, ...none }
+  if (given) return { venueLat: given.lat, venueLng: given.lng, venuePlaceId: null, ...none }
 
   const address = payload.venueAddress
-  if (!address) return { venueLat: null, venueLng: null, ...none }
+  if (!address) return { venueLat: null, venueLng: null, venuePlaceId: null, ...none }
 
   const same = Boolean(before) && (before.venueAddress || '') === address
-  if (same && readCoords(before.venueLat, before.venueLng)) return {}
+  const had = same ? readCoords(before.venueLat, before.venueLng) : null
+  // 공연장 이름이 바뀌면 장소를 다시 맞춰 봅니다
+  if (had && (before.venueName || '') === (payload.venueName || '')) return {}
 
-  const found = await geocodeAddress(address)
-  if (found) return { venueLat: found.lat, venueLng: found.lng, ...none }
+  const found = await geocodeVenue(payload.venueName, address)
+  if (found) return { venueLat: found.lat, venueLng: found.lng, venuePlaceId: found.placeId || null, ...none }
+  // 이름만 바뀌었는데 못 찾았으면, 주소로 찾아 둔 자리는 그대로 둡니다
+  if (had) return { venuePlaceId: null }
 
   const near = (same && readCoords(before.aroundLat, before.aroundLng)) || (await geocodeRough(address))
-  return { venueLat: null, venueLng: null, aroundLat: near ? near.lat : null, aroundLng: near ? near.lng : null }
+  return { venueLat: null, venueLng: null, venuePlaceId: null, aroundLat: near ? near.lat : null, aroundLng: near ? near.lng : null }
 }
 
 /** 함께 여는 동아리는 여덟 곳까지 — 화면 한 줄에 읽히는 만큼입니다 */

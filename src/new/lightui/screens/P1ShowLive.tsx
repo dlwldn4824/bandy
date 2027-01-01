@@ -77,6 +77,7 @@ const P1ShowLive = () => {
           // 모르면 0. 길찾기는 0 이면 주소로 찾습니다
           lat: sale?.venueLat ?? 0,
           lng: sale?.venueLng ?? 0,
+          placeId: sale?.venuePlaceId ?? '',
         },
         notice: about ? '' : '순서와 셋리스트는 주최 동아리가 등록하면 표시됩니다.',
       }

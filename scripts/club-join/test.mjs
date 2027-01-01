@@ -688,6 +688,36 @@ console.log('\n── 12.5 공연장 좌표 ──')
     delete process.env.KAKAO_REST_API_KEY
   }
 
+  // 이름과 주소가 함께 맞는 장소 — 주소만으로는 건물이나 길 위에 찍혀서, 이름까지 맞는 곳의 자리와 장소 번호를 씁니다
+  const { addressCandidates, roadKey, pickPlace } = await import('../../server/lib/geocode.js')
+  const gig = '서울 서대문구 연세로5길 26-17 지하'
+  says(addressCandidates(gig).at(-1) === '서울 서대문구 연세로5길 26-17', '층 없이 적은 「지하」 도 떼고 물음', '「지하」 가 남았습니다: ' + addressCandidates(gig).at(-1))
+  says(addressCandidates('서울 어느구 지하철로 12').length === 1, '길 이름 속의 「지하」 는 그대로 둠', '길 이름을 잘랐습니다')
+  says(roadKey(gig) === '연세로5길 26-17', '주소에서 길 이름과 건물 번호만 견줌', '견줄 말이 다릅니다: ' + roadKey(gig))
+  const places = [
+    { id: '1', place_name: '긱하우스', road_address_name: '부산 해운대구 다른로 3', address_name: '부산 해운대구 우동 1', x: '129.1', y: '35.1' },
+    { id: '2', place_name: '다른가게', road_address_name: '서울 서대문구 연세로5길 26-17', address_name: '서울 서대문구 창천동 1', x: '126.93', y: '37.55' },
+    { id: '77', place_name: '긱 하우스 신촌', road_address_name: '서울 서대문구 연세로5길 26-17', address_name: '서울 서대문구 창천동 2-3', x: '126.9371', y: '37.5571' },
+  ]
+  says(pickPlace(places, '긱하우스', gig)?.id === '77', '이름과 주소가 함께 맞는 장소를 고름', '고른 장소가 다릅니다: ' + pickPlace(places, '긱하우스', gig)?.id)
+  says(pickPlace(places.slice(0, 2), '긱하우스', gig) === null, '이름만 같거나 주소만 같은 곳은 받지 않음', '맞지 않는 장소를 받았습니다')
+  process.env.KAKAO_REST_API_KEY = 'test'
+  globalThis.fetch = async (url) => ({
+    ok: true,
+    json: async () => (String(url).includes('keyword') ? { documents: places } : { documents: [{ y: '37.5569', x: '126.9370' }] }),
+  })
+  try {
+    const placed = await callEv(tokenA, 'club-upsert-event', { ...base, title: '장소를 찾는 공연', venueName: '긱하우스', venueAddress: gig })
+    const ev = placed.data.event
+    says(ev?.venueLat === 37.5571 && ev?.venuePlaceId === '77', '공연장을 이름과 주소로 찾아 그 장소의 자리와 번호를 적음', '장소를 못 맞췄습니다: ' + ev?.venueLat + ' / ' + ev?.venuePlaceId)
+    const renamed2 = await callEv(tokenA, 'club-upsert-event', { ...base, eventId: ev?.id, title: '장소를 찾는 공연', venueName: '없는 이름의 가게', venueAddress: gig })
+    says(renamed2.data.event?.venueLat === 37.5569 && renamed2.data.event?.venuePlaceId === '', '이름이 안 맞으면 주소의 자리만 쓰고 장소 번호는 비움', '이름이 다른데 장소가 남았습니다: ' + renamed2.data.event?.venueLat + ' / ' + renamed2.data.event?.venuePlaceId)
+    await callEv(tokenA, 'club-delete-event', { clubId, eventId: ev?.id })
+  } finally {
+    globalThis.fetch = realFetch
+    delete process.env.KAKAO_REST_API_KEY
+  }
+
   await callEv(tokenA, 'club-delete-event', { clubId, eventId: pinId })
 }
 
