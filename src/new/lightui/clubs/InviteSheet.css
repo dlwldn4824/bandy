@@ -84,3 +84,6 @@
 .inv__ask-row { display: flex; gap: 8px; margin-top: 12px; }
 .inv__ask-row button { flex: 1; height: 40px; border-radius: 11px; border: 1px solid var(--lui-field-line); font-size: 13.5px; font-weight: 700; color: var(--lui-body); text-align: center; }
 .inv__ask-row .inv__ask-go { border-color: var(--lui-ink); background: var(--lui-ink); color: var(--lui-bg); }
+
+/* 문장마다 줄을 바꿔 적은 안내 — 글 안의 줄바꿈을 그대로 씁니다 */
+.inv__lines { white-space: pre-line; }

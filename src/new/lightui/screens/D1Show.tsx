@@ -273,9 +273,9 @@ const D1Show = () => {
             <button
               type="button"
               className="d1__round"
-              /* 초대하기(내 표에 친구 부르기)가 아니라 이 공연 알리기입니다 */
+              /* 초대하기(내 표에 친구 부르기)가 아니라 이 공연 공유하기입니다 */
               onClick={() => setShare(true)}
-              aria-label="이 공연 알리기"
+              aria-label="이 공연 공유하기"
             >
               <Icon name="share" size={18} />
             </button>
@@ -475,6 +475,16 @@ const D1Show = () => {
       <div className="lui-bottombar">
         {booked && open ? (
           <Button onClick={() => navigate(P.ticket(s.id))}>내 티켓 보기</Button>
+        ) : canEdit && stage === 'settling' ? (
+          /* 끝난 공연에서 운영진이 할 일은 정산입니다 — 눌리지 않는 「끝난 공연입니다」 대신 */
+          <Button
+            onClick={() => {
+              if (mine?.clubId) switchMembership(mine.clubId)
+              navigate(`${P.settlement}?show=${encodeURIComponent(s.id)}`)
+            }}
+          >
+            정산 보기
+          </Button>
         ) : (
           <Button
             disabled={!BOTTOM.on}

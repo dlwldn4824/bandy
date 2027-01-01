@@ -1040,7 +1040,8 @@ textarea.lui-input {
 .lui-menu__label { font-size: 15px; font-weight: 600; color: var(--lui-ink); }
 .lui-menu__item--danger .lui-menu__label { color: var(--lui-accent); }
 .lui-menu__sub { font-size: 12px; color: var(--lui-sub); }
-.lui-menu__note { font-size: 13.5px; line-height: 21px; color: var(--lui-body); padding: 2px 0 16px; }
+/* 한글은 단어 가운데서 끊기면 읽기 어렵습니다 — 띄어쓰기에서만 줄을 바꿉니다 (긴 주소는 넘치지 않게 끊습니다) */
+.lui-menu__note { font-size: 13.5px; line-height: 21px; color: var(--lui-body); padding: 2px 0 16px; word-break: keep-all; overflow-wrap: break-word; }
 
 /* 포스터를 고르면 올리기 자리에 그대로 보여 줍니다 */
 .lui-upload--filled { padding: 0; overflow: hidden; }

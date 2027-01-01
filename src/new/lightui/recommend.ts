@@ -115,3 +115,40 @@ export function recommendClubs(all: ClubFacts[], me: MyFacts, limit = 3): Sugges
 
   return [...solid.sort((a, b) => b.score - a.score), ...rest].slice(0, limit)
 }
+
+/**
+ * 실제 동아리의 추천 근거 — 서버가 센 값만 씁니다.
+ *
+ * 센 순서: 교류 신청이 온 곳, 함께 공연한 곳, 우리 부원이 같이 하는 곳,
+ * 같은 학교, 같은 분야 · 같은 태그, 새로 들어온 곳, 교류가 많은 곳.
+ */
+export interface RealFacts {
+  /** 우리 동아리에 교류 신청을 보내 둔 곳 */
+  asked: boolean
+  /** 우리와 함께 올린 공연 수 */
+  together: number
+  /** 그 동아리에서도 활동하는 우리 부원 수 */
+  mates: number
+  sameSchool: boolean
+  /** 같은 분야 이름 (밴드 · 댄스 …). 다르거나 모르면 빈 글자 */
+  sameKind: string
+  sharedTags: string[]
+  /** 밴디에 들어온 지 30일이 안 됨 */
+  isNew: boolean
+  connections: number
+}
+
+export function whyClub(f: RealFacts): { score: number; reasons: string[] } {
+  const sig: { score: number; reason: string }[] = []
+  if (f.asked) sig.push({ score: 8, reason: '교류 신청이 왔습니다' })
+  if (f.together > 0) sig.push({ score: 5 + f.together, reason: `함께 공연 ${f.together}회` })
+  if (f.mates > 0) sig.push({ score: 3 * f.mates, reason: `우리 부원 ${f.mates}명이 활동` })
+  if (f.sameSchool) sig.push({ score: 2, reason: '같은 학교' })
+  f.sharedTags.slice(0, 2).forEach((t) => sig.push({ score: 1.6, reason: `#${t}` }))
+  if (f.sameKind) sig.push({ score: 1.5, reason: `같은 ${f.sameKind} 동아리` })
+  if (f.isNew) sig.push({ score: 1.5, reason: '새로 들어온 동아리' })
+  if (f.connections > 0)
+    sig.push({ score: Math.min(f.connections, 5) * 0.4, reason: `교류 ${f.connections}곳` })
+  sig.sort((a, b) => b.score - a.score)
+  return { score: sig.reduce((n, x) => n + x.score, 0), reasons: sig.slice(0, 3).map((x) => x.reason) }
+}

@@ -146,7 +146,7 @@ const P1ShowLive = () => {
               type="button"
               className="p1__round"
               onClick={() => setShare(true)}
-              aria-label="이 공연 알리기"
+              aria-label="이 공연 공유하기"
             >
               <Icon name="share" size={18} />
             </button>

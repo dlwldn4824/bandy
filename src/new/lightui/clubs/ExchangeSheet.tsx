@@ -82,7 +82,7 @@ const ExchangeSheet = ({
           <p className="exs__who">
             {title ? `${toClubName}에 확인을 요청했습니다` : `${toClubName}에 신청을 보냈습니다`}
             <span className="exs__when">
-              상대 운영진이 수락하면 두 동아리에 교류 동아리로 표시됩니다. 수락 전에는 「우리의 연결」에서 취소할 수 있습니다.
+              상대 운영진이 수락하면 두 동아리에 교류 동아리로 표시됩니다. 두 동아리를 모두 운영하고 계시면 바로 표시됩니다. 수락 전에는 「우리의 연결」에서 취소할 수 있습니다.
             </span>
           </p>
           <Button block onClick={onClose}>

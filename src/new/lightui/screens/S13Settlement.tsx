@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import MoreMenu from '../components/MoreMenu.tsx'
 import TopBar from '../components/TopBar.tsx'
@@ -13,6 +13,8 @@ import { settlement as s } from '../../mocks/bandyLight.ts'
 import { useBankAccount } from '../pay/bankAccount.ts'
 import { freshClub, useIsDemoClub } from '../clubs/owner.ts'
 import { useSettleRequest, whenText } from '../pay/settleRequest.ts'
+import { deskFailMessage, useDesk } from '../pay/clubDesk.ts'
+import { settleOf } from '../pay/settle.ts'
 import './S13Settlement.css'
 import { DEMO } from '../demo.ts'
 
@@ -25,6 +27,181 @@ import { DEMO } from '../demo.ts'
  *
  * 등록된 계좌가 없으면 지어내지 않고 등록하라고 말합니다.
  */
+const won = (n: number) => `${n.toLocaleString('ko-KR')}원`
+const dayOf = (ms: number | null) => {
+  if (!ms) return ''
+  const t = new Date(ms)
+  return `${t.getFullYear()}.${t.getMonth() + 1}.${t.getDate()}`
+}
+
+/**
+ * 실제 동아리의 정산 — 공연마다 받은 금액을 예매에서 더합니다.
+ *
+ * 전에는 데모 밖에서 늘 「정산할 공연이 아직 없습니다」 였습니다. 공연이 끝나도
+ * 그랬습니다 — 서버에서 읽는 길이 없었습니다. 「정산 요청」 은 두지 않습니다:
+ * 티켓 값은 예매자가 동아리 계좌로 바로 보내서 밴디가 보내 줄 돈이 없습니다.
+ */
+const RealSettlement = () => {
+  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const { rows, shows, load, why } = useDesk()
+  const { bank, ready: bankReady } = useBankAccount()
+
+  // 초안은 예매를 받은 적이 없습니다. 가까운 날짜부터
+  const listed = shows
+    .filter((s) => s.stage !== 'draft')
+    .sort((a, b) => (b.startsAt ?? 0) - (a.startsAt ?? 0))
+  const now = Date.now()
+  // 고른 공연이 없으면 가장 최근에 끝난 공연, 끝난 공연이 없으면 제일 가까운 공연
+  const pick =
+    listed.find((s) => s.id === params.get('show')) ??
+    listed.find((s) => (s.startsAt ?? 0) < now) ??
+    listed[listed.length - 1]
+
+  if (!pick) {
+    const waiting = load === 'loading' || load === 'idle'
+    return (
+      <Phone>
+        <TopBar fallback={P.console} title="정산" />
+        <div className="lui-body">
+          <div className="s13">
+            <div className="s13__gap-26" />
+            <div className="lui-card s13-empty">
+              <p className="s13-empty__title">
+                {waiting
+                  ? '불러오는 중입니다'
+                  : load === 'refused'
+                    ? '운영진만 볼 수 있습니다'
+                    : load === 'offline'
+                      ? '서버에 연결하지 못했습니다'
+                      : freshClub.settlement}
+              </p>
+              {!waiting && (
+                <p className="s13-empty__body">
+                  {load === 'refused'
+                    ? deskFailMessage(why)
+                    : load === 'offline'
+                      ? '잠시 뒤에 다시 열어 주세요.'
+                      : freshClub.settlementBody}
+                </p>
+              )}
+              {!waiting && (
+                <Button variant="ghost" onClick={() => navigate(P.console)}>
+                  운영으로
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </Phone>
+    )
+  }
+
+  const s = settleOf(rows, pick.id, pick.price)
+  const ended = (pick.startsAt ?? 0) < now
+  const others = listed.filter((x) => x.id !== pick.id)
+
+  return (
+    <Phone>
+      <TopBar fallback={P.console} title="정산" />
+      <div className="lui-body">
+        <div className="s13">
+          <div className="s13__gap-14" />
+          <div className="lui-card s13__show">
+            <ListRow
+              title={pick.title}
+              sub={[dayOf(pick.startsAt), pick.venueName, ended ? '끝난 공연' : '예정된 공연']
+                .filter(Boolean)
+                .join(' · ')}
+              chevron
+              onClick={() => navigate(P.showGuests(pick.id))}
+            />
+          </div>
+
+          <div className="s13__gap-26" />
+          <div className="s13__payout">
+            <span className="s13__payout-k">입금 확인된 금액</span>
+            <span className="s13__payout-v">{won(s.paid)}</span>
+          </div>
+
+          <div className="s13__gap-14" />
+          <SummaryBox
+            items={[
+              {
+                k: pick.price > 0 ? `티켓 ${s.paidTickets}매 × ${won(pick.price)}` : `티켓 ${s.paidTickets}매 · 무료`,
+                v: won(s.ticketPaid),
+              },
+              ...(s.addonPaid > 0 ? [{ k: '굿즈 · 음료', v: won(s.addonPaid) }] : []),
+              ...(s.dueCount > 0
+                ? [{ k: `입금 확인 전 ${s.dueCount}건`, v: won(s.due), accent: true }]
+                : []),
+              ...(s.refundedCount > 0 ? [{ k: '환불', v: `${s.refundedCount}건` }] : []),
+              { k: '예매', v: `${s.bookings}건 · ${s.tickets}매`, divider: true },
+              { k: '입장', v: `${s.entered}명` },
+            ]}
+          />
+          {s.dueCount > 0 && (
+            <>
+              <div className="s13__gap-14" />
+              <Button variant="ghost" block onClick={() => navigate(P.deposits)}>
+                입금 관리에서 확인하기
+              </Button>
+            </>
+          )}
+
+          <div className="s13__gap-26" />
+          <SectionHeader title="입금 계좌" />
+          <div className="lui-card s13__account">
+            <div className="s13__account-row">
+              <span className="s13__account-main">
+                <span className="s13__account-title">
+                  {bankReady ? `${bank?.name} ${bank?.account}` : '등록된 계좌가 없습니다'}
+                </span>
+                <span className="s13__account-sub">
+                  {bankReady ? bank?.holder : '예매를 받으려면 계좌를 먼저 등록해 주세요.'}
+                </span>
+              </span>
+              <button
+                type="button"
+                className="lui-pill lui-pill--lg lui-pill--outline s13__account-go"
+                onClick={() => navigate(P.bankAccount)}
+              >
+                {bankReady ? '변경' : '등록'}
+              </button>
+            </div>
+          </div>
+
+          <div className="s13__gap-14" />
+          <p className="s13__notice">
+            티켓 값은 예매자가 동아리 계좌로 직접 입금합니다. 위 금액은 운영진이 입금을 확인한
+            예매를 더한 값입니다.
+          </p>
+
+          {others.length > 0 && (
+            <>
+              <div className="s13__gap-26" />
+              <SectionHeader title="다른 공연" />
+              <div className="lui-card s13__others">
+                {others.map((x) => (
+                  <ListRow
+                    key={x.id}
+                    title={x.title}
+                    sub={dayOf(x.startsAt)}
+                    slot={<span className="s13__other-v">{won(settleOf(rows, x.id, x.price).paid)}</span>}
+                    chevron
+                    onClick={() => setParams({ show: x.id }, { replace: true })}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+          <div className="s13__gap-26" />
+        </div>
+      </div>
+    </Phone>
+  )
+}
+
 const S13Settlement = () => {
   const { bank, ready: BANK_READY } = useBankAccount()
   const navigate = useNavigate()
@@ -36,25 +213,7 @@ const S13Settlement = () => {
   // 적어 둔 694,000원은 멜로딕의 11.22 공연 것입니다 (clubs/owner.ts)
   const demo = useIsDemoClub()
 
-  if (!demo) {
-    return (
-      <Phone>
-        <TopBar fallback={P.console} title="정산" />
-        <div className="lui-body">
-          <div className="s13">
-            <div className="s13__gap-26" />
-            <div className="lui-card s13-empty">
-              <p className="s13-empty__title">{freshClub.settlement}</p>
-              <p className="s13-empty__body">{freshClub.settlementBody}</p>
-              <Button variant="ghost" onClick={() => navigate(P.console)}>
-                운영으로
-              </Button>
-            </div>
-          </div>
-        </div>
-      </Phone>
-    )
-  }
+  if (!demo) return <RealSettlement />
 
   return (
     <Phone>

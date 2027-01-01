@@ -14,7 +14,6 @@ import { P } from '../paths.ts'
 import { getSession, signOut, KAKAO_DEFAULT_NAME } from '../auth/kakao.ts'
 import DeleteAccount from '../auth/DeleteAccount.tsx'
 import VerifyEmail from '../auth/VerifyEmail.tsx'
-import VerifyPhone from '../auth/VerifyPhone.tsx'
 import { useBlocked } from '../safety/report.ts'
 import { useRole } from '../auth/role.ts'
 import { getMemberships, useMembership } from '../auth/membership.ts'
@@ -187,7 +186,6 @@ const S14Me = () => {
   /** 운영하는 동아리가 하나라도 있는가 — 보고 있는 동아리가 아니라 사람 기준입니다 */
   const runsClub = getMemberships().some((m) => m.role === 'manager')
   const [verifying, setVerifying] = useState(false)
-  const [verifyingPhone, setVerifyingPhone] = useState(false)
   /*
     가입할 때 묻는 항목은 계속 늘었습니다. 실명과 연락처를 묻기 전에 가입한
     사람은 그 칸이 비어 있고, 다시 물어볼 자리가 없었습니다. 빈 것만 알려
@@ -430,24 +428,10 @@ const S14Me = () => {
               </div>
             </div>
             {/*
-              전화번호가 먼저입니다. 누구나 하는 확인은 이것 하나입니다 —
-              메일함을 열어 코드를 찾는 것보다 문자가 빠릅니다. 공연이 미뤄질
-              때 알림이 가는 번호라, 확인 안 된 채로 두면 「연락 못 받았다」 가
-              됩니다.
+              전화번호 확인 줄은 뺐습니다 (2027-01-01). 문자 설정이 없어서 누르면
+              「지금은 번호 확인을 할 수 없습니다」 만 나왔습니다. 번호는 프로필에서
+              고칩니다. 문자가 붙으면 `auth/VerifyPhone.tsx` 를 여기에 다시 겁니다.
             */}
-            {session && (
-              <MenuRow
-                title="전화번호"
-                value={
-                  session.phoneVerifiedAt
-                    ? session.phone || '확인함'
-                    : session.phone
-                      ? '확인 필요'
-                      : '없음'
-                }
-                onClick={() => setVerifyingPhone(true)}
-              />
-            )}
             {/*
               메일 주소는 동아리 운영진에게만 확인을 청합니다. 정산과 환불처럼
               글로 남아야 하는 연락을 받는 사람이기 때문입니다. 관객과 부원에게는
@@ -655,7 +639,6 @@ const S14Me = () => {
         />
       )}
       <VerifyEmail open={verifying} onClose={() => setVerifying(false)} />
-      <VerifyPhone open={verifyingPhone} onClose={() => setVerifyingPhone(false)} />
       <DeleteAccount open={delOpen} onClose={() => setDelOpen(false)} />
       <TabBar active="my" />
     </Phone>

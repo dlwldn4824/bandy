@@ -1742,6 +1742,18 @@ if (countOf(clubId) !== 1 || countOf(otherClub) !== 1) {
   console.log('  ✗ 양쪽이 1곳이어야 하는데', countOf(clubId), countOf(otherClub)); fails++
 } else console.log('  양쪽 교류 동아리 수: 1 · 1')
 
+{
+  // 두 동아리를 다 운영하는 사람이 보내면 수락을 기다리지 않습니다
+  const mine2 = (await call(tokenA, 'claim', { clubName: '내두번째동아리', school: '두번째대', userName: '에이', userInitial: '에' })).data.membership.clubId
+  const own = check('내가 운영하는 두 동아리 사이의 신청', await callConn(tokenA, 'request', { fromClubId: clubId, toClubId: mine2, message: hello }), 200)
+  const seenFrom = (await callConn(tokenA, 'inbox', { clubId })).data.sent?.find((x) => x.toClubId === mine2)
+  const seenTo = (await callConn(tokenA, 'inbox', { clubId: mine2 })).data.received?.find((x) => x.fromClubId === clubId)
+  if (own.data.connection?.status !== 'accepted' || seenFrom?.status !== 'accepted' || seenTo?.status !== 'accepted') { console.log('  ✗ 양쪽 다 운영하는데 바로 안 맺어졌습니다:', own.data.connection?.status, seenFrom?.status, seenTo?.status); fails++ }
+  else console.log('  양쪽 다 운영하면 바로 맺어짐 — 두 동아리 목록에 모두 있음')
+  // 다음 집계 시험이 숫자를 세므로 끊어 둡니다
+  await callConn(tokenA, 'withdraw', { clubId, connectionId: own.data.connection.id })
+}
+
 console.log('  ── 거절과 재신청 ──')
 const thirdClub = (await call(issueSessionToken('kakao_third'), 'claim', { clubName: '세번째동아리', school: '세번째대', userName: '셋', userInitial: '셋' })).data.membership.clubId
 const tokenT = issueSessionToken('kakao_third')

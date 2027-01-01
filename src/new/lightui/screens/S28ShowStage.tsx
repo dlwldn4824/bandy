@@ -5,6 +5,7 @@ import TopBar from '../components/TopBar.tsx'
 import TabBar from '../components/TabBar.tsx'
 import SectionHeader from '../components/SectionHeader.tsx'
 import Button from '../components/Button.tsx'
+import MoreMenu from '../components/MoreMenu.tsx'
 import Sheet from '../components/Sheet.tsx'
 import Icon from '../components/Icon.tsx'
 import { P } from '../paths.ts'
@@ -352,19 +353,15 @@ const S28ShowStage = () => {
             <>
               <div className="s28__gap-26" />
               <SectionHeader title="이 공연" />
-              <div className="lui-card s28__edit">
-                <button
-                  type="button"
-                  className="s28-edit s28-edit--danger"
-                  onClick={() => setAsk('remove')}
-                >
-                  <span className="s28-edit__main">
-                    <span className="s28-edit__k">공연 삭제</span>
-                    <span className="s28-edit__how">포스터와 방명록도 함께 삭제됩니다</span>
-                  </span>
-                  <Icon name="chevron-right" size={16} className="s28-edit__chev" />
-                </button>
-              </div>
+              {/* 위의 「공연 정보 수정」 줄과 같은 모양입니다 — 없는 클래스를 써서
+                  제목과 설명이 한 글씨였고 화살표가 글 옆에 붙어 있었습니다 */}
+              <button type="button" className="lui-card s28-edit s28-edit--danger" onClick={() => setAsk('remove')}>
+                <span className="s28-edit__main">
+                  <span className="s28-edit__title">공연 삭제</span>
+                  <span className="s28-edit__sub">포스터와 방명록도 함께 삭제됩니다</span>
+                </span>
+                <Icon name="chevron-right" size={16} className="s28-edit__chev" />
+              </button>
             </>
           )}
 
@@ -378,10 +375,12 @@ const S28ShowStage = () => {
           {stage === 'selling' ? (
             /* 열었으면 다음에 할 일은 알리는 것입니다 — 열어 두고 아무도 모르면 안 팝니다 */
             <div className="s28__pair">
-              <Button variant="ghost" onClick={() => setAsk('close')}>
-                {t.close}
-              </Button>
-              <Button onClick={() => setShare(true)}>알리기</Button>
+              <Button onClick={() => setShare(true)}>공유하기</Button>
+              {/* 마감은 되돌리기 번거로운 동작입니다 — 기본 버튼 옆에 같은 무게로 두지 않고 ⋯ 안에 둡니다 */}
+              <MoreMenu
+                className="s28__more"
+                items={[{ label: t.close, danger: true, onSelect: () => setAsk('close') }]}
+              />
             </div>
           ) : (
             <Button block disabled={!ready} onClick={() => setAsk('open')}>

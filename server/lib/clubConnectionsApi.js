@@ -129,12 +129,23 @@ async function handleRequest(db, body, req, uid) {
 
   await recordRateLimitFailure(REQUEST_SCOPE, clientIp, { windowMs: 60 * 60 * 1000 })
 
+  /*
+    두 동아리를 다 운영하는 사람이 보냈으면 수락할 사람도 본인입니다 — 그 자리에서
+    맺습니다. 기다리는 신청으로 두면 보낸 쪽에는 「보낸 신청」 으로 이름이 떠서
+    된 줄 알고, 받는 쪽 목록에는 안 나왔습니다. 그 밖의 신청은 지금처럼
+    상대 운영진이 수락해야 합니다.
+  */
+  const toSeat = uid
+    ? await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(toClubId, uid)).get()
+    : null
+  const both = Boolean(toSeat?.exists && toSeat.data()?.role === 'manager')
+
   const payload = {
     fromClubId,
     fromClubName: access.club.name || '',
     toClubId,
     toClubName: toClub.name || '',
-    status: 'pending',
+    status: both ? 'accepted' : 'pending',
     message,
     // 비었을 때도 적습니다. 거절된 뒤 다시 보낸 신청에 옛 공연이 남으면 안 됩니다
     sharedShowTitle,
@@ -142,11 +153,17 @@ async function handleRequest(db, body, req, uid) {
     requesterName: normalizeText(body.requesterName, 40) || `${access.club.name || ''} 운영진`,
     requesterContact: normalizeText(body.requesterContact, 80) || access.club.instagram || '',
     createdAt: new Date(),
-    respondedAt: null,
+    respondedAt: both ? new Date() : null,
     updatedAt: new Date(),
   }
 
   await forwardRef.set(payload, { merge: true })
+  if (both) {
+    await Promise.all([
+      recountAcceptedConnections(db, fromClubId),
+      recountAcceptedConnections(db, toClubId),
+    ])
+  }
 
   return {
     status: 200,

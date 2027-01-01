@@ -30,6 +30,7 @@ interface ServerClub {
   connectionCount?: number
   /** 학교 메일로 인증했는가 */
   verified?: boolean
+  createdAt?: number
 }
 
 function toKnown(c: ServerClub): KnownClub {
@@ -51,6 +52,8 @@ function toKnown(c: ServerClub): KnownClub {
     // 서버가 주는데 버리고 있었습니다 — 추천 줄이 「교류 N곳」 을 적을 근거입니다
     ...(c.connectionCount ? { connections: c.connectionCount } : {}),
     ...(c.verified ? { verified: true } : {}),
+    ...(c.tags?.length ? { tags: c.tags } : {}),
+    ...(c.createdAt ? { joinedAt: c.createdAt } : {}),
   }
 }
 

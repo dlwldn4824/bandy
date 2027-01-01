@@ -248,6 +248,9 @@ export interface KnownClub {
   category?: string
   /** 소개 한 줄 · 태그 — 찾을 때만 봅니다 */
   words?: string
+  /** 동아리가 적어 둔 태그 · 밴디에 들어온 날 — 추천 줄이 씁니다 */
+  tags?: string[]
+  joinedAt?: number
 }
 
 /**

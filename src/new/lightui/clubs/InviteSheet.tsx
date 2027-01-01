@@ -125,10 +125,11 @@ const InviteSheet = ({
         </button>
       </div>
 
-      <p className="lui-menu__note">
+      {/* 한 덩어리로 이어 쓰면 읽다가 놓칩니다 — 문장마다 줄을 바꾸고, 쓰는 법과 조심할 것을 한 칸 띄웁니다 */}
+      <p className="lui-menu__note inv__lines">
         {asManager
-          ? `한 사람만 쓸 수 있는 코드입니다. 쓰면 사라지고${until ? `, ${until}까지 안 써도 사라집니다` : ''}. 이 코드로 온 사람은 승인 없이 바로 운영진이 됩니다. 믿을 수 있는 사람에게만 보내 주세요.`
-          : '계속 사용할 수 있는 코드입니다. 단체 채팅방에 공유해 주세요. 이 링크나 코드로 온 사람은 승인 없이 바로 부원이 됩니다. 모르는 사람이 가입하면 부원 관리에서 내보낼 수 있습니다.'}
+          ? `한 사람만 쓸 수 있는 코드입니다.\n쓰면 사라지고${until ? `, ${until}까지 안 써도 사라집니다` : ''}.\n\n이 코드로 온 사람은 승인 없이 바로 운영진이 됩니다.\n믿을 수 있는 사람에게만 보내 주세요.`
+          : '계속 사용할 수 있는 코드입니다.\n단체 채팅방에 공유해 주세요.\n\n이 링크나 코드로 온 사람은 승인 없이 바로 부원이 됩니다.\n모르는 사람이 가입하면 부원 관리에서 내보낼 수 있습니다.'}
       </p>
 
       {/* 코드가 주인공입니다 — 눌러서 복사하고, 눈으로도 불러 줄 수 있게 */}
@@ -137,18 +138,19 @@ const InviteSheet = ({
           type="button"
           className="inv__code"
           onClick={async () => {
-            const r = await copyLink(shown)
+            // 코드만 복사하면 받은 사람이 어디에 넣을지 모릅니다 — 누르면 바로 가입되는 링크를 복사합니다
+            const r = await copyLink(link)
             say(
               r === 'copied'
                 ? asManager
-                  ? '운영진 코드를 복사했습니다'
-                  : '참여 코드를 복사했습니다'
+                  ? '운영진 초대 링크를 복사했습니다'
+                  : '초대 링크를 복사했습니다'
                 : '복사가 막혀 있습니다. 코드를 길게 눌러 복사해 주세요',
             )
           }}
         >
           <span className="inv__code-value">{shown}</span>
-          <span className="inv__code-copy">복사</span>
+          <span className="inv__code-copy">링크 복사</span>
         </button>
       ) : (
         <p className="inv__code inv__code--wait">{stuck || '운영진 코드를 받는 중…'}</p>
@@ -242,8 +244,9 @@ const InviteSheet = ({
 
       {!canShareHere() && (
         <p className="inv__note">
-          카카오톡으로 보내려면 「초대 문구」를 복사해 붙여 넣어 주세요. 휴대폰에서는 「공유」 가
-          떠서 카카오톡을 바로 고를 수 있습니다.
+          카카오톡으로 보내려면 「초대 문구」를 복사해 붙여 넣어 주세요.
+          <br />
+          휴대폰에서는 「공유」를 누르면 카카오톡을 바로 고를 수 있습니다.
         </p>
       )}
     </Sheet>

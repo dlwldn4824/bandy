@@ -18,11 +18,13 @@ import { useClubLogos } from '../clubs/logos.ts'
 import { usePublicShows, type PublicShow } from '../shows/publicShows.ts'
 import { getSession } from '../auth/kakao.ts'
 import { clubFacts, clubPlace, findClubs, myFacts } from '../../mocks/auth.ts'
-import { recommendClubs } from '../recommend.ts'
+import { recommendClubs, whyClub } from '../recommend.ts'
+import { useExchange } from '../clubs/exchange.ts'
+import { CLUB_KINDS } from '../clubs/kinds.ts'
 import ClubFinder from '../clubs/ClubFinder.tsx'
 import Sheet from '../components/Sheet.tsx'
 import ListRow from '../components/ListRow.tsx'
-import { callJoins, hasAuthToken } from '../auth/bandyApi.ts'
+import { callEvents, callJoins, hasAuthToken } from '../auth/bandyApi.ts'
 import './L2Clubs.css'
 
 /**
@@ -63,10 +65,14 @@ function whenLine(ms: number): string {
 /** 「우리 부원 N명이 활동」 수 — 이 기기에서 5분 동안 다시 쓰는 값 */
 const PEER_TTL = 5 * 60 * 1000
 let peerCache: { at: number; map: Map<string, number> } | null = null
+/** 지난 공연까지 — 누가 누구와 함께 올렸는지를 셉니다. 같은 5분 */
+type Hosted = { clubId?: string; coHosts?: { clubId?: string }[] }
+let hostedCache: { at: number; events: Hosted[] } | null = null
+const NEW_DAYS = 30 * 24 * 60 * 60 * 1000
 
 const L2Clubs = () => {
   const navigate = useNavigate()
-  const { memberships, inClub, switchMembership } = useMembership()
+  const { memberships, membership, inClub, switchMembership } = useMembership()
   const myClubs = memberships
   /**
    * 한마디 — 소식은 읽기만 할 수 있었습니다.
@@ -228,7 +234,38 @@ const L2Clubs = () => {
     }
   }, [inSomeClub])
 
-  const needMore = !DEMO && !schoolLoading && (fromSchool.length < 3 || peers.size > 0)
+  /*
+    함께 공연한 동아리 — 공연의 「함께하는 동아리」 에 우리와 같이 적힌 곳.
+    다른 학교여도 이미 아는 사이라 제일 먼저 보여 줄 근거입니다.
+  */
+  const [hosted, setHosted] = useState<Hosted[]>(() =>
+    hostedCache && Date.now() - hostedCache.at < PEER_TTL ? hostedCache.events : [],
+  )
+  useEffect(() => {
+    if (DEMO || !inSomeClub) return
+    if (hostedCache && Date.now() - hostedCache.at < PEER_TTL) return
+    let alive = true
+    callEvents<{ events?: Hosted[] }>('list', { includePast: true, limit: 200 })
+      .then((r) => {
+        hostedCache = { at: Date.now(), events: r.events ?? [] }
+        if (alive) setHosted(hostedCache.events)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [inSomeClub])
+  // 운영진이면 받은 교류 신청과 이미 맺은 곳을 압니다 — 신청한 곳은 위로, 맺은 곳은 뺍니다
+  const exchange = useExchange(
+    !DEMO && membership?.role === 'manager' ? membership.clubId : undefined,
+  )
+
+  /*
+    shortcut: 동아리 전체 목록을 늘 읽습니다 (지금 다섯 곳). 함께 공연한 곳 ·
+    새로 들어온 곳은 다른 학교에도 있어서 학교 목록만으로는 못 고릅니다.
+    동아리가 수백 곳이 되면 이 점수를 서버에서 세도록 옮깁니다.
+  */
+  const needMore = !DEMO && !schoolLoading
   const { clubs: everyClub } = useClubDirectoryLoad(undefined, !needMore)
   const realSuggestions = useMemo(
     () => {
@@ -239,22 +276,41 @@ const L2Clubs = () => {
           )
         : []
       /*
-        고르는 순서 — 우리 부원이 같이 하는 곳, 같은 학교, 교류가 많은 곳.
-        카드마다 왜 떴는지를 그대로 적습니다. 셀 수 없는 이유는 적지 않습니다.
+        고르는 순서는 `whyClub` 에 있습니다. 카드마다 왜 떴는지를 그대로 적고,
+        셀 수 없는 이유는 적지 않습니다.
       */
-      const score = (c: (typeof fromSchool)[number]) =>
-        (peers.get(c.id) ?? 0) * 3 + (schoolIds.has(c.id) ? 2 : 0) + Math.min(c.connections ?? 0, 5) * 0.4
+      const together = new Map<string, number>()
+      hosted.forEach((e) => {
+        const ids = [e.clubId ?? '', ...(e.coHosts ?? []).map((h) => h.clubId ?? '')].filter(Boolean)
+        if (!ids.some((id) => myIds.has(id))) return
+        ids.forEach((id) => together.set(id, (together.get(id) ?? 0) + 1))
+      })
+      const asked = new Set(exchange.pendingReceived.map((x) => x.fromClubId))
+      const partnered = new Set(exchange.partners.map((x) => x.clubId))
+      // 우리 동아리의 분야 · 태그 — 목록에서 우리 줄을 찾아 읽습니다
+      const ours = [...schoolClubs, ...everyClub].filter((c) => myIds.has(c.id))
+      const myKinds = new Set(ours.map((c) => c.category).filter((k) => k && k !== 'etc'))
+      const myTags = new Set(ours.flatMap((c) => c.tags ?? []))
+      const now = Date.now()
       return [...fromSchool, ...others]
-        .map((c, i) => ({ c, i, s: score(c) }))
-        .sort((a, b) => b.s - a.s || a.i - b.i)
+        .filter((c) => !partnered.has(c.id))
+        .map((c, i) => {
+          const kind = c.category && myKinds.has(c.category) ? c.category : ''
+          const why = whyClub({
+            asked: asked.has(c.id),
+            together: together.get(c.id) ?? 0,
+            mates: peers.get(c.id) ?? 0,
+            sameSchool: schoolIds.has(c.id),
+            sameKind: CLUB_KINDS.find((k) => k.id === kind)?.label ?? '',
+            sharedTags: (c.tags ?? []).filter((t) => myTags.has(t)),
+            isNew: !!c.joinedAt && now - c.joinedAt < NEW_DAYS,
+            connections: c.connections ?? 0,
+          })
+          return { c, i, why }
+        })
+        .sort((a, b) => b.why.score - a.why.score || a.i - b.i)
         .slice(0, 3)
-        .map(({ c }) => {
-          const mates = peers.get(c.id) ?? 0
-          const why = [
-            ...(mates ? [`우리 부원 ${mates}명이 활동`] : []),
-            ...(schoolIds.has(c.id) ? ['같은 학교'] : []),
-            ...(c.connections ? [`교류 ${c.connections}곳`] : []),
-          ]
+        .map(({ c, why }) => {
           // 이유가 하나도 없을 때만 셀 수 있는 사실로 채웁니다
           const facts = [
             ...(c.events ? [`공연 ${c.events}회`] : []),
@@ -263,15 +319,15 @@ const L2Clubs = () => {
           ]
           return {
             club: { id: c.id, name: c.name, initial: c.name.slice(0, 1), logo: c.logo ?? '' },
-            reasons: (why.length ? why : facts).slice(0, 3),
+            reasons: (why.reasons.length ? why.reasons : facts).slice(0, 3),
             sub: clubPlace(c),
             sameSchool: schoolIds.has(c.id),
-            hasWhy: why.length > 0,
+            hasWhy: why.reasons.length > 0,
           }
         })
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [schoolClubs, everyClub, needMore, myClubs, followed, peers],
+    [schoolClubs, everyClub, needMore, myClubs, followed, peers, hosted, exchange.pendingReceived, exchange.partners],
   )
   const suggestions =
     realSuggestions.length > 0
@@ -483,7 +539,7 @@ const L2Clubs = () => {
           {/* 무엇을 보고 고른 줄인지 — 근거가 바뀌면 이 문장도 바뀝니다 */}
           <p className="l2__note">
             {suggestWhy
-              ? '우리 부원이 같이 하는 곳, 같은 학교, 교류가 많은 곳을 먼저 보여 드립니다'
+              ? '함께 공연한 곳, 같은 학교 · 같은 분야, 새로 들어온 동아리를 먼저 보여 드립니다'
               : suggestReal
                 ? '밴디에 등록된 다른 동아리입니다'
                 : clubFeed.suggestNote}

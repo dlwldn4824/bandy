@@ -58,7 +58,7 @@ const ShareShowSheet = ({
   const notOpen = stage === 'draft' || stage === 'gathering'
 
   return (
-    <Sheet open={open} title="이 공연 알리기" onClose={onClose}>
+    <Sheet open={open} title="이 공연 공유하기" onClose={onClose}>
       {notOpen ? (
         <>
           <p className="lui-menu__note">
