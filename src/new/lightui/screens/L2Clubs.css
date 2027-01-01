@@ -417,3 +417,5 @@
 .l2-fav__poster--more b { font-size: 20px; color: var(--lui-ink); }
 .l2-fav__poster--more span { font-size: 12px; color: var(--lui-sub); }
 .l2-allfav { max-height: 60vh; overflow-y: auto; }
+/* 지난 공연의 포스터 — 다가오는 공연과 한눈에 갈리게 조금 가라앉힙니다 */
+.l2-fav__poster--past img { filter: saturate(0.45); opacity: 0.75; }

@@ -15,7 +15,8 @@ import Face from '../components/Face.tsx'
 import { useFollows } from '../clubs/follows.ts'
 import { useClubDirectoryLoad } from '../clubs/directory.ts'
 import { useClubLogos } from '../clubs/logos.ts'
-import { usePublicShows, type PublicShow } from '../shows/publicShows.ts'
+import { showsByClub } from '../shows/clubShows.ts'
+import { usePublicShows } from '../shows/publicShows.ts'
 import { getSession } from '../auth/kakao.ts'
 import { clubFacts, clubPlace, findClubs, myFacts } from '../../mocks/auth.ts'
 import { recommendClubs, whyClub } from '../recommend.ts'
@@ -51,6 +52,8 @@ interface FollowCard {
    * 있으면 카드가 그 공연으로 바로 갑니다.
    */
   next: { id?: string; title: string; when: string; venue: string; poster: string } | null
+  /** 다음 공연이 없을 때 대신 보여 줄, 가장 최근에 끝난 공연 */
+  last?: { id: string; title: string; when: string; poster: string } | null
 }
 
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토']
@@ -122,22 +125,16 @@ const L2Clubs = () => {
    * 줄 하나가 전부였습니다 — 「정신없다」 고 뺀 칸이 아니라, 채울 것이
    * 없어서 비어 있던 칸입니다. 이제 서버가 공연을 줍니다.
    */
-  const { shows: allShows } = usePublicShows()
-  const nextShowOf = useMemo(() => {
-    const now = Date.now()
-    const ahead = allShows
-      .filter((s) => s.clubId && s.startsAt >= now - 12 * 60 * 60 * 1000)
-      .sort((a, b) => a.startsAt - b.startsAt)
-    const first = new Map<string, PublicShow>()
-    ahead.forEach((s) => {
-      if (!first.has(s.clubId)) first.set(s.clubId, s)
-    })
-    return (clubId: string) => first.get(clubId) ?? null
-  }, [allShows])
+  // 지난 공연까지 받습니다 — 다음 공연이 없는 동아리는 지난 공연을 보여 줍니다 (달력과 같은 목록)
+  const { shows: allShows } = usePublicShows(200, true)
+  const byClub = useMemo(() => showsByClub(allShows), [allShows])
+  const nextShowOf = (clubId: string) => byClub.next.get(clubId) ?? null
 
   const real: FollowCard[] = followed.map((c) => {
     const next = nextShowOf(c.clubId)
+    const last = next ? null : byClub.last.get(c.clubId)
     return {
+      last: last ? { id: last.id, title: last.title, when: whenLine(last.startsAt), poster: last.poster } : null,
       id: c.clubId,
       name: c.clubName,
       initial: c.clubName.slice(0, 1),
@@ -615,11 +612,11 @@ const L2Clubs = () => {
                     type="button"
                     className="l2-fav"
                     /* 포스터가 있으면 공연으로, 없으면 동아리로 */
-                    onClick={() => navigate(club.next?.id ? P.show(club.next.id) : P.club(club.id))}
+                    onClick={() => navigate(club.next?.id ? P.show(club.next.id) : club.last ? P.show(club.last.id) : P.club(club.id))}
                   >
-                    {club.next ? (
-                      <span className="l2-fav__poster">
-                        {club.next.poster ? <img src={club.next.poster} alt="" /> : null}
+                    {club.next || club.last?.poster ? (
+                      <span className={`l2-fav__poster${club.next ? '' : ' l2-fav__poster--past'}`}>
+                        {(club.next ?? club.last)?.poster ? <img src={(club.next ?? club.last)?.poster} alt="" /> : null}
                         <span className="l2-fav__badge">
                           <Face initial={club.initial} src={club.logo} />
                         </span>
@@ -634,7 +631,11 @@ const L2Clubs = () => {
                     )}
                     <span className="l2-fav__name">{club.name}</span>
                     <span className="l2-fav__when">
-                      {club.next ? `${club.next.when.split(' ')[0]} · ${club.next.venue}` : '예정된 공연 없음'}
+                      {club.next
+                        ? `${club.next.when.split(' ')[0]} · ${club.next.venue}`
+                        : club.last
+                          ? `지난 공연 · ${club.last.when.split(' ')[0]}`
+                          : '아직 올린 공연 없음'}
                     </span>
                   </button>
                 ))}
@@ -654,7 +655,13 @@ const L2Clubs = () => {
                       key={club.id}
                       avatar={<Face initial={club.initial} src={club.logo} />}
                       title={club.name}
-                      sub={club.next ? `${club.next.when.split(' ')[0]} · ${club.next.title}` : '예정된 공연 없음'}
+                      sub={
+                        club.next
+                          ? `${club.next.when.split(' ')[0]} · ${club.next.title}`
+                          : club.last
+                            ? `지난 공연 · ${club.last.when.split(' ')[0]} · ${club.last.title}`
+                            : '아직 올린 공연 없음'
+                      }
                       chevron
                       onClick={() => {
                         setAllFollowsOpen(false)
