@@ -6,8 +6,10 @@ import {
   cancelBlock,
   cancelFailMessage,
   cancelReservation,
+  mayOweRefund,
   type Reservation,
 } from './reservations.ts'
+import { bankProblem } from '../pay/bankAccount.ts'
 import './tickets.css'
 
 /**
@@ -36,6 +38,19 @@ const CancelBookingSheet = ({
   const [failed, setFailed] = useState('')
   const blocked = cancelBlock(reservation)
   const pending = reservation?.pending === true
+  /*
+    환불받을 계좌. 운영진이 아는 것은 이름과 연락처뿐이라, 환불하려면 따로 연락해
+    계좌를 물어야 했습니다. 입금이 확인된 예매는 꼭 받고, 입금했다고 알리기만 한
+    예매는 비워 둘 수 있습니다 (실제로는 안 보냈을 수 있습니다).
+  */
+  const asksRefund = !pending && mayOweRefund(reservation)
+  const mustRefund = reservation?.payState === 'confirmed'
+  const [bank, setBank] = useState('')
+  const [account, setAccount] = useState('')
+  const [holder, setHolder] = useState('')
+  const typed = bank.trim() !== '' || account.trim() !== ''
+  const refund = { name: bank, account, holder: holder.trim() || reservation?.name || '' }
+  const refundBad = asksRefund && (mustRefund || typed) ? bankProblem(refund) : null
 
   const close = () => {
     setFailed('')
@@ -46,7 +61,7 @@ const CancelBookingSheet = ({
     if (!reservation) return
     setFailed('')
     setBusy(true)
-    void cancelReservation(reservation.eventId)
+    void cancelReservation(reservation.eventId, asksRefund && typed ? refund : undefined)
       .then(() => {
         close()
         onCancelled?.()
@@ -68,6 +83,42 @@ const CancelBookingSheet = ({
             <li key={rule}>· {rule}</li>
           ))}
         </ul>
+      )}
+
+      {asksRefund && !blocked && (
+        <div className="tk-refund">
+          <p className="tk-refund__title">환불받을 계좌{mustRefund ? '' : ' (입금하셨다면)'}</p>
+          <p className="tk-refund__note">공연을 연 동아리 운영진에게만 전달되고, 환불이 끝나면 지워집니다.</p>
+          <input
+            className="lui-input"
+            aria-label="은행"
+            value={bank}
+            onChange={(e) => setBank(e.target.value)}
+            placeholder="은행 (예: 국민)"
+            maxLength={20}
+          />
+          <input
+            className="lui-input"
+            aria-label="계좌번호"
+            value={account}
+            onChange={(e) => setAccount(e.target.value)}
+            placeholder="계좌번호 (숫자와 - 만)"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={30}
+          />
+          <input
+            className="lui-input"
+            aria-label="예금주"
+            value={holder}
+            onChange={(e) => setHolder(e.target.value)}
+            placeholder={`예금주 (비우면 ${reservation?.name ?? '예매자 이름'})`}
+            maxLength={30}
+          />
+          {/* 왜 안 눌리는지 적습니다 — 아무것도 안 적었을 때는 무엇이 필요한지만 */}
+          {refundBad && typed && <p className="tk-blocked">{refundBad}</p>}
+          {mustRefund && !typed && <p className="tk-refund__note">은행과 계좌번호를 입력하면 취소할 수 있습니다.</p>}
+        </div>
       )}
 
       {blocked && (
@@ -92,7 +143,7 @@ const CancelBookingSheet = ({
         <Button variant="ghost" onClick={close}>
           닫기
         </Button>
-        <Button variant="destroy" disabled={busy || blocked !== null} onClick={run}>
+        <Button variant="destroy" disabled={busy || blocked !== null || refundBad !== null} onClick={run}>
           {busy ? '취소하는 중' : pending ? '기록 삭제' : '예매 취소'}
         </Button>
       </div>

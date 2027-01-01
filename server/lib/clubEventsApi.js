@@ -915,6 +915,17 @@ async function handleCancel(db, body, req) {
     return { status: 400, json: { ok: false, error: 'invalid_payload' } }
   }
 
+  /*
+    환불받을 계좌. 돈은 동아리 계좌로 들어갔고 환불도 운영진이 직접 이체합니다 —
+    그런데 운영진이 아는 것은 이름과 연락처뿐이라, 환불하려면 따로 연락해 계좌를
+    물어야 했습니다. 취소하는 자리에서 받아 그 공연 운영진에게만 보여 줍니다.
+    적었는데 틀린 값이면 취소하기 전에 돌려보냅니다 — 취소된 뒤에는 고칠 자리가 없습니다.
+  */
+  const refundAccount = body.refundAccount ? normalizeBank(body.refundAccount) : null
+  if (body.refundAccount && !refundAccount) {
+    return { status: 400, json: { ok: false, error: 'invalid_refund_account' } }
+  }
+
   const resRef = db.collection(EVENT_RESERVATIONS_COLLECTION).doc(reservationId(eventId, phone))
 
   const outcome = await db.runTransaction(async (tx) => {
@@ -924,6 +935,9 @@ async function handleCancel(db, body, req) {
     const data = resSnap.data() || {}
     if (normalizeName(data.name) !== name) return { error: 'reservation_not_found' }
     if (data.status === 'cancelled') return { alreadyCancelled: true }
+    // 돈을 냈거나 냈다고 알린 예매에만 계좌를 남깁니다. 입금 전 취소에는 돌려줄 돈이 없습니다
+    const was = normalizePayState(data.payState, data.status)
+    const owesRefund = Boolean(data.paidAt) || was === 'reported' || was === 'confirmed'
 
     // 앉았던 칸에서 자리를 뺍니다. 옛 예매면 공연 문서의 수에서 뺍니다 (seats.js)
     const release = await readRelease(tx, db, eventId, data)
@@ -949,6 +963,7 @@ async function handleCancel(db, body, req) {
         updatedAt: new Date(),
         // 돌려준 칸은 비웁니다 — 두 번 돌려주지 않게
         seatShards: [],
+        refundAccount: owesRefund ? refundAccount : null,
         ...(paidOnly.length !== had.length || addonDueOf(data) > 0
           ? { addons: paidOnly, addonTotal: addonSum(paidOnly), dueAddons: [] }
           : {}),
@@ -1061,7 +1076,7 @@ async function handleClubReservations(db, body, uid) {
     db,
     await withCurrentEventInfo(
       db,
-      coded.map((d) => serializeReservation(d.id, d.data, { includePhone: true }))
+      coded.map((d) => serializeReservation(d.id, d.data, { includePhone: true, includeRefund: true }))
     ),
     coded,
   )
@@ -2129,8 +2144,9 @@ async function handleClubMarkRefunded(db, body, uid) {
   if (now !== 'cancelled' && now !== 'refunded') {
     return { status: 409, json: { ok: false, error: `not_cancelled_${now}` } }
   }
-  // 받은 적 없는 돈은 돌려줄 것도 없습니다
-  if (refunded && !data.paidAt) {
+  // 받은 적 없는 돈은 돌려줄 것도 없습니다. 입금했다고 알리고 취소하며 환불 계좌를 남긴 예매는
+  // 운영진이 통장을 보고 돌려줄 수 있어야 하니 막지 않습니다
+  if (refunded && !data.paidAt && !data.refundAccount) {
     return { status: 409, json: { ok: false, error: 'never_paid' } }
   }
 
@@ -2141,6 +2157,8 @@ async function handleClubMarkRefunded(db, body, uid) {
       status: statusForPayState(payState),
       refundedAt: refunded ? new Date() : null,
       updatedAt: new Date(),
+      // 돌려줬으면 계좌는 더 들고 있을 까닭이 없습니다
+      ...(refunded ? { refundAccount: null } : {}),
     },
     { merge: true }
   )

@@ -538,7 +538,7 @@ export function amountOf(price, reservation = {}) {
   return unit * headcount + normalizeCount(reservation.addonTotal, { max: 100000000, fallback: 0 })
 }
 
-export function serializeReservation(id, data = {}, { includePhone = false } = {}) {
+export function serializeReservation(id, data = {}, { includePhone = false, includeRefund = false } = {}) {
   return {
     id,
     /**
@@ -588,6 +588,11 @@ export function serializeReservation(id, data = {}, { includePhone = false } = {
     autoPay: AUTO_PAY_STATES.includes(data.autoPayState) ? data.autoPayState : '',
     /** 운영진이 「돌려줬다」 고 표시한 시각 */
     refundedAt: toMillis(data.refundedAt),
+    /**
+     * 취소하며 적은 환불 계좌. 운영진이 보는 동아리 예매 목록(`club-reservations`)에만 나갑니다 —
+     * 이름과 연락처만 알면 부를 수 있는 길로는 내보내지 않습니다. 환불 완료로 표시하면 지워집니다.
+     */
+    refundAccount: includeRefund ? normalizeBank(data.refundAccount) : null,
     startsAt: toMillis(data.startsAt),
     createdAt: toMillis(data.createdAt),
     attendedAt: toMillis(data.attendedAt),

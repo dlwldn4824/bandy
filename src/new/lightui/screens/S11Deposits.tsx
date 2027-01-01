@@ -19,6 +19,7 @@ import {
 import { forget } from '../local/outbox.ts'
 import PasteMatch from '../pay/PasteMatch.tsx'
 import { freshClub, useIsDemoClub } from '../clubs/owner.ts'
+import { copyText } from '../share/share.ts'
 import './S11Deposits.css'
 
 /**
@@ -99,6 +100,7 @@ const Row = ({
   pending,
   auto,
   hint,
+  refundTo,
 }: {
   row: DepositRow
   line?: boolean
@@ -115,6 +117,8 @@ const Row = ({
   auto?: boolean
   /** 자동 확인이 이 줄에 대해 하고 있는 일 */
   hint?: string
+  /** 예매자가 취소하며 적은 환불 계좌 */
+  refundTo?: { name: string; account: string; holder: string } | null
 }) => (
   <div className={`s11-row${line ? ' s11-row--line' : ''}`}>
     <div className="s11-row__top">
@@ -139,8 +143,30 @@ const Row = ({
       )}
     </div>
     {hint && <p className="s11-row__hint">{hint}</p>}
+    {refundTo && (
+      <p className="s11-row__hint s11-row__refund">
+        <span>
+          환불 계좌 · {refundTo.name} {refundTo.account} ({refundTo.holder})
+        </span>
+        <CopyAccount text={refundTo.account} />
+      </p>
+    )}
   </div>
 )
+
+/** 계좌번호만 복사합니다 — 은행 앱에 붙여 넣을 값 */
+const CopyAccount = ({ text }: { text: string }) => {
+  const [done, setDone] = useState(false)
+  return (
+    <button
+      type="button"
+      className="s11__copy"
+      onClick={() => void copyText(text).then((ok) => setDone(ok))}
+    >
+      {done ? '복사됨' : '계좌번호 복사'}
+    </button>
+  )
+}
 
 type FilterKey = (typeof d.filters)[number]['key']
 
@@ -189,7 +215,8 @@ const S11Deposits = () => {
     const refund = rows.filter(
       (r) =>
         r.payState === 'refunded' ||
-        (r.payState === 'cancelled' && (r.paidAt || r.autoPay === 'paid_after_cancel')),
+        // 입금했다고 알리기만 하고 취소한 사람이 환불 계좌를 적었으면 그것도 봐야 합니다
+        (r.payState === 'cancelled' && (r.paidAt || r.autoPay === 'paid_after_cancel' || r.refundAccount)),
     )
     return {
       need: need.sort((a, b) => Number(b.payState === 'reported') - Number(a.payState === 'reported')),
@@ -441,7 +468,7 @@ const S11Deposits = () => {
               </div>
               <div className="s11__gap-6" />
               <p className="s11__note">
-                환불은 운영진이 계좌에서 직접 이체합니다. 이체한 뒤 환불 완료로 표시하면 예매자 화면에도 「환불 완료」로 표시됩니다.
+                환불은 운영진이 직접 이체합니다. 이체한 뒤 환불 완료로 표시하면 예매자에게도 표시되고, 환불 계좌는 지워집니다.
               </p>
               <div className="s11__gap-6" />
               {counts.refund === 0 ? (
@@ -460,6 +487,7 @@ const S11Deposits = () => {
                       row={view}
                       pending={view.pending}
                       hint={row.autoPay === 'paid_after_cancel' ? view.hint : undefined}
+                      refundTo={done ? null : row.refundAccount}
                       line={i < server.refund.length - 1}
                       actLabel={
                         busy === row.id ? '저장 중' : done ? '환불 표시 취소' : '환불 완료로 표시'

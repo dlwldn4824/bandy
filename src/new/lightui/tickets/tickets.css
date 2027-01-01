@@ -61,3 +61,7 @@
 /* 안내를 문장마다 한 줄씩 — 낱말 중간에서 끊기지 않게 */
 .s35__lines { white-space: pre-line; word-break: keep-all; }
 .s35__tpl { align-self: center; padding: 4px 8px; border: 0; background: none; font-family: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* 취소 창 — 환불받을 계좌 */
+.tk-refund { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.tk-refund__title { margin: 0; font-size: 13px; font-weight: 700; color: var(--lui-ink); }
+.tk-refund__note { margin: 0 0 2px; font-size: 12px; line-height: 1.6; color: var(--lui-sub); word-break: keep-all; }

@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { callEvents, JoinApiError, NoServerError } from '../auth/bandyApi.ts'
+import type { BankAccount } from '../pay/bankAccount.ts'
 import { bookingNameOf, getSession } from '../auth/kakao.ts'
 import { onCameBack } from '../cameBack.ts'
 import { set as setTicketState, type PayState } from '../pay/ticketState.ts'
@@ -482,7 +483,10 @@ onCameBack(() => void loadMyReservations(true))
  * 서버가 받아 준 뒤에만 취소로 적습니다. 못 걸었는데 취소로 적어 두면
  * 관객은 취소된 줄 알고, 서버에는 자리가 그대로 잡혀 있습니다.
  */
-export async function cancelReservation(eventId: string): Promise<void> {
+/** 돈을 냈거나 냈다고 알린 예매 — 취소하면 돌려받을 돈이 있을 수 있습니다 */
+export const mayOweRefund = (r: Reservation | null) => r?.payState === 'reported' || r?.payState === 'confirmed'
+
+export async function cancelReservation(eventId: string, refundAccount?: BankAccount): Promise<void> {
   const r = snapshot.items.find((x) => x.eventId === eventId)
   if (!r) throw new JoinApiError('reservation_not_found')
   if (r.pending) {
@@ -490,7 +494,8 @@ export async function cancelReservation(eventId: string): Promise<void> {
     forgetPending(eventId)
     return
   }
-  await callEvents('cancel', { eventId, name: r.name, phone: r.phone })
+  // 환불 계좌는 서버로만 보냅니다 — 이 기기에는 적어 두지 않습니다
+  await callEvents('cancel', { eventId, name: r.name, phone: r.phone, ...(refundAccount ? { refundAccount } : {}) })
   put({ ...r, payState: 'cancelled' })
   setTicketState(eventId, 'cancelled')
 }
@@ -554,6 +559,7 @@ export function cancelFailMessage(error: unknown): string {
   if (code === 'reservation_not_found') {
     return '그 예매를 찾지 못했습니다. 이름이나 연락처가 예매할 때와 다를 수 있습니다.'
   }
+  if (code === 'invalid_refund_account') return '환불 계좌를 다시 확인해 주세요. 계좌번호는 숫자와 - 만 입력할 수 있습니다.'
   return '취소하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'
 }
 

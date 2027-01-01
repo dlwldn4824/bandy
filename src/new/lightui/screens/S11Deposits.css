@@ -79,3 +79,7 @@
 .s11__refused { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; margin-top: 12px; }
 .s11__drop { font-size: 12px; font-weight: 700; color: var(--lui-sub); }
 .s11__gap-14 { height: 14px; }
+/* 환불 계좌 — 계좌와 복사 버튼을 한 줄에 */
+.s11-row__refund { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--lui-ink); }
+.s11-row__refund span { min-width: 0; word-break: break-all; }
+.s11__copy { flex: none; padding: 6px 10px; border: 0; border-radius: var(--lui-r-pill); background: var(--lui-card); box-shadow: inset 0 0 0 1px var(--lui-ghost-line); font: inherit; font-size: 12px; font-weight: 600; color: var(--lui-ink); cursor: pointer; }

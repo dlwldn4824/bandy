@@ -995,6 +995,44 @@ else console.log('  표시만 풀리고 취소는 그대로')
 const neverPaid = (await callEv(null, 'my-reservations', { name: '늦은관객', phone: '01055556666' })).data.reservations?.[0]?.id
 check('받은 적 없는 돈을 돌려줬다고 표시', await callEv(tokenA, 'club-mark-refunded', { clubId, reservationId: neverPaid }), 409)
 
+// 취소하며 적은 환불 계좌 — 운영진 목록에만 나가고, 환불 완료로 표시하면 지워집니다
+{
+  const says = (ok, good, bad) => { if (ok) console.log('  ✓ ' + good); else { fails += 1; console.log('  ✗ ' + bad) } }
+  const who = { eventId: liveId, name: '계좌이', phone: '01033337777' }
+  const acct = { name: '시험은행', account: '000-0000-0000', holder: '계좌이' }
+  const made = await callEv(null, 'reserve', who)
+  if (!made.data.reservation) console.log('  예매 실패:', JSON.stringify(made.data))
+  const rid = made.data.reservation?.id
+  await callEv(null, 'report-paid', who)
+  await callEv(tokenA, 'club-confirm-paid', { clubId, reservationId: rid })
+  check('틀린 계좌로는 취소되지 않음', await callEv(null, 'cancel', { ...who, refundAccount: { ...acct, account: '계좌' } }), 400)
+  check('환불 계좌와 함께 취소', await callEv(null, 'cancel', { ...who, refundAccount: acct }), 200)
+  const forClub = (await callEv(tokenA, 'club-reservations', { clubId })).data.reservations.find((r) => r.id === rid)
+  const forAnyone = (await callEv(null, 'my-reservations', { name: who.name, phone: who.phone })).data.reservations?.[0]
+  const ok1 = forClub?.refundAccount?.account === acct.account && forClub.refundAccount.name === acct.name && !forAnyone?.refundAccount
+  says(ok1, '환불 계좌는 운영진 목록에만 나감', '환불 계좌가 어긋납니다: ' + JSON.stringify([forClub?.refundAccount, forAnyone?.refundAccount]))
+  check('부원은 목록을 못 봄', await callEv(tokenC, 'club-reservations', { clubId }), 403)
+  check('환불 완료로 표시', await callEv(tokenA, 'club-mark-refunded', { clubId, reservationId: rid }), 200)
+  const after = (await callEv(tokenA, 'club-reservations', { clubId })).data.reservations.find((r) => r.id === rid)
+  says(after?.payState === 'refunded' && !after.refundAccount, '환불 완료 뒤 계좌가 지워짐', '계좌가 남았습니다: ' + JSON.stringify(after?.refundAccount))
+
+  // 입금 전 취소에는 계좌를 남기지 않습니다 — 돌려줄 돈이 없습니다
+  const who2 = { eventId: liveId, name: '안낸이', phone: '01033335555' }
+  const rid2 = (await callEv(null, 'reserve', who2)).data.reservation?.id
+  await callEv(null, 'cancel', { ...who2, refundAccount: acct })
+  const unpaid = (await callEv(tokenA, 'club-reservations', { clubId })).data.reservations.find((r) => r.id === rid2)
+  says(unpaid?.payState === 'cancelled' && !unpaid.refundAccount, '입금 전 취소에는 계좌를 남기지 않음', '계좌가 남았습니다')
+
+  // 입금했다고 알리기만 하고 취소 — 계좌가 남고, 운영진이 환불 완료로 표시할 수 있습니다
+  const who3 = { eventId: liveId, name: '알린이', phone: '01033336666' }
+  const rid3 = (await callEv(null, 'reserve', who3)).data.reservation?.id
+  await callEv(null, 'report-paid', who3)
+  await callEv(null, 'cancel', { ...who3, refundAccount: acct })
+  const told = (await callEv(tokenA, 'club-reservations', { clubId })).data.reservations.find((r) => r.id === rid3)
+  says(told?.refundAccount?.holder === '계좌이', '입금을 알린 취소에는 계좌가 남음', '계좌가 없습니다')
+  check('그 예매를 환불 완료로 표시', await callEv(tokenA, 'club-mark-refunded', { clubId, reservationId: rid3 }), 200)
+}
+
 // 환불까지 끝난 자리에 다시 예매하면 입금은 처음부터입니다
 await callEv(tokenA, 'club-mark-refunded', { clubId, reservationId: backId })
 const again2 = check('환불받은 사람이 다시 예매', await callEv(null, 'reserve', { eventId: liveId, name: '환불이', phone: '01099990000' }), 200)

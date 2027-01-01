@@ -61,6 +61,8 @@ export interface DeskRow {
    */
   autoPay?: string
   refundedAt: number | null
+  /** 취소하며 적은 환불 계좌. 기기에는 적어 두지 않습니다 — 볼 때마다 서버에서 받습니다 */
+  refundAccount?: { name: string; account: string; holder: string } | null
   startsAt: number | null
   createdAt: number | null
   attendedAt: number | null
@@ -98,6 +100,7 @@ interface ServerReservation {
   paidBy?: string
   autoPay?: string
   refundedAt?: number | null
+  refundAccount?: { name: string; account: string; holder: string } | null
   startsAt?: number | null
   createdAt?: number | null
   attendedAt?: number | null
@@ -148,7 +151,8 @@ function publish() {
     // 베껴 두는 것은 목록뿐입니다 — 상태는 들어올 때마다 다시 봅니다
     localStorage.setItem(
       KEY,
-      JSON.stringify({ clubId: current.clubId, rows: current.rows, shows: current.shows }),
+      // 남의 계좌번호는 기기에 남기지 않습니다
+      JSON.stringify({ clubId: current.clubId, rows: current.rows.map((r) => ({ ...r, refundAccount: null })), shows: current.shows }),
     )
   } catch {
     /* 저장이 막혀도 이번 세션 동안은 동작합니다 */
@@ -188,6 +192,7 @@ function fromServer(r: ServerReservation): DeskRow {
     paidAuto: r.paidBy === 'auto',
     autoPay: r.autoPay || '',
     refundedAt: r.refundedAt ?? null,
+    refundAccount: r.refundAccount ?? null,
     startsAt: r.startsAt ?? null,
     createdAt: r.createdAt ?? null,
     attendedAt: r.attendedAt ?? null,
