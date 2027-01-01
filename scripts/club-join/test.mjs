@@ -1074,6 +1074,14 @@ if (!inboxHadC) { console.log('  ✗ 지우기 전에 C 의 신청이 신청함�
 */
 const pastId = (await callEv(tokenA, 'club-upsert-event', { clubId, title: '이미 끝난 공연', startsAt: Date.now() - 30 * 86400000, venueName: '소극장', capacity: 100 })).data.event.id
 await callEv(tokenA, 'club-set-stage', { clubId, eventId: pastId, stage: 'selling' })
+{
+  // 달력은 지난 달도 그립니다 — 로그인 없이도 includePast 로 지난 공연을 받고, 안 주면 빠집니다
+  const withPast = (await callEv(null, 'list', { limit: 200, includePast: true })).data.events || []
+  const noPast = (await callEv(null, 'list', { limit: 200 })).data.events || []
+  const ok = withPast.some((e) => e.id === pastId) && !noPast.some((e) => e.id === pastId) && !withPast.some((e) => e.stage === 'draft')
+  if (!ok) { fails += 1; console.log('  ✗ 지난 공연 목록이 다릅니다', withPast.some((e) => e.id === pastId), noPast.some((e) => e.id === pastId)) }
+  else console.log('  ✓ 지난 공연은 includePast 일 때만 목록에 나옴 (초안 제외)')
+}
 // C 가 로그인한 채 예매합니다 — 계정 삭제는 그 계정이 한 예매만 지웁니다
 await callEv(tokenC, 'reserve', { eventId: pastId, name: '부원', phone: '01077778888' })
 

@@ -34,7 +34,8 @@ const CalendarPanel = () => {
     동아리가 공연을 올려도 달력에는 영영 아무 날도 안 찍혔습니다.
     달력은 좌표를 안 쓰니 서버 값만으로 그대로 섭니다.
   */
-  const feed = usePublicShows()
+  // 지난 공연까지 받습니다 — 안 받으면 지난 달은 공연이 있었어도 늘 「공연 없음」 입니다
+  const feed = usePublicShows(200, true)
   /*
     `useMemo` 로 묶어 둡니다. 안 묶으면 그릴 때마다 새 배열이 나와서
     아래 두 `useMemo` 의 의존 목록에 넣을 수가 없습니다.

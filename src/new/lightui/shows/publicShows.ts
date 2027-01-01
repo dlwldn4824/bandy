@@ -81,46 +81,50 @@ function toShow(e: ServerEvent): PublicShow {
   뒤에서 새로 받습니다 — 1분씩 붙잡아 두니 남이 올린 공연이 늦게 보였습니다.
 */
 const SHOWS_TTL = 10 * 1000
-const showsCache = new Map<number, { at: number; shows: PublicShow[] }>()
-const showsInFlight = new Map<number, Promise<PublicShow[]>>()
+/** 열쇠는 「몇 건 · 지난 공연 포함 여부」 — 달력만 지난 공연까지 받습니다 */
+const showsCache = new Map<string, { at: number; shows: PublicShow[] }>()
+const showsInFlight = new Map<string, Promise<PublicShow[]>>()
 if (typeof window !== 'undefined') {
   window.addEventListener(SHOWS_CHANGED, () => showsCache.clear())
 }
 // 돌아오면 옛것으로 칩니다. 지우지는 않습니다 — 새로 받는 동안 보여 줄 것입니다
 onCameBack(() => showsCache.forEach((hit) => (hit.at = 0)))
 
-function fetchShows(limit: number): Promise<PublicShow[]> {
-  const going = showsInFlight.get(limit)
+function fetchShows(limit: number, past: boolean): Promise<PublicShow[]> {
+  const key = `${limit}${past ? '+past' : ''}`
+  const going = showsInFlight.get(key)
   if (going) return going
-  const p = callEvents<{ events?: ServerEvent[] }>('list', { limit })
+  const p = callEvents<{ events?: ServerEvent[] }>('list', past ? { limit, includePast: true } : { limit })
     .then((data) => {
       const shows = (data.events || []).map(toShow)
-      showsCache.set(limit, { at: Date.now(), shows })
+      showsCache.set(key, { at: Date.now(), shows })
       return shows
     })
-    .finally(() => showsInFlight.delete(limit))
-  showsInFlight.set(limit, p)
+    .finally(() => showsInFlight.delete(key))
+  showsInFlight.set(key, p)
   return p
 }
 
-function freshShows(limit: number): PublicShow[] | null {
-  const hit = showsCache.get(limit)
+function freshShows(key: string): PublicShow[] | null {
+  const hit = showsCache.get(key)
   return hit && Date.now() - hit.at < SHOWS_TTL ? hit.shows : null
 }
 
-export function usePublicShows(limit = 60): ShowsLoad {
+/** `past` 를 주면 지난 공연까지 받습니다 (최근 것부터 `limit` 건). 달력이 지난 달을 그릴 때 씁니다 */
+export function usePublicShows(limit = 60, past = false): ShowsLoad {
   const back = useCameBack()
+  const key = `${limit}${past ? '+past' : ''}`
   const [load, setLoad] = useState<ShowsLoad>(() => {
-    const cached = showsCache.get(limit)?.shows
+    const cached = showsCache.get(key)?.shows
     return cached ? { state: 'ready', shows: cached } : { state: 'loading', shows: [] }
   })
 
   useEffect(() => {
-    if (freshShows(limit)) return
+    if (freshShows(key)) return
     let alive = true
     const run = async () => {
       try {
-        const shows = await fetchShows(limit)
+        const shows = await fetchShows(limit, past)
         if (!alive) return
         setLoad({ state: 'ready', shows })
       } catch {
@@ -134,7 +138,7 @@ export function usePublicShows(limit = 60): ShowsLoad {
     return () => {
       alive = false
     }
-  }, [limit, back])
+  }, [limit, past, key, back])
 
   return load
 }
