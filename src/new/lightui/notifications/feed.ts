@@ -9,6 +9,8 @@ import { P } from '../paths.ts'
 import { useEffect } from 'react'
 import { callJoins, hasAuthToken } from '../auth/bandyApi.ts'
 import { useNewBookings } from './bookings.ts'
+import { useMembership } from '../auth/membership.ts'
+import { sharedShowLine, useExchange } from '../clubs/exchange.ts'
 
 /**
  * 알림 목록 — 알림 화면과 홈의 종 아이콘이 같이 씁니다.
@@ -178,9 +180,27 @@ export function useNoticeFeed() {
     clubId: w.clubId,
   }))
 
+  /*
+    받은 교류 신청 · 공동 공연 확인 요청 — 수락하거나 거절하기 전까지 남습니다.
+    교류 화면을 열어 봐야만 온 줄 알았습니다. 보고 있는 동아리의 것만 읽습니다.
+  */
+  const { membership } = useMembership()
+  const exchange = useExchange(!DEMO && isManager ? membership?.clubId : undefined)
+  const asks: Omit<Notice, 'unread'>[] = exchange.pendingReceived.map((c) => ({
+    // 거절된 뒤 다시 온 신청은 새 알림입니다 — 받은 때를 같이 적습니다
+    key: `exchange:${c.id}:${c.createdAt ?? ''}`,
+    initial: c.fromClubName.slice(0, 1),
+    title: c.sharedShow
+      ? `${c.fromClubName}에서 공동 공연 확인을 요청했습니다`
+      : `${c.fromClubName}에서 교류를 신청했습니다`,
+    sub: [c.sharedShow ? sharedShowLine(c.sharedShow) : c.toClubName, '교류에서 수락하실 수 있습니다'].filter(Boolean).join(' · '),
+    to: P.connections,
+    clubId: c.toClubId,
+  }))
+
   // 새 예매 — 운영하는 동아리 공연에 최근 들어온 것 (bookings.ts)
   const bookings = useNewBookings()
-  const today = mark(DEMO ? demo(n.today) : [...joins, ...bookings, ...noticesFrom(items, Date.now())], true)
+  const today = mark(DEMO ? demo(n.today) : [...joins, ...asks, ...bookings, ...noticesFrom(items, Date.now())], true)
   /*
     지난 알림 — 받아 준 부원. 신청을 받고 나면 알림에서 사라져서, 누가 언제
     들어왔는지 다시 볼 곳이 없었습니다. 받은 신청은 서버에 남아 있어 그것을 읽습니다.
@@ -215,6 +235,8 @@ export function useNoticeFeed() {
     week,
     /** 아직 안 본 새 부원 — 홈 맨 위에 표시됩니다 */
     newMembers,
+    /** 수락을 기다리는 교류 신청 · 공동 공연 확인 요청 — 홈 맨 위의 운영 줄에 표시됩니다 */
+    exchangeAsks: exchange.pendingReceived,
     /** 안 읽은 알림 수 — 홈의 종 아이콘에 붙습니다 */
     unreadCount: unread.length,
     unreadKeys: unread,

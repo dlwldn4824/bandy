@@ -18,7 +18,7 @@ import { useMyShows } from '../shows/myShows.ts'
 import { showWhen } from '../calendar.ts'
 import { STAGE, useStages } from '../shows/stage.ts'
 import { useOpsTodo } from '../clubs/opsTodo.ts'
-import { useExchange } from '../clubs/exchange.ts'
+import { sharedShowLine, useExchange } from '../clubs/exchange.ts'
 import { getSession } from '../auth/kakao.ts'
 import VerifyEmail from '../auth/VerifyEmail.tsx'
 import { clubConsole as c } from '../../mocks/bandyLight.ts'
@@ -250,8 +250,14 @@ const S18Console = () => {
     ...(asked.length > 0
       ? [{
           key: 'exchange',
-          title: `받은 교류 신청 ${asked.length}건`,
-          sub: asked.length === 1 ? `${asked[0].fromClubName}에서 보냈습니다` : `${asked[0].fromClubName} 외 ${asked.length - 1}곳`,
+          // 상대가 우리를 함께 여는 동아리로 올린 공연 — 무엇을 확인하는지 적습니다
+          title: asked.every((a) => a.sharedShow) ? `공동 공연 확인 요청 ${asked.length}건` : `받은 교류 신청 ${asked.length}건`,
+          sub:
+            asked.length > 1
+              ? `${asked[0].fromClubName} 외 ${asked.length - 1}곳`
+              : asked[0].sharedShow
+                ? `${asked[0].fromClubName} · ${sharedShowLine(asked[0].sharedShow)}`
+                : `${asked[0].fromClubName}에서 보냈습니다`,
           to: P.connections,
           on: false,
         }]

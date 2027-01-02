@@ -4,6 +4,7 @@ import { verifyAdminToken, getBearerToken } from './adminToken.js'
 import { verifySessionToken } from './sessionToken.js'
 import { CLUB_MEMBERS_COLLECTION, memberDocId } from './clubJoinsApi.js'
 import { checkRateLimit, recordRateLimitFailure, getClientIp } from './rateLimit.js'
+import { pushToUsers } from './push.js'
 import {
   CLUBS_COLLECTION,
   CLUB_CONNECTIONS_COLLECTION,
@@ -100,7 +101,24 @@ async function recountAcceptedConnections(db, clubId) {
  *
  * 못 보내도 던지지 않습니다. 이것 때문에 공연 저장이 실패하면 안 됩니다.
  */
-export async function askCoHosts(db, { fromClubId, fromClubName, coHosts, title, startsAt, actor }) {
+/**
+ * 받는 동아리 운영진의 폰으로 알립니다. 교류 신청과 공동 공연 확인 요청은 받은함을
+ * 열어 봐야 온 줄 알았습니다. 알림을 켠 기기가 없으면 아무 일도 없습니다.
+ */
+async function pushAsk(db, { toClubId, toClubName, fromClubName, showTitle }) {
+  const seats = await db.collection(CLUB_MEMBERS_COLLECTION).where('clubId', '==', toClubId).get().catch(() => null)
+  const managers = (seats?.docs || []).map((d) => d.data()).filter((m) => m?.role === 'manager').map((m) => m.userId)
+  await pushToUsers(db, managers, {
+    title: `${toClubName} ${showTitle ? '공동 공연 확인 요청' : '교류 신청'}`,
+    body: showTitle
+      ? `${fromClubName}에서 「${showTitle}」 공연에 함께 여는 동아리로 올렸습니다. 교류에서 수락하실 수 있습니다.`
+      : `${fromClubName}에서 교류를 신청했습니다. 교류에서 수락하실 수 있습니다.`,
+    link: '/ui/connections',
+    tag: `exchange:${toClubId}`,
+  })
+}
+
+export async function askCoHosts(db, { fromClubId, fromClubName, coHosts, title, startsAt, actor, quiet = false }) {
   const showTitle = normalizeText(title, 60)
   if (!fromClubId || !showTitle) return
   // 「2026.12」 — 교류 신청에서 손으로 적는 모양과 같게
@@ -144,6 +162,8 @@ export async function askCoHosts(db, { fromClubId, fromClubName, coHosts, title,
           recountAcceptedConnections(db, fromClubId),
           recountAcceptedConnections(db, toClubId),
         ])
+      } else if (!quiet) {
+        await pushAsk(db, { toClubId, toClubName: toSnap.data()?.name || '', fromClubName: fromClubName || '', showTitle })
       }
     } catch (error) {
       console.warn('[connections] 함께 여는 동아리에게 확인을 못 청했습니다', error?.message || error)
@@ -226,6 +246,9 @@ async function handleRequest(db, body, req, uid) {
   }
 
   await forwardRef.set(payload, { merge: true })
+  if (!both) {
+    await pushAsk(db, { toClubId, toClubName: payload.toClubName, fromClubName: payload.fromClubName, showTitle: '' })
+  }
   if (both) {
     await Promise.all([
       recountAcceptedConnections(db, fromClubId),
@@ -266,6 +289,8 @@ async function backfillCoHostAsks(db, clubId, club) {
         title: e.title,
         startsAt: e.startsAt,
         actor: '',
+        // 받은함을 여는 중입니다 — 지금 보고 있는 사람에게 알림까지 보내지 않습니다
+        quiet: true,
       })
     }
     await db.collection(CLUBS_COLLECTION).doc(clubId).set({ coHostAsksScannedAt: new Date() }, { merge: true })

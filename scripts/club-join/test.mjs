@@ -3514,7 +3514,12 @@ console.log('\n── 함께 여는 동아리 — 상대가 확인하면 양쪽�
   const tokenP = issueSessionToken('kakao_partner')
   const partner = (await call(tokenP, 'claim', { clubName: '함께한동아리', school: '함께대', userName: '피피', userInitial: '피' })).data.membership.clubId
   const show = { clubId, title: '함께 한 공연', startsAt: Date.now() - 30 * 86400000, venueName: '어느 홀', stage: 'closed', coHosts: [{ clubId: partner }] }
+  // 상대 운영진의 폰으로 알림이 가는지 — 보내는 자리만 바꿔 끼웁니다
+  const told = []
+  setPushSender(async (tokens, message) => { told.push({ tokens, message }); return { failed: [] } })
+  await call(tokenP, 'push-token', { token: 'device-token-of-partner-0001' })
   const made = check('함께 여는 동아리를 적어 공연을 올림', await callEv(tokenA, 'club-upsert-event', show), 200)
+  says(told.length === 1 && told[0].tokens.includes('device-token-of-partner-0001') && told[0].message.title.includes('공동 공연 확인 요청') && told[0].message.link === '/ui/connections', '상대 운영진 폰으로 공동 공연 확인 요청 알림이 감', `알림이 안 갔습니다: ${JSON.stringify(told)}`)
   const showId = made.data.event?.id
   const askedOf = async () => ((await callConn(tokenP, 'inbox', { clubId: partner })).data.received || []).filter((x) => x.fromClubId === clubId)
   const got = (await askedOf())[0]
@@ -3522,7 +3527,7 @@ console.log('\n── 함께 여는 동아리 — 상대가 확인하면 양쪽�
   const before = await callClubs(null, 'get', { id: partner })
   says(!before.data.events?.some((e) => e.id === showId) && !before.data.connectedClubs?.some((c) => c.id === clubId), '확인 전에는 상대 페이지에 공연도 교류 동아리도 없음', '확인도 안 했는데 상대 페이지에 올라갔습니다')
   await callEv(tokenA, 'club-upsert-event', { ...show, eventId: showId })
-  says((await askedOf()).length === 1, '공연을 다시 저장해도 요청이 또 생기지 않음', '다시 저장했더니 요청이 늘었습니다')
+  says((await askedOf()).length === 1 && told.length === 1, '공연을 다시 저장해도 요청도 알림도 또 생기지 않음', '다시 저장했더니 요청이나 알림이 늘었습니다')
   check('상대 운영진이 수락', await callConn(tokenP, 'respond', { connectionId: got?.id, decision: 'accept' }), 200)
   const after = await callClubs(null, 'get', { id: partner })
   const onPage = after.data.events?.find((e) => e.id === showId)
@@ -3550,6 +3555,14 @@ console.log('\n── 함께 여는 동아리 — 상대가 확인하면 양쪽�
   const first = await oldAsks()
   says(first.length === 1 && first[0].status === 'pending' && first[0].sharedShow?.title === '예전에 올린 공연', '예전에 올린 공연도 받은함을 열면 요청이 생김', `예전 공연의 요청이 없습니다: ${JSON.stringify(first)}`)
   says((await oldAsks()).length === 1, '받은함을 다시 열어도 요청은 하나', '받은함을 열 때마다 요청이 늘었습니다')
+
+  // 손으로 보낸 교류 신청도 받는 쪽 운영진에게 알립니다
+  told.length = 0
+  await call(tokenR, 'push-token', { token: 'device-token-of-old-club-0001' })
+  const tokenS = issueSessionToken('kakao_partner_new')
+  const fresh = (await call(tokenS, 'claim', { clubName: '신청하는동아리', school: '신청대', userName: '에스', userInitial: '에' })).data.membership.clubId
+  check('다른 동아리가 교류를 신청', await callConn(tokenS, 'request', { fromClubId: fresh, toClubId: old, message: '같이 공연 한번 하고 싶어서 연락드립니다.' }), 200)
+  says(told.length === 1 && told[0].tokens.includes('device-token-of-old-club-0001') && told[0].message.title.includes('교류 신청'), '교류 신청도 받는 쪽 운영진 폰으로 알림이 감', `교류 신청 알림이 안 갔습니다: ${JSON.stringify(told)}`)
 }
 
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)

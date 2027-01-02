@@ -100,7 +100,7 @@ const L1Home = () => {
   */
   const counted = DEMO || (feed.state !== 'loading' && !dirLoading)
   const { isLiked, toggleLike } = useLikes()
-  const { unreadCount, newMembers } = useNoticeFeed()
+  const { unreadCount, newMembers, exchangeAsks } = useNoticeFeed()
   const runsAny = useMembership().memberships.some((m) => m.role === 'manager')
   const [params, setParams] = useSearchParams()
 
@@ -220,7 +220,7 @@ const L1Home = () => {
 
           {/* 운영진에게만, 할 일이 있을 때만 — 입금 확인과 입장이 홈에서
               세 번 눌러야 나왔습니다 */}
-          {runsClub && <OpsStrip />}
+          {runsClub && <OpsStrip asks={exchangeAsks} />}
 
           <h1 className="l1__heading">
             오늘은 어떤
