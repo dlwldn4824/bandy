@@ -13,3 +13,18 @@
 /* 「켜기」 — 줄 안의 채운 버튼 */
 .ocj__go--on { padding: 7px 14px; border-radius: 999px; background: var(--lui-accent); color: #fff; }
 .ocj__go:disabled { opacity: 0.5; }
+
+/* 운영 화면의 알림 안내 — 분홍 배경 대신 흰 카드에 검은 버튼 */
+.ocj--plain .ocj__row { background: var(--lui-card); border: 1px solid var(--lui-line); }
+.ocj--plain .ocj__title { font-size: 14px; color: var(--lui-ink); }
+.ocj--plain .ocj__go { color: var(--lui-ink); }
+.ocj--plain .ocj__go--on { background: var(--lui-inverse-bg); color: var(--lui-inverse-fg); }
+.ocj__bell {
+  position: relative; flex: none; width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--lui-soft); color: var(--lui-ink);
+}
+.ocj__bell::after {
+  content: ''; position: absolute; top: 7px; right: 8px;
+  width: 7px; height: 7px; border-radius: 50%; background: var(--lui-accent);
+}

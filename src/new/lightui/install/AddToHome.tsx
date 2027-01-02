@@ -185,7 +185,7 @@ const AddToHome = ({ banner = false, ticket = false, paid = false, ops = false }
   return (
     <>
       {banner ? (
-        <div className="ocj">
+        <div className={ops ? 'ocj ocj--plain' : 'ocj'}>
           <div className="ocj__row a2h__banner">
             <div className="a2h__top">
               {/* 추가하면 홈 화면에 생기는 바로 그 아이콘 */}

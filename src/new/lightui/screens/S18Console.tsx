@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Phone from '../components/Phone.tsx'
 import TopBar from '../components/TopBar.tsx'
@@ -49,7 +49,8 @@ const MenuRow = ({
   onClick,
   coach,
   sub,
-  lead,
+  pill,
+  alert,
 }: {
   title: string
   value?: string
@@ -58,16 +59,18 @@ const MenuRow = ({
   coach?: string
   /** 무엇을 하는 곳인지 한 줄 */
   sub?: string
-  /** 줄 앞의 그림 */
-  lead?: ReactNode
+  /** 오른쪽의 검은 표시 — 이 줄이 하는 일을 한 단어로 */
+  pill?: string
+  /** 기다리는 일이 있을 때 — 값을 알림 배지처럼 빨갛게 */
+  alert?: boolean
 }) => (
   <button type="button" className="s18-menu-row" data-coach={coach} onClick={onClick}>
-    {lead}
     <span className="s18-menu-row__title">
       {title}
       {sub && <span className="s18-menu-row__sub">{sub}</span>}
     </span>
-    {value && <span className="s18-menu-row__value">{value}</span>}
+    {value && <span className={`s18-menu-row__value${alert ? ' s18-menu-row__value--alert' : ''}`}>{value}</span>}
+    {pill && <span className="s18-menu-row__pill">{pill}</span>}
     <Icon name="chevron-right" size={18} className="s18-menu-row__chev" />
   </button>
 )
@@ -82,21 +85,12 @@ const SHOW_KEYS: MenuKey[] = ['deposits', 'entry', 'settlement']
 /**
  * 「공연 운영」 세 줄은 이름만으로는 무엇을 하는 곳인지 안 보였습니다 — 특히 입장 관리는
  * 공연 날 운영진이 QR 을 찍는 자리인데 그냥 한 줄이었습니다. 하는 일을 한 줄씩 적고,
- * 입장 관리만 검은 칸에 QR 그림을 둡니다.
+ * 입장 관리에만 오른쪽에 검은 「QR 스캔」 표시를 둡니다. (줄 앞 그림 칸은 넣었다가 뺐습니다.)
  */
-const SHOW_ROW: Partial<Record<MenuKey, { sub: string; lead: ReactNode }>> = {
-  deposits: {
-    sub: '통장을 보고 입금을 확인합니다',
-    lead: <span className="s18-menu-row__lead"><Icon name="check" size={18} /></span>,
-  },
-  entry: {
-    sub: '공연 날 관객의 QR을 찍어 입장시킵니다',
-    lead: <span className="s18-menu-row__lead s18-menu-row__lead--on"><Icon name="qr" size={18} /></span>,
-  },
-  settlement: {
-    sub: '입금 확인된 금액과 예매 · 입장 수를 봅니다',
-    lead: <span className="s18-menu-row__lead" aria-hidden>₩</span>,
-  },
+const SHOW_ROW: Partial<Record<MenuKey, { sub: string; pill?: string }>> = {
+  deposits: { sub: '통장을 보고 입금을 확인합니다' },
+  entry: { sub: '공연 날 관객의 QR을 찍어 입장시킵니다', pill: 'QR 스캔' },
+  settlement: { sub: '입금 확인된 금액과 예매 · 입장 수를 봅니다' },
 }
 const ROW = Object.fromEntries(c.menu.map((row) => [row.key, row])) as Record<
   MenuKey,
@@ -301,7 +295,7 @@ const S18Console = () => {
     keys.map((key) => {
       const dest = to(key)
       return dest ? (
-        <MenuRow key={key} coach={key} title={ROW[key].title} value={valueOf(key)} onClick={() => navigate(dest)} {...SHOW_ROW[key]} />
+        <MenuRow key={key} coach={key} title={ROW[key].title} value={valueOf(key)} onClick={() => navigate(dest)} {...SHOW_ROW[key]} alert={key === 'deposits' && !demo && needPay > 0} />
       ) : null
     })
 

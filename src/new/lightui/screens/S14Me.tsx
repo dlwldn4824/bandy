@@ -122,7 +122,12 @@ const S14Me = () => {
    * 보낸 신청 — 한 번 떠나면 돌아올 길이 없던 화면입니다.
    * 확인 코드(`BANDY-xxxxxx`)도 그 화면에만 있어서, 뒤로 나가면 끝이었습니다.
    */
-  const sent = useClubJoin()
+  const sentAny = useClubJoin()
+  // 승인돼서 이미 「내 동아리」 에 들어온 신청은 다시 보여 주지 않습니다 — 같은 동아리가 두 줄로 보였습니다
+  const sent =
+    sentAny?.state === 'approved' && myClubs.some((m) => m.clubId === sentAny.clubId || m.clubName === sentAny.clubName)
+      ? null
+      : sentAny
   /** 예매·찜·팔로우는 사람에게 붙습니다 — 적어 둔 수는 데모 계정 것입니다 */
   const mine = isDemoUser()
   /**

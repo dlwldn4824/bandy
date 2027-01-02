@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { enablePush, readPushState, type PushState } from './push.ts'
 import AddToHome from '../install/AddToHome.tsx'
+import Icon from '../components/Icon.tsx'
 import '../auth/OtherClubJoins.css'
 
 /**
@@ -29,11 +30,14 @@ const OpsPushAsk = () => {
   if (state === 'unsupported') return <AddToHome banner ops />
   if (state !== 'off') return null
   return (
-    <div className="ocj">
+    <div className="ocj ocj--plain">
       <div className="ocj__row">
+        <span className="ocj__bell" aria-hidden>
+          <Icon name="bell" size={19} />
+        </span>
         <span className="ocj__main">
-          <span className="ocj__title">예매 · 입금 · 참여 신청 알림 받기</span>
-          <span className="ocj__sub">새 예매나 입금 알림, 참여 신청이 오면 이 기기로 알려 드립니다</span>
+          <span className="ocj__title">운영 알림 받기</span>
+          <span className="ocj__sub">새 예매 · 입금 · 참여 신청</span>
         </span>
         <button
           type="button"
@@ -46,7 +50,7 @@ const OpsPushAsk = () => {
             setBusy(false)
           }}
         >
-          {busy ? '켜는 중…' : '알림 받기'}
+          {busy ? '켜는 중…' : '켜기'}
         </button>
       </div>
     </div>
