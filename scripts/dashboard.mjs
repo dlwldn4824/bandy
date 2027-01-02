@@ -74,6 +74,12 @@ async function render() {
     // 옛 앱(/old)의 기록도 같은 모음에 있습니다 — 새 앱이 남긴 것만 셉니다
     .filter((e) => e.userRole === 'lightui' && now - ms(e.timestamp) < 30 * DAY)
 
+  // 동아리와 부원 — 누가 어느 동아리에 들어가 있는지
+  const clubName = new Map((await db.collection('clubs').select('name').get()).docs.map((d) => [d.id, d.data().name || d.id]))
+  const memberRows = (await db.collection('clubMembers').select('userId', 'clubId').get()).docs.map((d) => d.data())
+  const clubsOf = new Map()
+  for (const m of memberRows) clubsOf.set(m.userId, [...(clubsOf.get(m.userId) || []), clubName.get(m.clubId) || m.clubId])
+
   // 알림을 켠 기기는 서버에 토큰이 남고, 홈 화면에 깔아서 연 기기는 사용 기록의 deviceType 이 '-app' 으로 끝납니다
   const pushRows = (await db.collection('pushTokens').select('userId').get()).docs.map((d) => d.data().userId)
   // shortcut: 2만 건까지만 읽습니다, 앱으로 연 기록이 그보다 많아지면 날짜로 끊어 읽기
@@ -94,6 +100,7 @@ async function render() {
   const summary = `<section class="stats">${[
     stat('가입자', `${users.length}명`),
     stat('오늘 가입', `${joined.filter((t) => t >= today).length}명`, `7일 ${joined.filter((t) => now - t < 7 * DAY).length}명`),
+    stat('등록된 동아리', `${clubName.size}곳`, `동아리에 가입한 사람 ${clubsOf.size}명`),
     stat('가입 정보 완료', pct(done, users.length), `${done}명`),
     stat('실명 적음', pct(named, users.length), `${named}명`),
     stat('총 로그인', `${logins}번`),
@@ -142,6 +149,7 @@ async function render() {
       u.phone || '',
       u.birthDate ? `${u.birthDate} (만 ${ageOf(u) ?? '?'}세)` : '',
       [u.school, u.department].filter(Boolean).join(' · ') || WHO[u.who] || '',
+      clubsOf.has(u.id) ? `${clubsOf.get(u.id).length}곳 · ${clubsOf.get(u.id).join(', ')}` : '',
       String(u.id).startsWith('email:') ? '이메일' : '카카오',
       day(ms(u.createdAt)),
       Number(u.loginCount) || 0,
@@ -171,9 +179,10 @@ ${summary}
 <h2>가입자</h2><div class="grid">
 ${bars('학교별', count(users, (u) => u.school || WHO[u.who] || '안 적음'))}
 ${bars('현재 신분', count(users, (u) => WHO[u.who] || '안 적음'))}
+${bars('동아리별 부원 수', count(memberRows, (m) => clubName.get(m.clubId) || m.clubId), 30)}
 ${bars('나이대 (만 나이)', count(users, (u) => ageBand(ageOf(u))))}
 ${bars('일별 가입', count(users, (u) => (ms(u.createdAt) ? new Date(ms(u.createdAt)).toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' }) : '날짜 없음')).sort((a, b) => b[0].localeCompare(a[0])), 30)}
-${table('가입자 명단', ['닉네임', '실명', '전화번호', '생년월일', '학교 · 학과/구분', '가입 방법', '가입일', '로그인', '마지막 로그인', '가입 정보'], userRows)}
+${table('가입자 명단', ['닉네임', '실명', '전화번호', '생년월일', '학교 · 학과/구분', '가입한 동아리', '가입 방법', '가입일', '로그인', '마지막 로그인', '가입 정보'], userRows)}
 </div>
 <h2>어디서 막히나 <small class="note">— 사용 기록은 이번 배포부터 쌓입니다</small></h2><div class="grid">
 ${bars('설치 · 알림 안내가 닿는가', askRows)}
