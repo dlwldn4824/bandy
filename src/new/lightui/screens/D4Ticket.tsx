@@ -11,6 +11,7 @@ import Button from '../components/Button.tsx'
 import Icon from '../components/Icon.tsx'
 import Sheet from '../components/Sheet.tsx'
 import DirectionsSheet from '../components/DirectionsSheet.tsx'
+import VenueMap from '../components/VenueMap.tsx'
 import { P } from '../paths.ts'
 import { getSession } from '../auth/kakao.ts'
 import { rememberReturn } from '../auth/returnTo.ts'
@@ -104,6 +105,18 @@ const D4Ticket = () => {
    */
   const publicShow = usePublicShow(showId)
   const setlist = publicShow.state === 'found' ? setlistRows(publicShow.sale.setlist) : []
+  /** 공연장 — 공연 화면과 같은 자료입니다. 티켓에서는 어디로 가야 하는지 볼 길이 없었습니다 */
+  const venue =
+    publicShow.state === 'found' && publicShow.show.venue
+      ? {
+          name: publicShow.show.venue,
+          address: publicShow.sale.venueAddress ?? '',
+          lat: publicShow.sale.venueLat ?? 0,
+          lng: publicShow.sale.venueLng ?? 0,
+          placeId: publicShow.sale.venuePlaceId ?? '',
+          placeName: publicShow.sale.venuePlaceName ?? '',
+        }
+      : null
   /**
    * 입금 전인 티켓에는 **보낼 곳을 바로 둡니다.**
    *
@@ -327,6 +340,19 @@ const D4Ticket = () => {
             {!(state === 'reported' && !reservation.pending) && <AddToHome banner ticket />}
             <p className="d4__guide">{copy.guide}</p>
 
+            {venue && (
+              <>
+                <div className="d4__gap-26" />
+                <SectionHeader title="공연장" aside="길찾기" onAside={() => setDirs(true)} />
+                <div className="lui-card d4__venue">
+                  {venue.lat !== 0 && venue.lng !== 0 && (
+                    <VenueMap lat={venue.lat} lng={venue.lng} label={venue.name} onOpen={() => setDirs(true)} />
+                  )}
+                  <ListRow title={venue.name} sub={venue.address} chevron onClick={() => setDirs(true)} />
+                </div>
+              </>
+            )}
+
             {/* 운영진이 열어 둔 공연에서, 입장 확인이 끝난 티켓에만 나옵니다.
                 입장했는지와 투표가 열렸는지는 서버에 묻습니다 — 이 화면은 QR 을
                 찍힌 뒤에도 스스로 새로 읽지 않아서, 여기 값으로 가리면 안 나옵니다.
@@ -414,6 +440,7 @@ const D4Ticket = () => {
           </div>
         </div>
 
+        {venue && <DirectionsSheet venue={venue} open={dirs} onClose={() => setDirs(false)} />}
         <CancelBookingSheet
           reservation={reservation}
           open={cancelling}
