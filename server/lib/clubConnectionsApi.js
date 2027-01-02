@@ -7,7 +7,9 @@ import { checkRateLimit, recordRateLimitFailure, getClientIp } from './rateLimit
 import {
   CLUBS_COLLECTION,
   CLUB_CONNECTIONS_COLLECTION,
+  CLUB_EVENTS_COLLECTION,
   normalizeText,
+  serializeClubEvent,
   serializeConnection,
 } from './bandyCore.js'
 
@@ -237,11 +239,47 @@ async function handleRequest(db, body, req, uid) {
   }
 }
 
+/**
+ * 확인 요청이 생기기 전에 올라간 공연 — 우리를 「함께 여는 동아리」 로 적어 둔 공연을
+ * 한 번 찾아 요청으로 만듭니다.
+ *
+ * 요청은 공연을 저장할 때 만들어지는데, 그 전에 올린 공연은 다시 저장하지 않으면
+ * 요청이 없었습니다. 받은함에는 아무것도 없는데 상대 공연에는 우리 이름이 있었습니다.
+ *
+ * 누가 올렸는지는 모르니 바로 맺지 않고 기다리는 요청으로 둡니다 (`actor` 를 비웁니다).
+ *
+ * shortcut: 공연을 전부 읽습니다(동아리마다 한 번뿐), 공연이 수천 건이 되면 함께 여는
+ * 동아리 id 를 배열 칸으로 두고 질의로 찾기
+ */
+async function backfillCoHostAsks(db, clubId, club) {
+  if (club.coHostAsksScannedAt) return
+  try {
+    const all = await db.collection(CLUB_EVENTS_COLLECTION).get()
+    for (const doc of all.docs) {
+      const e = serializeClubEvent(doc.id, doc.data())
+      if (e.stage === 'draft' || !e.clubId || e.clubId === clubId) continue
+      if (!e.coHosts.some((c) => c.clubId === clubId)) continue
+      await askCoHosts(db, {
+        fromClubId: e.clubId,
+        fromClubName: e.clubName,
+        coHosts: [{ clubId }],
+        title: e.title,
+        startsAt: e.startsAt,
+        actor: '',
+      })
+    }
+    await db.collection(CLUBS_COLLECTION).doc(clubId).set({ coHostAsksScannedAt: new Date() }, { merge: true })
+  } catch (error) {
+    console.warn('[connections] 옛 공연의 함께 여는 동아리를 못 찾았습니다', error?.message || error)
+  }
+}
+
 async function handleInbox(db, body, uid) {
   const access = await requireClubAccess(db, body, uid)
   if (access.error) return access.error
 
   const clubId = access.clubId
+  await backfillCoHostAsks(db, clubId, access.club)
   const [receivedSnap, sentSnap] = await Promise.all([
     db.collection(CLUB_CONNECTIONS_COLLECTION).where('toClubId', '==', clubId).get(),
     db.collection(CLUB_CONNECTIONS_COLLECTION).where('fromClubId', '==', clubId).get(),

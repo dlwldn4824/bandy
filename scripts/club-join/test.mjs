@@ -3541,6 +3541,15 @@ console.log('\n── 함께 여는 동아리 — 상대가 확인하면 양쪽�
   const ask3 = ((await callConn(tokenQ, 'inbox', { clubId: other })).data.received || []).filter((x) => x.fromClubId === clubId && x.status === 'pending')
   const page2 = await callClubs(null, 'get', { id: other })
   says(ask3.length === 0 && !page2.data.events?.some((e) => e.id === made2.data.event?.id), '거절한 상대에게는 다시 보내지 않고 페이지에도 안 섬', '거절했는데 요청이 다시 가거나 공연이 올라갔습니다')
+
+  // 확인 요청이 생기기 전에 올라간 공연 — 받은함을 처음 열 때 요청으로 만들어집니다
+  const tokenR = issueSessionToken('kakao_partner_old')
+  const old = (await call(tokenR, 'claim', { clubName: '옛공연동아리', school: '옛대', userName: '알알', userInitial: '알' })).data.membership.clubId
+  await stubDb().collection('clubEvents').doc('old-cohost-show').set({ clubId, clubName: '테스트동아리', title: '예전에 올린 공연', stage: 'closed', startsAt: new Date(Date.now() - 90 * 86400000), coHosts: [{ clubId: old, clubName: '옛공연동아리' }] })
+  const oldAsks = async () => ((await callConn(tokenR, 'inbox', { clubId: old })).data.received || []).filter((x) => x.fromClubId === clubId)
+  const first = await oldAsks()
+  says(first.length === 1 && first[0].status === 'pending' && first[0].sharedShow?.title === '예전에 올린 공연', '예전에 올린 공연도 받은함을 열면 요청이 생김', `예전 공연의 요청이 없습니다: ${JSON.stringify(first)}`)
+  says((await oldAsks()).length === 1, '받은함을 다시 열어도 요청은 하나', '받은함을 열 때마다 요청이 늘었습니다')
 }
 
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
