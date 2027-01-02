@@ -42,7 +42,7 @@ const S28ShowStage = () => {
   // 베껴 둔 목록에 없으면 서버에서 받아 옵니다 — 주소로 바로 열어도 공연을 찾습니다
   const { show: mine, loading: finding } = useMyShow(showId)
   const show = mine
-    ? { id: mine.id, title: mine.title, when: `${showWhen(mine.at)} · ${mine.venue}`, at: mine.at }
+    ? { id: mine.id, title: mine.title, when: [showWhen(mine.at), mine.venue].filter(Boolean).join(' · '), at: mine.at }
     : [...c.upcoming, ...c.past].find((row) => row.id === showId)
   const t = c.stageCopy
 

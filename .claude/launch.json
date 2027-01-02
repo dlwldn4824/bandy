@@ -71,6 +71,12 @@
       "port": 5198
     },
     {
+      "name": "bandy-built",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "preview", "--port", "5191", "--strictPort"],
+      "port": 5191
+    },
+    {
       "name": "bandy-stub-api",
       "runtimeExecutable": "node",
       "runtimeArgs": [

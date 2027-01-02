@@ -28,6 +28,7 @@ import EncoreBoard from '../shows/EncoreBoard.tsx'
 import { useClubReservations } from '../tickets/clubReservations.ts'
 import CoachMarks, { type CoachStep } from '../components/CoachMarks.tsx'
 import { useRemembered } from '../local/remember.ts'
+import OpsPushAsk from '../push/OpsPushAsk.tsx'
 import './S18Console.css'
 
 /**
@@ -363,9 +364,11 @@ const S18Console = () => {
             맨 아래 「동아리」 묶음에 있어서, 신청을 받으려면 끝까지 내려야 했습니다.
           */}
           <div className="s18__gap-14" />
+          {/* 예매 · 입금 · 신청이 와도 앱을 열어야 알았습니다. 운영진에게만, 아직 안 켠 기기에만 묻습니다 */}
+          {!demo && club && <OpsPushAsk />}
           <div className="s18-quick">
             {club && (
-              <button type="button" className="s18-quick__btn" data-coach="invite" onClick={() => setInviting(true)}>
+              <button type="button" className="s18-quick__btn s18-quick__btn--lead" data-coach="invite" onClick={() => setInviting(true)}>
                 <span className="s18-quick__title">부원 초대</span>
                 <span className="s18-quick__sub">링크 보내기</span>
               </button>

@@ -15,7 +15,7 @@ import { PAY_CONFIGURED } from '../pay/portone.ts'
 import { useTicketState, type TicketResult } from '../pay/ticketState.ts'
 import { digitsOf, getPayer, payerReady, type Payer } from '../pay/payer.ts'
 import { BANK_UNSET, deadlineFrom, dueText, remainText } from '../pay/deposit.ts'
-import { useReservation } from '../tickets/reservations.ts'
+import { loadMyReservations, useReservation } from '../tickets/reservations.ts'
 import CancelBookingSheet from '../tickets/CancelBookingSheet.tsx'
 import PendingNotice from '../tickets/PendingNotice.tsx'
 import { useThisReservation, type Booked } from '../shows/thisReservation.ts'
@@ -181,7 +181,10 @@ const D3Deposit = () => {
     setSending(true)
     setMsg('')
     try {
-      after(await report(payer ?? payerNow()), 'report', asked, () => goBack(P.ticket(showId)))
+      const sent = await report(payer ?? payerNow())
+      // 내 티켓 목록은 따로 들고 있어서, 다시 받지 않으면 「입금 전」 으로 남습니다
+      if (sent.ok) void loadMyReservations(true)
+      after(sent, 'report', asked, () => goBack(P.ticket(showId)))
     } finally {
       setSending(false)
     }

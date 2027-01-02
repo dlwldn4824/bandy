@@ -145,7 +145,7 @@ export const DOCS: Record<LegalDoc['key'], LegalDoc> = {
   refund: {
     key: 'refund',
     title: '취소 · 환불 규정',
-    updated: UPDATED,
+    updated: '2027년 1월 2일',
     blocks: [
       {
         head: '입금 전',

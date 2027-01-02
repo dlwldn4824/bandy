@@ -124,8 +124,8 @@ const RealSettlement = () => {
               <div className="s13__gap-14" />
               <p className={`s13__state${s.dueCount > 0 ? ' s13__state--due' : ''}`}>
                 {s.dueCount > 0
-                  ? `입금 확인 전 예매가 ${s.dueCount}건 남았습니다. 확인하면 정산이 끝납니다.`
-                  : '정산이 끝났습니다. 더 하실 일은 없습니다.'}
+                  ? `입금을 확인하지 않은 예매가 ${s.dueCount}건 있습니다.`
+                  : '입금 확인을 모두 마쳤습니다.'}
               </p>
             </>
           )}
@@ -185,8 +185,7 @@ const RealSettlement = () => {
 
           <div className="s13__gap-14" />
           <p className="s13__notice">
-            티켓 값은 예매자가 동아리 계좌로 직접 입금합니다. 위 금액은 운영진이 입금을 확인한
-            예매를 더한 값입니다.
+            입금을 확인한 예매만 더한 금액입니다. 티켓 값은 동아리 계좌로 바로 들어옵니다.
           </p>
 
           {others.length > 0 && (

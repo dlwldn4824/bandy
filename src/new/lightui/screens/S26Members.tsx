@@ -99,7 +99,7 @@ const S26Members = () => {
             {m.me && <span className="s26__me">나</span>}
           </>
         }
-        sub={`${m.title ? `${m.title} · ` : ''}${m.sub} · ${m.joined}`}
+        sub={[m.title, m.sub, m.joined].filter(Boolean).join(' · ')}
         // 이름 쪽을 누르면 직책을 적습니다 (운영진만)
         {...(club
           ? {
@@ -399,7 +399,7 @@ const S26Members = () => {
                 <span className="s26-heir__main">
                   <span className="s26-heir__name">{m.name}</span>
                   <span className="s26-heir__sub">
-                    {m.role === 'manager' ? '운영진' : '부원'} · {m.sub}
+                    {[m.role === 'manager' ? '운영진' : '부원', m.sub].filter(Boolean).join(' · ')}
                   </span>
                 </span>
                 <span className="s26-heir__dot" aria-hidden />

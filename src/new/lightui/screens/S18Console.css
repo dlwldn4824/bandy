@@ -111,10 +111,16 @@
   padding: 13px 12px; border: 1px solid var(--lui-line); border-radius: 14px;
   background: var(--lui-card); text-align: left;
 }
-.s18-quick__btn--on { border-color: var(--lui-accent); }
+.s18-quick__btn--on { border-color: var(--lui-accent); background: var(--lui-accent); }
+/* 셋이 똑같은 흰 칸이라 어디를 눌러야 할지 안 보였습니다 — 초대는 검게, 나머지는 회색 바탕 */
+.s18-quick__btn { background: var(--lui-soft); border-color: var(--lui-soft); }
+.s18-quick__btn--lead { background: var(--lui-inverse-bg); border-color: var(--lui-inverse-bg); }
+.s18-quick__btn--lead .s18-quick__title { color: var(--lui-inverse-fg); }
+.s18-quick__btn--lead .s18-quick__sub { color: rgba(255, 255, 255, 0.7); }
+.s18-quick__btn--on .s18-quick__title { color: #fff; }
 .s18-quick__title { font-size: 13.5px; font-weight: 700; color: var(--lui-ink); }
 .s18-quick__sub { font-size: 11.5px; color: var(--lui-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.s18-quick__btn--on .s18-quick__sub { color: var(--lui-accent); font-weight: 700; }
+.s18-quick__btn--on .s18-quick__sub { color: #fff; font-weight: 700; }
 .s18__more { display: block; width: 100%; padding: 14px 2px; font-size: 13px; font-weight: 700; color: var(--lui-sub); text-align: center; }
 
 /* 맨 위 — 예매 중인 공연의 예매자 수 */

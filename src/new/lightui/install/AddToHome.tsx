@@ -128,7 +128,7 @@ const STEPS: Record<Where, { lead: string; steps: string[] }> = {
  * 이 기기에서는 홈 화면에 추가해야 한다고 말합니다. 확인되면 사라지는 안내라 「나중에」 가
  * 없고, 다른 곳에서 미뤄 둔 것과 상관없이 보입니다.
  */
-const AddToHome = ({ banner = false, ticket = false, paid = false }: { banner?: boolean; ticket?: boolean; paid?: boolean }) => {
+const AddToHome = ({ banner = false, ticket = false, paid = false, ops = false }: { banner?: boolean; ticket?: boolean; paid?: boolean; ops?: boolean }) => {
   const [, tick] = useState(0)
   const [later, setLater] = useRemembered<number>('addToHomeLater', 0)
   const [open, setOpen] = useState(false)
@@ -174,7 +174,7 @@ const AddToHome = ({ banner = false, ticket = false, paid = false }: { banner?: 
       ? out
         ? `${out.label.replace(/ 열기$/, '')} 열어야 추가할 수 있습니다`
         : 'Safari나 Chrome으로 열어야 추가할 수 있습니다'
-      : paid
+      : paid || ops
         ? '홈 화면에 추가하면 알림을 켤 수 있습니다'
       : ticket
         ? '홈 화면에 두면 아이콘 한 번으로 QR이 열립니다'
@@ -191,7 +191,7 @@ const AddToHome = ({ banner = false, ticket = false, paid = false }: { banner?: 
               {/* 추가하면 홈 화면에 생기는 바로 그 아이콘 */}
               <img className="a2h__icon" src="/icon-192.png" alt="" width={44} height={44} />
               <span className="ocj__main">
-                <span className="ocj__title">{paid ? '입금이 확인되면 알림 받기' : ticket ? '공연 날 이 티켓 바로 열기' : '홈 화면에 밴디 추가하기'}</span>
+                <span className="ocj__title">{ops ? '예매 · 입금 · 참여 신청 알림 받기' : paid ? '입금이 확인되면 알림 받기' : ticket ? '공연 날 이 티켓 바로 열기' : '홈 화면에 밴디 추가하기'}</span>
                 <span className="ocj__sub">{how}</span>
               </span>
             </div>

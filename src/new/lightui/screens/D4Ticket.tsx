@@ -19,7 +19,7 @@ import { DEMO } from '../demo.ts'
 import { ticketFor, ticketMissing, ticketSignedOut, showLiveFor } from '../../mocks/bandyLight.ts'
 import { QR_LOCKED, useTicketState } from '../pay/ticketState.ts'
 import PayHere from '../pay/PayHere.tsx'
-import { useReservation } from '../tickets/reservations.ts'
+import { loadMyReservations, useReservation } from '../tickets/reservations.ts'
 import CancelBookingSheet from '../tickets/CancelBookingSheet.tsx'
 import { usePublicShow } from '../shows/publicShow.ts'
 import { useStage } from '../shows/stage.ts'
@@ -144,7 +144,8 @@ const D4Ticket = () => {
     setTellMsg('')
     try {
       const r = await report()
-      if (r.ok) return
+      // 내 티켓 목록도 다시 받습니다 — 안 그러면 거기는 「입금 전」 으로 남습니다
+      if (r.ok) return void loadMyReservations(true)
       // 누구 예매인지 모를 때는 입금 안내 화면이 그 자리에서 물어봅니다
       if ('need' in r) navigate(P.deposit(showId))
       else setTellMsg(r.why)

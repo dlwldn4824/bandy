@@ -5,6 +5,7 @@ import TopBar from '../components/TopBar'
 import Button from '../components/Button'
 import Icon from '../components/Icon'
 import { P } from '../paths'
+import { useMembership } from '../auth/membership.ts'
 import { useGoBack } from '../useGoBack.ts'
 import { CLUB_KINDS } from '../clubs/kinds.ts'
 import { topicParticle } from '../korean.ts'
@@ -146,6 +147,12 @@ const ClubPick = () => {
   const coded = byCode && byCode.for === typed && codeLike && byName.length === 0 ? byCode : null
   const matches = coded?.state === 'found' ? [coded.club] : byName
   const asManager = coded?.state === 'found' && coded.role === 'manager'
+  // 이미 들어가 있는 동아리에 또 신청하게 두지 않습니다 (운영진 코드로 온 부원은 예외)
+  const { memberships } = useMembership()
+  const alreadyIn = (clubId: string) => {
+    const role = memberships.find((m) => m.clubId === clubId)?.role
+    return Boolean(role) && (!asManager || role === 'manager')
+  }
 
   /** 초대 코드로 동아리를 찾은 상태 — 누르기만 하면 됩니다 */
   const invited = coded?.state === 'found'
@@ -315,7 +322,13 @@ const ClubPick = () => {
                     className="s1c-row"
                     disabled={joining}
                     // 코드로 온 사람에게는 위 안내가 누르면 무슨 일이 생기는지 이미 말해 줍니다
-                    onClick={() => (invited || needsName ? void joinExisting(club) : setAsk(club))}
+                    onClick={() =>
+                      alreadyIn(club.id)
+                        ? navigate(P.club(club.id))
+                        : invited || needsName
+                          ? void joinExisting(club)
+                          : setAsk(club)
+                    }
                   >
                     <span className="s1c-row__avatar">
                       <Face initial={club.name.slice(0, 1)} src={club.logo} />
@@ -334,7 +347,9 @@ const ClubPick = () => {
                       </span>
                     </span>
                     <span className="s1c-row__go">
-                      {asManager
+                      {alreadyIn(club.id)
+                        ? '가입한 동아리'
+                        : asManager
                         ? '운영진으로 신청'
                         : asInvitedMember
                           ? joining

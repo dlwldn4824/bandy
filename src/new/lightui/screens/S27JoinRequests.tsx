@@ -54,7 +54,9 @@ const S27JoinRequests = () => {
   const reason = why === t.reasonOwn ? own : (why ?? '')
 
   const card = (r: JoinRequest) => {
-    const outside = r.school !== ourSchool
+    // 견줄 곳은 신청받은 동아리의 학교입니다. 학교를 안 적은 사람은 다른 학교가 아닙니다
+    const home = r.clubSchool ?? ourSchool
+    const outside = Boolean(r.school) && Boolean(home) && r.school !== home
     // 목 세 줄과 섞이니 어느 것이 진짜인지 적습니다
     const real = r.id === mineId
     return (
@@ -67,7 +69,7 @@ const S27JoinRequests = () => {
               {r.nick && <span className="s27-req__nick"> · {r.nick}</span>}
             </span>
             <span className="s27-req__sub">
-              {r.school} · {r.sub}
+              {[r.school, r.sub !== r.school ? r.sub : ''].filter(Boolean).join(' · ')}
             </span>
           </span>
           <span className="s27-req__ago">{r.ago}</span>

@@ -83,6 +83,8 @@ function localRow(r: ClubJoinRequest): JoinRequest {
     name: me.name,
     sub: '이 기기에서 보낸 신청',
     school: r.school,
+    // 이 줄의 school 은 신청한 동아리의 학교라, 견줄 것도 같은 값입니다
+    clubSchool: r.school,
     ago: agoOf(r.at),
     state: r.state,
     why: r.reason,
@@ -100,6 +102,7 @@ interface ServerRequest {
   id: string
   clubId: string
   school: string
+  clubSchool?: string
   userName: string
   userInitial: string
   /** 신청한 사람 프로필의 실명 — 운영진은 이것을 보고 받습니다 */
@@ -144,6 +147,7 @@ function fromServer(r: ServerRequest): JoinRequest {
     ...(r.code ? { byLink: true } : {}),
     sub: r.school || '',
     school: r.school || '',
+    clubSchool: r.clubSchool || '',
     ago: agoOf(r.at),
     state: r.state,
     why: r.reason || undefined,

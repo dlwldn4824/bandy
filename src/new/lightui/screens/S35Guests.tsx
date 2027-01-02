@@ -192,7 +192,7 @@ const S35Guests = () => {
         <div className="s35">
           <div className="s35__gap-14" />
           <p className="s35__title">{mine?.title || '이 공연'}</p>
-          {mine?.at && <p className="s35__when">{`${showWhen(mine.at)} · ${mine.venue}`}</p>}
+          {mine?.at && <p className="s35__when">{[showWhen(mine.at), mine.venue].filter(Boolean).join(' · ')}</p>}
 
           {load.state === 'loading' && (
             <>

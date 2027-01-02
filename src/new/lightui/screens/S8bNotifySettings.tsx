@@ -1,15 +1,8 @@
 import Phone from '../components/Phone.tsx'
 import TabBar from '../components/TabBar.tsx'
 import TopBar from '../components/TopBar.tsx'
-import SectionHeader from '../components/SectionHeader.tsx'
-import ListRow from '../components/ListRow.tsx'
-import Toggle from '../components/Toggle.tsx'
 import { P } from '../paths.ts'
-import { useRole } from '../auth/role.ts'
-import { getSession } from '../auth/kakao.ts'
 import PushRow from '../push/PushRow.tsx'
-import { usePushPrefs } from '../push/prefs.ts'
-import { notifications as n } from '../../mocks/bandyLight.ts'
 import './S8Notifications.css'
 
 /**
@@ -22,12 +15,6 @@ import './S8Notifications.css'
  * 켜고 끈 것은 기기에 남습니다.
  */
 const S8bNotifySettings = () => {
-  const { isManager } = useRole()
-  const prefs = usePushPrefs(n.settings)
-  const signedUp = getSession() !== null
-  // 운영진 것은 운영진에게만. 가입 전에는 둘러보는 자리라 전부 보여 줍니다
-  const rows = n.settings.filter((r) => !signedUp || r.who !== 'manager' || isManager)
-
   return (
     <Phone>
       <TopBar title="알림 수신 설정" fallback={P.me} />
@@ -37,24 +24,9 @@ const S8bNotifySettings = () => {
               나눕니다. 아직 못 켜는 동안에는 PushRow 가 통째로 안 나옵니다 */}
           <PushRow />
 
-          <div className="s8__gap-26" />
-          <SectionHeader title="수신 항목" />
-          <div className="lui-card s8__list">
-            {rows.map((row) => (
-              <ListRow
-                key={row.id}
-                title={row.title}
-                sub={row.sub}
-                slot={
-                  <Toggle
-                    on={prefs.isOn(row.id)}
-                    label={row.title}
-                    onChange={(next) => prefs.set(row.id, next)}
-                  />
-                }
-              />
-            ))}
-          </div>
+          {/* 「수신 항목」 스위치 셋(예매 공연 · 교류 제안 · 주변 공연)이 여기 있었습니다. 기기에만
+              적히고 서버는 읽지 않아서, 꺼도 알림이 오고 켜도 안 오는 알림이 있었습니다. 종류별로
+              고를 수 있게 서버가 받게 되면 다시 둡니다. */}
           <div className="s8__gap-26" />
         </div>
       </div>

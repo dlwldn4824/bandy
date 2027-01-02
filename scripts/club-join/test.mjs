@@ -226,6 +226,11 @@ console.log('  명단:', list.data.members.map((m) => `${m.name}/${m.role}`).joi
   const again = (await call(tokenB, 'members', { clubId })).data.members.find((m) => m.userId === A)
   if (again.sub !== '한국교통대학교') { fails += 1; console.log('  ✗ 명단의 학교가 본인 것이 아님:', again.sub) }
   else console.log('  ✓ 명단의 학교는 본인이 적은 학교')
+  // 학교를 안 적은 사람에게 동아리 학교를 붙이지 않습니다
+  check('A 가 학교를 비우면', await call(tokenA, 'me-save', { school: '' }), 200)
+  const blank = (await call(tokenB, 'members', { clubId })).data.members.find((m) => m.userId === A)
+  if (blank.sub !== '') { fails += 1; console.log('  ✗ 학교를 안 적었는데 명단에 학교가 붙음:', blank.sub) }
+  else console.log('  ✓ 학교를 안 적은 사람은 명단에서도 비어 있음')
   check('되돌리기', await call(tokenA, 'me-save', { school: clubSchool }), 200)
 }
 

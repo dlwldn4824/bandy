@@ -1408,6 +1408,8 @@ export interface JoinRequest {
   /** 학과 · 파트 */
   sub: string
   school: string
+  /** 신청받은 동아리의 학교 — 「다른 학교」 는 이것과 견줍니다. 견본 줄에는 없습니다 */
+  clubSchool?: string
   /** 신청하면서 쓴 한마디. 안 쓴 사람도 있습니다 */
   word?: string
   /** 보낸 때 — 오래 둔 신청이 눈에 띄게 */
