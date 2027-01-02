@@ -79,14 +79,7 @@ export const CLUB_FOLLOWS_COLLECTION = 'clubFollows'
  */
 const FOLLOW_LIMIT = 300
 
-/**
- * 운영진 수 한도.
- *
- * 운영진은 돈과 남의 공연을 건드립니다 — 정산 계좌를 고치고, 공연을 내리고,
- * 부원을 받습니다. 한 동아리에서 그 권한을 가진 사람이 끝없이 늘어나면
- * 누가 무엇을 했는지 아무도 모릅니다. 집행부 크기(회장·부회장·총무·기획·
- * 회계)보다 넉넉하게 두되, 무제한은 아닙니다.
- */
+// 운영진 수에는 한도를 두지 않습니다 — 열 명까지였는데, 집행부가 그보다 큰 동아리가 막혔습니다
 import {
   readUser,
   saveUser,
@@ -95,8 +88,6 @@ import {
   sendMyPhoneCode,
   USERS_COLLECTION,
 } from './userRecord.js'
-
-export const MANAGER_LIMIT = 10
 
 /*
   읽은 알림 — **계정에** 남깁니다.
@@ -1095,10 +1086,6 @@ async function handleSetRole(db, body, uid) {
   if (role === 'member' && target.role === 'manager') {
     // 마지막 운영진이 내려가면 공연도 못 올리고 정산도 못 받는 동아리가 남습니다
     if (managers.length <= 1) return { status: 409, json: { ok: false, error: 'last_manager' } }
-  }
-
-  if (role === 'manager' && target.role !== 'manager' && managers.length >= MANAGER_LIMIT) {
-    return { status: 409, json: { ok: false, error: 'manager_limit', limit: MANAGER_LIMIT } }
   }
 
   await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(clubId, userId)).update({ role })
@@ -2162,12 +2149,6 @@ async function handleInvite(db, body, uid) {
   const wantsManager = body.role === 'manager' || body.renew === true
   if (!wantsManager) return answer()
   if (live && body.renew !== true) return answer()
-
-  // 자리가 이미 찼으면 코드를 줘도 받지 못합니다. 받을 때 말하는 대신 지금 말합니다
-  const managers = (await listMembers(db, clubId)).filter((r) => r.role === 'manager')
-  if (managers.length >= MANAGER_LIMIT) {
-    return { status: 409, json: { ok: false, error: 'manager_limit', limit: MANAGER_LIMIT } }
-  }
 
   live = { code: makeManagerCode(), expiresAt: Date.now() + MANAGER_CODE_TTL_MS }
   // updatedAt 은 건드리지 않습니다. 동아리를 고친 게 아니라 부를 사람을 정한 것입니다.

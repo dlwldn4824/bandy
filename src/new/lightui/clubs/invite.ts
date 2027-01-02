@@ -70,7 +70,7 @@ function keep(clubId: string, data: InviteAnswer) {
   })
 }
 
-export type InviteResult = 'ok' | 'manager_limit' | 'failed'
+export type InviteResult = 'ok' | 'failed'
 
 async function ask(clubId: string, body: Record<string, unknown>): Promise<InviteResult> {
   if (!clubId || !hasAuthToken()) return 'failed'
@@ -79,8 +79,6 @@ async function ask(clubId: string, body: Record<string, unknown>): Promise<Invit
     return 'ok'
   } catch (e) {
     if (e instanceof NoServerError) return 'failed'
-    // 운영진 자리가 꽉 찼습니다 — 코드를 줘도 받을 수 없으니 그렇게 말합니다
-    if (e instanceof JoinApiError && e.code === 'manager_limit') return 'manager_limit'
     // 운영진이 아니면 403, 아직 등록 안 된 동아리면 404 입니다. 둘 다
     // 초대 시트가 열릴 자리가 아니라 콘솔에 적을 일도 아닙니다
     if (e instanceof JoinApiError && (e.code === 'not_manager' || e.code === 'club_not_found')) {

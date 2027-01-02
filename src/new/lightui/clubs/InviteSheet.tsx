@@ -57,8 +57,7 @@ const InviteSheet = ({
   const getManagerCode = async (fresh = false) => {
     setStuck('')
     const r = fresh ? await renew() : await issue()
-    if (r === 'manager_limit') setStuck('운영진 인원이 가득 찼습니다. 한 명을 부원으로 변경한 뒤 초대해 주세요.')
-    else if (r === 'failed') setStuck('코드를 받지 못했습니다. 잠시 뒤에 다시 눌러 주세요.')
+    if (r === 'failed') setStuck('코드를 받지 못했습니다. 잠시 뒤에 다시 눌러 주세요.')
     else if (fresh) say('새 코드로 바꿨습니다. 전에 보낸 코드는 쓸 수 없습니다')
   }
 

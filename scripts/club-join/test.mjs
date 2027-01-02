@@ -360,7 +360,7 @@ check('마지막 운영진이 그냥 나가기', await call(tokenB, 'leave', { c
 check('A 를 운영진으로 올리기', await call(tokenB, 'set-role', { clubId, userId: A, role: 'manager' }), 200)
 check('이제 B 가 내려감', await call(tokenB, 'set-role', { clubId, userId: B, role: 'member' }), 200)
 
-// 한도까지 채워 봅니다 — 지금 운영진은 A 하나입니다
+// 운영진 수에는 한도가 없습니다 (열 명까지였습니다) — 지금 운영진은 A 하나입니다
 for (let i = 0; i < 10; i++) {
   const uid = `kakao_extra_${i}`
   await call(issueSessionToken(uid), 'create', { kind: 'join', clubId, clubName: '테스트동아리', school: '테스트대', userName: `부원${i}`, userInitial: '부' })
@@ -368,9 +368,9 @@ for (let i = 0; i < 10; i++) {
   const pending = row.data.requests.find((r) => r.state === 'pending')
   await call(tokenA, 'decide', { requestId: pending.id, state: 'approved' })
   const up = await call(tokenA, 'set-role', { clubId, userId: uid, role: 'manager' })
-  // A + i + 1 번째 운영진. 열 번째까지는 되고 열한 번째가 막혀야 합니다.
+  // A + i + 1 번째 운영진. 열한 번째도 됩니다
   if (i < 9 && up.status !== 200) { console.log(`✗ ${i + 2}번째 운영진이 막힘`); fails++ }
-  if (i === 9) check('11번째 운영진 (한도 10)', up, 409)
+  if (i === 9) check('11번째 운영진도 됨 (한도 없음)', up, 200)
 }
 
 console.log('  ── 직책 (회장 · 총무) ──')
