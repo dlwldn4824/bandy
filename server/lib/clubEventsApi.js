@@ -15,6 +15,7 @@ import { notifyReceipt, notifyPaid, notifyCancelled, notifyChanged } from './boo
 import { openInvoice, closeInvoice } from './autoDeposit.js'
 import { depositHookAction } from './depositNotes.js'
 import { pushToUsers, pushPaid } from './push.js'
+import { askCoHosts } from './clubConnectionsApi.js'
 import {
   applyRelease,
   liveReserved,
@@ -1680,7 +1681,19 @@ async function upsertEvent(db, body, actor = '') {
   }
 
   const saved = await ref.get()
-  return { status: 200, json: { ok: true, event: serializeClubEvent(saved.id, saved.data()) } }
+  const event = serializeClubEvent(saved.id, saved.data())
+  // 함께 여는 동아리를 적어 보냈으면, 상대 동아리 운영진에게 확인을 청합니다
+  if (clubId && Array.isArray(body.coHosts)) {
+    await askCoHosts(db, {
+      fromClubId: clubId,
+      fromClubName: event.clubName,
+      coHosts: event.coHosts,
+      title: event.title,
+      startsAt: event.startsAt,
+      actor,
+    })
+  }
+  return { status: 200, json: { ok: true, event } }
 }
 
 async function handleClubUpsertEvent(db, body, uid) {

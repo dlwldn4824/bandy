@@ -164,10 +164,13 @@ interface ServerEvent {
   venueName?: string
   poster?: string
   reservedCount?: number
+  /** 공연을 올린 동아리 — 교류 동아리가 우리를 함께 여는 동아리로 올린 공연은 우리 것이 아닙니다 */
+  clubId?: string
+  clubName?: string
 }
 
 /** 「11.22 (일) · 라디오가가」 — 모르는 토막은 빼고 잇습니다 */
-function eventSub(e: ServerEvent, past: boolean): string {
+function eventSub(e: ServerEvent, past: boolean, hostId = ''): string {
   const bits: string[] = []
   if (e.startsAt) {
     const d = new Date(e.startsAt)
@@ -185,6 +188,8 @@ function eventSub(e: ServerEvent, past: boolean): string {
   // 관객 수는 센 값이 있을 때만. 0명을 「관객 0명」 으로 적어 두면
   // 아무도 안 온 공연처럼 보입니다 — 세기 전일 뿐입니다.
   if (past && e.reservedCount) bits.push(`관객 ${e.reservedCount}명`)
+  // 다른 동아리가 올린 공연 — 누가 열었는지 적습니다
+  if (hostId && e.clubId && e.clubId !== hostId && e.clubName) bits.push(`${e.clubName} 주최`)
   return bits.join(' · ')
 }
 
@@ -198,7 +203,7 @@ function eventSub(e: ServerEvent, past: boolean): string {
   전에는 동아리를 받은 뒤 공연 목록을 한 번 더 받았습니다. 동아리 응답에
   같은 공연(초안 뺀 것)이 이미 들어 있어서 그것을 나눕니다.
 */
-function splitEvents(events: ServerEvent[]) {
+function splitEvents(events: ServerEvent[], hostId = '') {
   const now = Date.now()
   const sorted = [...events].sort((a, b) => (a.startsAt || 0) - (b.startsAt || 0))
   const ahead = sorted.filter((e) => (e.startsAt || 0) >= now)
@@ -209,7 +214,7 @@ function splitEvents(events: ServerEvent[]) {
     id: e.id,
     thumb: e.poster || '',
     title: e.title || '',
-    sub: eventSub(e, past),
+    sub: eventSub(e, past, hostId),
   })
   return {
     upcoming: next ? card(next, false) : null,
@@ -297,7 +302,7 @@ export function useClubDetail(clubId: string): ClubLoad {
           state: 'found',
           club: {
             ...toDetail(data.club, Array.isArray(data.connectedClubs) ? data.connectedClubs : []),
-            ...splitEvents(Array.isArray(data.events) ? data.events : []),
+            ...splitEvents(Array.isArray(data.events) ? data.events : [], data.club?.id ?? ''),
           },
         })
       } catch {

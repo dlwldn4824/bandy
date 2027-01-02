@@ -3508,5 +3508,40 @@ console.log('\n── 명함: 번호 숨기기 · 가로채기 ──')
   else console.log('  만난 사람 목록: 공연 · 날짜는 그대로, 번호는 안 나감')
 }
 
+console.log('\n── 함께 여는 동아리 — 상대가 확인하면 양쪽에 ──')
+{
+  const says = (ok, good, bad) => { if (ok) console.log('  ' + good); else { console.log('  ✗ ' + bad); fails++ } }
+  const tokenP = issueSessionToken('kakao_partner')
+  const partner = (await call(tokenP, 'claim', { clubName: '함께한동아리', school: '함께대', userName: '피피', userInitial: '피' })).data.membership.clubId
+  const show = { clubId, title: '함께 한 공연', startsAt: Date.now() - 30 * 86400000, venueName: '어느 홀', stage: 'closed', coHosts: [{ clubId: partner }] }
+  const made = check('함께 여는 동아리를 적어 공연을 올림', await callEv(tokenA, 'club-upsert-event', show), 200)
+  const showId = made.data.event?.id
+  const askedOf = async () => ((await callConn(tokenP, 'inbox', { clubId: partner })).data.received || []).filter((x) => x.fromClubId === clubId)
+  const got = (await askedOf())[0]
+  says(got?.status === 'pending' && got?.sharedShow?.title === '함께 한 공연', '상대 받은함에 공동 공연 등록 요청이 옴', `상대 받은함에 요청이 없습니다: ${JSON.stringify(got)}`)
+  const before = await callClubs(null, 'get', { id: partner })
+  says(!before.data.events?.some((e) => e.id === showId) && !before.data.connectedClubs?.some((c) => c.id === clubId), '확인 전에는 상대 페이지에 공연도 교류 동아리도 없음', '확인도 안 했는데 상대 페이지에 올라갔습니다')
+  await callEv(tokenA, 'club-upsert-event', { ...show, eventId: showId })
+  says((await askedOf()).length === 1, '공연을 다시 저장해도 요청이 또 생기지 않음', '다시 저장했더니 요청이 늘었습니다')
+  check('상대 운영진이 수락', await callConn(tokenP, 'respond', { connectionId: got?.id, decision: 'accept' }), 200)
+  const after = await callClubs(null, 'get', { id: partner })
+  const onPage = after.data.events?.find((e) => e.id === showId)
+  says(onPage?.clubId === clubId && after.data.connectedClubs?.some((c) => c.id === clubId), '수락하면 상대 페이지에 공연과 교류 동아리가 생김', `수락했는데 상대 페이지에 없습니다: ${JSON.stringify(after.data.events?.map((e) => e.id))}`)
+  const host = await callClubs(null, 'get', { id: clubId })
+  says(host.data.connectedClubs?.some((c) => c.id === partner), '공연을 올린 쪽에도 교류 동아리로 들어감', '공연을 올린 쪽에 교류 동아리가 없습니다')
+
+  // 거절한 상대에게는 다시 보내지 않습니다
+  const tokenQ = issueSessionToken('kakao_partner_no')
+  const other = (await call(tokenQ, 'claim', { clubName: '아닌동아리', school: '아닌대', userName: '큐큐', userInitial: '큐' })).data.membership.clubId
+  const again = { ...show, title: '안 한 공연', coHosts: [{ clubId: other }] }
+  const made2 = await callEv(tokenA, 'club-upsert-event', again)
+  const ask2 = ((await callConn(tokenQ, 'inbox', { clubId: other })).data.received || []).find((x) => x.fromClubId === clubId)
+  check('상대 운영진이 거절', await callConn(tokenQ, 'respond', { connectionId: ask2?.id, decision: 'decline' }), 200)
+  await callEv(tokenA, 'club-upsert-event', { ...again, eventId: made2.data.event?.id })
+  const ask3 = ((await callConn(tokenQ, 'inbox', { clubId: other })).data.received || []).filter((x) => x.fromClubId === clubId && x.status === 'pending')
+  const page2 = await callClubs(null, 'get', { id: other })
+  says(ask3.length === 0 && !page2.data.events?.some((e) => e.id === made2.data.event?.id), '거절한 상대에게는 다시 보내지 않고 페이지에도 안 섬', '거절했는데 요청이 다시 가거나 공연이 올라갔습니다')
+}
+
 console.log(fails === 0 ? '\n전부 통과' : `\n✗ ${fails}건 어긋남`)
 process.exit(fails === 0 ? 0 : 1)

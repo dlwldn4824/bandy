@@ -256,6 +256,8 @@ async function handleGet(db, body) {
   }
 
   let connectedClubs = []
+  /** 교류를 맺은 동아리가 우리를 「함께 여는 동아리」 로 올린 공연 — 우리 페이지에도 세웁니다 */
+  const hostedForUs = []
   if (partnerIds.size > 0) {
     const partnerDocs = await db.getAll(
       ...Array.from(partnerIds).map((pid) => db.collection(CLUBS_COLLECTION).doc(pid))
@@ -268,12 +270,33 @@ async function handleGet(db, body) {
     connectedClubs = await Promise.all(
       partnerDocs
         .filter((d) => d.exists)
-        .map(async (d) => ({
-          ...serializeClub(d.id, d.data()),
-          ...(await sharedHistory(db, id, d.id, eventsSnap.docs, recordedBy.get(d.id) || [], mine)),
-        }))
+        .map(async (d) => {
+          // 상대가 올린 공연은 한 번만 읽어, 함께 한 공연을 세는 데와 우리 페이지에 세우는 데 같이 씁니다
+          const theirDocs = await db
+            .collection(CLUB_EVENTS_COLLECTION)
+            .where('clubId', '==', d.id)
+            .get()
+            .then((s) => s.docs)
+            .catch(() => undefined)
+          for (const doc of theirDocs || []) {
+            if (coHostedWith(doc.data(), id)) hostedForUs.push(serializeClubEvent(doc.id, doc.data()))
+          }
+          return {
+            ...serializeClub(d.id, d.data()),
+            ...(await sharedHistory(db, id, d.id, eventsSnap.docs, recordedBy.get(d.id) || [], mine, theirDocs)),
+          }
+        })
     )
   }
+
+  // 수락한 교류 상대의 공연만입니다 — 확인하지 않은 동아리 페이지에는 남의 공연을 세우지 않습니다
+  const have = new Set(events.map((e) => e.id))
+  for (const e of hostedForUs) {
+    if (e.stage === 'draft' || have.has(e.id)) continue
+    have.add(e.id)
+    events.push(e)
+  }
+  events.sort((a, b) => (a.startsAt || 0) - (b.startsAt || 0))
 
   return { status: 200, json: { ok: true, club, events, connectedClubs } }
 }
@@ -303,14 +326,16 @@ async function myBookings(db, clubId) {
   }
 }
 
-async function sharedHistory(db, clubId, partnerId, myEventDocs, recorded = [], mine = null) {
+const coHostedWith = (data, other) =>
+  Array.isArray(data?.coHosts) && data.coHosts.some((c) => c?.clubId === other)
+
+async function sharedHistory(db, clubId, partnerId, myEventDocs, recorded = [], mine = null, theirDocs) {
   try {
-    const coHosted = (data, other) =>
-      Array.isArray(data?.coHosts) && data.coHosts.some((c) => c?.clubId === other)
-    const theirs = await db.collection(CLUB_EVENTS_COLLECTION).where('clubId', '==', partnerId).get()
+    const theirs =
+      theirDocs || (await db.collection(CLUB_EVENTS_COLLECTION).where('clubId', '==', partnerId).get()).docs
     const together = [
-      ...myEventDocs.filter((d) => coHosted(d.data(), partnerId)),
-      ...theirs.docs.filter((d) => coHosted(d.data(), clubId)),
+      ...myEventDocs.filter((d) => coHostedWith(d.data(), partnerId)),
+      ...theirs.filter((d) => coHostedWith(d.data(), clubId)),
     ]
       .map((d) => serializeClubEvent(d.id, d.data()))
       .filter((e) => e.stage !== 'draft')

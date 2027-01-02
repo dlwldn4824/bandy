@@ -83,6 +83,72 @@ async function recountAcceptedConnections(db, clubId) {
     .set({ connectionCount: fromSnap.size + toSnap.size, updatedAt: new Date() }, { merge: true })
 }
 
+/**
+ * 공연에 「함께 여는 동아리」 로 올린 상대에게 확인을 청합니다.
+ *
+ * 공연을 만든 쪽이 상대 이름을 적기만 하면 끝이었습니다. 상대 동아리는 그런
+ * 공연이 올라간 줄도 몰랐고, 상대 페이지에는 교류 동아리도 공연도 안 생겼습니다.
+ * 교류 신청과 같은 길로 보냅니다 — 상대 운영진의 받은함에 「공동 공연 등록 요청」
+ * 으로 뜨고, 수락하면 두 동아리가 서로의 교류 동아리가 됩니다. 그 뒤로는 공연이
+ * 상대 페이지에도 섭니다 (`clubsApi.js` 의 동아리 상세).
+ *
+ * 이미 맺었거나 기다리는 중이면 보내지 않습니다. **한 번 거절한 상대에게도 다시
+ * 보내지 않습니다** — 공연을 고칠 때마다 같은 요청이 돌아오면 안 됩니다. 그때는
+ * 교류 화면에서 직접 신청할 수 있습니다.
+ *
+ * 못 보내도 던지지 않습니다. 이것 때문에 공연 저장이 실패하면 안 됩니다.
+ */
+export async function askCoHosts(db, { fromClubId, fromClubName, coHosts, title, startsAt, actor }) {
+  const showTitle = normalizeText(title, 60)
+  if (!fromClubId || !showTitle) return
+  // 「2026.12」 — 교류 신청에서 손으로 적는 모양과 같게
+  const at = startsAt ? new Date(Number(startsAt) + 9 * 3600000) : null
+  const when = at ? `${at.getUTCFullYear()}.${String(at.getUTCMonth() + 1).padStart(2, '0')}` : ''
+  for (const row of Array.isArray(coHosts) ? coHosts : []) {
+    const toClubId = normalizeText(row?.clubId, 80)
+    if (!toClubId || toClubId === fromClubId) continue
+    try {
+      const forwardRef = db.collection(CLUB_CONNECTIONS_COLLECTION).doc(connectionDocId(fromClubId, toClubId))
+      const reverseRef = db.collection(CLUB_CONNECTIONS_COLLECTION).doc(connectionDocId(toClubId, fromClubId))
+      const [forwardSnap, reverseSnap] = await Promise.all([forwardRef.get(), reverseRef.get()])
+      if ([forwardSnap, reverseSnap].some((s) => s.exists)) continue
+
+      const toSnap = await db.collection(CLUBS_COLLECTION).doc(toClubId).get()
+      if (!toSnap.exists || toSnap.data()?.openToExchange === false) continue
+
+      // 두 동아리를 다 운영하는 사람이 올렸으면 확인할 사람도 본인입니다 (`handleRequest` 와 같습니다)
+      const seat = actor
+        ? await db.collection(CLUB_MEMBERS_COLLECTION).doc(memberDocId(toClubId, actor)).get()
+        : null
+      const both = Boolean(seat?.exists && seat.data()?.role === 'manager')
+      const now = new Date()
+      await forwardRef.set({
+        fromClubId,
+        fromClubName: fromClubName || '',
+        toClubId,
+        toClubName: toSnap.data()?.name || '',
+        status: both ? 'accepted' : 'pending',
+        message: `「${showTitle}」 공연에 함께 여는 동아리로 올렸습니다. 함께 한 공연이 맞으면 수락해 주세요.`,
+        sharedShowTitle: showTitle,
+        sharedShowWhen: when,
+        requesterName: `${fromClubName || ''} 운영진`,
+        requesterContact: '',
+        createdAt: now,
+        respondedAt: both ? now : null,
+        updatedAt: now,
+      })
+      if (both) {
+        await Promise.all([
+          recountAcceptedConnections(db, fromClubId),
+          recountAcceptedConnections(db, toClubId),
+        ])
+      }
+    } catch (error) {
+      console.warn('[connections] 함께 여는 동아리에게 확인을 못 청했습니다', error?.message || error)
+    }
+  }
+}
+
 async function handleRequest(db, body, req, uid) {
   const access = await requireClubAccess(db, body, uid, 'fromClubId')
   if (access.error) return access.error
